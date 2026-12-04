@@ -1,0 +1,8 @@
+{
+  "name": "آرایشگاه‌یار | Arayeshgahyar",
+  "description": "پلتفرم معرفی آرایشگاه‌های تأییدشده، مقایسه شفاف خدمات و قیمت، نوبت‌دهی آنلاین و فروشگاه تخصصی؛ شروع از شیراز.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

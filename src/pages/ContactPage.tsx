@@ -1,0 +1,304 @@
+import React, { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Layout } from '../components/Layout';
+import { PlatformId, PlatformLogo } from '../components/PlatformLogo';
+
+const CHANNELS: {
+  name: string;
+  handle: string;
+  href: string;
+  platform: PlatformId;
+  external: boolean;
+}[] = [
+  {
+    name: 'تلگرام',
+    handle: 't.me/arayeshgahyar',
+    href: 'https://t.me/arayeshgahyar',
+    platform: 'telegram',
+    external: true,
+  },
+  {
+    name: 'اینستاگرام',
+    handle: 'instagram.com/arayeshgahyar',
+    href: 'https://instagram.com/arayeshgahyar',
+    platform: 'instagram',
+    external: true,
+  },
+  {
+    name: 'ایمیل',
+    handle: 'arayeshgahyar@gmail.com',
+    href: 'mailto:arayeshgahyar@gmail.com',
+    platform: 'email',
+    external: false,
+  },
+  {
+    name: 'بله',
+    handle: 'ble.ir/arayeshgahyar',
+    href: 'https://ble.ir/arayeshgahyar',
+    platform: 'bale',
+    external: true,
+  },
+  {
+    name: 'ایتا',
+    handle: 'eitaa.com/arayeshgahyar',
+    href: 'https://eitaa.com/arayeshgahyar',
+    platform: 'eitaa',
+    external: true,
+  },
+  {
+    name: 'روبیکا',
+    handle: 'rubika.ir/arayeshgahyar',
+    href: 'https://rubika.ir/arayeshgahyar',
+    platform: 'rubika',
+    external: true,
+  },
+];
+
+export default function ContactPage() {
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [message, setMessage] = useState('');
+  const [sent, setSent] = useState(false);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setSent(true);
+    setName('');
+    setPhone('');
+    setMessage('');
+  };
+
+  return (
+    <Layout>
+      <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-10 lg:py-16 flex flex-col gap-14">
+        <section className="flex flex-col gap-3">
+          <h1 className="font-display text-display-lg-mobile lg:text-display-lg text-pearl">
+            با آرایشگاه‌یار در ارتباط باشید
+          </h1>
+          <p className="font-body text-body-lg text-on-surface-variant">
+            نام نمایشی تمام کانال‌ها و صفحات رسمی: آرایشگاه‌یار | ArayeshgahYar
+          </p>
+        </section>
+
+        {/* Large Contact Cards */}
+        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
+          {CHANNELS.map((ch) => (
+            <a
+              key={ch.name}
+              href={ch.href}
+              target={ch.external ? '_blank' : undefined}
+              rel={ch.external ? 'noopener noreferrer' : undefined}
+              className="bg-surface-container border border-outline-variant hover:border-primary rounded-lg p-gutter-lg flex items-center justify-between transition-transform hover:-translate-y-1"
+            >
+              <div>
+                <h2 className="font-title text-title-lg text-pearl">{ch.name}</h2>
+                <p className="font-body text-body-md text-primary" dir="ltr">
+                  {ch.handle}
+                </p>
+              </div>
+              <PlatformLogo platform={ch.platform} size="lg" className="rounded-xl shadow-md" />
+            </a>
+          ))}
+        </section>
+
+        {/* Dedicated Bot Card */}
+        <section className="bg-surface-container-low border border-primary/50 rounded-xl p-gutter-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-lg bg-surface-container border border-primary/40 flex items-center justify-center shrink-0">
+              <PlatformLogo platform="telegram" size="md" />
+            </div>
+            <div>
+              <h2 className="font-title text-title-lg text-pearl">
+                ربات سفارش کالا و اطلاعیه‌های نوبت
+              </h2>
+              <p className="font-body text-body-md text-primary" dir="ltr">
+                t.me/ArayeshgahyarStoreBot
+              </p>
+            </div>
+          </div>
+          <a
+            href="https://t.me/ArayeshgahyarStoreBot"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[48px] px-6 rounded-full bg-primary text-on-primary font-label text-label-lg inline-flex items-center gap-2 shrink-0"
+          >
+            <span>باز کردن ربات تلگرام</span>
+            <PlatformLogo platform="telegram" size="sm" />
+          </a>
+        </section>
+
+        {/* Contact Form & FAQs Split */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
+          {/* Simple Contact Form */}
+          <div className="lg:col-span-5 bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+            <h2 className="font-headline text-headline-md text-pearl">ارسال پیام</h2>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="c-name" className="font-label text-label-md text-on-surface">
+                  نام
+                </label>
+                <input
+                  id="c-name"
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => {
+                    setName(e.target.value);
+                    if (sent) setSent(false);
+                  }}
+                  className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="c-phone" className="font-label text-label-md text-on-surface">
+                  شماره تماس
+                </label>
+                <input
+                  id="c-phone"
+                  type="tel"
+                  required
+                  dir="ltr"
+                  value={phone}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    if (sent) setSent(false);
+                  }}
+                  className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="c-msg" className="font-label text-label-md text-on-surface">
+                  پیام شما
+                </label>
+                <textarea
+                  id="c-msg"
+                  rows={4}
+                  required
+                  value={message}
+                  onChange={(e) => {
+                    setMessage(e.target.value);
+                    if (sent) setSent(false);
+                  }}
+                  className="p-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                className="w-full min-h-[48px] rounded-full bg-primary text-on-primary font-label text-label-lg"
+              >
+                {sent ? 'پیام شما ثبت شد' : 'ارسال پیام'}
+              </button>
+            </form>
+            <Link
+              to="/complaints"
+              className="text-center font-label text-label-md text-primary hover:underline pt-1"
+            >
+              ثبت شکایت یا نظر درباره یک آرایشگاه
+            </Link>
+          </div>
+
+          {/* FAQ Accordions */}
+          <div className="lg:col-span-7 flex flex-col gap-6">
+            <h2 className="font-headline text-headline-md text-pearl">سؤالات متداول</h2>
+
+            <div className="flex flex-col gap-3">
+              <h3 className="font-title text-title-md text-primary">برای مشتریان</h3>
+              <details className="bg-surface-container border border-outline-variant rounded-lg p-4 group" open>
+                <summary className="cursor-pointer font-title text-title-md text-pearl flex items-center justify-between">
+                  آرایشگاه‌یار چه تفاوتی با فهرست آرایشگاه‌ها دارد؟
+                  <span className="material-symbols-outlined text-primary" aria-hidden="true">
+                    expand_more
+                  </span>
+                </summary>
+                <p className="font-body text-body-md text-on-surface-variant mt-2">
+                  همه مراکز پیش از ورود احراز هویت می‌شوند، قیمت خدمات شفاف است و فقط مشتریان نوبت‌گرفته امکان ثبت نظر دارند.
+                </p>
+              </details>
+              <details className="bg-surface-container border border-outline-variant rounded-lg p-4">
+                <summary className="cursor-pointer font-title text-title-md text-pearl flex items-center justify-between">
+                  آیا پرداخت پول روی رتبه تأثیر دارد؟
+                  <span className="material-symbols-outlined text-primary" aria-hidden="true">
+                    expand_more
+                  </span>
+                </summary>
+                <p className="font-body text-body-md text-on-surface-variant mt-2">
+                  خیر؛ پرداخت پول هرگز رتبه یا نظرات را تغییر نمی‌دهد.
+                </p>
+              </details>
+              <details className="bg-surface-container border border-outline-variant rounded-lg p-4">
+                <summary className="cursor-pointer font-title text-title-md text-pearl flex items-center justify-between">
+                  نوبت چطور ثبت می‌شود؟
+                  <span className="material-symbols-outlined text-primary" aria-hidden="true">
+                    expand_more
+                  </span>
+                </summary>
+                <p className="font-body text-body-md text-on-surface-variant mt-2">
+                  خدمت، آرایشگر و ساعت آزاد را انتخاب می‌کنید و درخواست به تلگرام آرایشگاه ارسال می‌شود.
+                </p>
+              </details>
+              <details className="bg-surface-container border border-outline-variant rounded-lg p-4">
+                <summary className="cursor-pointer font-title text-title-md text-pearl flex items-center justify-between">
+                  چطور تا مغازه مسیریابی کنم؟
+                  <span className="material-symbols-outlined text-primary" aria-hidden="true">
+                    expand_more
+                  </span>
+                </summary>
+                <p className="font-body text-body-md text-on-surface-variant mt-2">
+                  با دکمه «مسیریابی تا مغازه» می‌توانید مستقیم از نشان، بلد، گوگل مپ یا ویز استفاده کنید.
+                </p>
+              </details>
+              <details className="bg-surface-container border border-outline-variant rounded-lg p-4">
+                <summary className="cursor-pointer font-title text-title-md text-pearl flex items-center justify-between">
+                  چه کسی می‌تواند نظر بدهد و کالاها چطور سفارش داده می‌شوند؟
+                  <span className="material-symbols-outlined text-primary" aria-hidden="true">
+                    expand_more
+                  </span>
+                </summary>
+                <p className="font-body text-body-md text-on-surface-variant mt-2">
+                  فقط مشتریان نوبت‌گرفته نظر می‌دهند. سفارش کالاها مستقیماً در ربات تلگرام ثبت می‌شود.
+                </p>
+              </details>
+            </div>
+
+            <div className="flex flex-col gap-3">
+              <h3 className="font-title text-title-md text-primary">برای آرایشگاه‌ها</h3>
+              <details className="bg-surface-container border border-outline-variant rounded-lg p-4">
+                <summary className="cursor-pointer font-title text-title-md text-pearl flex items-center justify-between">
+                  ثبت آرایشگاه رایگان است؟
+                  <span className="material-symbols-outlined text-primary" aria-hidden="true">
+                    expand_more
+                  </span>
+                </summary>
+                <p className="font-body text-body-md text-on-surface-variant mt-2">
+                  بله، ثبت آرایشگاه در دوره اولیه رایگان است.
+                </p>
+              </details>
+              <details className="bg-surface-container border border-outline-variant rounded-lg p-4">
+                <summary className="cursor-pointer font-title text-title-md text-pearl flex items-center justify-between">
+                  نشان تأییدشده چطور داده می‌شود؟
+                  <span className="material-symbols-outlined text-primary" aria-hidden="true">
+                    expand_more
+                  </span>
+                </summary>
+                <p className="font-body text-body-md text-on-surface-variant mt-2">
+                  با ارسال آنلاین پروانه کسب، سند یا اجاره‌نامه، کارت ملی و تصاویر سالن و بررسی توسط تیم ما.
+                </p>
+              </details>
+              <details className="bg-surface-container border border-outline-variant rounded-lg p-4">
+                <summary className="cursor-pointer font-title text-title-md text-pearl flex items-center justify-between">
+                  آیا فقط برای آرایشگاه‌های مردانه است و سایت چه زمانی راه‌اندازی می‌شود؟
+                  <span className="material-symbols-outlined text-primary" aria-hidden="true">
+                    expand_more
+                  </span>
+                </summary>
+                <p className="font-body text-body-md text-on-surface-variant mt-2">
+                  فعالیت از آرایشگاه‌های مردانه شیراز شروع شده و بخش زنانه به‌زودی اضافه می‌شود.
+                </p>
+              </details>
+            </div>
+          </div>
+        </section>
+      </main>
+    </Layout>
+  );
+}

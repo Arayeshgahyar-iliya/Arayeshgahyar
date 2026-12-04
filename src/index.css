@@ -1,0 +1,137 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+@theme {
+  --color-surface: #030b10;
+  --color-surface-container-low: #061a21;
+  --color-surface-container: #0a2530;
+  --color-surface-container-high: #103240;
+  --color-on-surface: #eaf6f8;
+  --color-on-surface-variant: #8fa8b0;
+  --color-primary: #19e6e6;
+  --color-on-primary: #002020;
+  --color-primary-deep: #00b8c8;
+  --color-on-primary-deep: #001f23;
+  --color-secondary: #c9ccd0;
+  --color-on-secondary: #131d22;
+  --color-pearl: #f4f6f8;
+  --color-on-pearl: #030b10;
+  --color-outline: #1f4552;
+  --color-outline-variant: #14313c;
+  --color-success: #19e6e6;
+  --color-on-success: #002020;
+  --color-error: #ff6b6b;
+  --color-on-error: #410002;
+
+  --radius-sm: 8px;
+  --radius-md: 16px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-section: 64px;
+  --spacing-page-margin: 24px;
+
+  --font-display: "Vazir", "Vazirmatn", sans-serif;
+  --font-headline: "Vazir", "Vazirmatn", sans-serif;
+  --font-title: "Vazir", "Vazirmatn", sans-serif;
+  --font-body: "Vazir", "Vazirmatn", sans-serif;
+  --font-label: "Vazir", "Vazirmatn", sans-serif;
+  --font-sans: "Vazir", "Vazirmatn", sans-serif;
+
+  --text-display-lg: 48px;
+  --text-display-lg--line-height: 60px;
+  --text-display-lg--letter-spacing: -0.5px;
+  --text-display-lg--font-weight: 800;
+
+  --text-display-lg-mobile: 30px;
+  --text-display-lg-mobile--line-height: 40px;
+  --text-display-lg-mobile--letter-spacing: -0.25px;
+  --text-display-lg-mobile--font-weight: 800;
+
+  --text-headline-lg: 36px;
+  --text-headline-lg--line-height: 46px;
+  --text-headline-lg--letter-spacing: -0.25px;
+  --text-headline-lg--font-weight: 700;
+
+  --text-headline-lg-mobile: 26px;
+  --text-headline-lg-mobile--line-height: 34px;
+  --text-headline-lg-mobile--font-weight: 700;
+
+  --text-headline-md: 24px;
+  --text-headline-md--line-height: 34px;
+  --text-headline-md--font-weight: 700;
+
+  --text-title-lg: 20px;
+  --text-title-lg--line-height: 28px;
+  --text-title-lg--font-weight: 700;
+
+  --text-title-md: 18px;
+  --text-title-md--line-height: 26px;
+  --text-title-md--font-weight: 600;
+
+  --text-body-lg: 16px;
+  --text-body-lg--line-height: 28px;
+  --text-body-lg--font-weight: 400;
+
+  --text-body-md: 14px;
+  --text-body-md--line-height: 24px;
+  --text-body-md--font-weight: 400;
+
+  --text-label-lg: 14px;
+  --text-label-lg--line-height: 20px;
+  --text-label-lg--font-weight: 600;
+
+  --text-label-md: 12px;
+  --text-label-md--line-height: 18px;
+  --text-label-md--font-weight: 500;
+
+  --text-label-sm: 11px;
+  --text-label-sm--line-height: 16px;
+  --text-label-sm--font-weight: 500;
+
+  --ease-card-hover: cubic-bezier(0.2, 0, 0, 1);
+  --ease-state-change: ease-out;
+  --duration-card-hover: 250ms;
+  --duration-state-change: 150ms;
+}
+
+html, body, input, button, select, textarea {
+  font-family: "Vazir", "Vazirmatn", sans-serif;
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+.leaflet-container {
+  background: #030b10 !important;
+  font-family: "Vazir", "Vazirmatn", sans-serif !important;
+}
+
+.leaflet-tile-pane {
+  filter: invert(92%) hue-rotate(180deg) brightness(92%) contrast(92%) saturate(65%);
+}
+
+.leaflet-control-attribution {
+  background: rgba(6, 26, 33, 0.75) !important;
+  color: #8fa8b0 !important;
+  font-size: 10px !important;
+}
+
+.leaflet-control-attribution a {
+  color: #19e6e6 !important;
+}

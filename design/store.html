@@ -1,0 +1,636 @@
+<!DOCTYPE html><html lang="fa" dir="rtl" class="scroll-smooth"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>فروشگاه آرایشگاه‌یار | کالاهای آرایشی و بهداشتی</title>
+  <link rel="icon" type="image/png" href="../../uploads/file_00000000bc0082129038eb19459f6850-c0e4a0.png">
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="6887eedf9d69d31c===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'surface': '#030b10',
+        'surface-container-low': '#061a21',
+        'surface-container': '#0a2530',
+        'surface-container-high': '#103240',
+        'on-surface': '#eaf6f8',
+        'on-surface-variant': '#8fa8b0',
+        'primary': '#19e6e6',
+        'on-primary': '#002020',
+        'primary-deep': '#00b8c8',
+        'on-primary-deep': '#001f23',
+        'secondary': '#c9ccd0',
+        'on-secondary': '#131d22',
+        'pearl': '#f4f6f8',
+        'on-pearl': '#030b10',
+        'outline': '#1f4552',
+        'outline-variant': '#14313c',
+        'success': '#19e6e6',
+        'on-success': '#002020',
+        'error': '#ff6b6b',
+        'on-error': '#410002',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '64px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Vazir"', '"Vazirmatn"', 'sans-serif'],
+        'headline': ['"Vazir"', '"Vazirmatn"', 'sans-serif'],
+        'title': ['"Vazir"', '"Vazirmatn"', 'sans-serif'],
+        'body': ['"Vazir"', '"Vazirmatn"', 'sans-serif'],
+        'label': ['"Vazir"', '"Vazirmatn"', 'sans-serif'],
+        'sans': ['"Vazir"', '"Vazirmatn"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '60px', letterSpacing: '-0.5px', fontWeight: '800' }],
+        'display-lg-mobile': ['30px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '800' }],
+        'headline-lg': ['36px', { lineHeight: '46px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['26px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '34px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-lg': ['20px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '28px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '150ms',
+        'card-hover': '250ms',
+        'surface-enter': '300ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'card-hover': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'card-hover': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazir-font@v30.1.0/dist/font-face.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@300,0&amp;display=block" rel="stylesheet">
+  <style>
+    html, body, input, button, select, textarea {
+      font-family: 'Vazir', 'Vazirmatn', sans-serif;
+    }
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased selection:bg-primary/25 selection:text-primary overflow-x-hidden pb-20 lg:pb-0">
+  <div class="min-h-screen flex flex-col relative">
+
+    <!-- Sticky Glassmorphic Navbar (Shared Shell) -->
+    <header class="sticky top-0 z-40 w-full bg-surface/75 backdrop-blur-md border-b border-outline-variant">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-[72px] flex items-center justify-between gap-gutter-md">
+        <a href="../home/Home.html" class="flex items-center gap-3 shrink-0 rounded-md">
+          <img src="https://lh3.googleusercontent.com/aida/ALJJyrDmNMTlUsKv88u5fV3kFWpl8I39pbHu3PvmXzo8od1QQT6CwolSyTLu0Vk3dyX0xoN53LkMgI-_Hud4kIpWtlvAu6bLzXeG3SrG8aKW5162l2f8HRJv4ZU3Ew1ccLc4BzwXr16K1pfO7LbzJFtFR6vW7Ohu_GLyTRsrXDSoKJLgdN9lcAvC98QcN1U8sVgumVQMYaXAuNRx--Y4-TQtyYO-8x9CuCgvP9rtZMoibeGM11NRmYkph1JjuAck" alt="لوگوی آرایشگاه‌یار" class="w-10 h-10 rounded-full object-cover border border-primary/40 shrink-0" data-stitch-original-src="23805a77de27988c===../../uploads/file_00000000bc0082129038eb19459f6850-c0e4a0.png">
+          <div class="flex flex-col">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-pearl">آرایشگاه‌یار</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-primary tracking-wider">ARAYESHGAHYAR</span>
+          </div>
+        </a>
+
+        <nav aria-label="منوی اصلی" class="hidden lg:flex items-center gap-gutter-lg">
+          <a href="../home/Home.html" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-variant hover:text-pearl">خانه</a>
+          <a href="../salons/Salons.html" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-variant hover:text-pearl">آرایشگاه‌ها</a>
+          <a href="Store.html" data-design-text-token="label-lg" class="font-label text-label-lg text-primary">فروشگاه</a>
+          <a href="../home/Home.html#trust" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-variant hover:text-pearl">آرایشگاه تأییدشده</a>
+          <a href="../home/Home.html#partner-cta" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-variant hover:text-pearl">درباره ما</a>
+          <a href="#footer" data-design-text-token="label-lg" class="font-label text-label-lg text-on-surface-variant hover:text-pearl">تماس با ما</a>
+        </nav>
+
+        <div class="flex items-center gap-gutter-sm">
+          <button type="button" class="hidden sm:inline-flex items-center justify-center min-h-[44px] px-5 py-2 rounded-full bg-surface-container border border-outline text-on-surface font-label hover:border-primary">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">ورود</span>
+          </button>
+          <a href="../booking/Booking.html" class="inline-flex items-center justify-center min-h-[44px] px-5 py-2 rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label">
+            <span data-design-text-token="label-lg" class="font-label text-label-lg">نوبت بگیر</span>
+          </a>
+          <button id="mobile-menu-open" type="button" aria-label="باز کردن منوی موبایل" class="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface-container border border-outline-variant text-pearl hover:border-primary">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Mobile Hamburger Drawer -->
+    <div id="mobile-drawer" class="fixed inset-0 z-50 hidden" role="dialog" aria-modal="true" aria-label="منوی موبایل">
+      <div id="mobile-drawer-backdrop" class="absolute inset-0 bg-surface/80 backdrop-blur-sm"></div>
+      <div class="relative mr-auto h-full w-72 bg-surface-container-low/95 backdrop-blur-md border-r border-outline p-gutter-lg flex flex-col justify-between">
+        <div class="flex flex-col gap-gutter-lg">
+          <div class="flex items-center justify-between border-b border-outline-variant pb-gutter-md">
+            <span class="font-title text-title-md text-pearl">آرایشگاه‌یار</span>
+            <button id="mobile-menu-close" type="button" aria-label="بستن منو" class="w-10 h-10 rounded-full bg-surface-container border border-outline-variant flex items-center justify-center text-secondary">
+              <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+          </div>
+          <nav class="flex flex-col gap-gutter-sm">
+            <a href="../home/Home.html" class="min-h-[44px] px-3 rounded-md flex items-center text-on-surface hover:bg-surface-container font-label text-label-lg">خانه</a>
+            <a href="../salons/Salons.html" class="min-h-[44px] px-3 rounded-md flex items-center text-on-surface hover:bg-surface-container font-label text-label-lg">آرایشگاه‌ها</a>
+            <a href="Store.html" class="min-h-[44px] px-3 rounded-md flex items-center text-primary bg-primary/10 font-label text-label-lg">فروشگاه</a>
+          </nav>
+        </div>
+        <span class="font-label text-label-sm text-on-surface-variant text-center">پیدا کن • مقایسه کن • نوبت بگیر</span>
+      </div>
+    </div>
+
+    <main class="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-12 flex flex-col gap-gutter-xl">
+
+      <!-- Short Hero -->
+      <section class="relative overflow-hidden rounded-xl bg-surface-container-low border border-outline p-gutter-lg md:p-10 flex flex-col gap-3">
+        <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">فروشگاه آرایشگاه‌یار</h1>
+        <p data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface-variant max-w-prose">
+          کالاهای آرایشی و بهداشتی، از آرایشگاه‌های تأییدشده
+        </p>
+      </section>
+
+      <!-- Category Bar with Icons + Admin Approval Note -->
+      <section class="flex flex-col gap-3">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-gutter-sm">
+          <button type="button" data-cat="ابزار آرایشگری" class="cat-btn min-h-[56px] px-3 py-2.5 rounded-lg bg-surface-container border border-outline-variant hover:border-primary text-pearl flex items-center gap-2.5 text-right transition-colors">
+            <span class="material-symbols-outlined text-primary text-title-lg shrink-0" aria-hidden="true">content_cut</span>
+            <span class="font-label text-label-sm">ابزار آرایشگری (ماشین، قیچی، سشوار)</span>
+          </button>
+          <button type="button" data-cat="مراقبت مو و ریش" class="cat-btn min-h-[56px] px-3 py-2.5 rounded-lg bg-surface-container border border-outline-variant hover:border-primary text-pearl flex items-center gap-2.5 text-right transition-colors">
+            <span class="material-symbols-outlined text-primary text-title-lg shrink-0" aria-hidden="true">face_retouching_natural</span>
+            <span class="font-label text-label-sm">مراقبت مو و ریش</span>
+          </button>
+          <button type="button" data-cat="مراقبت پوست" class="cat-btn min-h-[56px] px-3 py-2.5 rounded-lg bg-surface-container border border-outline-variant hover:border-primary text-pearl flex items-center gap-2.5 text-right transition-colors">
+            <span class="material-symbols-outlined text-primary text-title-lg shrink-0" aria-hidden="true">spa</span>
+            <span class="font-label text-label-sm">مراقبت پوست</span>
+          </button>
+          <button type="button" data-cat="لوازم بهداشتی" class="cat-btn min-h-[56px] px-3 py-2.5 rounded-lg bg-surface-container border border-outline-variant hover:border-primary text-pearl flex items-center gap-2.5 text-right transition-colors">
+            <span class="material-symbols-outlined text-primary text-title-lg shrink-0" aria-hidden="true">sanitizer</span>
+            <span class="font-label text-label-sm">لوازم بهداشتی و یکبار مصرف</span>
+          </button>
+          <button type="button" data-cat="عطر و ادکلن" class="cat-btn min-h-[56px] px-3 py-2.5 rounded-lg bg-surface-container border border-outline-variant hover:border-primary text-pearl flex items-center gap-2.5 text-right transition-colors">
+            <span class="material-symbols-outlined text-primary text-title-lg shrink-0" aria-hidden="true">water_drop</span>
+            <span class="font-label text-label-sm">عطر و ادکلن</span>
+          </button>
+          <button type="button" data-cat="پکیج و هدیه" class="cat-btn min-h-[56px] px-3 py-2.5 rounded-lg bg-surface-container border border-outline-variant hover:border-primary text-pearl flex items-center gap-2.5 text-right transition-colors">
+            <span class="material-symbols-outlined text-primary text-title-lg shrink-0" aria-hidden="true">redeem</span>
+            <span class="font-label text-label-sm">پکیج و هدیه</span>
+          </button>
+        </div>
+        <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">
+          سایر کالاهای آرایشی و بهداشتی پس از تأیید مدیر سایت اضافه می‌شوند.
+        </p>
+      </section>
+
+      <!-- Search, Filters & Sorting -->
+      <section class="bg-surface-container/75 backdrop-blur-md border border-outline rounded-lg p-gutter-md grid grid-cols-1 md:grid-cols-12 gap-gutter-sm items-center">
+        <div class="md:col-span-4 relative flex items-center">
+          <span class="material-symbols-outlined text-primary text-title-md absolute right-3 pointer-events-none" aria-hidden="true">search</span>
+          <input id="store-search" type="search" placeholder="جست‌وجوی نام کالا..." class="w-full min-h-[44px] pr-10 pl-4 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary">
+        </div>
+        <div class="md:col-span-3">
+          <select id="store-cat-filter" aria-label="فیلتر دسته‌بندی" class="w-full min-h-[44px] bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary">
+            <option value="all">همه دسته‌ها</option>
+            <option value="ابزار آرایشگری">ابزار آرایشگری</option>
+            <option value="مراقبت مو و ریش">مراقبت مو و ریش</option>
+            <option value="مراقبت پوست">مراقبت پوست</option>
+            <option value="لوازم بهداشتی">لوازم بهداشتی و یکبار مصرف</option>
+            <option value="عطر و ادکلن">عطر و ادکلن</option>
+            <option value="پکیج و هدیه">پکیج و هدیه</option>
+          </select>
+        </div>
+        <div class="md:col-span-3">
+          <select id="store-seller-filter" aria-label="فیلتر آرایشگاه فروشنده" class="w-full min-h-[44px] bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary">
+            <option value="all">همه آرایشگاه‌های فروشنده</option>
+            <option value="باربرشاپ آریا">باربرشاپ آریا</option>
+            <option value="سالن رویال">سالن رویال</option>
+            <option value="پارس مدرن">پارس مدرن</option>
+            <option value="کلاسیک ستارخان">کلاسیک ستارخان</option>
+            <option value="ماهان">ماهان</option>
+            <option value="نگین">نگین</option>
+          </select>
+        </div>
+        <div class="md:col-span-2">
+          <select id="store-sort" aria-label="مرتب‌سازی" class="w-full min-h-[44px] bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary">
+            <option value="popular">پرفروش‌ترین</option>
+            <option value="price-asc">ارزان‌ترین</option>
+            <option value="price-desc">گران‌ترین</option>
+          </select>
+        </div>
+      </section>
+
+      <!-- 12 Product Cards Grid -->
+      <section id="products-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+
+        <!-- 1 -->
+        <article data-cat="مراقبت مو و ریش" data-seller="باربرشاپ آریا" class="prod-card bg-surface-container border border-outline-variant rounded-md overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1.5 hover:border-primary/50">
+          <div>
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrC57XBYR1KETN_zRCJ60gBWl8ol01c_X0lVgRkPSH9-I2setQVQ-L3MwOPFXNfxbNhdJEbQGJ1DKY76kyUIMOpSS3PBIPVT29j_hbpzDJNuHOtuMMa_8UEZoNlpjucd6NYMbWdko8mbGOHaE3W0vFdjdIA0amurjJGf3m0EjdikWVnV4ohRPhhImqV0uWTIAXSz8k7iyOW8l0a3uxYxOZgO57Q8K3_uBBMLB-SL21FkhOhBEg2w" alt="واکس مو مات" class="w-full h-44 object-cover bg-surface" data-stitch-original-src="e2000d88dddaf944===../../images/product_wax.jpg">
+            <div class="p-gutter-md flex flex-col gap-2">
+              <span class="font-label text-label-sm text-on-surface-variant">مراقبت مو و ریش</span>
+              <h2 class="font-title text-title-md text-pearl">واکس مو مات</h2>
+              <span class="font-label text-label-lg text-primary tabular-nums">۳۵۰٬۰۰۰ تومان</span>
+              <div class="pt-2 border-t border-outline-variant flex items-center justify-between gap-2">
+                <span class="font-label text-label-sm text-on-surface-variant">باربرشاپ آریا</span>
+                <span data-component-id="badge-verified" data-component-type="badge" data-component-variant="status" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface/85 border border-primary/50 text-primary">
+                  <span class="material-symbols-outlined text-label-sm" aria-hidden="true">check_circle</span>
+                  <span class="font-label text-label-sm">تأییدشده</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="p-gutter-md pt-0 grid grid-cols-2 gap-2">
+            <a href="../product-detail/ProductDetail.html" class="min-h-[44px] rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md flex items-center justify-center hover:border-primary">مشاهده</a>
+            <a href="https://t.me/ArayeshgahyarStoreBot" target="_blank" rel="noopener noreferrer" class="min-h-[44px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center">سفارش در ربات</a>
+          </div>
+        </article>
+
+        <!-- 2 -->
+        <article data-cat="مراقبت مو و ریش" data-seller="سالن رویال" class="prod-card bg-surface-container border border-outline-variant rounded-md overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1.5 hover:border-primary/50">
+          <div>
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrDptpRpruSydXNvN-Z42W5XjRxCQGNSEaZdRCrSVLQyR770mpPrK913OhsPHQJ2-L8yud554z_C7ZIDVbvhjwr-3uO9RvQz1vUiSrh17EuGdX1TCsmINb1ugqAiivu_Vsy2blOXsjUMmAiV71K5Ym0z7KQ7ghLMHbC78OKQTxuSPatBFO3PtZW-d6gvjx3V7gKVuS1vn4u-k70SH4UudG7oyNBwtrp2hAgpbWFiOyJ4F1uOW0MM2uk4Ny6C_g" alt="روغن ریش" class="w-full h-44 object-cover bg-surface" data-stitch-original-src="c34ef2324c1e2556===../../images/product_beard_oil.jpg">
+            <div class="p-gutter-md flex flex-col gap-2">
+              <span class="font-label text-label-sm text-on-surface-variant">مراقبت مو و ریش</span>
+              <h2 class="font-title text-title-md text-pearl">روغن ریش</h2>
+              <span class="font-label text-label-lg text-primary tabular-nums">۴۲۰٬۰۰۰ تومان</span>
+              <div class="pt-2 border-t border-outline-variant flex items-center justify-between gap-2">
+                <span class="font-label text-label-sm text-on-surface-variant">سالن رویال</span>
+                <span data-component-id="badge-verified" data-component-type="badge" data-component-variant="status" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface/85 border border-primary/50 text-primary">
+                  <span class="material-symbols-outlined text-label-sm" aria-hidden="true">check_circle</span>
+                  <span class="font-label text-label-sm">تأییدشده</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="p-gutter-md pt-0 grid grid-cols-2 gap-2">
+            <a href="../product-detail/ProductDetail.html" class="min-h-[44px] rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md flex items-center justify-center hover:border-primary">مشاهده</a>
+            <a href="https://t.me/ArayeshgahyarStoreBot" target="_blank" rel="noopener noreferrer" class="min-h-[44px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center">سفارش در ربات</a>
+          </div>
+        </article>
+
+        <!-- 3 -->
+        <article data-cat="ابزار آرایشگری" data-seller="پارس مدرن" class="prod-card bg-surface-container border border-outline-variant rounded-md overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1.5 hover:border-primary/50">
+          <div>
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrC8rZvgVCDTZ2_WX4B_ChrcktNNXSeV1V8wc1KL4hFwro2SZmimT9xKZPFXlyyc6EXmlyVNLW0_p3ALSfGKH04l7HFyfwxOWadc-cjKzr0CExuBpPWaYfl486FbeMWuIuzIEEdGP-UF1JW0wX_SNLf7vHHjrZcwvY80SHLIxdjHC8E9PgC-A2v6TTlKXtQ1qXfSFlk-aPjH1xVIe2U3BQA2AYzfJrUI6dXhomZtd_Yw3ldAqPY1PhJ2l0c" alt="ماشین اصلاح حرفه‌ای" class="w-full h-44 object-cover bg-surface" data-stitch-original-src="264961829889ffb2===../../images/product_clipper.jpg">
+            <div class="p-gutter-md flex flex-col gap-2">
+              <span class="font-label text-label-sm text-on-surface-variant">ابزار آرایشگری</span>
+              <h2 class="font-title text-title-md text-pearl">ماشین اصلاح حرفه‌ای</h2>
+              <span class="font-label text-label-lg text-primary tabular-nums">۲٬۸۰۰٬۰۰۰ تومان</span>
+              <div class="pt-2 border-t border-outline-variant flex items-center justify-between gap-2">
+                <span class="font-label text-label-sm text-on-surface-variant">پارس مدرن</span>
+                <span data-component-id="badge-verified" data-component-type="badge" data-component-variant="status" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface/85 border border-primary/50 text-primary">
+                  <span class="material-symbols-outlined text-label-sm" aria-hidden="true">check_circle</span>
+                  <span class="font-label text-label-sm">تأییدشده</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="p-gutter-md pt-0 grid grid-cols-2 gap-2">
+            <a href="../product-detail/ProductDetail.html" class="min-h-[44px] rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md flex items-center justify-center hover:border-primary">مشاهده</a>
+            <a href="https://t.me/ArayeshgahyarStoreBot" target="_blank" rel="noopener noreferrer" class="min-h-[44px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center">سفارش در ربات</a>
+          </div>
+        </article>
+
+        <!-- 4 -->
+        <article data-cat="پکیج و هدیه" data-seller="کلاسیک ستارخان" class="prod-card bg-surface-container border border-outline-variant rounded-md overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1.5 hover:border-primary/50">
+          <div>
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAuOFcsLMhOZz3Gd21qcSM4JSOtj5dNgYIcXvrWgrsnY5x_yItEiMnT2IL_r9HAqITzBVM7XmR5LL6j2ttCxfRotKvjPjt19IBIUDU7h8SUNfuGK_QPcn2OzFza4INq7eQ4je3geZBpGHU1ua-2yzK_JAJj4121lXZ2-tHHcmINEEAYu4WPQMaG2kbtV_V00xA3FSjk0zODxn684D91YiQ7oRtxyPH-Qqbji2F2S_oxGLFxPCv-oaPrQYs" alt="پکیج هدیه" class="w-full h-44 object-cover bg-surface" data-stitch-original-src="c56574d331c33482===../../images/product_gift_box.jpg">
+            <div class="p-gutter-md flex flex-col gap-2">
+              <span class="font-label text-label-sm text-on-surface-variant">پکیج و هدیه</span>
+              <h2 class="font-title text-title-md text-pearl">پکیج هدیه</h2>
+              <span class="font-label text-label-lg text-primary tabular-nums">۹۸۰٬۰۰۰ تومان</span>
+              <div class="pt-2 border-t border-outline-variant flex items-center justify-between gap-2">
+                <span class="font-label text-label-sm text-on-surface-variant">کلاسیک ستارخان</span>
+                <span data-component-id="badge-verified" data-component-type="badge" data-component-variant="status" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface/85 border border-primary/50 text-primary">
+                  <span class="material-symbols-outlined text-label-sm" aria-hidden="true">check_circle</span>
+                  <span class="font-label text-label-sm">تأییدشده</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="p-gutter-md pt-0 grid grid-cols-2 gap-2">
+            <a href="../product-detail/ProductDetail.html" class="min-h-[44px] rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md flex items-center justify-center hover:border-primary">مشاهده</a>
+            <a href="https://t.me/ArayeshgahyarStoreBot" target="_blank" rel="noopener noreferrer" class="min-h-[44px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center">سفارش در ربات</a>
+          </div>
+        </article>
+
+        <!-- 5 -->
+        <article data-cat="عطر و ادکلن" data-seller="ماهان" class="prod-card bg-surface-container border border-outline-variant rounded-md overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1.5 hover:border-primary/50">
+          <div>
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAfhRvZTig808oM053Tnym2DmlZo1uKtMifigsofBODwYdB61BDQcNdQ1wGOGB0ynOyb6AT-ncB_NhKtzZMH1TO5-eyDGCpqxPExayPwUYDdMly41rXq23cbPSF13p4AsJHqhCquGLzbf59a2obYMBihsVIGCQsn_1vBWkpcEr7YXs0pPM7oP3FkKCsaaZ8So_iNKuEIHIqCT80fg5g_1ezTyu_GX0u5ROxZDqefQYMz2jeWnM-3solJ_w" alt="ادکلن چوبی مردانه" class="w-full h-44 object-cover bg-surface" data-stitch-original-src="91ea1bc8c2af2b8c===../../images/product_perfume.jpg">
+            <div class="p-gutter-md flex flex-col gap-2">
+              <span class="font-label text-label-sm text-on-surface-variant">عطر و ادکلن</span>
+              <h2 class="font-title text-title-md text-pearl">ادکلن چوبی مردانه</h2>
+              <span class="font-label text-label-lg text-primary tabular-nums">۱٬۴۵۰٬۰۰۰ تومان</span>
+              <div class="pt-2 border-t border-outline-variant flex items-center justify-between gap-2">
+                <span class="font-label text-label-sm text-on-surface-variant">ماهان</span>
+                <span data-component-id="badge-verified" data-component-type="badge" data-component-variant="status" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface/85 border border-primary/50 text-primary">
+                  <span class="material-symbols-outlined text-label-sm" aria-hidden="true">check_circle</span>
+                  <span class="font-label text-label-sm">تأییدشده</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="p-gutter-md pt-0 grid grid-cols-2 gap-2">
+            <a href="../product-detail/ProductDetail.html" class="min-h-[44px] rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md flex items-center justify-center hover:border-primary">مشاهده</a>
+            <a href="https://t.me/ArayeshgahyarStoreBot" target="_blank" rel="noopener noreferrer" class="min-h-[44px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center">سفارش در ربات</a>
+          </div>
+        </article>
+
+        <!-- 6 -->
+        <article data-cat="مراقبت پوست" data-seller="نگین" class="prod-card bg-surface-container border border-outline-variant rounded-md overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1.5 hover:border-primary/50">
+          <div>
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAvOqpiCtNhcT6FxEEws3mrPdwk4A5HhyuKo3ssIaEglC9qYKHDb3O3WMOmfWlheXT85d94Pc8KMd5C_3f4_L-bWAtVL1Qqsa_fMUOBBMnW5L8WXQ_wuIgtMYAbQeO2m_pjR9xHBX3KyduUjrUJSw5aYFEuZypJOiUEzPgUEiUpmcGoWUoqpeLBDCBSppgN_uADRwViLR4gLm1ZV9jZVrxN1SUkE48VGaRIdS3H_utTJjXgjM2jUoBB9UUZ" alt="شوینده صورت زغالی" class="w-full h-44 object-cover bg-surface" data-stitch-original-src="2b33c98b33189162===../../images/product_skincare.jpg">
+            <div class="p-gutter-md flex flex-col gap-2">
+              <span class="font-label text-label-sm text-on-surface-variant">مراقبت پوست</span>
+              <h2 class="font-title text-title-md text-pearl">شوینده صورت زغالی</h2>
+              <span class="font-label text-label-lg text-primary tabular-nums">۳۹۰٬۰۰۰ تومان</span>
+              <div class="pt-2 border-t border-outline-variant flex items-center justify-between gap-2">
+                <span class="font-label text-label-sm text-on-surface-variant">نگین</span>
+                <span data-component-id="badge-verified" data-component-type="badge" data-component-variant="status" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface/85 border border-primary/50 text-primary">
+                  <span class="material-symbols-outlined text-label-sm" aria-hidden="true">check_circle</span>
+                  <span class="font-label text-label-sm">تأییدشده</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="p-gutter-md pt-0 grid grid-cols-2 gap-2">
+            <a href="../product-detail/ProductDetail.html" class="min-h-[44px] rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md flex items-center justify-center hover:border-primary">مشاهده</a>
+            <a href="https://t.me/ArayeshgahyarStoreBot" target="_blank" rel="noopener noreferrer" class="min-h-[44px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center">سفارش در ربات</a>
+          </div>
+        </article>
+
+        <!-- 7 -->
+        <article data-cat="ابزار آرایشگری" data-seller="باربرشاپ آریا" class="prod-card bg-surface-container border border-outline-variant rounded-md overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1.5 hover:border-primary/50">
+          <div>
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrBSVsX8o59fdNGJeSoLxkP5MDeDt33mQNIL3cc0sBuNDGjrRhUFAaHq7gw-hEeoU3TcGTZBH2eUYb6klyR-p94G5TybEJebBr2pRa-tt0DX9ZDlYNghVgu_FH3M1BXg2RlZY5qCDslpjAEM6YbSOyxEU7XJkTWS4lMm-FBRUP8B0e6xjyIoAkxdCg5oqA8fVu2XX_z61U-UBbZqpWI7jgPeo5JxwtePbZFIRRMnVnWSAzFAGNHGMSaIbiVDuBg" alt="قیچی اصلاح استیل ژاپنی" class="w-full h-44 object-cover bg-surface" data-stitch-original-src="0690c67801f929d6===../../images/salon_gallery_tools.jpg">
+            <div class="p-gutter-md flex flex-col gap-2">
+              <span class="font-label text-label-sm text-on-surface-variant">ابزار آرایشگری</span>
+              <h2 class="font-title text-title-md text-pearl">قیچی اصلاح استیل ژاپنی</h2>
+              <span class="font-label text-label-lg text-primary tabular-nums">۱٬۹۵۰٬۰۰۰ تومان</span>
+              <div class="pt-2 border-t border-outline-variant flex items-center justify-between gap-2">
+                <span class="font-label text-label-sm text-on-surface-variant">باربرشاپ آریا</span>
+                <span data-component-id="badge-verified" data-component-type="badge" data-component-variant="status" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface/85 border border-primary/50 text-primary">
+                  <span class="material-symbols-outlined text-label-sm" aria-hidden="true">check_circle</span>
+                  <span class="font-label text-label-sm">تأییدشده</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="p-gutter-md pt-0 grid grid-cols-2 gap-2">
+            <a href="../product-detail/ProductDetail.html" class="min-h-[44px] rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md flex items-center justify-center hover:border-primary">مشاهده</a>
+            <a href="https://t.me/ArayeshgahyarStoreBot" target="_blank" rel="noopener noreferrer" class="min-h-[44px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center">سفارش در ربات</a>
+          </div>
+        </article>
+
+        <!-- 8 -->
+        <article data-cat="مراقبت مو و ریش" data-seller="سالن رویال" class="prod-card bg-surface-container border border-outline-variant rounded-md overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1.5 hover:border-primary/50">
+          <div>
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrC57XBYR1KETN_zRCJ60gBWl8ol01c_X0lVgRkPSH9-I2setQVQ-L3MwOPFXNfxbNhdJEbQGJ1DKY76kyUIMOpSS3PBIPVT29j_hbpzDJNuHOtuMMa_8UEZoNlpjucd6NYMbWdko8mbGOHaE3W0vFdjdIA0amurjJGf3m0EjdikWVnV4ohRPhhImqV0uWTIAXSz8k7iyOW8l0a3uxYxOZgO57Q8K3_uBBMLB-SL21FkhOhBEg2w" alt="کرم حالت‌دهنده مو" class="w-full h-44 object-cover bg-surface" data-stitch-original-src="e2000d88dddaf944===../../images/product_wax.jpg">
+            <div class="p-gutter-md flex flex-col gap-2">
+              <span class="font-label text-label-sm text-on-surface-variant">مراقبت مو و ریش</span>
+              <h2 class="font-title text-title-md text-pearl">کرم حالت‌دهنده مو</h2>
+              <span class="font-label text-label-lg text-primary tabular-nums">۲۹۰٬۰۰۰ تومان</span>
+              <div class="pt-2 border-t border-outline-variant flex items-center justify-between gap-2">
+                <span class="font-label text-label-sm text-on-surface-variant">سالن رویال</span>
+                <span data-component-id="badge-verified" data-component-type="badge" data-component-variant="status" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface/85 border border-primary/50 text-primary">
+                  <span class="material-symbols-outlined text-label-sm" aria-hidden="true">check_circle</span>
+                  <span class="font-label text-label-sm">تأییدشده</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="p-gutter-md pt-0 grid grid-cols-2 gap-2">
+            <a href="../product-detail/ProductDetail.html" class="min-h-[44px] rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md flex items-center justify-center hover:border-primary">مشاهده</a>
+            <a href="https://t.me/ArayeshgahyarStoreBot" target="_blank" rel="noopener noreferrer" class="min-h-[44px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center">سفارش در ربات</a>
+          </div>
+        </article>
+
+        <!-- 9 -->
+        <article data-cat="مراقبت پوست" data-seller="پارس مدرن" class="prod-card bg-surface-container border border-outline-variant rounded-md overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1.5 hover:border-primary/50">
+          <div>
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAvOqpiCtNhcT6FxEEws3mrPdwk4A5HhyuKo3ssIaEglC9qYKHDb3O3WMOmfWlheXT85d94Pc8KMd5C_3f4_L-bWAtVL1Qqsa_fMUOBBMnW5L8WXQ_wuIgtMYAbQeO2m_pjR9xHBX3KyduUjrUJSw5aYFEuZypJOiUEzPgUEiUpmcGoWUoqpeLBDCBSppgN_uADRwViLR4gLm1ZV9jZVrxN1SUkE48VGaRIdS3H_utTJjXgjM2jUoBB9UUZ" alt="سرم آبرسان بعد اصلاح" class="w-full h-44 object-cover bg-surface" data-stitch-original-src="2b33c98b33189162===../../images/product_skincare.jpg">
+            <div class="p-gutter-md flex flex-col gap-2">
+              <span class="font-label text-label-sm text-on-surface-variant">مراقبت پوست</span>
+              <h2 class="font-title text-title-md text-pearl">سرم آبرسان بعد اصلاح</h2>
+              <span class="font-label text-label-lg text-primary tabular-nums">۴۶۰٬۰۰۰ تومان</span>
+              <div class="pt-2 border-t border-outline-variant flex items-center justify-between gap-2">
+                <span class="font-label text-label-sm text-on-surface-variant">پارس مدرن</span>
+                <span data-component-id="badge-verified" data-component-type="badge" data-component-variant="status" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface/85 border border-primary/50 text-primary">
+                  <span class="material-symbols-outlined text-label-sm" aria-hidden="true">check_circle</span>
+                  <span class="font-label text-label-sm">تأییدشده</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="p-gutter-md pt-0 grid grid-cols-2 gap-2">
+            <a href="../product-detail/ProductDetail.html" class="min-h-[44px] rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md flex items-center justify-center hover:border-primary">مشاهده</a>
+            <a href="https://t.me/ArayeshgahyarStoreBot" target="_blank" rel="noopener noreferrer" class="min-h-[44px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center">سفارش در ربات</a>
+          </div>
+        </article>
+
+        <!-- 10 -->
+        <article data-cat="لوازم بهداشتی" data-seller="کلاسیک ستارخان" class="prod-card bg-surface-container border border-outline-variant rounded-md overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1.5 hover:border-primary/50">
+          <div>
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAuOFcsLMhOZz3Gd21qcSM4JSOtj5dNgYIcXvrWgrsnY5x_yItEiMnT2IL_r9HAqITzBVM7XmR5LL6j2ttCxfRotKvjPjt19IBIUDU7h8SUNfuGK_QPcn2OzFza4INq7eQ4je3geZBpGHU1ua-2yzK_JAJj4121lXZ2-tHHcmINEEAYu4WPQMaG2kbtV_V00xA3FSjk0zODxn684D91YiQ7oRtxyPH-Qqbji2F2S_oxGLFxPCv-oaPrQYs" alt="پک حوله و پیش‌بند یکبار مصرف" class="w-full h-44 object-cover bg-surface" data-stitch-original-src="c56574d331c33482===../../images/product_gift_box.jpg">
+            <div class="p-gutter-md flex flex-col gap-2">
+              <span class="font-label text-label-sm text-on-surface-variant">لوازم بهداشتی</span>
+              <h2 class="font-title text-title-md text-pearl">پک پیش‌بند یکبار مصرف</h2>
+              <span class="font-label text-label-lg text-primary tabular-nums">۲۱۰٬۰۰۰ تومان</span>
+              <div class="pt-2 border-t border-outline-variant flex items-center justify-between gap-2">
+                <span class="font-label text-label-sm text-on-surface-variant">کلاسیک ستارخان</span>
+                <span data-component-id="badge-verified" data-component-type="badge" data-component-variant="status" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface/85 border border-primary/50 text-primary">
+                  <span class="material-symbols-outlined text-label-sm" aria-hidden="true">check_circle</span>
+                  <span class="font-label text-label-sm">تأییدشده</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="p-gutter-md pt-0 grid grid-cols-2 gap-2">
+            <a href="../product-detail/ProductDetail.html" class="min-h-[44px] rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md flex items-center justify-center hover:border-primary">مشاهده</a>
+            <a href="https://t.me/ArayeshgahyarStoreBot" target="_blank" rel="noopener noreferrer" class="min-h-[44px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center">سفارش در ربات</a>
+          </div>
+        </article>
+
+        <!-- 11 -->
+        <article data-cat="عطر و ادکلن" data-seller="ماهان" class="prod-card bg-surface-container border border-outline-variant rounded-md overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1.5 hover:border-primary/50">
+          <div>
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrAfhRvZTig808oM053Tnym2DmlZo1uKtMifigsofBODwYdB61BDQcNdQ1wGOGB0ynOyb6AT-ncB_NhKtzZMH1TO5-eyDGCpqxPExayPwUYDdMly41rXq23cbPSF13p4AsJHqhCquGLzbf59a2obYMBihsVIGCQsn_1vBWkpcEr7YXs0pPM7oP3FkKCsaaZ8So_iNKuEIHIqCT80fg5g_1ezTyu_GX0u5ROxZDqefQYMz2jeWnM-3solJ_w" alt="افترشیو خنک" class="w-full h-44 object-cover bg-surface" data-stitch-original-src="91ea1bc8c2af2b8c===../../images/product_perfume.jpg">
+            <div class="p-gutter-md flex flex-col gap-2">
+              <span class="font-label text-label-sm text-on-surface-variant">عطر و ادکلن</span>
+              <h2 class="font-title text-title-md text-pearl">افترشیو خنک اقیانوسی</h2>
+              <span class="font-label text-label-lg text-primary tabular-nums">۵۸۰٬۰۰۰ تومان</span>
+              <div class="pt-2 border-t border-outline-variant flex items-center justify-between gap-2">
+                <span class="font-label text-label-sm text-on-surface-variant">ماهان</span>
+                <span data-component-id="badge-verified" data-component-type="badge" data-component-variant="status" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface/85 border border-primary/50 text-primary">
+                  <span class="material-symbols-outlined text-label-sm" aria-hidden="true">check_circle</span>
+                  <span class="font-label text-label-sm">تأییدشده</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="p-gutter-md pt-0 grid grid-cols-2 gap-2">
+            <a href="../product-detail/ProductDetail.html" class="min-h-[44px] rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md flex items-center justify-center hover:border-primary">مشاهده</a>
+            <a href="https://t.me/ArayeshgahyarStoreBot" target="_blank" rel="noopener noreferrer" class="min-h-[44px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center">سفارش در ربات</a>
+          </div>
+        </article>
+
+        <!-- 12 -->
+        <article data-cat="ابزار آرایشگری" data-seller="نگین" class="prod-card bg-surface-container border border-outline-variant rounded-md overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1.5 hover:border-primary/50">
+          <div>
+            <img src="https://lh3.googleusercontent.com/aida/ALJJyrC8rZvgVCDTZ2_WX4B_ChrcktNNXSeV1V8wc1KL4hFwro2SZmimT9xKZPFXlyyc6EXmlyVNLW0_p3ALSfGKH04l7HFyfwxOWadc-cjKzr0CExuBpPWaYfl486FbeMWuIuzIEEdGP-UF1JW0wX_SNLf7vHHjrZcwvY80SHLIxdjHC8E9PgC-A2v6TTlKXtQ1qXfSFlk-aPjH1xVIe2U3BQA2AYzfJrUI6dXhomZtd_Yw3ldAqPY1PhJ2l0c" alt="خط‌زن دقیق بی‌سیم" class="w-full h-44 object-cover bg-surface" data-stitch-original-src="264961829889ffb2===../../images/product_clipper.jpg">
+            <div class="p-gutter-md flex flex-col gap-2">
+              <span class="font-label text-label-sm text-on-surface-variant">ابزار آرایشگری</span>
+              <h2 class="font-title text-title-md text-pearl">خط‌زن دقیق بی‌سیم</h2>
+              <span class="font-label text-label-lg text-primary tabular-nums">۱٬۶۵۰٬۰۰۰ تومان</span>
+              <div class="pt-2 border-t border-outline-variant flex items-center justify-between gap-2">
+                <span class="font-label text-label-sm text-on-surface-variant">نگین</span>
+                <span data-component-id="badge-verified" data-component-type="badge" data-component-variant="status" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface/85 border border-primary/50 text-primary">
+                  <span class="material-symbols-outlined text-label-sm" aria-hidden="true">check_circle</span>
+                  <span class="font-label text-label-sm">تأییدشده</span>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div class="p-gutter-md pt-0 grid grid-cols-2 gap-2">
+            <a href="../product-detail/ProductDetail.html" class="min-h-[44px] rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md flex items-center justify-center hover:border-primary">مشاهده</a>
+            <a href="https://t.me/ArayeshgahyarStoreBot" target="_blank" rel="noopener noreferrer" class="min-h-[44px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center">سفارش در ربات</a>
+          </div>
+        </article>
+
+      </section>
+    </main>
+
+    <!-- Footer (Shared Shell) -->
+    <footer id="footer" class="bg-surface-container-low border-t border-outline-variant pt-14 pb-10 mt-12">
+      <div class="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg">
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-gutter-xl pb-10 border-b border-outline-variant">
+          <div class="md:col-span-4 flex flex-col gap-3">
+            <div class="flex items-center gap-2.5">
+              <span class="font-title text-title-lg text-pearl">آرایشگاه‌یار</span>
+              <span class="font-label text-label-sm text-primary">ARAYESHGAHYAR</span>
+            </div>
+            <p class="font-body text-body-md text-on-surface-variant max-w-sm">پلتفرم معرفی آرایشگاه‌های تأییدشده، مقایسه شفاف خدمات و قیمت، نوبت‌دهی آنلاین و فروشگاه تخصصی؛ شروع از شیراز.</p>
+            <span class="font-label text-label-md text-secondary">پیدا کن • مقایسه کن • نوبت بگیر</span>
+          </div>
+          <div class="md:col-span-3 flex flex-col gap-3">
+            <h3 class="font-title text-title-md text-pearl">لینک‌های مهم</h3>
+            <ul class="flex flex-col gap-2">
+              <li><a href="../salons/Salons.html" class="text-body-md text-on-surface-variant hover:text-primary">آرایشگاه‌های شیراز</a></li>
+              <li><a href="Store.html" class="text-body-md text-on-surface-variant hover:text-primary">فروشگاه محصولات</a></li>
+              <li><a href="../home/Home.html#trust" class="text-body-md text-on-surface-variant hover:text-primary">فرآیند نشان تأییدشده</a></li>
+              <li><a href="#footer" class="text-body-md text-on-surface-variant hover:text-primary">شکایات و نظرات</a></li>
+              <li><a href="#footer" class="text-body-md text-on-surface-variant hover:text-primary">قوانین و حریم خصوصی</a></li>
+            </ul>
+          </div>
+          <div class="md:col-span-5 flex flex-col gap-3">
+            <h3 class="font-title text-title-md text-pearl">راه‌های ارتباطی</h3>
+            <div class="flex flex-wrap gap-2">
+              <a href="https://t.me/ArayeshgahyarStoreBot" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary">تلگرام</a>
+              <a href="#footer" class="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary">اینستاگرام</a>
+              <a href="mailto:info@arayeshgahyar.ir" class="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary">ایمیل</a>
+              <a href="#footer" class="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary">بله</a>
+              <a href="#footer" class="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary">ایتا</a>
+              <a href="#footer" class="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary">روبیکا</a>
+            </div>
+          </div>
+        </div>
+        <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-gutter-sm text-on-surface-variant">
+          <span class="font-label text-label-md">© ۱۴۰۵ تمامی حقوق برای پلتفرم آرایشگاه‌یار (ARAYESHGAHYAR) محفوظ است.</span>
+          <span class="font-label text-label-sm">شیراز • نسخه آزمایشی رابط کاربری</span>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Mobile Sticky Bottom Shortcut Bar -->
+    <nav aria-label="دسترسی سریع موبایل" class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/85 backdrop-blur-md border-t border-outline">
+      <div class="grid grid-cols-4 h-16">
+        <a href="../home/Home.html" class="flex flex-col items-center justify-center gap-1 text-on-surface-variant hover:text-pearl">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">home</span>
+          <span class="font-label text-label-sm">خانه</span>
+        </a>
+        <a href="../salons/Salons.html" class="flex flex-col items-center justify-center gap-1 text-on-surface-variant hover:text-pearl">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">storefront</span>
+          <span class="font-label text-label-sm">آرایشگاه‌ها</span>
+        </a>
+        <a href="Store.html" class="flex flex-col items-center justify-center gap-1 text-primary">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">shopping_bag</span>
+          <span class="font-label text-label-sm">فروشگاه</span>
+        </a>
+        <button type="button" class="flex flex-col items-center justify-center gap-1 text-on-surface-variant hover:text-pearl">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">person</span>
+          <span class="font-label text-label-sm">ورود</span>
+        </button>
+      </div>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      var drawer = document.getElementById('mobile-drawer');
+      document.getElementById('mobile-menu-open').addEventListener('click', function () { drawer.classList.remove('hidden'); });
+      document.getElementById('mobile-menu-close').addEventListener('click', function () { drawer.classList.add('hidden'); });
+      document.getElementById('mobile-drawer-backdrop').addEventListener('click', function () { drawer.classList.add('hidden'); });
+
+      var search = document.getElementById('store-search');
+      var catFilter = document.getElementById('store-cat-filter');
+      var sellerFilter = document.getElementById('store-seller-filter');
+
+      function filterProducts() {
+        var q = (search.value || '').trim();
+        var c = catFilter.value;
+        var s = sellerFilter.value;
+        document.querySelectorAll('.prod-card').forEach(function (card) {
+          var match = (!q || card.textContent.indexOf(q) !== -1) &&
+                      (c === 'all' || card.getAttribute('data-cat') === c) &&
+                      (s === 'all' || card.getAttribute('data-seller') === s);
+          card.classList.toggle('hidden', !match);
+        });
+      }
+
+      search.addEventListener('input', filterProducts);
+      catFilter.addEventListener('change', filterProducts);
+      sellerFilter.addEventListener('change', filterProducts);
+
+      document.querySelectorAll('.cat-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          catFilter.value = btn.getAttribute('data-cat');
+          filterProducts();
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>
