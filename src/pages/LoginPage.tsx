@@ -9,7 +9,7 @@ export default function LoginPage() {
   const { customerAppointments, markCustomerAppointmentReviewed } = useApp();
 
   const [step, setStep] = useState<'role' | 'otp' | 'appointments'>('role');
-  const [role, setRole] = useState<'customer' | 'barber'>('customer');
+  const [role, setRole] = useState<'customer' | 'barber' | 'admin'>('customer');
   const [phone, setPhone] = useState('09171234567');
   const [code, setCode] = useState('1234');
 
@@ -17,7 +17,7 @@ export default function LoginPage() {
   const [reviewingAppt, setReviewingAppt] = useState<Appointment | null>(null);
   const [reviewText, setReviewText] = useState('');
 
-  const handleSelectRole = (selected: 'customer' | 'barber') => {
+  const handleSelectRole = (selected: 'customer' | 'barber' | 'admin') => {
     setRole(selected);
     setStep('otp');
   };
@@ -26,6 +26,8 @@ export default function LoginPage() {
     e.preventDefault();
     if (role === 'barber') {
       navigate('/barber-panel');
+    } else if (role === 'admin') {
+      navigate('/admin');
     } else {
       setStep('appointments');
     }
@@ -82,11 +84,11 @@ export default function LoginPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-lg">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-lg">
               <button
                 type="button"
                 onClick={() => handleSelectRole('customer')}
-                className="text-right bg-surface-container/80 backdrop-blur-md border border-outline hover:border-primary rounded-xl p-8 flex flex-col gap-4 transition-transform duration-card-hover hover:-translate-y-1"
+                className="text-right bg-surface-container/80 backdrop-blur-md border border-outline hover:border-primary rounded-xl p-7 flex flex-col gap-4 transition-transform duration-card-hover hover:-translate-y-1"
               >
                 <div className="w-14 h-14 rounded-lg bg-primary/15 border border-primary/40 flex items-center justify-center text-primary">
                   <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
@@ -104,7 +106,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 onClick={() => handleSelectRole('barber')}
-                className="text-right bg-surface-container/80 backdrop-blur-md border border-outline hover:border-primary rounded-xl p-8 flex flex-col gap-4 transition-transform duration-card-hover hover:-translate-y-1"
+                className="text-right bg-surface-container/80 backdrop-blur-md border border-outline hover:border-primary rounded-xl p-7 flex flex-col gap-4 transition-transform duration-card-hover hover:-translate-y-1"
               >
                 <div className="w-14 h-14 rounded-lg bg-primary/15 border border-primary/40 flex items-center justify-center text-primary">
                   <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
@@ -118,6 +120,24 @@ export default function LoginPage() {
                   </p>
                 </div>
               </button>
+
+              <button
+                type="button"
+                onClick={() => handleSelectRole('admin')}
+                className="text-right bg-surface-container/80 backdrop-blur-md border border-primary/45 hover:border-primary rounded-xl p-7 flex flex-col gap-4 transition-transform duration-card-hover hover:-translate-y-1"
+              >
+                <div className="w-14 h-14 rounded-lg bg-primary/20 border border-primary/50 flex items-center justify-center text-primary">
+                  <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
+                    admin_panel_settings
+                  </span>
+                </div>
+                <div>
+                  <h2 className="font-title text-title-lg text-pearl mb-1">مدیر پلتفرم هستم</h2>
+                  <p className="font-body text-body-md text-on-surface-variant">
+                    ورود به پنل مدیریت کل، تأیید سالن‌ها، شکایات و فروشگاه
+                  </p>
+                </div>
+              </button>
             </div>
           </section>
         )}
@@ -127,7 +147,7 @@ export default function LoginPage() {
           <section className="max-w-md w-full mx-auto bg-surface-container/85 backdrop-blur-md border border-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
             <div className="flex items-center justify-between">
               <h2 className="font-title text-title-lg text-pearl">
-                {role === 'barber' ? 'ورود آرایشگر' : 'ورود مشتری'}
+                {role === 'barber' ? 'ورود آرایشگر' : role === 'admin' ? 'ورود مدیر کل' : 'ورود مشتری'}
               </h2>
               <button
                 type="button"

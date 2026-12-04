@@ -7,7 +7,7 @@ import { toFaDigits } from '../data/mockData';
 type MsgType = 'complaint' | 'review' | 'feedback';
 
 export default function ComplaintsPage() {
-  const { salons } = useApp();
+  const { salons, complaints, addComplaint } = useApp();
   const [msgType, setMsgType] = useState<MsgType>('complaint');
   const [submitted, setSubmitted] = useState(false);
   const [trackingCode, setTrackingCode] = useState('AY-4829');
@@ -43,6 +43,33 @@ export default function ComplaintsPage() {
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const code = addComplaint({
+      type: msgType,
+      salonName:
+        msgType === 'complaint'
+          ? cmpSalon
+          : msgType === 'review'
+            ? revSalon
+            : 'پیشنهاد کلی پلتفرم',
+      topic:
+        msgType === 'complaint'
+          ? cmpTopic
+          : msgType === 'review'
+            ? `نظر با امتیاز ${toFaDigits(revStars)}`
+            : fbSubject || 'پیشنهاد کاربر',
+      description:
+        msgType === 'complaint'
+          ? cmpDesc || 'ثبت شده توسط کاربر'
+          : msgType === 'review'
+            ? revText || 'نظر ثبت‌شده توسط مشتری'
+            : fbBody || 'پیشنهاد ثبت‌شده',
+      senderName: cmpHideName ? 'کاربر ناشناس' : cmpName || 'کاربر سایت',
+      senderPhone: cmpPhone || fbContact || '09170000000',
+    });
+    setTrackingCode(code);
+    setLookupInput(code);
+    setActiveLookupCode(code);
+    setLookupStep(1);
     setSubmitted(true);
     setCopied(false);
   };
@@ -57,7 +84,10 @@ export default function ComplaintsPage() {
   const handleLookup = () => {
     const clean = lookupInput.trim() || 'AY-4829';
     setActiveLookupCode(clean);
-    if (clean === 'AY-4829') {
+    const matched = complaints.find((c) => c.trackingCode === clean);
+    if (matched) {
+      setLookupStep(matched.status === 'resolved' ? 4 : matched.status === 'investigating' ? 2 : 1);
+    } else if (clean === 'AY-4829') {
       setLookupStep(2);
     } else if (clean.length > 4) {
       setLookupStep(3);

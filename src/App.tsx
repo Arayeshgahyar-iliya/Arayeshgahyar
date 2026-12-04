@@ -22,6 +22,7 @@ const ComplaintsPage = lazy(() => import('./pages/ComplaintsPage'));
 const PartnerRegisterPage = lazy(() => import('./pages/PartnerRegisterPage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const BarberPanelPage = lazy(() => import('./pages/BarberPanelPage'));
+const AdminPanelPage = lazy(() => import('./pages/AdminPanelPage'));
 
 class ErrorBoundary extends Component<
   { children: React.ReactNode },
@@ -96,6 +97,8 @@ export default function App() {
               <Route path="/partner-register" element={<PartnerRegisterPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/barber-panel" element={<BarberPanelPage />} />
+              <Route path="/admin" element={<AdminPanelPage />} />
+              <Route path="/admin/:section" element={<AdminPanelPage />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>

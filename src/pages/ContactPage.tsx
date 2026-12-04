@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { PlatformId, PlatformLogo } from '../components/PlatformLogo';
+import { useApp } from '../context/AppContext';
 
 const CHANNELS: {
   name: string;
@@ -55,6 +56,7 @@ const CHANNELS: {
 ];
 
 export default function ContactPage() {
+  const { addContactMessage } = useApp();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
@@ -62,6 +64,11 @@ export default function ContactPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    addContactMessage({
+      name: name.trim(),
+      phone: phone.trim(),
+      message: message.trim(),
+    });
     setSent(true);
     setName('');
     setPhone('');

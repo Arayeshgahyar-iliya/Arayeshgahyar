@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
+import { useApp } from '../context/AppContext';
 import { SHIRAZ_NEIGHBORHOODS } from '../data/mockData';
 
 export default function PartnerRegisterPage() {
+  const { addPartnerApplication } = useApp();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [submitted, setSubmitted] = useState(false);
 
@@ -36,6 +38,17 @@ export default function PartnerRegisterPage() {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    addPartnerApplication({
+      salonName: salonName.trim() || 'آرایشگاه جدید',
+      ownerName: ownerName.trim() || 'مالک سالن',
+      phone: phone.trim() || '09170000000',
+      neighborhood,
+      address: address.trim() || `شیراز، ${neighborhood}`,
+      telegramId: telegramId.trim() || '@arayeshgahyar',
+      instagramId: instagramId.trim() || '@arayeshgahyar',
+      docsSummary:
+        Object.values(files).filter(Boolean).join(' + ') || 'مدارک ارسالی آنلاین',
+    });
     setSubmitted(true);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };

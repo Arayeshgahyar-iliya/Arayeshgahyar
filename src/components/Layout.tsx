@@ -160,6 +160,13 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 >
                   شکایات و نظرات
                 </Link>
+                <Link
+                  to="/admin"
+                  onClick={() => setDrawerOpen(false)}
+                  className="min-h-[44px] px-3 rounded-md flex items-center text-primary hover:bg-surface-container font-label text-label-lg"
+                >
+                  پنل مدیریت کل
+                </Link>
               </nav>
             </div>
             <div className="flex flex-col gap-gutter-sm pt-gutter-md border-t border-outline-variant">
@@ -229,6 +236,11 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                     پنل آرایشگر
                   </Link>
                 </li>
+                <li>
+                  <Link to="/admin" className="text-body-md text-primary hover:underline transition-colors">
+                    پنل مدیریت کل
+                  </Link>
+                </li>
               </ul>
             </div>
 
@@ -236,13 +248,22 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               <h3 className="font-title text-title-md text-pearl">راه‌های ارتباطی</h3>
               <div className="flex flex-wrap gap-2">
                 <a
-                  href="https://t.me/ArayeshgahyarStoreBot"
+                  href="https://t.me/arayeshgahyar"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-2"
                 >
                   <PlatformLogo platform="telegram" size="xs" />
                   <span>تلگرام</span>
+                </a>
+                <a
+                  href="https://t.me/ArayeshgahyarStoreBot"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-2"
+                >
+                  <PlatformLogo platform="telegram" size="xs" />
+                  <span>ربات فروشگاه</span>
                 </a>
                 <a
                   href="https://instagram.com/arayeshgahyar"
@@ -254,7 +275,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   <span>اینستاگرام</span>
                 </a>
                 <a
-                  href="mailto:info@arayeshgahyar.ir"
+                  href="mailto:arayeshgahyar@gmail.com"
                   className="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-2"
                 >
                   <PlatformLogo platform="email" size="xs" />

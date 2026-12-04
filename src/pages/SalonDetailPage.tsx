@@ -164,10 +164,13 @@ export function SalonDetailPage() {
               { id: 'products', label: 'کالاها' },
               { id: 'info', label: 'اطلاعات' },
             ].map((tab) => (
-              <a
+              <button
                 key={tab.id}
-                href={`#${tab.id}`}
-                onClick={() => setActiveTab(tab.id)}
+                type="button"
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  document.getElementById(tab.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
                 className={`py-3.5 border-b-2 font-label text-label-lg whitespace-nowrap transition-colors ${
                   activeTab === tab.id
                     ? 'border-primary text-primary'
@@ -175,7 +178,7 @@ export function SalonDetailPage() {
                 }`}
               >
                 {tab.label}
-              </a>
+              </button>
             ))}
           </div>
         </nav>
