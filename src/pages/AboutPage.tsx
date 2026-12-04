@@ -23,11 +23,13 @@ export default function AboutPage() {
           </div>
           <div className="lg:col-span-5">
             <div className="rounded-xl bg-surface-container-low border border-outline p-gutter-lg flex flex-col gap-4">
-              <SafeImage
-                src={IMAGES.salonAbstract}
-                alt="هویت بصری آرایشگاه‌یار"
-                className="w-full h-52 object-cover rounded-lg"
-              />
+              <div className="h-56 rounded-lg bg-surface flex items-center justify-center p-4 border border-outline-variant">
+                <SafeImage
+                  src={IMAGES.logo}
+                  alt="هویت بصری آرایشگاه‌یار"
+                  className="w-44 h-44 rounded-full object-cover border border-primary/50 shadow-[0_0_32px_rgba(25,230,230,0.22)]"
+                />
+              </div>
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="font-title text-title-md text-pearl">شروع از شیراز</span>
                 <span className="font-label text-label-md text-primary">

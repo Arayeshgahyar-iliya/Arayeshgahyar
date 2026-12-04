@@ -43,7 +43,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             <SafeImage
               src={IMAGES.logo}
               alt="لوگوی آرایشگاه‌یار"
-              className="w-10 h-10 rounded-full object-cover border border-primary/40 shrink-0"
+              className="w-11 h-11 rounded-full object-cover border border-primary/50 shadow-[0_0_16px_rgba(25,230,230,0.2)] shrink-0"
             />
             <div className="flex flex-col">
               <span className="font-title text-title-md text-pearl tracking-tight whitespace-nowrap">
@@ -109,7 +109,14 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           <div className="relative mr-auto h-full w-72 bg-surface-container-low/95 backdrop-blur-md border-r border-outline p-gutter-lg flex flex-col justify-between">
             <div className="flex flex-col gap-gutter-lg">
               <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-md">
-                <span className="font-title text-title-md text-pearl">آرایشگاه‌یار</span>
+                <div className="flex items-center gap-2.5">
+                  <SafeImage
+                    src={IMAGES.logo}
+                    alt="لوگوی آرایشگاه‌یار"
+                    className="w-9 h-9 rounded-full object-cover border border-primary/40 shrink-0"
+                  />
+                  <span className="font-title text-title-md text-pearl">آرایشگاه‌یار</span>
+                </div>
                 <button
                   type="button"
                   onClick={() => setDrawerOpen(false)}
@@ -172,9 +179,16 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
         <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg">
           <div className="grid grid-cols-1 md:grid-cols-12 gap-gutter-xl pb-10 border-b border-outline-variant">
             <div className="md:col-span-4 flex flex-col gap-3">
-              <div className="flex items-center gap-2.5">
-                <span className="font-title text-title-lg text-pearl">آرایشگاه‌یار</span>
-                <span className="font-label text-label-sm text-primary">ARAYESHGAHYAR</span>
+              <div className="flex items-center gap-3">
+                <SafeImage
+                  src={IMAGES.logo}
+                  alt="لوگوی آرایشگاه‌یار"
+                  className="w-11 h-11 rounded-full object-cover border border-primary/40 shrink-0"
+                />
+                <div className="flex flex-col">
+                  <span className="font-title text-title-lg text-pearl">آرایشگاه‌یار</span>
+                  <span className="font-label text-label-sm text-primary">ARAYESHGAHYAR</span>
+                </div>
               </div>
               <p className="font-body text-body-md text-on-surface-variant max-w-sm">
                 پلتفرم معرفی آرایشگاه‌های تأییدشده، مقایسه شفاف خدمات و قیمت، نوبت‌دهی آنلاین و فروشگاه تخصصی محصولات آرایشی و بهداشتی؛ شروع از شیراز.
