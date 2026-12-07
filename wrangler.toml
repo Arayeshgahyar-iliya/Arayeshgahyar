@@ -23,7 +23,7 @@ SMS_PROVIDER = "kavenegar"
 [[d1_databases]]
 binding = "DB"
 database_name = "arayeshgahyar-db"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "72c45ef7-d3b6-44cf-966c-0fd87b746f0d"
 migrations_dir = "migrations"
 
 # KV and R2 are added later, when they are needed.
