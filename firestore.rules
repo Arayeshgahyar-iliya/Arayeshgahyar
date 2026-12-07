@@ -1,0 +1,224 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 80 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidAccountId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 40 && id.matches('^[a-z0-9_\\-]+$');
+    }
+
+    function isValidHex64(id) {
+      return id is string && id.size() == 64 && id.matches('^[a-f0-9]{64}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isGoogleOwner() {
+      return isSignedIn()
+        && request.auth.token.email == 'arayeshgahyar@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidActorProof(actorCredKey) {
+      let credPath = /databases/$(database)/documents/admin_credentials/$(actorCredKey);
+      let credDoc = get(credPath).data;
+      let accPath = /databases/$(database)/documents/admin_accounts/$(credDoc.accountId);
+      let accDoc = get(accPath).data;
+      return exists(credPath)
+        && exists(accPath)
+        && credDoc.role == 'admin'
+        && accDoc.role == 'admin'
+        && accDoc.active == true
+        && accDoc.credVersion == credDoc.credVersion;
+    }
+
+    function isBootstrapPending() {
+      return !exists(/databases/$(database)/documents/system_meta/admin_seed_v1)
+        && existsAfter(/databases/$(database)/documents/system_meta/admin_seed_v1);
+    }
+
+    function hasFreshBatchProof(proofId, targetAccountId, expectedAction) {
+      let proofPath = /databases/$(database)/documents/admin_audit_proofs/$(proofId);
+      let proofDoc = getAfter(proofPath).data;
+      return isValidId(proofId)
+        && existsAfter(proofPath)
+        && proofDoc.createdAt == request.time
+        && proofDoc.targetAccountId == targetAccountId
+        && proofDoc.action == expectedAction;
+    }
+
+    function hasFreshBatchProofAnyAction(proofId, targetAccountId) {
+      let proofPath = /databases/$(database)/documents/admin_audit_proofs/$(proofId);
+      let proofDoc = getAfter(proofPath).data;
+      return isValidId(proofId)
+        && existsAfter(proofPath)
+        && proofDoc.createdAt == request.time
+        && proofDoc.targetAccountId == targetAccountId
+        && proofDoc.action in ['create_admin', 'toggle_admin', 'reset_password', 'delete_admin'];
+    }
+
+    function isValidAdminAccount(data) {
+      return data.keys().hasAll([
+          'username',
+          'displayName',
+          'role',
+          'active',
+          'credVersion',
+          'lastProofId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'username',
+          'displayName',
+          'role',
+          'active',
+          'credVersion',
+          'lastProofId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.username is string
+        && data.username.size() >= 3
+        && data.username.size() <= 40
+        && data.username.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string
+        && data.displayName.size() >= 2
+        && data.displayName.size() <= 80
+        && data.role == 'admin'
+        && data.active is bool
+        && data.credVersion is int
+        && data.credVersion >= 1
+        && isValidId(data.lastProofId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminCredential(data) {
+      return data.keys().hasAll(['accountId', 'credVersion', 'role', 'proofId', 'createdAt'])
+        && data.keys().hasOnly(['accountId', 'credVersion', 'role', 'proofId', 'createdAt'])
+        && isValidAccountId(data.accountId)
+        && data.credVersion is int
+        && data.credVersion >= 1
+        && data.role == 'admin'
+        && isValidId(data.proofId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAuditProof(data) {
+      return data.keys().hasAll(['actorCredKey', 'targetAccountId', 'action', 'createdAt'])
+        && data.keys().hasOnly(['actorCredKey', 'targetAccountId', 'action', 'createdAt'])
+        && isValidHex64(data.actorCredKey)
+        && isValidAccountId(data.targetAccountId)
+        && data.action in ['create_admin', 'toggle_admin', 'reset_password', 'delete_admin']
+        && data.createdAt is timestamp
+        && data.createdAt == request.time;
+    }
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    match /system_meta/{docId} {
+      allow get: if docId == 'admin_seed_v1';
+      allow list, update, delete: if false;
+      allow create: if docId == 'admin_seed_v1'
+        && !exists(/databases/$(database)/documents/system_meta/admin_seed_v1)
+        && incoming().keys().hasAll(['seeded', 'createdAt'])
+        && incoming().keys().hasOnly(['seeded', 'createdAt'])
+        && incoming().seeded == true
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/admin_accounts/admin)
+        && existsAfter(/databases/$(database)/documents/admin_accounts/iliyakhalili)
+        && existsAfter(/databases/$(database)/documents/admin_credentials/1071e6ea2c05425086d15db806bd21f2d49f91d816242200ef5421b303cf0bdc)
+        && existsAfter(/databases/$(database)/documents/admin_credentials/4c268859aee2ddd513e3ac630cab65be4cb94c76d6f644a038e521abc5629144);
+    }
+
+    match /admin_audit_proofs/{proofId} {
+      allow read, update, delete: if false;
+      allow create: if isValidId(proofId)
+        && isValidAuditProof(incoming())
+        && (isGoogleOwner() || isValidActorProof(incoming().actorCredKey));
+    }
+
+    match /admin_accounts/{accountId} {
+      allow get: if isValidAccountId(accountId);
+      allow list: if resource.data.role == 'admin' && request.query.limit <= 50;
+
+      allow create: if isValidAccountId(accountId)
+        && isValidAdminAccount(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().credVersion == 1
+        && (
+          (
+            isBootstrapPending()
+            && accountId in ['admin', 'iliyakhalili']
+            && incoming().active == true
+            && incoming().lastProofId == 'bootstrap_seed_v1'
+          )
+          || isGoogleOwner()
+          || hasFreshBatchProof(incoming().lastProofId, accountId, 'create_admin')
+        );
+
+      allow update: if isValidAccountId(accountId)
+        && isValidAdminAccount(incoming())
+        && incoming().username == existing().username
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().credVersion >= existing().credVersion
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'active', 'credVersion', 'lastProofId', 'updatedAt'])
+        && (
+          isGoogleOwner()
+          || hasFreshBatchProofAnyAction(incoming().lastProofId, accountId)
+        );
+
+      allow delete: if isValidAccountId(accountId) && isGoogleOwner();
+    }
+
+    match /admin_credentials/{credId} {
+      allow list, update: if false;
+      allow get: if isValidHex64(credId);
+
+      allow create: if isValidHex64(credId)
+        && isValidAdminCredential(incoming())
+        && incoming().createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/admin_accounts/$(incoming().accountId))
+        && getAfter(/databases/$(database)/documents/admin_accounts/$(incoming().accountId)).data.credVersion == incoming().credVersion
+        && (
+          (
+            isBootstrapPending()
+            && incoming().credVersion == 1
+            && incoming().proofId == 'bootstrap_seed_v1'
+            && (
+              (credId == '1071e6ea2c05425086d15db806bd21f2d49f91d816242200ef5421b303cf0bdc' && incoming().accountId == 'admin')
+              || (credId == '4c268859aee2ddd513e3ac630cab65be4cb94c76d6f644a038e521abc5629144' && incoming().accountId == 'iliyakhalili')
+            )
+          )
+          || isGoogleOwner()
+          || hasFreshBatchProofAnyAction(incoming().proofId, incoming().accountId)
+        );
+
+      allow delete: if isValidHex64(credId) && isGoogleOwner();
+    }
+  }
+}

@@ -1,0 +1,31 @@
+# Cloudflare Worker & D1/R2/KV Configuration for ArayeshgahYar (arayeshgahyar.ir)
+# Stage 1: Database (D1) foundation.
+# Replace placeholder resource IDs after running the manual `wrangler` commands.
+
+name = "arayeshgahyar-api"
+main = "api/src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+ENVIRONMENT = "production"
+APP_ORIGIN = "https://arayeshgahyar.ir"
+
+# Cloudflare D1 Database (create via: npx wrangler d1 create arayeshgahyar-db)
+[[d1_databases]]
+binding = "DB"
+database_name = "arayeshgahyar-db"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+migrations_dir = "migrations"
+
+# Cloudflare KV Namespace for OTP TTL, rate limits & blocklist
+# (create via: npx wrangler kv namespace create ARAYESHGAHYAR_KV)
+[[kv_namespaces]]
+binding = "KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+# Cloudflare R2 Private Bucket for partner documents & media
+# (create via: npx wrangler r2 bucket create arayeshgahyar-private)
+[[r2_buckets]]
+binding = "BUCKET"
+bucket_name = "arayeshgahyar-private"
