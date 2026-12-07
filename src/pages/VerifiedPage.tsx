@@ -1,7 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
+import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
+import { IMAGES } from '../data/mockData';
 
 export default function VerifiedPage() {
   return (
@@ -37,10 +39,12 @@ export default function VerifiedPage() {
 
           <div className="lg:col-span-5 flex justify-center">
             <div className="relative w-full max-w-sm rounded-xl bg-surface-container/80 backdrop-blur-md border border-primary/50 p-10 flex flex-col items-center text-center gap-4 shadow-2xl">
-              <div className="w-24 h-24 rounded-full bg-primary/15 border-2 border-primary flex items-center justify-center text-primary shadow-[0_0_40px_rgba(25,230,230,0.3)]">
-                <span className="material-symbols-outlined text-display-lg" aria-hidden="true">
-                  verified
-                </span>
+              <div className="w-28 h-28 rounded-full bg-primary/15 border-2 border-primary p-1.5 flex items-center justify-center shadow-[0_0_40px_rgba(25,230,230,0.3)]">
+                <SafeImage
+                  src={IMAGES.logo}
+                  alt="لوگوی رسمی آرایشگاه‌یار"
+                  className="w-full h-full rounded-full object-cover"
+                />
               </div>
               <VerifiedBadge className="px-4 py-1.5 text-label-lg" />
               <p className="font-body text-body-md text-on-surface-variant">

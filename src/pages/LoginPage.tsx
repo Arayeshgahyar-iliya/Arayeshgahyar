@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
-import { Appointment, formatToman, IMAGES } from '../data/mockData';
+import { Appointment, formatToman, IMAGES, toFaDigits } from '../data/mockData';
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const { customerAppointments, markCustomerAppointmentReviewed } = useApp();
+  const { customerAppointments, storeOrders, markCustomerAppointmentReviewed } = useApp();
 
   const [step, setStep] = useState<'role' | 'otp' | 'appointments'>('role');
+  const [customerTab, setCustomerTab] = useState<'bookings' | 'orders'>('bookings');
   const [role, setRole] = useState<'customer' | 'barber' | 'admin'>('customer');
   const [phone, setPhone] = useState('09171234567');
   const [code, setCode] = useState('1234');
@@ -75,7 +76,12 @@ export default function LoginPage() {
         {/* Step 1: Role Selection Cards */}
         {step === 'role' && (
           <section className="flex flex-col gap-6">
-            <div className="text-center flex flex-col gap-2">
+            <div className="text-center flex flex-col items-center gap-3">
+              <SafeImage
+                src={IMAGES.logo}
+                alt="لوگوی آرایشگاه‌یار"
+                className="w-20 h-20 rounded-full object-cover border-2 border-primary/50 shadow-[0_0_28px_rgba(25,230,230,0.2)]"
+              />
               <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
                 ورود به حساب کاربری
               </h1>
@@ -145,10 +151,17 @@ export default function LoginPage() {
         {/* Step 2: Demo OTP Form */}
         {step === 'otp' && (
           <section className="max-w-md w-full mx-auto bg-surface-container/85 backdrop-blur-md border border-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
-            <div className="flex items-center justify-between">
-              <h2 className="font-title text-title-lg text-pearl">
-                {role === 'barber' ? 'ورود آرایشگر' : role === 'admin' ? 'ورود مدیر کل' : 'ورود مشتری'}
-              </h2>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <SafeImage
+                  src={IMAGES.logo}
+                  alt="لوگوی آرایشگاه‌یار"
+                  className="w-9 h-9 rounded-full object-cover border border-primary/40 shrink-0"
+                />
+                <h2 className="font-title text-title-lg text-pearl">
+                  {role === 'barber' ? 'ورود آرایشگر' : role === 'admin' ? 'ورود مدیر کل' : 'ورود مشتری'}
+                </h2>
+              </div>
               <button
                 type="button"
                 onClick={() => setStep('role')}
@@ -196,27 +209,100 @@ export default function LoginPage() {
           </section>
         )}
 
-        {/* Step 3: Customer Appointments */}
+        {/* Step 3: Customer Portal (Appointments & Orders) */}
         {step === 'appointments' && (
           <section className="flex flex-col gap-gutter-lg">
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div>
-                <h2 className="font-headline text-headline-md text-pearl">نوبت‌های من</h2>
+                <h2 className="font-headline text-headline-md text-pearl">
+                  {customerTab === 'bookings' ? 'نوبت‌های من' : 'سفارش‌های فروشگاه من'}
+                </h2>
                 <p className="font-body text-body-md text-on-surface-variant">
                   خوش آمدید، رضا کریمی
                 </p>
               </div>
-              <Link
-                to="/salons"
-                className="min-h-[44px] px-5 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center"
-              >
-                رزرو نوبت جدید
-              </Link>
+              <div className="flex items-center gap-2 flex-wrap">
+                <div className="inline-flex p-1 rounded-full bg-surface-container border border-outline-variant">
+                  <button
+                    type="button"
+                    onClick={() => setCustomerTab('bookings')}
+                    className={`min-h-[38px] px-4 rounded-full font-label text-label-md ${
+                      customerTab === 'bookings'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-on-surface-variant'
+                    }`}
+                  >
+                    نوبت‌ها ({toFaDigits(customerAppointments.length)})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCustomerTab('orders')}
+                    className={`min-h-[38px] px-4 rounded-full font-label text-label-md ${
+                      customerTab === 'orders'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-on-surface-variant'
+                    }`}
+                  >
+                    سفارشات ({toFaDigits(storeOrders.length)})
+                  </button>
+                </div>
+                <Link
+                  to={customerTab === 'bookings' ? '/salons' : '/store'}
+                  className="min-h-[42px] px-5 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center"
+                >
+                  {customerTab === 'bookings' ? 'رزرو نوبت جدید' : 'خرید از فروشگاه'}
+                </Link>
+              </div>
             </div>
 
+            {customerTab === 'orders' ? (
+              <div className="flex flex-col gap-gutter-md">
+                {storeOrders.map((ord) => (
+                  <article
+                    key={ord.id}
+                    className="bg-surface-container border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-2"
+                  >
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div className="flex items-center gap-2">
+                        <span dir="ltr" className="font-label text-label-sm text-primary tabular-nums">
+                          {ord.orderCode}
+                        </span>
+                        <h3 className="font-title text-title-md text-pearl">{ord.productName}</h3>
+                      </div>
+                      <span className="px-3 py-0.5 rounded-full bg-primary/15 text-primary font-label text-label-sm">
+                        {ord.status === 'pending'
+                          ? 'در انتظار تأیید'
+                          : ord.status === 'confirmed'
+                            ? 'در حال آماده‌سازی'
+                            : ord.status === 'shipped'
+                              ? 'ارسال‌شده با پیک'
+                              : ord.status === 'delivered'
+                                ? 'تحویل داده شد'
+                                : 'لغوشده'}
+                      </span>
+                    </div>
+                    <p className="font-body text-body-md text-on-surface-variant">
+                      فروشنده: {ord.sellerName} • {toFaDigits(ord.quantity)} عدد •{' '}
+                      <span className="text-primary tabular-nums">{formatToman(ord.totalPrice)}</span>
+                    </p>
+                    {ord.trackingNote && (
+                      <p className="font-label text-label-sm text-on-surface">
+                        وضعیت پیگیری: {ord.trackingNote}
+                      </p>
+                    )}
+                  </article>
+                ))}
+              </div>
+            ) : (
             <div className="flex flex-col gap-gutter-md">
               {customerAppointments.map((appt) => {
-                if (appt.status === 'upcoming') {
+                if (appt.status === 'upcoming' || appt.status === 'approved' || appt.status === 'pending') {
+                  const statusLabel =
+                    appt.status === 'approved'
+                      ? 'تأییدشده توسط سالن'
+                      : appt.status === 'pending'
+                        ? 'در انتظار تأیید سالن'
+                        : 'نوبت آینده';
                   return (
                     <article
                       key={appt.id}
@@ -224,7 +310,7 @@ export default function LoginPage() {
                     >
                       <div>
                         <span className="px-2.5 py-0.5 rounded-full bg-primary/15 text-primary font-label text-label-sm">
-                          نوبت آینده
+                          {statusLabel}
                         </span>
                         <h3 className="font-title text-title-lg text-pearl mt-2">
                           {appt.salonName}
@@ -280,7 +366,7 @@ export default function LoginPage() {
                   >
                     <div>
                       <span className="px-2.5 py-0.5 rounded-full bg-error/15 text-error font-label text-label-sm">
-                        لغوشده
+                        {appt.status === 'rejected' ? 'ردشده توسط سالن' : 'لغوشده'}
                       </span>
                       <h3 className="font-title text-title-lg text-pearl mt-2">
                         {appt.salonName}
@@ -290,15 +376,30 @@ export default function LoginPage() {
                       </p>
                     </div>
                     <span className="font-label text-label-md text-on-surface-variant">
-                      لغو توسط کاربر
+                      {appt.status === 'rejected' ? 'نیاز به انتخاب زمان دیگر' : 'لغو توسط کاربر یا مدیر'}
                     </span>
                   </article>
                 );
               })}
             </div>
+            )}
           </section>
         )}
       </main>
+
+      <footer className="border-t border-outline-variant bg-surface-container-low py-4 px-gutter-md">
+        <div className="max-w-7xl mx-auto flex items-center justify-between flex-wrap gap-2 text-on-surface-variant">
+          <div className="flex items-center gap-2">
+            <SafeImage
+              src={IMAGES.logo}
+              alt="لوگوی آرایشگاه‌یار"
+              className="w-7 h-7 rounded-full object-cover border border-primary/40"
+            />
+            <span className="font-label text-label-sm text-pearl">آرایشگاه‌یار • ورود امن حساب کاربری</span>
+          </div>
+          <span className="font-label text-label-sm">پیدا کن • مقایسه کن • نوبت بگیر</span>
+        </div>
+      </footer>
 
       {/* Review Modal */}
       {reviewingAppt && (

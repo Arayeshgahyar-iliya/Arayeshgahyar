@@ -5,7 +5,7 @@ import { Layout } from '../components/Layout';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
-import { SHIRAZ_NEIGHBORHOODS, formatToman, toFaDigits } from '../data/mockData';
+import { IMAGES, SHIRAZ_NEIGHBORHOODS, formatToman, toFaDigits } from '../data/mockData';
 
 const USER_COORDS: [number, number] = [29.631, 52.505];
 
@@ -185,13 +185,20 @@ export function SalonsPage() {
         {/* Top Header: Title, Gender Switch, Search Bar */}
         <section className="flex flex-col gap-gutter-md mb-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
-            <div>
-              <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
-                آرایشگاه‌های شیراز
-              </h1>
-              <p className="font-body text-body-md text-on-surface-variant">
-                انتخاب، مقایسه قیمت و رزرو آنلاین در مراکز تأییدشده
-              </p>
+            <div className="flex items-center gap-3">
+              <SafeImage
+                src={IMAGES.logo}
+                alt="لوگوی آرایشگاه‌یار"
+                className="w-12 h-12 rounded-full object-cover border border-primary/50 shadow-[0_0_16px_rgba(25,230,230,0.18)] shrink-0"
+              />
+              <div>
+                <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
+                  آرایشگاه‌های شیراز
+                </h1>
+                <p className="font-body text-body-md text-on-surface-variant">
+                  انتخاب، مقایسه قیمت و رزرو آنلاین در مراکز تأییدشده
+                </p>
+              </div>
             </div>
 
             {/* Two-state Gender Switch */}

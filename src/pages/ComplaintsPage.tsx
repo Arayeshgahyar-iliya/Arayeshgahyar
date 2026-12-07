@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Layout } from '../components/Layout';
 import { PlatformLogo } from '../components/PlatformLogo';
+import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
-import { toFaDigits } from '../data/mockData';
+import { IMAGES, toFaDigits } from '../data/mockData';
 
 type MsgType = 'complaint' | 'review' | 'feedback';
 
@@ -110,9 +111,11 @@ export default function ComplaintsPage() {
             </p>
           </div>
           <div className="bg-surface-container/80 backdrop-blur-md border border-primary/40 rounded-lg p-gutter-md max-w-xs flex items-center gap-3">
-            <span className="material-symbols-outlined text-headline-md text-primary shrink-0" aria-hidden="true">
-              balance
-            </span>
+            <SafeImage
+              src={IMAGES.logo}
+              alt="لوگوی آرایشگاه‌یار"
+              className="w-11 h-11 rounded-full object-cover border border-primary/50 shrink-0"
+            />
             <p className="font-label text-label-md text-pearl">
               شکایات و نظرات با احترام و بی‌طرفانه بررسی می‌شوند.
             </p>

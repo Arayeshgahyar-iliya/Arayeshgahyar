@@ -2,9 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { PlatformLogo } from '../components/PlatformLogo';
+import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
-import { formatToman, toFaDigits } from '../data/mockData';
+import { IMAGES, formatToman, toFaDigits } from '../data/mockData';
 
 const DAYS = [
   { label: 'دوشنبه', date: '۱۴ آذر', full: 'دوشنبه ۱۴ آذر', disabled: false },
@@ -133,12 +134,21 @@ export default function BookingPage() {
                       <span>بازگشت به {salon.name}</span>
                     </Link>
                   </div>
-                  <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
-                    رزرو نوبت در {salon.name}
-                  </h1>
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    {salon.neighborhood}، شیراز • مراحل زیر را تکمیل کنید
-                  </p>
+                  <div className="flex items-center gap-3">
+                    <SafeImage
+                      src={IMAGES.logo}
+                      alt="لوگوی آرایشگاه‌یار"
+                      className="w-11 h-11 rounded-full object-cover border border-primary/50 shrink-0"
+                    />
+                    <div>
+                      <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
+                        رزرو نوبت در {salon.name}
+                      </h1>
+                      <p className="font-body text-body-md text-on-surface-variant">
+                        {salon.neighborhood}، شیراز • مراحل زیر را تکمیل کنید
+                      </p>
+                    </div>
+                  </div>
                 </div>
                 <VerifiedBadge />
               </div>

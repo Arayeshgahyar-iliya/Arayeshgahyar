@@ -5,7 +5,7 @@ import { PlatformLogo } from '../components/PlatformLogo';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
-import { SHIRAZ_NEIGHBORHOODS, formatToman } from '../data/mockData';
+import { IMAGES, SHIRAZ_NEIGHBORHOODS, formatToman } from '../data/mockData';
 
 export function HomePage() {
   const { salons, products, openNavigation } = useApp();
@@ -37,8 +37,12 @@ export function HomePage() {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
             {/* Right Column: Headline, Quick Search, CTAs */}
             <div className="lg:col-span-7 flex flex-col gap-gutter-lg">
-              <div className="inline-flex items-center gap-2 self-start px-3.5 py-1.5 rounded-full bg-surface-container-low border border-outline">
-                <span className="w-2 h-2 rounded-full bg-primary" />
+              <div className="inline-flex items-center gap-2.5 self-start px-3.5 py-1.5 rounded-full bg-surface-container-low border border-outline">
+                <SafeImage
+                  src={IMAGES.logo}
+                  alt="لوگوی آرایشگاه‌یار"
+                  className="w-6 h-6 rounded-full object-cover border border-primary/50 shrink-0"
+                />
                 <span className="font-label text-label-md text-secondary">شروع فعالیت از شهر شیراز</span>
               </div>
 
@@ -181,7 +185,14 @@ export function HomePage() {
                   className="relative z-10 self-start w-full max-w-[290px] bg-surface-container/80 backdrop-blur-md border border-outline rounded-lg p-gutter-md shadow-xl transition-transform duration-card-hover hover:-translate-y-1"
                 >
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="font-title text-title-md text-pearl">باربرشاپ آریا</span>
+                    <div className="flex items-center gap-2 min-w-0">
+                      <SafeImage
+                        src={IMAGES.logo}
+                        alt="نشان آرایشگاه‌یار"
+                        className="w-7 h-7 rounded-full object-cover border border-primary/40 shrink-0"
+                      />
+                      <span className="font-title text-title-md text-pearl truncate">باربرشاپ آریا</span>
+                    </div>
                     <VerifiedBadge />
                   </div>
                   <div className="flex items-center justify-between text-on-surface-variant">
@@ -426,7 +437,7 @@ export function HomePage() {
                   محصولات پرفروش
                 </h2>
                 <p className="font-body text-body-md text-on-surface-variant">
-                  کالاهای آرایشی و بهداشتی اصل، عرضه مستقیم توسط آرایشگاه‌های تأییدشده.
+                  عرضه مستقیم از انبار مرکزی آرایشگاه‌یار و کالاهای تأییدشده آرایشگاه‌های همکار.
                 </p>
               </div>
               <Link
@@ -461,10 +472,16 @@ export function HomePage() {
                         {formatToman(product.price)}
                       </span>
                       <div className="pt-2 border-t border-outline-variant flex items-center justify-between gap-2">
-                        <span className="font-label text-label-sm text-on-surface-variant">
+                        <span className="font-label text-label-sm text-on-surface-variant truncate">
                           {product.sellerName}
                         </span>
-                        <VerifiedBadge compact />
+                        {product.supplyType === 'warehouse' ? (
+                          <span className="font-label text-label-sm text-primary shrink-0">
+                            انبار ما
+                          </span>
+                        ) : (
+                          <VerifiedBadge compact />
+                        )}
                       </div>
                     </div>
                   </Link>

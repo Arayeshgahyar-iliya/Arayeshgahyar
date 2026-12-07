@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { PlatformId, PlatformLogo } from '../components/PlatformLogo';
+import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
+import { IMAGES } from '../data/mockData';
 
 const CHANNELS: {
   name: string;
@@ -78,13 +80,20 @@ export default function ContactPage() {
   return (
     <Layout>
       <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-10 lg:py-16 flex flex-col gap-14">
-        <section className="flex flex-col gap-3">
-          <h1 className="font-display text-display-lg-mobile lg:text-display-lg text-pearl">
-            با آرایشگاه‌یار در ارتباط باشید
-          </h1>
-          <p className="font-body text-body-lg text-on-surface-variant">
-            نام نمایشی تمام کانال‌ها و صفحات رسمی: آرایشگاه‌یار | ArayeshgahYar
-          </p>
+        <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-col gap-3">
+            <h1 className="font-display text-display-lg-mobile lg:text-display-lg text-pearl">
+              با آرایشگاه‌یار در ارتباط باشید
+            </h1>
+            <p className="font-body text-body-lg text-on-surface-variant">
+              نام نمایشی تمام کانال‌ها و صفحات رسمی: آرایشگاه‌یار | ArayeshgahYar
+            </p>
+          </div>
+          <SafeImage
+            src={IMAGES.logo}
+            alt="لوگوی آرایشگاه‌یار"
+            className="w-16 h-16 md:w-20 md:h-20 rounded-full object-cover border border-primary/50 shadow-[0_0_24px_rgba(25,230,230,0.2)] shrink-0"
+          />
         </section>
 
         {/* Large Contact Cards */}

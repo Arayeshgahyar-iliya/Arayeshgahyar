@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
+import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
-import { SHIRAZ_NEIGHBORHOODS } from '../data/mockData';
+import { IMAGES, SHIRAZ_NEIGHBORHOODS } from '../data/mockData';
 
 export default function PartnerRegisterPage() {
   const { addPartnerApplication } = useApp();
@@ -57,16 +58,23 @@ export default function PartnerRegisterPage() {
     <Layout>
       <main className="flex-1 max-w-5xl w-full mx-auto px-gutter-md md:px-gutter-lg py-10 lg:py-14 flex flex-col gap-12">
         {/* Hero */}
-        <section className="bg-surface-container-low border border-outline rounded-xl p-gutter-lg md:p-10 flex flex-col gap-4">
-          <span className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-md">
-            دوره راه‌اندازی شیراز
-          </span>
-          <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
-            ثبت آرایشگاه در دوره اولیه رایگان است
-          </h1>
-          <p className="font-body text-body-lg text-on-surface-variant max-w-prose">
-            بدون هزینه عضویت اولیه، نوبت‌های خود را آنلاین مدیریت کنید، در نقشه شیراز دیده شوید و محصولات خود را در فروشگاه آرایشگاه‌یار عرضه نمایید.
-          </p>
+        <section className="bg-surface-container-low border border-outline rounded-xl p-gutter-lg md:p-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+          <div className="flex flex-col gap-4">
+            <span className="inline-flex items-center gap-2 self-start px-3 py-1 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-md">
+              دوره راه‌اندازی شیراز
+            </span>
+            <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
+              ثبت آرایشگاه در دوره اولیه رایگان است
+            </h1>
+            <p className="font-body text-body-lg text-on-surface-variant max-w-prose">
+              بدون هزینه عضویت اولیه، نوبت‌های خود را آنلاین مدیریت کنید، در نقشه شیراز دیده شوید و محصولات خود را در فروشگاه آرایشگاه‌یار عرضه نمایید.
+            </p>
+          </div>
+          <SafeImage
+            src={IMAGES.logo}
+            alt="لوگوی آرایشگاه‌یار"
+            className="w-20 h-20 md:w-24 md:h-24 rounded-full object-cover border-2 border-primary/50 shadow-[0_0_28px_rgba(25,230,230,0.2)] shrink-0"
+          />
         </section>
 
         {/* Multi-Step Registration Form or Success State */}

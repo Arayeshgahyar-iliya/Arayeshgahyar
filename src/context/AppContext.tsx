@@ -79,6 +79,32 @@ export interface SiteSettings {
   womenSectionNotice: string;
   announcementText: string;
   showAnnouncement: boolean;
+  defaultCommissionRate: number;
+}
+
+export interface StoreOrderRecord {
+  id: string;
+  orderCode: string;
+  productId: string;
+  productName: string;
+  quantity: number;
+  unitPrice: number;
+  totalPrice: number;
+  supplyType: 'warehouse' | 'partner';
+  commissionRate: number;
+  commissionAmount: number;
+  platformNetShare: number;
+  sellerPayout: number;
+  sellerId: string;
+  sellerName: string;
+  customerName: string;
+  customerPhone: string;
+  deliveryAddress: string;
+  deliveryMethod: 'پیک شهری شیراز' | 'تحویل حضوری در سالن';
+  channel: 'سفارش آنلاین سایت' | 'ربات تلگرام' | 'ثبت دستی مدیریت';
+  createdAt: string;
+  status: 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'canceled';
+  trackingNote?: string;
 }
 
 interface AppContextValue {
@@ -91,6 +117,7 @@ interface AppContextValue {
   complaints: ComplaintRecord[];
   contactMessages: ContactMessageRecord[];
   platformUsers: PlatformUserRecord[];
+  storeOrders: StoreOrderRecord[];
   siteSettings: SiteSettings;
   navTarget: NavigationTarget | null;
   openNavigation: (target: NavigationTarget) => void;
@@ -104,9 +131,31 @@ interface AppContextValue {
   markCustomerAppointmentReviewed: (id: string) => void;
   updateBarberService: (id: string, durationMins: number, price: number) => void;
   addBarberProduct: (name: string, price: number, category: string) => void;
-  addAdminProduct: (payload: { name: string; price: number; category: string; sellerId: string }) => void;
+  addAdminProduct: (payload: {
+    name: string;
+    price: number;
+    category: string;
+    supplyType: 'warehouse' | 'partner';
+    sellerId?: string;
+    commissionRate?: number;
+  }) => void;
   updateProductPrice: (id: string, price: number) => void;
+  updateProductCommission: (id: string, commissionRate: number) => void;
   deleteProduct: (id: string) => void;
+  addStoreOrder: (payload: {
+    productId: string;
+    quantity: number;
+    customerName: string;
+    customerPhone: string;
+    deliveryAddress: string;
+    deliveryMethod: 'پیک شهری شیراز' | 'تحویل حضوری در سالن';
+    channel?: 'سفارش آنلاین سایت' | 'ربات تلگرام' | 'ثبت دستی مدیریت';
+  }) => string;
+  updateStoreOrderStatus: (
+    id: string,
+    status: StoreOrderRecord['status'],
+    trackingNote?: string
+  ) => void;
   toggleSalonOpen: (id: string) => void;
   updateSalonDetails: (
     id: string,
@@ -336,7 +385,131 @@ const INITIAL_SITE_SETTINGS: SiteSettings = {
   womenSectionNotice: 'بخش آرایشگاه‌های زنانه به‌زودی فعال می‌شود.',
   announcementText: 'ثبت آرایشگاه در دوره راه‌اندازی شیراز کاملاً رایگان است.',
   showAnnouncement: true,
+  defaultCommissionRate: 12,
 };
+
+const INITIAL_STORE_ORDERS: StoreOrderRecord[] = [
+  {
+    id: 'ord-0',
+    orderCode: 'ORD-1043',
+    productId: 'ay-pro-kit',
+    productName: 'ست اختصاصی مراقبت و استایل آرایشگاه‌یار',
+    quantity: 1,
+    unitPrice: 1480000,
+    totalPrice: 1480000,
+    supplyType: 'warehouse',
+    commissionRate: 0,
+    commissionAmount: 0,
+    platformNetShare: 1480000,
+    sellerPayout: 0,
+    sellerId: 'arayeshgahyar',
+    sellerName: 'انبار مرکزی آرایشگاه‌یار',
+    customerName: 'رضا کریمی',
+    customerPhone: '09171234567',
+    deliveryAddress: 'شیراز، بلوار معالی‌آباد، مجتمع نگین، طبقه ۳',
+    deliveryMethod: 'پیک شهری شیراز',
+    channel: 'سفارش آنلاین سایت',
+    createdAt: 'هم‌اکنون',
+    status: 'pending',
+    trackingNote: 'آماده ارسال مستقیم از انبار مرکزی آرایشگاه‌یار',
+  },
+  {
+    id: 'ord-1',
+    orderCode: 'ORD-1042',
+    productId: 'matte-wax',
+    productName: 'واکس مو مات',
+    quantity: 2,
+    unitPrice: 350000,
+    totalPrice: 700000,
+    supplyType: 'partner',
+    commissionRate: 12,
+    commissionAmount: 84000,
+    platformNetShare: 84000,
+    sellerPayout: 616000,
+    sellerId: 'aria',
+    sellerName: 'باربرشاپ آریا',
+    customerName: 'رضا کریمی',
+    customerPhone: '09171234567',
+    deliveryAddress: 'شیراز، بلوار معالی‌آباد، مجتمع نگین، طبقه ۳',
+    deliveryMethod: 'پیک شهری شیراز',
+    channel: 'سفارش آنلاین سایت',
+    createdAt: 'امروز ساعت ۱۵:۲۰',
+    status: 'pending',
+    trackingNote: 'در انتظار تأیید موجودی توسط باربرشاپ آریا',
+  },
+  {
+    id: 'ord-2',
+    orderCode: 'ORD-1041',
+    productId: 'beard-oil',
+    productName: 'روغن ریش',
+    quantity: 1,
+    unitPrice: 420000,
+    totalPrice: 420000,
+    supplyType: 'partner',
+    commissionRate: 12,
+    commissionAmount: 50400,
+    platformNetShare: 50400,
+    sellerPayout: 369600,
+    sellerId: 'royal',
+    sellerName: 'سالن رویال',
+    customerName: 'نیما افشاری',
+    customerPhone: '09179876543',
+    deliveryAddress: 'شیراز، قصردشت، کوچه ۲۲، پلاک ۹',
+    deliveryMethod: 'پیک شهری شیراز',
+    channel: 'ربات تلگرام',
+    createdAt: 'امروز ساعت ۱۱:۴۰',
+    status: 'confirmed',
+    trackingNote: 'بسته‌بندی در سالن رویال انجام شد و آماده ارسال است.',
+  },
+  {
+    id: 'ord-3',
+    orderCode: 'ORD-1039',
+    productId: 'pro-clipper',
+    productName: 'ماشین اصلاح حرفه‌ای',
+    quantity: 1,
+    unitPrice: 2800000,
+    totalPrice: 2800000,
+    supplyType: 'partner',
+    commissionRate: 15,
+    commissionAmount: 420000,
+    platformNetShare: 420000,
+    sellerPayout: 2380000,
+    sellerId: 'pars',
+    sellerName: 'پارس مدرن',
+    customerName: 'امیرحسین رضایی',
+    customerPhone: '09174445566',
+    deliveryAddress: 'شیراز، زرگری، خیابان شهید دشت‌چمن، پلاک ۱۴',
+    deliveryMethod: 'پیک شهری شیراز',
+    channel: 'ربات تلگرام',
+    createdAt: 'دیروز ساعت ۱۸:۱۰',
+    status: 'shipped',
+    trackingNote: 'تحویل به پیک سریع شیراز داده شد.',
+  },
+  {
+    id: 'ord-4',
+    orderCode: 'ORD-1036',
+    productId: 'gift-box',
+    productName: 'پکیج هدیه',
+    quantity: 1,
+    unitPrice: 980000,
+    totalPrice: 980000,
+    supplyType: 'partner',
+    commissionRate: 12,
+    commissionAmount: 117600,
+    platformNetShare: 117600,
+    sellerPayout: 862400,
+    sellerId: 'sattarkhan',
+    sellerName: 'کلاسیک ستارخان',
+    customerName: 'رضا کریمی',
+    customerPhone: '09171234567',
+    deliveryAddress: 'تحویل حضوری در کلاسیک ستارخان (ستارخان)',
+    deliveryMethod: 'تحویل حضوری در سالن',
+    channel: 'سفارش آنلاین سایت',
+    createdAt: '۱۲ آذر ۱۴۰۵',
+    status: 'delivered',
+    trackingNote: 'تحویل حضوری به مشتری با موفقیت انجام شد.',
+  },
+];
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [salons, setSalons] = useState<Salon[]>(SALONS);
@@ -348,6 +521,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [complaints, setComplaints] = useState<ComplaintRecord[]>(INITIAL_COMPLAINTS);
   const [contactMessages, setContactMessages] = useState<ContactMessageRecord[]>(INITIAL_CONTACT_MESSAGES);
   const [platformUsers, setPlatformUsers] = useState<PlatformUserRecord[]>(INITIAL_USERS);
+  const [storeOrders, setStoreOrders] = useState<StoreOrderRecord[]>(INITIAL_STORE_ORDERS);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(INITIAL_SITE_SETTINGS);
   const [navTarget, setNavTarget] = useState<NavigationTarget | null>(null);
 
@@ -362,6 +536,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updateBarberRequestStatus = (id: string, status: 'approved' | 'rejected') => {
     setBarberRequests((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
+    setCustomerAppointments((prev) => prev.map((a) => (a.id === id ? { ...a, status } : a)));
   };
 
   const updateAppointmentStatus = (
@@ -388,12 +563,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       name,
       category,
       price,
+      supplyType: 'partner',
+      commissionRate: siteSettings.defaultCommissionRate,
       sellerId: 'aria',
       sellerName: 'باربرشاپ آریا',
       sellerRatingFa: '۴٫۸',
       sellerLocation: 'شیراز، معالی‌آباد',
-      image: INITIAL_PRODUCTS[0].image,
-      gallery: INITIAL_PRODUCTS[0].gallery,
+      image: INITIAL_PRODUCTS[1].image,
+      gallery: INITIAL_PRODUCTS[1].gallery,
       description: 'کالای اضافه‌شده توسط باربرشاپ آریا (تأییدشده).',
       specs: [
         { label: 'عرضه‌کننده', value: 'باربرشاپ آریا' },
@@ -408,31 +585,46 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     name,
     price,
     category,
+    supplyType,
     sellerId,
+    commissionRate,
   }: {
     name: string;
     price: number;
     category: string;
-    sellerId: string;
+    supplyType: 'warehouse' | 'partner';
+    sellerId?: string;
+    commissionRate?: number;
   }) => {
+    const isWarehouse = supplyType === 'warehouse';
     const seller = salons.find((s) => s.id === sellerId) || salons[0];
+    const effectiveCommission = isWarehouse
+      ? 0
+      : Math.max(0, Math.min(50, commissionRate ?? siteSettings.defaultCommissionRate));
     const newProduct: Product = {
       id: `admin-prod-${Date.now()}`,
       name,
       category,
       price,
-      sellerId: seller.id,
-      sellerName: seller.name,
-      sellerRatingFa: seller.ratingFa,
-      sellerLocation: `شیراز، ${seller.neighborhood}`,
+      supplyType,
+      commissionRate: effectiveCommission,
+      sellerId: isWarehouse ? 'arayeshgahyar' : seller.id,
+      sellerName: isWarehouse ? 'انبار مرکزی آرایشگاه‌یار' : seller.name,
+      sellerRatingFa: isWarehouse ? '۵٫۰' : seller.ratingFa,
+      sellerLocation: isWarehouse ? 'شیراز • ارسال مستقیم انبار مرکزی' : `شیراز، ${seller.neighborhood}`,
       image: INITIAL_PRODUCTS[0].image,
       gallery: INITIAL_PRODUCTS[0].gallery,
-      description: `محصول ثبت‌شده و تأییدشده توسط مدیریت برای عرضه در ${seller.name}.`,
+      description: isWarehouse
+        ? 'محصول اختصاصی انبار مرکزی آرایشگاه‌یار با ارسال مستقیم و ضمانت اصالت پلتفرم.'
+        : `محصول ثبت‌شده و تأییدشده توسط مدیریت برای عرضه در ${seller.name}.`,
       specs: [
-        { label: 'عرضه‌کننده', value: seller.name },
-        { label: 'وضعیت', value: 'تأیید و موجود' },
+        {
+          label: 'منبع تأمین',
+          value: isWarehouse ? 'انبار رسمی آرایشگاه‌یار (ارسال مستقیم)' : seller.name,
+        },
+        { label: 'وضعیت', value: isWarehouse ? 'موجود در انبار مرکزی' : 'تأیید و موجود' },
       ],
-      popularity: 80,
+      popularity: isWarehouse ? 90 : 80,
     };
     setProducts((prev) => [newProduct, ...prev]);
   };
@@ -441,8 +633,94 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setProducts((prev) => prev.map((p) => (p.id === id ? { ...p, price } : p)));
   };
 
+  const updateProductCommission = (id: string, commissionRate: number) => {
+    const safeRate = Math.max(0, Math.min(50, commissionRate));
+    setProducts((prev) =>
+      prev.map((p) =>
+        p.id === id ? { ...p, commissionRate: p.supplyType === 'warehouse' ? 0 : safeRate } : p
+      )
+    );
+  };
+
   const deleteProduct = (id: string) => {
     setProducts((prev) => prev.filter((p) => p.id !== id));
+  };
+
+  const addStoreOrder = ({
+    productId,
+    quantity,
+    customerName,
+    customerPhone,
+    deliveryAddress,
+    deliveryMethod,
+    channel = 'سفارش آنلاین سایت',
+  }: {
+    productId: string;
+    quantity: number;
+    customerName: string;
+    customerPhone: string;
+    deliveryAddress: string;
+    deliveryMethod: 'پیک شهری شیراز' | 'تحویل حضوری در سالن';
+    channel?: 'سفارش آنلاین سایت' | 'ربات تلگرام' | 'ثبت دستی مدیریت';
+  }) => {
+    const product = products.find((p) => p.id === productId) || products[0];
+    const safeQty = Math.max(1, quantity);
+    const totalPrice = product.price * safeQty;
+    const isWarehouse = product.supplyType === 'warehouse';
+    const commissionRate = isWarehouse ? 0 : product.commissionRate;
+    const commissionAmount = isWarehouse ? 0 : Math.round((totalPrice * commissionRate) / 100);
+    const platformNetShare = isWarehouse ? totalPrice : commissionAmount;
+    const sellerPayout = isWarehouse ? 0 : totalPrice - commissionAmount;
+    const code = `ORD-${Math.floor(1050 + Math.random() * 8900)}`;
+    const record: StoreOrderRecord = {
+      id: `ord-${Date.now()}`,
+      orderCode: code,
+      productId: product.id,
+      productName: product.name,
+      quantity: safeQty,
+      unitPrice: product.price,
+      totalPrice,
+      supplyType: product.supplyType,
+      commissionRate,
+      commissionAmount,
+      platformNetShare,
+      sellerPayout,
+      sellerId: product.sellerId,
+      sellerName: product.sellerName,
+      customerName: customerName.trim() || 'مشتری گرامی',
+      customerPhone: customerPhone.trim() || '09170000000',
+      deliveryAddress:
+        deliveryMethod === 'تحویل حضوری در سالن'
+          ? deliveryAddress.trim() || `تحویل حضوری در ${product.sellerName}`
+          : deliveryAddress.trim() || 'شیراز',
+      deliveryMethod,
+      channel,
+      createdAt: 'هم‌اکنون',
+      status: 'pending',
+      trackingNote: isWarehouse
+        ? 'ثبت شد و در صف ارسال مستقیم از انبار مرکزی آرایشگاه‌یار است.'
+        : 'ثبت شد و در انتظار تأیید فروشگاه همکار است.',
+    };
+    setStoreOrders((prev) => [record, ...prev]);
+    return code;
+  };
+
+  const updateStoreOrderStatus = (
+    id: string,
+    status: StoreOrderRecord['status'],
+    trackingNote?: string
+  ) => {
+    setStoreOrders((prev) =>
+      prev.map((order) =>
+        order.id === id
+          ? {
+              ...order,
+              status,
+              trackingNote: trackingNote !== undefined ? trackingNote : order.trackingNote,
+            }
+          : order
+      )
+    );
   };
 
   const toggleSalonOpen = (id: string) => {
@@ -612,6 +890,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         complaints,
         contactMessages,
         platformUsers,
+        storeOrders,
         siteSettings,
         navTarget,
         openNavigation,
@@ -624,7 +903,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         addBarberProduct,
         addAdminProduct,
         updateProductPrice,
+        updateProductCommission,
         deleteProduct,
+        addStoreOrder,
+        updateStoreOrderStatus,
         toggleSalonOpen,
         updateSalonDetails,
         addSalon,

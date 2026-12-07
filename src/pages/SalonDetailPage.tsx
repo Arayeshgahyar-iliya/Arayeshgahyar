@@ -5,7 +5,7 @@ import { PlatformLogo } from '../components/PlatformLogo';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
-import { formatToman, toFaDigits } from '../data/mockData';
+import { IMAGES, formatToman, toFaDigits } from '../data/mockData';
 
 const WORKING_DAYS = [
   { day: 'شنبه', hours: '۱۰:۰۰ تا ۲۲:۰۰' },
@@ -95,6 +95,11 @@ export function SalonDetailPage() {
         <section className="bg-surface-container/75 backdrop-blur-md border border-outline rounded-xl p-gutter-lg mb-8 flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-lg">
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-3">
+              <SafeImage
+                src={IMAGES.logo}
+                alt="نشان اعتماد آرایشگاه‌یار"
+                className="w-10 h-10 rounded-full object-cover border border-primary/50 shrink-0"
+              />
               <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
                 {salon.name}
               </h1>

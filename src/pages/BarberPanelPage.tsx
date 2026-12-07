@@ -9,6 +9,7 @@ type PanelTab =
   | 'appointments'
   | 'services'
   | 'products'
+  | 'orders'
   | 'reviews'
   | 'analytics'
   | 'profile'
@@ -18,6 +19,7 @@ const SIDEBAR_TABS: { id: PanelTab; label: string; mobileLabel: string; icon: st
   { id: 'appointments', label: 'نوبت‌های امروز و درخواست‌ها', mobileLabel: 'نوبت‌ها', icon: 'calendar_today' },
   { id: 'services', label: 'مدیریت خدمات و قیمت', mobileLabel: 'خدمات', icon: 'content_cut' },
   { id: 'products', label: 'مدیریت کالاها', mobileLabel: 'کالاها', icon: 'inventory_2' },
+  { id: 'orders', label: 'سفارش‌های فروشگاه', mobileLabel: 'سفارشات', icon: 'local_shipping' },
   { id: 'reviews', label: 'نظرات و امتیاز', mobileLabel: 'نظرات', icon: 'star' },
   { id: 'analytics', label: 'آمار و گزارش', mobileLabel: 'آمار', icon: 'bar_chart' },
   { id: 'profile', label: 'پروفایل، گالری و ساعت کاری', mobileLabel: 'پروفایل', icon: 'storefront' },
@@ -32,6 +34,8 @@ export default function BarberPanelPage() {
     updateBarberService,
     products,
     addBarberProduct,
+    storeOrders,
+    updateStoreOrderStatus,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<PanelTab>('appointments');
@@ -58,6 +62,11 @@ export default function BarberPanelPage() {
   const ariaProducts = useMemo(
     () => products.filter((p) => p.sellerId === 'aria'),
     [products]
+  );
+
+  const ariaOrders = useMemo(
+    () => storeOrders.filter((o) => o.sellerId === 'aria'),
+    [storeOrders]
   );
 
   const handleSaveService = (id: string) => {
@@ -120,6 +129,17 @@ export default function BarberPanelPage() {
       <div className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-6 grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
         {/* Desktop Sidebar */}
         <aside className="hidden lg:flex lg:col-span-3 flex-col gap-1.5 bg-surface-container-low border border-outline-variant rounded-xl p-3 sticky top-24">
+          <div className="px-3 py-2.5 border-b border-outline-variant mb-1 flex items-center gap-2.5">
+            <SafeImage
+              src={IMAGES.logo}
+              alt="لوگوی آرایشگاه‌یار"
+              className="w-9 h-9 rounded-full object-cover border border-primary/50 shrink-0"
+            />
+            <div className="min-w-0">
+              <p className="font-title text-title-md text-pearl truncate">آرایشگاه‌یار</p>
+              <p className="font-label text-label-sm text-primary truncate">پنل اختصاصی آرایشگر</p>
+            </div>
+          </div>
           {SIDEBAR_TABS.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -300,11 +320,97 @@ export default function BarberPanelPage() {
                     <div>
                       <p className="font-title text-title-md text-pearl">{prod.name}</p>
                       <span className="text-label-md text-primary tabular-nums">
-                        {formatToman(prod.price)} • {prod.category}
+                        {formatToman(prod.price)} • {prod.category} • کمیسیون پلتفرم: {toFaDigits(prod.commissionRate)}٪
                       </span>
                     </div>
                     <span className="text-label-sm text-on-surface-variant">موجود</span>
                   </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* 3B. Salon Orders Management */}
+          {activeTab === 'orders' && (
+            <section className="flex flex-col gap-gutter-md">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <h2 className="font-headline text-headline-md text-pearl">سفارش‌های فروشگاه سالن</h2>
+                  <p className="font-body text-body-md text-on-surface-variant">
+                    سفارش‌های ثبت‌شده برای کالاهای باربرشاپ آریا
+                  </p>
+                </div>
+                <span className="px-3 py-1 rounded-full bg-primary/15 text-primary font-label text-label-sm tabular-nums">
+                  {toFaDigits(ariaOrders.length)} سفارش
+                </span>
+              </div>
+              <div className="flex flex-col gap-3">
+                {ariaOrders.map((ord) => (
+                  <article
+                    key={ord.id}
+                    className="bg-surface-container border border-outline-variant rounded-lg p-gutter-md flex flex-col gap-3"
+                  >
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div className="flex items-center gap-2">
+                        <span dir="ltr" className="font-label text-label-sm text-primary tabular-nums">
+                          {ord.orderCode}
+                        </span>
+                        <h3 className="font-title text-title-md text-pearl">{ord.customerName}</h3>
+                      </div>
+                      <span className="px-2.5 py-0.5 rounded-full bg-surface-container-high font-label text-label-sm text-pearl">
+                        {ord.status === 'pending'
+                          ? 'در انتظار تأیید'
+                          : ord.status === 'confirmed'
+                            ? 'در حال آماده‌سازی'
+                            : ord.status === 'shipped'
+                              ? 'ارسال‌شده با پیک'
+                              : ord.status === 'delivered'
+                                ? 'تحویل شد'
+                                : 'لغوشده'}
+                      </span>
+                    </div>
+                    <p className="font-body text-body-md text-on-surface-variant">
+                      {ord.productName} ({toFaDigits(ord.quantity)} عدد) • مبلغ کل:{' '}
+                      <span className="text-pearl tabular-nums">{formatToman(ord.totalPrice)}</span> •{' '}
+                      سهم خالص سالن:{' '}
+                      <span className="text-primary tabular-nums">{formatToman(ord.sellerPayout)}</span>{' '}
+                      (کسر {toFaDigits(ord.commissionRate)}٪ کمیسیون) • {ord.deliveryMethod}
+                    </p>
+                    <p className="font-label text-label-sm text-on-surface-variant">
+                      {ord.deliveryAddress}
+                    </p>
+                    {ord.status !== 'delivered' && ord.status !== 'canceled' && (
+                      <div className="flex items-center gap-2 flex-wrap pt-1">
+                        {ord.status === 'pending' && (
+                          <button
+                            type="button"
+                            onClick={() => updateStoreOrderStatus(ord.id, 'confirmed', 'تأیید و آماده ارسال توسط سالن')}
+                            className="min-h-[38px] px-4 rounded-full bg-primary text-on-primary font-label text-label-sm"
+                          >
+                            تأیید و آماده‌سازی
+                          </button>
+                        )}
+                        {(ord.status === 'pending' || ord.status === 'confirmed') && (
+                          <button
+                            type="button"
+                            onClick={() => updateStoreOrderStatus(ord.id, 'shipped', 'ارسال توسط پیک سالن انجام شد')}
+                            className="min-h-[38px] px-4 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-sm"
+                          >
+                            ارسال با پیک
+                          </button>
+                        )}
+                        {ord.status === 'shipped' && (
+                          <button
+                            type="button"
+                            onClick={() => updateStoreOrderStatus(ord.id, 'delivered', 'به مشتری تحویل داده شد')}
+                            className="min-h-[38px] px-4 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-sm"
+                          >
+                            ثبت تحویل
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </article>
                 ))}
               </div>
             </section>
@@ -560,6 +666,19 @@ export default function BarberPanelPage() {
           })}
         </div>
       </nav>
+      <footer className="border-t border-outline-variant bg-surface-container-low py-4 px-gutter-md mt-auto">
+        <div className="max-w-7xl mx-auto flex items-center justify-between flex-wrap gap-2 text-on-surface-variant">
+          <div className="flex items-center gap-2">
+            <SafeImage
+              src={IMAGES.logo}
+              alt="لوگوی آرایشگاه‌یار"
+              className="w-7 h-7 rounded-full object-cover border border-primary/40"
+            />
+            <span className="font-label text-label-sm text-pearl">آرایشگاه‌یار • پنل آرایشگر</span>
+          </div>
+          <span className="font-label text-label-sm">پیدا کن • مقایسه کن • نوبت بگیر</span>
+        </div>
+      </footer>
     </div>
   );
 }
