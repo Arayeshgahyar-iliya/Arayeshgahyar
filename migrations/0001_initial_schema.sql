@@ -17,7 +17,9 @@ PRAGMA foreign_keys = ON;
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
-  phone TEXT NOT NULL,
+  email TEXT,
+  password_hash TEXT,
+  phone TEXT,
   full_name TEXT NOT NULL,
   role TEXT NOT NULL DEFAULT 'customer'
     CHECK (role IN ('customer', 'barber', 'admin')),
@@ -31,8 +33,11 @@ CREATE TABLE IF NOT EXISTS users (
   created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
   deleted_at TEXT,
-  CHECK (length(phone) = 11 AND phone GLOB '09[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]')
+  CHECK (phone IS NULL OR (length(phone) = 11 AND phone GLOB '09[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]'))
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_active
+  ON users(email)
+  WHERE deleted_at IS NULL AND email IS NOT NULL;
 
 CREATE UNIQUE INDEX IF NOT EXISTS idx_users_phone_active
   ON users(phone)

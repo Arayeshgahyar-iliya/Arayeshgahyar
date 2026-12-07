@@ -7,9 +7,17 @@ main = "api/src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+# The Worker answers only on https://arayeshgahyar.ir/api/*  (the rest stays on GitHub Pages)
+routes = [
+  { pattern = "arayeshgahyar.ir/api/*", zone_name = "arayeshgahyar.ir" }
+]
+
 [vars]
 ENVIRONMENT = "production"
 APP_ORIGIN = "https://arayeshgahyar.ir"
+# SMS is prepared but OFF. Change to "true" only when you have a provider account.
+SMS_ENABLED = "false"
+SMS_PROVIDER = "kavenegar"
 
 # Cloudflare D1 Database (create via: npx wrangler d1 create arayeshgahyar-db)
 [[d1_databases]]
@@ -18,14 +26,4 @@ database_name = "arayeshgahyar-db"
 database_id = "REPLACE_WITH_D1_DATABASE_ID"
 migrations_dir = "migrations"
 
-# Cloudflare KV Namespace for OTP TTL, rate limits & blocklist
-# (create via: npx wrangler kv namespace create ARAYESHGAHYAR_KV)
-[[kv_namespaces]]
-binding = "KV"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
-
-# Cloudflare R2 Private Bucket for partner documents & media
-# (create via: npx wrangler r2 bucket create arayeshgahyar-private)
-[[r2_buckets]]
-binding = "BUCKET"
-bucket_name = "arayeshgahyar-private"
+# KV and R2 are added later, when they are needed.
