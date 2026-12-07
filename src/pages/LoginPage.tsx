@@ -1,444 +1,567 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Layout } from '../components/Layout';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
-import { Appointment, formatToman, IMAGES, toFaDigits } from '../data/mockData';
+import { IMAGES } from '../data/mockData';
+import { apiFetch, type AuthUser } from '../lib/api';
 
-export default function LoginPage() {
+type AuthTab = 'login' | 'register' | 'guest';
+
+export function LoginPage() {
   const navigate = useNavigate();
-  const { customerAppointments, storeOrders, markCustomerAppointmentReviewed } = useApp();
+  const location = useLocation();
+  const { authUser, needsOwnerSetup, refreshAuth, logout } = useApp();
 
-  const [step, setStep] = useState<'role' | 'otp' | 'appointments'>('role');
-  const [customerTab, setCustomerTab] = useState<'bookings' | 'orders'>('bookings');
-  const [role, setRole] = useState<'customer' | 'barber' | 'admin'>('customer');
-  const [phone, setPhone] = useState('09171234567');
-  const [code, setCode] = useState('1234');
+  const returnTo = (location.state as { from?: string } | null)?.from;
 
-  // Review Modal
-  const [reviewingAppt, setReviewingAppt] = useState<Appointment | null>(null);
-  const [reviewText, setReviewText] = useState('');
+  const [tab, setTab] = useState<AuthTab>('login');
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
-  const handleSelectRole = (selected: 'customer' | 'barber' | 'admin') => {
-    setRole(selected);
-    setStep('otp');
-  };
+  // Owner Bootstrap Setup state
+  const [ownerName, setOwnerName] = useState('');
+  const [ownerEmail, setOwnerEmail] = useState('');
+  const [ownerPhone, setOwnerPhone] = useState('');
+  const [ownerPassword, setOwnerPassword] = useState('');
 
-  const handleOtpSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (role === 'barber') {
-      navigate('/barber-panel');
-    } else if (role === 'admin') {
-      navigate('/admin');
+  // Login state
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [totpCode, setTotpCode] = useState('');
+
+  // Register state
+  const [regName, setRegName] = useState('');
+  const [regPhone, setRegPhone] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+
+  // Guest state
+  const [guestName, setGuestName] = useState('');
+  const [guestPhone, setGuestPhone] = useState('');
+
+  const navigateAfterAuth = (user: AuthUser) => {
+    if (returnTo && returnTo !== '/login') {
+      navigate(returnTo, { replace: true });
+      return;
+    }
+    if (user.role === 'owner') {
+      navigate('/owner', { replace: true });
+    } else if (user.role === 'admin') {
+      navigate('/admin', { replace: true });
+    } else if (user.role === 'barber') {
+      navigate('/barber-panel', { replace: true });
     } else {
-      setStep('appointments');
+      navigate('/account', { replace: true });
     }
   };
 
-  const handleSubmitReview = () => {
-    if (reviewingAppt) {
-      markCustomerAppointmentReviewed(reviewingAppt.id);
+  const handleBootstrapOwner = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setLoading(true);
+    try {
+      const res = await apiFetch<{ user: AuthUser }>('/api/v1/auth/bootstrap-owner', {
+        method: 'POST',
+        body: JSON.stringify({
+          full_name: ownerName.trim(),
+          email: ownerEmail.trim(),
+          phone: ownerPhone.trim(),
+          password: ownerPassword,
+        }),
+      });
+      await refreshAuth();
+      navigateAfterAuth(res.user);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ثبت حساب مالک انجام نشد.');
+    } finally {
+      setLoading(false);
     }
-    setReviewingAppt(null);
-    setReviewText('');
+  };
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setLoading(true);
+    try {
+      const res = await apiFetch<{
+        requires2FA?: boolean;
+        challengeToken?: string;
+        user?: AuthUser;
+      }>('/api/v1/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: loginEmail.trim(),
+          password: loginPassword,
+        }),
+      });
+
+      if (res.requires2FA && res.challengeToken) {
+        setChallengeToken(res.challengeToken);
+        return;
+      }
+
+      if (res.user) {
+        await refreshAuth();
+        navigateAfterAuth(res.user);
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ورود با خطا مواجه شد.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerify2FA = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!challengeToken) return;
+    setErrorMsg(null);
+    setLoading(true);
+    try {
+      const res = await apiFetch<{ user: AuthUser }>('/api/v1/auth/2fa/verify-login', {
+        method: 'POST',
+        body: JSON.stringify({
+          challengeToken,
+          code: totpCode.trim(),
+        }),
+      });
+      await refreshAuth();
+      navigateAfterAuth(res.user);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'کد دو مرحله‌ای نامعتبر است.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setInfoMsg(null);
+    setLoading(true);
+    try {
+      const res = await apiFetch<{
+        user: AuthUser;
+        devVerificationHint?: string;
+      }>('/api/v1/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({
+          full_name: regName.trim(),
+          phone: regPhone.trim(),
+          email: regEmail.trim(),
+          password: regPassword,
+        }),
+      });
+      await refreshAuth();
+      if (res.devVerificationHint) {
+        setInfoMsg(`حساب کاربری ساخته شد. کد آزمایشی تأیید ایمیل: ${res.devVerificationHint}`);
+      }
+      navigateAfterAuth(res.user);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ثبت‌نام ناموفق بود.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGuestContinue = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setLoading(true);
+    try {
+      await apiFetch('/api/v1/auth/guest-session', {
+        method: 'PUT',
+        body: JSON.stringify({
+          customerName: guestName.trim() || undefined,
+          customerPhone: guestPhone.trim() || undefined,
+        }),
+      });
+      await refreshAuth();
+      navigate(returnTo && returnTo !== '/login' ? returnTo : '/salons', { replace: true });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ایجاد نشست مهمان انجام نشد.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-surface text-on-surface">
-      {/* Simplified Login Navbar matching design */}
-      <header className="sticky top-0 z-40 w-full bg-surface/75 backdrop-blur-md border-b border-outline-variant">
-        <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-[72px] flex items-center justify-between gap-4">
-          <Link to="/" className="flex items-center gap-3 shrink-0 rounded-md">
+    <Layout withAmbientGlow>
+      <main className="flex-1 max-w-2xl w-full mx-auto px-gutter-md md:px-gutter-lg py-10 lg:py-16">
+        {authUser ? (
+          <section className="bg-surface-container/90 backdrop-blur-md border border-primary/40 rounded-xl p-gutter-xl flex flex-col gap-5 text-center items-center">
             <SafeImage
               src={IMAGES.logo}
               alt="لوگوی آرایشگاه‌یار"
-              className="w-10 h-10 rounded-full object-cover border border-primary/40 shrink-0"
+              className="w-16 h-16 rounded-full object-cover border border-primary/60"
             />
-            <div className="flex flex-col">
-              <span className="font-title text-title-md text-pearl">آرایشگاه‌یار</span>
-              <span className="font-label text-label-sm text-primary tracking-wider">
-                ARAYESHGAHYAR
-              </span>
+            <div>
+              <h1 className="font-headline text-headline-md text-pearl">
+                خوش آمدید، {authUser.full_name}
+              </h1>
+              <p className="font-body text-body-md text-on-surface-variant mt-1">
+                {authUser.email || authUser.phone} •{' '}
+                {authUser.role === 'owner'
+                  ? 'مالک پلتفرم'
+                  : authUser.role === 'admin'
+                    ? 'مدیر'
+                    : authUser.role === 'barber'
+                      ? 'آرایشگر همکار'
+                      : 'مشتری'}
+              </p>
             </div>
-          </Link>
-          <Link
-            to="/"
-            className="min-h-[44px] px-5 py-2 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-lg inline-flex items-center gap-1.5 hover:border-primary"
-          >
-            <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-              arrow_forward
-            </span>
-            <span>بازگشت به خانه</span>
-          </Link>
-        </div>
-      </header>
-
-      <main className="flex-1 max-w-4xl w-full mx-auto px-gutter-md md:px-gutter-lg py-12 flex flex-col justify-center gap-8">
-        {/* Step 1: Role Selection Cards */}
-        {step === 'role' && (
-          <section className="flex flex-col gap-6">
-            <div className="text-center flex flex-col items-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3 w-full">
+              {authUser.role === 'owner' && (
+                <Link
+                  to="/owner"
+                  className="min-h-[46px] px-6 rounded-full bg-primary text-on-primary font-label text-label-lg inline-flex items-center"
+                >
+                  ورود به پنل مالک
+                </Link>
+              )}
+              {(authUser.role === 'admin' || authUser.role === 'owner') && (
+                <Link
+                  to="/admin"
+                  className="min-h-[46px] px-6 rounded-full bg-primary/15 border border-primary text-primary font-label text-label-lg inline-flex items-center"
+                >
+                  پنل مدیریت
+                </Link>
+              )}
+              {authUser.role === 'barber' && (
+                <Link
+                  to="/barber-panel"
+                  className="min-h-[46px] px-6 rounded-full bg-primary text-on-primary font-label text-label-lg inline-flex items-center"
+                >
+                  پنل آرایشگر
+                </Link>
+              )}
+              <Link
+                to="/account"
+                className="min-h-[46px] px-6 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-lg inline-flex items-center"
+              >
+                حساب کاربری، نوبت‌ها و امنیت
+              </Link>
+              <button
+                type="button"
+                onClick={() => void logout()}
+                className="min-h-[46px] px-5 rounded-full bg-surface-container-low border border-error/40 text-error font-label text-label-md"
+              >
+                خروج از حساب
+              </button>
+            </div>
+          </section>
+        ) : needsOwnerSetup ? (
+          <section className="bg-surface-container/90 backdrop-blur-md border border-primary/50 rounded-xl p-gutter-xl flex flex-col gap-5 shadow-2xl">
+            <div className="flex items-center gap-3">
               <SafeImage
                 src={IMAGES.logo}
                 alt="لوگوی آرایشگاه‌یار"
-                className="w-20 h-20 rounded-full object-cover border-2 border-primary/50 shadow-[0_0_28px_rgba(25,230,230,0.2)]"
+                className="w-12 h-12 rounded-full object-cover border border-primary/50 shrink-0"
               />
-              <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
-                ورود به حساب کاربری
-              </h1>
-              <p className="font-body text-body-md text-on-surface-variant">
-                ابتدا نقش خود را انتخاب کنید
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-lg">
-              <button
-                type="button"
-                onClick={() => handleSelectRole('customer')}
-                className="text-right bg-surface-container/80 backdrop-blur-md border border-outline hover:border-primary rounded-xl p-7 flex flex-col gap-4 transition-transform duration-card-hover hover:-translate-y-1"
-              >
-                <div className="w-14 h-14 rounded-lg bg-primary/15 border border-primary/40 flex items-center justify-center text-primary">
-                  <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
-                    person
-                  </span>
-                </div>
-                <div>
-                  <h2 className="font-title text-title-lg text-pearl mb-1">مشتری هستم</h2>
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    مشاهده نوبت‌های من، پیگیری رزروها و ثبت نظر
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectRole('barber')}
-                className="text-right bg-surface-container/80 backdrop-blur-md border border-outline hover:border-primary rounded-xl p-7 flex flex-col gap-4 transition-transform duration-card-hover hover:-translate-y-1"
-              >
-                <div className="w-14 h-14 rounded-lg bg-primary/15 border border-primary/40 flex items-center justify-center text-primary">
-                  <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
-                    content_cut
-                  </span>
-                </div>
-                <div>
-                  <h2 className="font-title text-title-lg text-pearl mb-1">آرایشگر هستم</h2>
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    ورود به پنل مدیریت نوبت‌ها، خدمات و فروشگاه آرایشگاه
-                  </p>
-                </div>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => handleSelectRole('admin')}
-                className="text-right bg-surface-container/80 backdrop-blur-md border border-primary/45 hover:border-primary rounded-xl p-7 flex flex-col gap-4 transition-transform duration-card-hover hover:-translate-y-1"
-              >
-                <div className="w-14 h-14 rounded-lg bg-primary/20 border border-primary/50 flex items-center justify-center text-primary">
-                  <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
-                    admin_panel_settings
-                  </span>
-                </div>
-                <div>
-                  <h2 className="font-title text-title-lg text-pearl mb-1">مدیر پلتفرم هستم</h2>
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    ورود به پنل مدیریت کل، تأیید سالن‌ها، شکایات و فروشگاه
-                  </p>
-                </div>
-              </button>
-            </div>
-          </section>
-        )}
-
-        {/* Step 2: Demo OTP Form */}
-        {step === 'otp' && (
-          <section className="max-w-md w-full mx-auto bg-surface-container/85 backdrop-blur-md border border-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <SafeImage
-                  src={IMAGES.logo}
-                  alt="لوگوی آرایشگاه‌یار"
-                  className="w-9 h-9 rounded-full object-cover border border-primary/40 shrink-0"
-                />
-                <h2 className="font-title text-title-lg text-pearl">
-                  {role === 'barber' ? 'ورود آرایشگر' : role === 'admin' ? 'ورود مدیر کل' : 'ورود مشتری'}
-                </h2>
+              <div>
+                <span className="inline-block px-2.5 py-0.5 rounded-full bg-primary/15 text-primary font-label text-label-sm mb-1">
+                  راه‌اندازی یک‌باره مالک پلتفرم
+                </span>
+                <h1 className="font-headline text-headline-md text-pearl">
+                  ایجاد حساب مالک (Owner)
+                </h1>
               </div>
-              <button
-                type="button"
-                onClick={() => setStep('role')}
-                className="text-label-md text-primary hover:underline"
-              >
-                تغییر نقش
-              </button>
             </div>
-            <form onSubmit={handleOtpSubmit} className="flex flex-col gap-gutter-md">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="login-phone" className="font-label text-label-md text-on-surface">
-                  شماره موبایل
-                </label>
-                <input
-                  id="login-phone"
-                  type="tel"
-                  required
-                  dir="ltr"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
-                />
+            <p className="font-body text-body-md text-on-surface-variant">
+              هنوز هیچ مالکی برای سامانه ثبت نشده است. این فرم فقط یک‌بار برای صاحب اصلی پلتفرم قابل استفاده است و پس از ثبت به‌صورت دائمی قفل می‌شود.
+            </p>
+            {errorMsg && (
+              <div className="p-3 rounded-lg bg-error/15 border border-error/40 text-error font-body text-body-md">
+                {errorMsg}
               </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="login-code" className="font-label text-label-md text-on-surface">
-                  کد تأیید (نمایشی)
-                </label>
-                <input
-                  id="login-code"
-                  type="text"
-                  required
-                  dir="ltr"
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  className="min-h-[48px] px-3.5 text-center tracking-widest bg-surface-container-low border border-outline-variant rounded-md text-primary font-title text-title-lg tabular-nums focus:border-primary focus:outline-none"
-                />
-              </div>
+            )}
+            <form onSubmit={handleBootstrapOwner} className="flex flex-col gap-4">
+              <input
+                type="text"
+                required
+                value={ownerName}
+                onChange={(e) => setOwnerName(e.target.value)}
+                placeholder="نام و نام خانوادگی مالک"
+                className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline rounded-md text-on-surface"
+              />
+              <input
+                type="email"
+                required
+                dir="ltr"
+                value={ownerEmail}
+                onChange={(e) => setOwnerEmail(e.target.value)}
+                placeholder="owner@arayeshgahyar.ir"
+                className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface"
+              />
+              <input
+                type="tel"
+                required
+                dir="ltr"
+                value={ownerPhone}
+                onChange={(e) => setOwnerPhone(e.target.value)}
+                placeholder="09170000001"
+                className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface tabular-nums"
+              />
+              <input
+                type="password"
+                required
+                minLength={10}
+                dir="ltr"
+                value={ownerPassword}
+                onChange={(e) => setOwnerPassword(e.target.value)}
+                placeholder="رمز عبور قوی مالک (حداقل ۱۰ کاراکتر)"
+                className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface"
+              />
               <button
                 type="submit"
-                className="w-full min-h-[48px] rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg"
+                disabled={loading}
+                className="min-h-[48px] rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg disabled:opacity-60"
               >
-                ورود به حساب
+                {loading ? 'در حال ثبت مالک...' : 'ثبت نهایی مالک و ورود به پنل'}
               </button>
             </form>
           </section>
-        )}
-
-        {/* Step 3: Customer Portal (Appointments & Orders) */}
-        {step === 'appointments' && (
-          <section className="flex flex-col gap-gutter-lg">
-            <div className="flex items-center justify-between flex-wrap gap-3">
+        ) : (
+          <section className="bg-surface-container/90 backdrop-blur-md border border-outline rounded-xl p-gutter-xl flex flex-col gap-6 shadow-2xl">
+            <div className="flex items-center gap-3">
+              <SafeImage
+                src={IMAGES.logo}
+                alt="لوگوی آرایشگاه‌یار"
+                className="w-12 h-12 rounded-full object-cover border border-primary/50 shrink-0"
+              />
               <div>
-                <h2 className="font-headline text-headline-md text-pearl">
-                  {customerTab === 'bookings' ? 'نوبت‌های من' : 'سفارش‌های فروشگاه من'}
-                </h2>
+                <h1 className="font-headline text-headline-md text-pearl">
+                  ورود و ثبت‌نام آرایشگاه‌یار
+                </h1>
                 <p className="font-body text-body-md text-on-surface-variant">
-                  خوش آمدید، رضا کریمی
+                  نوبت‌دهی آنلاین، پیگیری سفارش و مدیریت سالن
                 </p>
               </div>
-              <div className="flex items-center gap-2 flex-wrap">
-                <div className="inline-flex p-1 rounded-full bg-surface-container border border-outline-variant">
-                  <button
-                    type="button"
-                    onClick={() => setCustomerTab('bookings')}
-                    className={`min-h-[38px] px-4 rounded-full font-label text-label-md ${
-                      customerTab === 'bookings'
-                        ? 'bg-primary text-on-primary'
-                        : 'text-on-surface-variant'
-                    }`}
-                  >
-                    نوبت‌ها ({toFaDigits(customerAppointments.length)})
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCustomerTab('orders')}
-                    className={`min-h-[38px] px-4 rounded-full font-label text-label-md ${
-                      customerTab === 'orders'
-                        ? 'bg-primary text-on-primary'
-                        : 'text-on-surface-variant'
-                    }`}
-                  >
-                    سفارشات ({toFaDigits(storeOrders.length)})
-                  </button>
-                </div>
-                <Link
-                  to={customerTab === 'bookings' ? '/salons' : '/store'}
-                  className="min-h-[42px] px-5 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center"
-                >
-                  {customerTab === 'bookings' ? 'رزرو نوبت جدید' : 'خرید از فروشگاه'}
-                </Link>
-              </div>
             </div>
 
-            {customerTab === 'orders' ? (
-              <div className="flex flex-col gap-gutter-md">
-                {storeOrders.map((ord) => (
-                  <article
-                    key={ord.id}
-                    className="bg-surface-container border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-2"
+            {!challengeToken && (
+              <div className="grid grid-cols-3 gap-2 p-1 rounded-full bg-surface-container-low border border-outline-variant">
+                {(
+                  [
+                    { id: 'login', label: 'ورود' },
+                    { id: 'register', label: 'ثبت‌نام مشتری' },
+                    { id: 'guest', label: 'ورود مهمان' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setTab(item.id);
+                      setErrorMsg(null);
+                    }}
+                    className={`min-h-[40px] rounded-full font-label text-label-md transition-colors ${
+                      tab === item.id
+                        ? 'bg-primary text-on-primary'
+                        : 'text-on-surface-variant hover:text-pearl'
+                    }`}
                   >
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center gap-2">
-                        <span dir="ltr" className="font-label text-label-sm text-primary tabular-nums">
-                          {ord.orderCode}
-                        </span>
-                        <h3 className="font-title text-title-md text-pearl">{ord.productName}</h3>
-                      </div>
-                      <span className="px-3 py-0.5 rounded-full bg-primary/15 text-primary font-label text-label-sm">
-                        {ord.status === 'pending'
-                          ? 'در انتظار تأیید'
-                          : ord.status === 'confirmed'
-                            ? 'در حال آماده‌سازی'
-                            : ord.status === 'shipped'
-                              ? 'ارسال‌شده با پیک'
-                              : ord.status === 'delivered'
-                                ? 'تحویل داده شد'
-                                : 'لغوشده'}
-                      </span>
-                    </div>
-                    <p className="font-body text-body-md text-on-surface-variant">
-                      فروشنده: {ord.sellerName} • {toFaDigits(ord.quantity)} عدد •{' '}
-                      <span className="text-primary tabular-nums">{formatToman(ord.totalPrice)}</span>
-                    </p>
-                    {ord.trackingNote && (
-                      <p className="font-label text-label-sm text-on-surface">
-                        وضعیت پیگیری: {ord.trackingNote}
-                      </p>
-                    )}
-                  </article>
+                    {item.label}
+                  </button>
                 ))}
               </div>
-            ) : (
-            <div className="flex flex-col gap-gutter-md">
-              {customerAppointments.map((appt) => {
-                if (appt.status === 'upcoming' || appt.status === 'approved' || appt.status === 'pending') {
-                  const statusLabel =
-                    appt.status === 'approved'
-                      ? 'تأییدشده توسط سالن'
-                      : appt.status === 'pending'
-                        ? 'در انتظار تأیید سالن'
-                        : 'نوبت آینده';
-                  return (
-                    <article
-                      key={appt.id}
-                      className="bg-surface-container border border-primary/40 rounded-lg p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                    >
-                      <div>
-                        <span className="px-2.5 py-0.5 rounded-full bg-primary/15 text-primary font-label text-label-sm">
-                          {statusLabel}
-                        </span>
-                        <h3 className="font-title text-title-lg text-pearl mt-2">
-                          {appt.salonName}
-                        </h3>
-                        <p className="font-body text-body-md text-on-surface-variant tabular-nums">
-                          {appt.servicesText} • {appt.dateTimeText}
-                        </p>
-                      </div>
-                      <span className="font-label text-label-lg text-primary tabular-nums">
-                        {formatToman(appt.price)}
-                      </span>
-                    </article>
-                  );
-                }
+            )}
 
-                if (appt.status === 'completed') {
-                  return (
-                    <article
-                      key={appt.id}
-                      className="bg-surface-container border border-outline-variant rounded-lg p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                    >
-                      <div>
-                        <span className="px-2.5 py-0.5 rounded-full bg-surface-container-high text-secondary font-label text-label-sm">
-                          انجام‌شده
-                        </span>
-                        <h3 className="font-title text-title-lg text-pearl mt-2">
-                          {appt.salonName}
-                        </h3>
-                        <p className="font-body text-body-md text-on-surface-variant tabular-nums">
-                          {appt.servicesText} • {appt.dateTimeText}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={appt.reviewed}
-                        onClick={() => setReviewingAppt(appt)}
-                        className={`min-h-[44px] px-5 rounded-full font-label text-label-md transition-colors ${
-                          appt.reviewed
-                            ? 'bg-primary/15 border border-primary/50 text-primary cursor-default'
-                            : 'bg-primary/15 border border-primary/50 text-primary hover:bg-primary hover:text-on-primary'
-                        }`}
-                      >
-                        {appt.reviewed ? 'نظر شما ثبت شد' : 'ثبت نظر'}
-                      </button>
-                    </article>
-                  );
-                }
+            {errorMsg && (
+              <div className="p-3 rounded-lg bg-error/15 border border-error/40 text-error font-body text-body-md">
+                {errorMsg}
+              </div>
+            )}
+            {infoMsg && (
+              <div className="p-3 rounded-lg bg-primary/15 border border-primary/40 text-primary font-body text-body-md">
+                {infoMsg}
+              </div>
+            )}
 
-                return (
-                  <article
-                    key={appt.id}
-                    className="bg-surface-container border border-outline-variant rounded-lg p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            {challengeToken ? (
+              <form onSubmit={handleVerify2FA} className="flex flex-col gap-4">
+                <h2 className="font-title text-title-md text-pearl">تأیید دو مرحله‌ای (2FA)</h2>
+                <p className="font-body text-body-md text-on-surface-variant">
+                  کد ۶ رقمی برنامه Authenticator یا یکی از کدهای بازیابی حساب خود را وارد کنید.
+                </p>
+                <input
+                  type="text"
+                  required
+                  dir="ltr"
+                  value={totpCode}
+                  onChange={(e) => setTotpCode(e.target.value)}
+                  placeholder="123456 یا کد بازیابی"
+                  className="min-h-[48px] px-4 text-center bg-surface-container-low border border-outline rounded-md text-on-surface tracking-widest tabular-nums"
+                />
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChallengeToken(null);
+                      setTotpCode('');
+                    }}
+                    className="min-h-[46px] px-5 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md"
                   >
-                    <div>
-                      <span className="px-2.5 py-0.5 rounded-full bg-error/15 text-error font-label text-label-sm">
-                        {appt.status === 'rejected' ? 'ردشده توسط سالن' : 'لغوشده'}
-                      </span>
-                      <h3 className="font-title text-title-lg text-pearl mt-2">
-                        {appt.salonName}
-                      </h3>
-                      <p className="font-body text-body-md text-on-surface-variant tabular-nums">
-                        {appt.servicesText} • {appt.dateTimeText}
-                      </p>
-                    </div>
-                    <span className="font-label text-label-md text-on-surface-variant">
-                      {appt.status === 'rejected' ? 'نیاز به انتخاب زمان دیگر' : 'لغو توسط کاربر یا مدیر'}
-                    </span>
-                  </article>
-                );
-              })}
-            </div>
+                    بازگشت
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="flex-1 min-h-[46px] rounded-full bg-primary text-on-primary font-label text-label-lg disabled:opacity-60"
+                  >
+                    {loading ? 'در حال بررسی...' : 'تأیید و ورود'}
+                  </button>
+                </div>
+              </form>
+            ) : tab === 'login' ? (
+              <form onSubmit={handleLogin} className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="login-email" className="font-label text-label-md text-on-surface">
+                    ایمیل
+                  </label>
+                  <input
+                    id="login-email"
+                    type="email"
+                    required
+                    dir="ltr"
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                    placeholder="name@example.com"
+                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="login-password" className="font-label text-label-md text-on-surface">
+                    رمز عبور
+                  </label>
+                  <input
+                    id="login-password"
+                    type="password"
+                    required
+                    dir="ltr"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="min-h-[48px] rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg disabled:opacity-60"
+                >
+                  {loading ? 'در حال ورود...' : 'ورود به حساب کاربری'}
+                </button>
+              </form>
+            ) : tab === 'register' ? (
+              <form onSubmit={handleRegister} className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="reg-name" className="font-label text-label-md text-on-surface">
+                    نام و نام خانوادگی
+                  </label>
+                  <input
+                    id="reg-name"
+                    type="text"
+                    required
+                    value={regName}
+                    onChange={(e) => setRegName(e.target.value)}
+                    placeholder="رضا کریمی"
+                    className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline rounded-md text-on-surface"
+                  />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="reg-phone" className="font-label text-label-md text-on-surface">
+                      شماره موبایل
+                    </label>
+                    <input
+                      id="reg-phone"
+                      type="tel"
+                      required
+                      dir="ltr"
+                      value={regPhone}
+                      onChange={(e) => setRegPhone(e.target.value)}
+                      placeholder="09171234567"
+                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface tabular-nums"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="reg-email" className="font-label text-label-md text-on-surface">
+                      ایمیل
+                    </label>
+                    <input
+                      id="reg-email"
+                      type="email"
+                      required
+                      dir="ltr"
+                      value={regEmail}
+                      onChange={(e) => setRegEmail(e.target.value)}
+                      placeholder="reza@example.com"
+                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface"
+                    />
+                  </div>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="reg-pass" className="font-label text-label-md text-on-surface">
+                    رمز عبور (حداقل ۸ کاراکتر)
+                  </label>
+                  <input
+                    id="reg-pass"
+                    type="password"
+                    required
+                    minLength={8}
+                    dir="ltr"
+                    value={regPassword}
+                    onChange={(e) => setRegPassword(e.target.value)}
+                    placeholder="••••••••"
+                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="min-h-[48px] rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg disabled:opacity-60"
+                >
+                  {loading ? 'در حال ثبت‌نام...' : 'ایجاد حساب کاربری'}
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleGuestContinue} className="flex flex-col gap-4">
+                <p className="font-body text-body-md text-on-surface-variant">
+                  بدون نیاز به ساخت حساب می‌توانید نوبت رزرو کنید و خرید انجام دهید. در صورت ثبت‌نام بعدی، سبد خرید و نوبت‌های مهمان به حساب شما منتقل می‌شوند.
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    value={guestName}
+                    onChange={(e) => setGuestName(e.target.value)}
+                    placeholder="نام شما (اختیاری)"
+                    className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline rounded-md text-on-surface"
+                  />
+                  <input
+                    type="tel"
+                    dir="ltr"
+                    value={guestPhone}
+                    onChange={(e) => setGuestPhone(e.target.value)}
+                    placeholder="شماره تماس (اختیاری)"
+                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface tabular-nums"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="min-h-[48px] rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg disabled:opacity-60"
+                >
+                  {loading ? 'در حال آماده‌سازی...' : 'ادامه به‌عنوان مهمان'}
+                </button>
+              </form>
             )}
           </section>
         )}
       </main>
-
-      <footer className="border-t border-outline-variant bg-surface-container-low py-4 px-gutter-md">
-        <div className="max-w-7xl mx-auto flex items-center justify-between flex-wrap gap-2 text-on-surface-variant">
-          <div className="flex items-center gap-2">
-            <SafeImage
-              src={IMAGES.logo}
-              alt="لوگوی آرایشگاه‌یار"
-              className="w-7 h-7 rounded-full object-cover border border-primary/40"
-            />
-            <span className="font-label text-label-sm text-pearl">آرایشگاه‌یار • ورود امن حساب کاربری</span>
-          </div>
-          <span className="font-label text-label-sm">پیدا کن • مقایسه کن • نوبت بگیر</span>
-        </div>
-      </footer>
-
-      {/* Review Modal */}
-      {reviewingAppt && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-sm p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="ثبت نظر مشتری"
-        >
-          <div className="w-full max-w-md bg-surface-container border border-outline rounded-xl p-gutter-lg flex flex-col gap-4">
-            <h3 className="font-title text-title-lg text-pearl">
-              ثبت نظر برای {reviewingAppt.salonName.split('•')[0].trim()}
-            </h3>
-            <textarea
-              rows={3}
-              placeholder="تجربه خود را بنویسید..."
-              value={reviewText}
-              onChange={(e) => setReviewText(e.target.value)}
-              className="p-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setReviewingAppt(null)}
-                className="min-h-[44px] px-4 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md"
-              >
-                انصراف
-              </button>
-              <button
-                type="button"
-                onClick={handleSubmitReview}
-                className="min-h-[44px] px-5 rounded-full bg-primary text-on-primary font-label text-label-md"
-              >
-                ثبت نظر
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+    </Layout>
   );
 }

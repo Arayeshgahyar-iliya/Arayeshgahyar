@@ -1,4 +1,5 @@
-export type UserRole = 'customer' | 'barber' | 'admin';
+export type UserRole = 'customer' | 'barber' | 'admin' | 'owner';
+export type GenderTarget = 'men' | 'women' | 'both';
 export type SalonStatus = 'pending' | 'active' | 'suspended';
 export type SlotStatus = 'available' | 'held' | 'booked' | 'blocked';
 export type AppointmentStatus =
@@ -13,26 +14,30 @@ export type ProductSupplyType = 'warehouse' | 'partner';
 export type OrderStatus = 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'canceled';
 export type PaymentStatus = 'unpaid' | 'pending' | 'paid' | 'failed' | 'refunded';
 export type OrderChannel = 'online_web' | 'telegram_bot' | 'admin_manual';
-export type DeliveryMethod = 'پیک شهری شیراز' | 'تحویل حضوری در سالن';
+export type DeliveryMethod = 'city_courier' | 'salon_pickup';
 export type PartnerAppStatus = 'pending' | 'approved' | 'rejected';
 export type PartnerDocType = 'license' | 'deed' | 'national_id' | 'salon_photo';
 export type ComplaintType = 'complaint' | 'review' | 'feedback';
 export type ComplaintStatus = 'new' | 'investigating' | 'resolved';
-export type ComplaintEventType =
-  | 'created'
-  | 'status_changed'
-  | 'admin_replied'
-  | 'salon_queried';
+export type IntegrationStatus = 'disabled' | 'pending_approval' | 'active';
+export type IntegrationProvider = 'zarinpal' | 'telegram_bot' | 'sms' | 'email';
 
 export interface DbUser {
   id: string;
-  phone: string;
+  email: string | null;
+  password_hash: string | null;
+  phone: string | null;
   full_name: string;
   role: UserRole;
   salon_id: string | null;
+  email_verified_at: string | null;
+  phone_verified_at: string | null;
   totp_secret_enc: string | null;
   totp_enabled: 0 | 1;
   is_active: 0 | 1;
+  failed_login_count: number;
+  locked_until: string | null;
+  password_changed_at: string | null;
   last_login_at: string | null;
   created_at: string;
   updated_at: string;
@@ -54,6 +59,18 @@ export interface DbSession {
   last_seen_at: string;
 }
 
+export interface DbGuestSession {
+  id: string;
+  cart_json: string;
+  booking_draft_json: string;
+  customer_name: string | null;
+  customer_phone: string | null;
+  customer_email: string | null;
+  expires_at: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface DbSalon {
   id: string;
   slug: string;
@@ -64,6 +81,11 @@ export interface DbSalon {
   address: string;
   lat: number;
   lng: number;
+  gender_target: GenderTarget;
+  phone: string;
+  description: string;
+  instagram_handle: string;
+  telegram_handle: string;
   rating: number;
   review_count: number;
   base_price: number;
@@ -71,13 +93,22 @@ export interface DbSalon {
   hours_label: string;
   eta_label: string;
   distance_km: number;
-  telegram_handle: string;
   cover_image_key: string;
   is_verified: 0 | 1;
   status: SalonStatus;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+}
+
+export interface DbSalonWorkingHour {
+  id: string;
+  salon_id: string;
+  weekday: number;
+  open_time: string;
+  close_time: string;
+  is_closed: 0 | 1;
+  updated_at: string;
 }
 
 export interface DbSalonService {
@@ -116,6 +147,8 @@ export interface DbTimeSlot {
   end_at: string;
   status: SlotStatus;
   held_until: string | null;
+  held_by_user_id: string | null;
+  held_by_guest_id: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -127,7 +160,8 @@ export interface DbAppointment {
   salon_id: string;
   barber_id: string | null;
   slot_id: string | null;
-  customer_user_id: string;
+  customer_user_id: string | null;
+  guest_session_id: string | null;
   customer_name: string;
   customer_phone: string;
   customer_telegram: string | null;
@@ -172,9 +206,11 @@ export interface DbStoreOrder {
   id: string;
   order_code: string;
   idempotency_key: string | null;
+  order_group_id?: string | null;
   product_id: string;
   product_name: string;
   customer_user_id: string | null;
+  guest_session_id: string | null;
   quantity: number;
   unit_price: number;
   total_price: number;
@@ -187,6 +223,7 @@ export interface DbStoreOrder {
   seller_name: string;
   customer_name: string;
   customer_phone: string;
+  telegram_user_id: string | null;
   delivery_address: string;
   delivery_method: DeliveryMethod;
   channel: OrderChannel;
@@ -199,6 +236,29 @@ export interface DbStoreOrder {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+}
+
+export interface DbFeatureFlag {
+  key: string;
+  label_fa: string;
+  description: string;
+  is_enabled: 0 | 1;
+  config_json: string;
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface DbIntegration {
+  provider: IntegrationProvider;
+  display_name: string;
+  status: IntegrationStatus;
+  public_config_json: string;
+  requested_by: string | null;
+  requested_at: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  updated_by: string | null;
+  updated_at: string;
 }
 
 export interface DbSiteSettings {

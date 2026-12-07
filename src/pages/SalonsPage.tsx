@@ -17,8 +17,10 @@ function buildPinHtml(shortLabel: string, isActive: boolean): string {
 }
 
 export function SalonsPage() {
-  const { salons, openNavigation } = useApp();
+  const { salons, bootstrapLoading, featureFlags, openNavigation } = useApp();
 
+  const womenEnabled = featureFlags.women_section === true;
+  const [genderTab, setGenderTab] = useState<'men' | 'women'>('men');
   const [searchQuery, setSearchQuery] = useState('');
   const [neighborhood, setNeighborhood] = useState('all');
   const [serviceFilter, setServiceFilter] = useState('all');
@@ -29,8 +31,6 @@ export function SalonsPage() {
   const [sortNearestToggle, setSortNearestToggle] = useState(false);
   const [sortBy, setSortBy] = useState<'recommended' | 'rating' | 'price' | 'nearest'>('recommended');
 
-  const [loadingPreview, setLoadingPreview] = useState(false);
-  const [forceEmptyPreview, setForceEmptyPreview] = useState(false);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [mobileShowMap, setMobileShowMap] = useState(false);
 
@@ -46,6 +46,11 @@ export function SalonsPage() {
   const filteredSalons = useMemo(() => {
     const q = searchQuery.trim();
     const list = salons.filter((salon) => {
+      const target = salon.genderTarget || 'men';
+      const matchesGender =
+        genderTab === 'women'
+          ? target === 'women' || target === 'both'
+          : target === 'men' || target === 'both';
       const matchesQ =
         !q ||
         salon.name.includes(q) ||
@@ -57,7 +62,17 @@ export function SalonsPage() {
       const matchesPrice = salon.basePrice <= maxPrice;
       const matchesRating = salon.rating >= minRating;
       const matchesOpen = !onlyOpen || salon.isOpen;
-      return matchesQ && matchesNh && matchesSvc && matchesPrice && matchesRating && matchesOpen && onlyVerified;
+      const matchesVerified = !onlyVerified || salon.isVerified !== false;
+      return (
+        matchesGender &&
+        matchesQ &&
+        matchesNh &&
+        matchesSvc &&
+        matchesPrice &&
+        matchesRating &&
+        matchesOpen &&
+        matchesVerified
+      );
     });
 
     const effectiveSort = sortNearestToggle ? 'nearest' : sortBy;
@@ -67,16 +82,28 @@ export function SalonsPage() {
       if (effectiveSort === 'nearest') return a.distanceKm - b.distanceKm;
       return 0;
     });
-  }, [salons, searchQuery, neighborhood, serviceFilter, maxPrice, minRating, onlyOpen, onlyVerified, sortBy, sortNearestToggle]);
+  }, [
+    salons,
+    genderTab,
+    searchQuery,
+    neighborhood,
+    serviceFilter,
+    maxPrice,
+    minRating,
+    onlyOpen,
+    onlyVerified,
+    sortBy,
+    sortNearestToggle,
+  ]);
 
   const selectedSalon = useMemo(
-    () => salons.find((s) => s.id === selectedPinId) || salons[0],
+    () => salons.find((s) => s.id === selectedPinId) || salons[0] || null,
     [salons, selectedPinId]
   );
 
-  // Initialize Leaflet Map
+  // Initialize Leaflet Map when salons are available
   useEffect(() => {
-    if (!mapContainerRef.current || mapInstanceRef.current) return;
+    if (!mapContainerRef.current || mapInstanceRef.current || salons.length === 0) return;
 
     const map = L.map(mapContainerRef.current, {
       center: [29.642, 52.495],
@@ -111,7 +138,7 @@ export function SalonsPage() {
     salons.forEach((s) => {
       const icon = L.divIcon({
         className: 'custom-salon-pin',
-        html: buildPinHtml(s.shortLabel, s.id === 'aria'),
+        html: buildPinHtml(s.shortLabel, s.id === initialTarget.id),
         iconSize: [88, 28],
         iconAnchor: [44, 14],
       });
@@ -134,7 +161,6 @@ export function SalonsPage() {
     };
   }, [salons]);
 
-  // Sync active pin on Leaflet map
   useEffect(() => {
     const map = mapInstanceRef.current;
     if (!map || !selectedSalon) return;
@@ -159,7 +185,6 @@ export function SalonsPage() {
     });
   }, [selectedSalon, salons]);
 
-  // Invalidate size when mobile map toggles
   useEffect(() => {
     if (mobileShowMap && mapInstanceRef.current) {
       setTimeout(() => mapInstanceRef.current?.invalidateSize(), 80);
@@ -175,14 +200,13 @@ export function SalonsPage() {
     setOnlyVerified(true);
     setOnlyOpen(false);
     setSortNearestToggle(false);
-    setForceEmptyPreview(false);
-    setLoadingPreview(false);
+    setGenderTab('men');
   };
 
   return (
     <Layout>
       <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-10">
-        {/* Top Header: Title, Gender Switch, Search Bar */}
+        {/* Top Header */}
         <section className="flex flex-col gap-gutter-md mb-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
             <div className="flex items-center gap-3">
@@ -201,23 +225,35 @@ export function SalonsPage() {
               </div>
             </div>
 
-            {/* Two-state Gender Switch */}
+            {/* Gender Switch driven by featureFlags.women_section */}
             <div className="inline-flex items-center p-1 rounded-full bg-surface-container border border-outline self-start">
               <button
                 type="button"
-                className="min-h-[40px] px-5 rounded-full bg-primary text-on-primary font-label text-label-md"
+                onClick={() => setGenderTab('men')}
+                className={`min-h-[40px] px-5 rounded-full font-label text-label-md transition-colors ${
+                  genderTab === 'men' ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:text-pearl'
+                }`}
               >
                 مردانه
               </button>
               <button
                 type="button"
-                disabled
-                className="min-h-[40px] px-4 rounded-full text-on-surface-variant cursor-not-allowed font-label text-label-md inline-flex items-center gap-1.5"
+                disabled={!womenEnabled}
+                onClick={() => womenEnabled && setGenderTab('women')}
+                className={`min-h-[40px] px-4 rounded-full font-label text-label-md inline-flex items-center gap-1.5 transition-colors ${
+                  !womenEnabled
+                    ? 'text-on-surface-variant cursor-not-allowed'
+                    : genderTab === 'women'
+                      ? 'bg-primary text-on-primary'
+                      : 'text-on-surface-variant hover:text-pearl'
+                }`}
               >
                 <span>زنانه</span>
-                <span className="px-2 py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-label-sm text-secondary">
-                  به‌زودی
-                </span>
+                {!womenEnabled && (
+                  <span className="px-2 py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-label-sm text-secondary">
+                    به‌زودی
+                  </span>
+                )}
               </button>
             </div>
           </div>
@@ -234,10 +270,7 @@ export function SalonsPage() {
               <input
                 type="search"
                 value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  setForceEmptyPreview(false);
-                }}
+                onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="جست‌وجوی نام آرایشگاه یا محله (مثلاً آریا، معالی‌آباد)..."
                 className="w-full min-h-[48px] pr-10 pl-4 bg-surface-container-low border border-outline-variant rounded-md text-on-surface placeholder:text-on-surface-variant font-body text-body-md focus:border-primary focus:ring-1 focus:ring-primary"
               />
@@ -271,62 +304,31 @@ export function SalonsPage() {
             </div>
           </div>
 
-          {/* Active Filter Chips + State Preview Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-            <div className="flex flex-wrap items-center gap-2">
+          {/* Active Filter Chips */}
+          <div className="flex flex-wrap items-center gap-2">
+            {onlyVerified && (
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-md">
                 <span>فقط تأییدشده‌ها</span>
                 <span className="material-symbols-outlined text-label-md" aria-hidden="true">
                   check_circle
                 </span>
               </span>
-              {neighborhood !== 'all' && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-md">
-                  <span>محله: {neighborhood}</span>
-                  <button
-                    type="button"
-                    onClick={() => setNeighborhood('all')}
-                    aria-label="حذف فیلتر محله"
-                    className="text-on-surface-variant hover:text-primary"
-                  >
-                    <span className="material-symbols-outlined text-label-md" aria-hidden="true">
-                      close
-                    </span>
-                  </button>
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setLoadingPreview((v) => !v);
-                  setForceEmptyPreview(false);
-                }}
-                className={`px-3 py-1.5 rounded-full border font-label text-label-sm transition-colors ${
-                  loadingPreview
-                    ? 'bg-primary/15 border-primary text-primary'
-                    : 'bg-surface-container-low border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary'
-                }`}
-              >
-                نمایش حالت Loading
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setLoadingPreview(false);
-                  setForceEmptyPreview((v) => !v);
-                }}
-                className={`px-3 py-1.5 rounded-full border font-label text-label-sm transition-colors ${
-                  forceEmptyPreview
-                    ? 'bg-primary/15 border-primary text-primary'
-                    : 'bg-surface-container-low border-outline-variant text-on-surface-variant hover:text-primary hover:border-primary'
-                }`}
-              >
-                نمایش حالت نتیجه‌ای پیدا نشد
-              </button>
-            </div>
+            )}
+            {neighborhood !== 'all' && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-md">
+                <span>محله: {neighborhood}</span>
+                <button
+                  type="button"
+                  onClick={() => setNeighborhood('all')}
+                  aria-label="حذف فیلتر محله"
+                  className="text-on-surface-variant hover:text-primary"
+                >
+                  <span className="material-symbols-outlined text-label-md" aria-hidden="true">
+                    close
+                  </span>
+                </button>
+              </span>
+            )}
           </div>
         </section>
 
@@ -339,10 +341,7 @@ export function SalonsPage() {
             <select
               id="filter-neighborhood"
               value={neighborhood}
-              onChange={(e) => {
-                setNeighborhood(e.target.value);
-                setForceEmptyPreview(false);
-              }}
+              onChange={(e) => setNeighborhood(e.target.value)}
               className="min-h-[44px] bg-surface-container border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary"
             >
               <option value="all">همه محله‌ها</option>
@@ -361,10 +360,7 @@ export function SalonsPage() {
             <select
               id="filter-service"
               value={serviceFilter}
-              onChange={(e) => {
-                setServiceFilter(e.target.value);
-                setForceEmptyPreview(false);
-              }}
+              onChange={(e) => setServiceFilter(e.target.value)}
               className="min-h-[44px] bg-surface-container border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary"
             >
               <option value="all">همه خدمات</option>
@@ -391,10 +387,7 @@ export function SalonsPage() {
               max={600000}
               step={50000}
               value={maxPrice}
-              onChange={(e) => {
-                setMaxPrice(Number(e.target.value));
-                setForceEmptyPreview(false);
-              }}
+              onChange={(e) => setMaxPrice(Number(e.target.value))}
               className="w-full accent-primary cursor-pointer"
             />
           </div>
@@ -406,10 +399,7 @@ export function SalonsPage() {
             <select
               id="filter-rating"
               value={minRating}
-              onChange={(e) => {
-                setMinRating(Number(e.target.value));
-                setForceEmptyPreview(false);
-              }}
+              onChange={(e) => setMinRating(Number(e.target.value))}
               className="min-h-[44px] bg-surface-container border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary"
             >
               <option value={0}>همه امتیازها</option>
@@ -432,10 +422,7 @@ export function SalonsPage() {
               <input
                 type="checkbox"
                 checked={onlyOpen}
-                onChange={(e) => {
-                  setOnlyOpen(e.target.checked);
-                  setForceEmptyPreview(false);
-                }}
+                onChange={(e) => setOnlyOpen(e.target.checked)}
                 className="rounded border-outline bg-surface-container text-primary focus:ring-primary"
               />
               <span className="font-label text-label-md text-on-surface">باز الان</span>
@@ -452,13 +439,13 @@ export function SalonsPage() {
           </div>
         </section>
 
-        {/* Main Split Layout: Results Column + Sticky Interactive Map Column */}
+        {/* Main Split Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
           {/* Results List Column */}
           <section className={`${mobileShowMap ? 'hidden lg:flex' : 'flex'} lg:col-span-7 flex-col gap-gutter-md`}>
-            {loadingPreview && (
+            {bootstrapLoading ? (
               <div className="flex flex-col gap-gutter-md">
-                {[1, 2].map((idx) => (
+                {[1, 2, 3].map((idx) => (
                   <div
                     key={idx}
                     className="bg-surface-container border border-outline-variant rounded-md p-gutter-md animate-pulse flex flex-col sm:flex-row gap-gutter-md"
@@ -472,9 +459,7 @@ export function SalonsPage() {
                   </div>
                 ))}
               </div>
-            )}
-
-            {!loadingPreview && (forceEmptyPreview || filteredSalons.length === 0) && (
+            ) : filteredSalons.length === 0 ? (
               <div className="bg-surface-container border border-outline-variant rounded-lg p-10 text-center flex flex-col items-center gap-gutter-md">
                 <div className="w-16 h-16 rounded-full bg-surface-container-low border border-outline flex items-center justify-center text-primary">
                   <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
@@ -493,9 +478,7 @@ export function SalonsPage() {
                   پاک کردن فیلترها
                 </button>
               </div>
-            )}
-
-            {!loadingPreview && !forceEmptyPreview && filteredSalons.length > 0 && (
+            ) : (
               <div className="flex flex-col gap-gutter-md">
                 {filteredSalons.map((salon) => (
                   <article
@@ -574,7 +557,7 @@ export function SalonsPage() {
             )}
           </section>
 
-          {/* Interactive Map Column (Sticky on Desktop, Toggleable on Mobile) */}
+          {/* Interactive Map Column */}
           <aside className={`${mobileShowMap ? 'block' : 'hidden'} lg:block lg:col-span-5 lg:sticky lg:top-24`}>
             <div className="bg-surface-container-low border border-outline rounded-lg overflow-hidden">
               <div className="p-gutter-md border-b border-outline-variant flex items-center justify-between gap-2">
@@ -582,15 +565,16 @@ export function SalonsPage() {
                   <span className="material-symbols-outlined text-primary" aria-hidden="true">
                     map
                   </span>
-                  <span className="font-title text-title-md text-pearl">نقشه گوگل مپ شیراز</span>
+                  <span className="font-title text-title-md text-pearl">نقشه شیراز</span>
                 </div>
-                <span className="font-label text-label-sm text-primary">۶ مرکز تأییدشده</span>
+                <span className="font-label text-label-sm text-primary">
+                  {toFaDigits(salons.length)} مرکز تأییدشده
+                </span>
               </div>
 
-              {/* Quick Salon Pin Selector Bar */}
               <div className="px-3 py-2.5 bg-surface-container/60 border-b border-outline-variant flex items-center gap-1.5 overflow-x-auto">
                 {salons.map((s) => {
-                  const active = s.id === selectedSalon.id;
+                  const active = selectedSalon ? s.id === selectedSalon.id : false;
                   return (
                     <button
                       key={s.id}
@@ -608,89 +592,88 @@ export function SalonsPage() {
                 })}
               </div>
 
-              {/* Real Interactive Leaflet Map */}
               <div className="relative h-[480px] bg-surface overflow-hidden">
                 <div ref={mapContainerRef} className="w-full h-full z-0" />
 
-                {/* Top Floating ETA Badge */}
-                <div className="absolute top-3 right-3 z-[400] px-3 py-1.5 rounded-full bg-surface-container/90 backdrop-blur-md border border-outline flex items-center gap-2 shadow-lg pointer-events-none">
-                  <span className="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">
-                    directions_car
-                  </span>
-                  <span className="font-label text-label-sm text-pearl tabular-nums">
-                    {selectedSalon.eta}
-                  </span>
-                </div>
-
-                {/* Real Map Zoom & Recenter Controls */}
-                <div className="absolute top-3 left-3 z-[400] flex flex-col gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => mapInstanceRef.current?.zoomIn()}
-                    aria-label="بزرگ‌نمایی نقشه"
-                    className="w-9 h-9 rounded-md bg-surface-container/90 backdrop-blur-md border border-outline text-pearl hover:border-primary flex items-center justify-center shadow-lg"
-                  >
-                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                      add
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => mapInstanceRef.current?.zoomOut()}
-                    aria-label="کوچک‌نمایی نقشه"
-                    className="w-9 h-9 rounded-md bg-surface-container/90 backdrop-blur-md border border-outline text-pearl hover:border-primary flex items-center justify-center shadow-lg"
-                  >
-                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                      remove
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => mapInstanceRef.current?.flyTo([29.642, 52.495], 13, { duration: 0.6 })}
-                    aria-label="بازگشت به نمای کامل شیراز"
-                    className="w-9 h-9 rounded-md bg-surface-container/90 backdrop-blur-md border border-outline text-primary hover:border-primary flex items-center justify-center shadow-lg"
-                  >
-                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                      my_location
-                    </span>
-                  </button>
-                </div>
-
-                {/* Selected Pin Preview & Google Maps Routing Card */}
-                <div className="absolute bottom-3 inset-x-3 z-[400] bg-surface-container/95 backdrop-blur-md border border-primary/40 rounded-md p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xl">
-                  <div className="min-w-0">
-                    <p className="font-title text-title-md text-pearl">{selectedSalon.name}</p>
-                    <p className="font-body text-body-md text-on-surface-variant">
-                      {selectedSalon.neighborhood} • از {formatToman(selectedSalon.basePrice)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <a
-                      href={`https://www.google.com/maps/dir/?api=1&destination=${selectedSalon.lat},${selectedSalon.lng}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="min-h-[40px] px-3.5 rounded-full bg-surface-container-low border border-primary/50 text-primary font-label text-label-md inline-flex items-center gap-1 hover:bg-primary/15"
-                    >
-                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                        directions
+                {selectedSalon && (
+                  <>
+                    <div className="absolute top-3 right-3 z-[400] px-3 py-1.5 rounded-full bg-surface-container/90 backdrop-blur-md border border-outline flex items-center gap-2 shadow-lg pointer-events-none">
+                      <span className="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">
+                        directions_car
                       </span>
-                      <span>گوگل مپ</span>
-                    </a>
-                    <Link
-                      to={`/salon/${selectedSalon.id}`}
-                      className="min-h-[40px] px-4 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center"
-                    >
-                      مشاهده
-                    </Link>
-                  </div>
-                </div>
+                      <span className="font-label text-label-sm text-pearl tabular-nums">
+                        {selectedSalon.eta}
+                      </span>
+                    </div>
+
+                    <div className="absolute top-3 left-3 z-[400] flex flex-col gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => mapInstanceRef.current?.zoomIn()}
+                        aria-label="بزرگ‌نمایی نقشه"
+                        className="w-9 h-9 rounded-md bg-surface-container/90 backdrop-blur-md border border-outline text-pearl hover:border-primary flex items-center justify-center shadow-lg"
+                      >
+                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                          add
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => mapInstanceRef.current?.zoomOut()}
+                        aria-label="کوچک‌نمایی نقشه"
+                        className="w-9 h-9 rounded-md bg-surface-container/90 backdrop-blur-md border border-outline text-pearl hover:border-primary flex items-center justify-center shadow-lg"
+                      >
+                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                          remove
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => mapInstanceRef.current?.flyTo([29.642, 52.495], 13, { duration: 0.6 })}
+                        aria-label="بازگشت به نمای کامل شیراز"
+                        className="w-9 h-9 rounded-md bg-surface-container/90 backdrop-blur-md border border-outline text-primary hover:border-primary flex items-center justify-center shadow-lg"
+                      >
+                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                          my_location
+                        </span>
+                      </button>
+                    </div>
+
+                    <div className="absolute bottom-3 inset-x-3 z-[400] bg-surface-container/95 backdrop-blur-md border border-primary/40 rounded-md p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xl">
+                      <div className="min-w-0">
+                        <p className="font-title text-title-md text-pearl">{selectedSalon.name}</p>
+                        <p className="font-body text-body-md text-on-surface-variant">
+                          {selectedSalon.neighborhood} • از {formatToman(selectedSalon.basePrice)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <a
+                          href={`https://www.google.com/maps/dir/?api=1&destination=${selectedSalon.lat},${selectedSalon.lng}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="min-h-[40px] px-3.5 rounded-full bg-surface-container-low border border-primary/50 text-primary font-label text-label-md inline-flex items-center gap-1 hover:bg-primary/15"
+                        >
+                          <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                            directions
+                          </span>
+                          <span>گوگل مپ</span>
+                        </a>
+                        <Link
+                          to={`/salon/${selectedSalon.id}`}
+                          className="min-h-[40px] px-4 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center"
+                        >
+                          مشاهده
+                        </Link>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </aside>
         </div>
       </main>
 
-      {/* Mobile Floating Map/List Toggle Button */}
       <button
         type="button"
         onClick={() => setMobileShowMap((v) => !v)}
@@ -702,7 +685,6 @@ export function SalonsPage() {
         <span className="font-label text-label-lg">{mobileShowMap ? 'فهرست' : 'نقشه'}</span>
       </button>
 
-      {/* Mobile Filter Bottom Sheet */}
       {mobileFilterOpen && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center lg:hidden"
@@ -710,10 +692,7 @@ export function SalonsPage() {
           aria-modal="true"
           aria-label="فیلترهای جست‌وجو"
         >
-          <div
-            onClick={() => setMobileFilterOpen(false)}
-            className="absolute inset-0 bg-surface/80 backdrop-blur-sm"
-          />
+          <div onClick={() => setMobileFilterOpen(false)} className="absolute inset-0 bg-surface/80 backdrop-blur-sm" />
           <div className="relative w-full bg-surface-container/95 backdrop-blur-md border-t border-outline rounded-t-xl p-gutter-lg flex flex-col gap-gutter-md max-h-[85vh] overflow-y-auto">
             <div className="w-12 h-1 rounded-full bg-outline mx-auto" />
             <div className="flex items-center justify-between">
@@ -761,7 +740,6 @@ export function SalonsPage() {
               onClick={() => {
                 setNeighborhood(mNeighborhood);
                 setOnlyOpen(mOnlyOpen);
-                setForceEmptyPreview(false);
                 setMobileFilterOpen(false);
               }}
               className="w-full min-h-[48px] rounded-full bg-primary text-on-primary font-label text-label-lg"

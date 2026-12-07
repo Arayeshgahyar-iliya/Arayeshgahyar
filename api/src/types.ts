@@ -1,0 +1,70 @@
+import type { Context } from 'hono';
+import type { D1DatabaseLike, KVNamespaceLike, R2BucketLike } from './db/client';
+
+export type UserRole = 'customer' | 'barber' | 'admin' | 'owner';
+export type DeliveryMethod = 'city_courier' | 'salon_pickup';
+
+export const ADMIN_PERMISSIONS = [
+  'products.view',
+  'products.create',
+  'products.edit',
+  'products.delete',
+  'orders.view',
+  'orders.manage',
+  'reviews.moderate',
+  'salons.manage',
+  'appointments.manage',
+  'complaints.manage',
+  'notifications.send',
+  'reports.view',
+  'integrations.manage',
+  'settings.manage',
+  'users.manage',
+] as const;
+
+export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number] | '*';
+
+export type Env = {
+  DB: D1DatabaseLike;
+  R2?: R2BucketLike;
+  KV?: KVNamespaceLike;
+  APP_ORIGIN: string;
+  ENVIRONMENT: string;
+  SESSION_PEPPER: string;
+  OTP_PEPPER?: string;
+  TOTP_ENCRYPTION_KEY?: string;
+  R2_SIGNED_URL_SECRET?: string;
+  TURNSTILE_SECRET_KEY?: string;
+  SMS_ENABLED?: string;
+  SMS_PROVIDER?: string;
+  SMS_API_KEY?: string;
+  EMAIL_ENABLED?: string;
+  EMAIL_API_KEY?: string;
+  EMAIL_FROM?: string;
+  PAYMENT_ENABLED?: string;
+  ZARINPAL_MERCHANT_ID?: string;
+  ZARINPAL_SANDBOX?: string;
+  TELEGRAM_ENABLED?: string;
+  TELEGRAM_WEBHOOK_SECRET?: string;
+};
+
+export interface AuthUser {
+  id: string;
+  email: string | null;
+  phone: string | null;
+  full_name: string;
+  role: UserRole;
+  salon_id: string | null;
+  email_verified_at: string | null;
+  totp_enabled: boolean;
+  session_id: string;
+  totp_verified: boolean;
+  permissions: string[];
+}
+
+export type AppVariables = {
+  authUser: AuthUser | null;
+  guestSessionId: string | null;
+};
+
+export type AppContext = Context<{ Bindings: Env; Variables: AppVariables }>;

@@ -4,21 +4,31 @@
 ENVIRONMENT=development
 APP_ORIGIN=http://localhost:3000
 
-# SMS OTP Provider (kavenegar | melipayamak)
-SMS_PROVIDER=kavenegar
-SMS_API_KEY=sample_sms_api_key_change_me
-SMS_OTP_TEMPLATE=arayeshgahyar-otp
-SMS_SENDER_NUMBER=10008663
+# Cryptographic Peppers & Keys (generate with: openssl rand -hex 32)
+SESSION_PEPPER=change_me_at_least_32_characters_random_hex_string_123456
+OTP_PEPPER=change_me_at_least_32_characters_random_hex_string_abcdef
+TOTP_ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+R2_SIGNED_URL_SECRET=change_me_at_least_32_characters_random_hex_string_signed
 
 # Cloudflare Turnstile (Cloudflare test secret key for local dev only)
 TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 
-# Cryptographic Peppers & Keys (generate with: openssl rand -hex 32)
-SESSION_PEPPER=0000000000000000000000000000000000000000000000000000000000000000
-OTP_PEPPER=1111111111111111111111111111111111111111111111111111111111111111
-TOTP_ENCRYPTION_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
-R2_SIGNED_URL_SECRET=2222222222222222222222222222222222222222222222222222222222222222
+# Email Provider (Resend / Brevo) - kept disabled until Owner enables integration
+EMAIL_ENABLED=false
+EMAIL_API_KEY=sample_email_api_key_change_me
+EMAIL_FROM=no-reply@arayeshgahyar.ir
 
-# Zarinpal Payment Gateway
+# SMS OTP Provider (kavenegar) - kept disabled until Owner enables integration
+SMS_ENABLED=false
+SMS_PROVIDER=kavenegar
+SMS_API_KEY=sample_sms_api_key_change_me
+SMS_OTP_TEMPLATE=arayeshgahyar-otp
+
+# Zarinpal Payment Gateway - kept disabled until Owner enables integration
+PAYMENT_ENABLED=false
 ZARINPAL_MERCHANT_ID=00000000-0000-0000-0000-000000000000
 ZARINPAL_SANDBOX=true
+
+# Telegram Bot Integration - kept disabled until Phase 12 migration
+TELEGRAM_ENABLED=false
+TELEGRAM_WEBHOOK_SECRET=sample_telegram_webhook_secret_change_me

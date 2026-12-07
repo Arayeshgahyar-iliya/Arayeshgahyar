@@ -1,0 +1,1340 @@
+import { Hono } from 'hono';
+import { sha256Hex } from '../auth';
+import { bookTimeSlotAtomic } from '../db/bookingRepo';
+import { newUlid, nowUtcIso } from '../db/client';
+import {
+  checkRateLimit,
+  ensureOrReadGuestSession,
+  getClientIp,
+  readJsonBody,
+  requireAuth,
+  verifyTurnstile,
+  writeAuditLog,
+} from '../security';
+import type { AppContext, AppVariables, DeliveryMethod, Env } from '../types';
+
+const PHONE_RE = /^09\d{9}$/;
+const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+function deliveryLabel(method: DeliveryMethod): string {
+  return method === 'salon_pickup' ? 'تحویل حضوری در سالن' : 'پیک شهری شیراز';
+}
+
+function normalizeDeliveryMethod(raw: unknown): DeliveryMethod {
+  if (raw === 'salon_pickup' || raw === 'تحویل حضوری در سالن') return 'salon_pickup';
+  return 'city_courier';
+}
+
+function mapSalonRow(
+  s: Record<string, unknown>,
+  services: Record<string, unknown>[],
+  barbers: Record<string, unknown>[],
+  gallery: Record<string, unknown>[],
+  reviews: Record<string, unknown>[],
+  workingHours: Record<string, unknown>[]
+) {
+  return {
+    id: String(s.slug || s.id),
+    dbId: String(s.id),
+    slug: String(s.slug),
+    name: String(s.name),
+    shortLabel: String(s.short_label),
+    neighborhood: String(s.neighborhood),
+    address: String(s.address),
+    lat: Number(s.lat),
+    lng: Number(s.lng),
+    genderTarget: String(s.gender_target || 'men'),
+    phone: String(s.phone || ''),
+    description: String(s.description || ''),
+    instagramHandle: String(s.instagram_handle || ''),
+    telegramHandle: String(s.telegram_handle || ''),
+    rating: Number(s.rating),
+    ratingFa: Number(s.rating).toFixed(1).replace('.', '٫'),
+    reviewCount: Number(s.review_count),
+    basePrice: Number(s.base_price),
+    isOpen: Number(s.is_open) === 1,
+    isVerified: Number(s.is_verified) === 1,
+    hoursLabel: String(s.hours_label),
+    eta: String(s.eta_label || ''),
+    distanceKm: Number(s.distance_km || 0),
+    image: String(s.cover_image_key || ''),
+    gallery: gallery.map((g) => ({ src: String(g.image_key), alt: String(g.alt_text) })),
+    services: services.map((sv) => ({
+      id: String(sv.id),
+      code: String(sv.code),
+      name: String(sv.name),
+      durationMins: Number(sv.duration_mins),
+      price: Number(sv.price),
+    })),
+    barbers: barbers.map((b) => ({
+      id: String(b.id),
+      initial: String(b.initial),
+      name: String(b.name),
+      experienceYears: Number(b.experience_years),
+      specialty: String(b.specialty),
+    })),
+    reviews: reviews.map((r) => ({
+      id: String(r.id),
+      author: String(r.author_name),
+      rating: Number(r.rating),
+      comment: String(r.comment),
+      salonReply: r.salon_reply ? String(r.salon_reply) : null,
+      createdAt: String(r.created_at),
+    })),
+    workingHours: workingHours.map((wh) => ({
+      weekday: Number(wh.weekday),
+      openTime: String(wh.open_time),
+      closeTime: String(wh.close_time),
+      isClosed: Number(wh.is_closed) === 1,
+    })),
+  };
+}
+
+function mapProductRow(p: Record<string, unknown>, gallery: Record<string, unknown>[]) {
+  let specs: { label: string; value: string }[] = [];
+  try {
+    specs = JSON.parse(String(p.specs_json || '[]'));
+  } catch {
+    specs = [];
+  }
+  return {
+    id: String(p.slug || p.id),
+    dbId: String(p.id),
+    slug: String(p.slug),
+    name: String(p.name),
+    category: String(p.category),
+    price: Number(p.price),
+    supplyType: p.supply_type === 'warehouse' ? 'warehouse' : 'partner',
+    commissionRate: Number(p.commission_rate),
+    sellerId: p.seller_salon_id ? String(p.seller_salon_id) : 'ay-warehouse',
+    sellerName: String(p.seller_name),
+    sellerRatingFa: '۴٫۹',
+    sellerLocation: p.supply_type === 'warehouse' ? 'انبار مرکزی آرایشگاه‌یار • شیراز' : 'شیراز',
+    image: String(p.cover_image_key || ''),
+    gallery: gallery.length
+      ? gallery.map((g) => ({ src: String(g.image_key), alt: String(g.alt_text) }))
+      : [{ src: String(p.cover_image_key || ''), alt: String(p.name) }],
+    description: String(p.description),
+    specs,
+    stockQty: Number(p.stock_qty ?? 0),
+    popularity: Number(p.popularity ?? 0),
+  };
+}
+
+async function isFlagEnabled(c: AppContext, key: string): Promise<boolean> {
+  const row = await c.env.DB.prepare(`SELECT is_enabled FROM feature_flags WHERE key = ?`)
+    .bind(key)
+    .first<{ is_enabled: number }>();
+  return row ? row.is_enabled === 1 : true;
+}
+
+async function buildCartResponse(c: AppContext) {
+  const user = c.get('authUser');
+  const guestId = user ? null : await ensureOrReadGuestSession(c, false);
+
+  let items: { productId: string; quantity: number }[] = [];
+  let deliveryMethod: DeliveryMethod = 'city_courier';
+  let deliveryAddress = '';
+
+  if (user) {
+    const cart = await c.env.DB.prepare(
+      `SELECT id, delivery_method, delivery_address FROM carts WHERE user_id = ?`
+    )
+      .bind(user.id)
+      .first<{ id: string; delivery_method: DeliveryMethod; delivery_address: string }>();
+    if (cart) {
+      deliveryMethod = cart.delivery_method;
+      deliveryAddress = cart.delivery_address;
+      const rows = await c.env.DB.prepare(
+        `SELECT product_id, quantity FROM cart_items WHERE cart_id = ?`
+      )
+        .bind(cart.id)
+        .all<{ product_id: string; quantity: number }>();
+      items = rows.results.map((r) => ({ productId: r.product_id, quantity: r.quantity }));
+    }
+  } else if (guestId) {
+    const guest = await c.env.DB.prepare(`SELECT cart_json FROM guest_sessions WHERE id = ?`)
+      .bind(guestId)
+      .first<{ cart_json: string }>();
+    if (guest?.cart_json) {
+      try {
+        const parsed = JSON.parse(guest.cart_json);
+        if (Array.isArray(parsed)) items = parsed;
+      } catch {
+        items = [];
+      }
+    }
+  }
+
+  if (items.length === 0) {
+    return {
+      items: [],
+      subtotal: 0,
+      shippingFee: 0,
+      discountAmount: 0,
+      totalAmount: 0,
+      deliveryMethod,
+      deliveryAddress,
+    };
+  }
+
+  const productIds = items.map((i) => i.productId);
+  const placeholders = productIds.map(() => '?').join(', ');
+  const productsRes = await c.env.DB.prepare(
+    `SELECT id, slug, name, price, supply_type, seller_name, cover_image_key, stock_qty, commission_rate
+     FROM products WHERE is_active = 1 AND deleted_at IS NULL AND (id IN (${placeholders}) OR slug IN (${placeholders}))`
+  )
+    .bind(...productIds, ...productIds)
+    .all<{
+      id: string;
+      slug: string;
+      name: string;
+      price: number;
+      supply_type: string;
+      seller_name: string;
+      cover_image_key: string;
+      stock_qty: number;
+      commission_rate: number;
+    }>();
+
+  const detailedItems = items
+    .map((item) => {
+      const prod = productsRes.results.find(
+        (p) => p.id === item.productId || p.slug === item.productId
+      );
+      if (!prod) return null;
+      const qty = Math.max(1, Math.min(prod.stock_qty || 1, item.quantity));
+      return {
+        productId: prod.id,
+        slug: prod.slug,
+        name: prod.name,
+        unitPrice: prod.price,
+        quantity: qty,
+        lineTotal: prod.price * qty,
+        supplyType: prod.supply_type,
+        sellerName: prod.seller_name,
+        image: prod.cover_image_key,
+        stockQty: prod.stock_qty,
+      };
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+
+  const subtotal = detailedItems.reduce((sum, i) => sum + i.lineTotal, 0);
+  const shippingFee = deliveryMethod === 'salon_pickup' || subtotal === 0 || subtotal >= 1_500_000 ? 0 : 65_000;
+  const discountAmount = 0;
+  const totalAmount = subtotal + shippingFee - discountAmount;
+
+  return {
+    items: detailedItems,
+    subtotal,
+    shippingFee,
+    discountAmount,
+    totalAmount,
+    deliveryMethod,
+    deliveryAddress,
+  };
+}
+
+export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariables }> {
+  const router = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+
+  router.get('/health', async (c: AppContext) => {
+    const row = await c.env.DB.prepare('SELECT 1 AS ok').first<{ ok: number }>();
+    return c.json({ ok: row?.ok === 1, timestamp: nowUtcIso() });
+  });
+
+  // Single bootstrap payload for frontend hydration
+  router.get('/bootstrap', async (c: AppContext) => {
+    const [settingsRow, flagsRes, integrationsRes, salonsRes, servicesRes, barbersRes, galleryRes, reviewsRes, whRes, productsRes, pGalleryRes] =
+      await Promise.all([
+        c.env.DB.prepare(`SELECT * FROM site_settings WHERE id = 'default'`).first<Record<string, unknown>>(),
+        c.env.DB.prepare(`SELECT key, label_fa, description, is_enabled FROM feature_flags`).all<Record<string, unknown>>(),
+        c.env.DB.prepare(`SELECT provider, display_name, status FROM integrations`).all<Record<string, unknown>>(),
+        c.env.DB.prepare(`SELECT * FROM salons WHERE status = 'active' AND deleted_at IS NULL ORDER BY is_verified DESC, rating DESC`).all<Record<string, unknown>>(),
+        c.env.DB.prepare(`SELECT * FROM salon_services WHERE is_active = 1 AND deleted_at IS NULL ORDER BY sort_order ASC`).all<Record<string, unknown>>(),
+        c.env.DB.prepare(`SELECT * FROM salon_barbers WHERE is_active = 1 AND deleted_at IS NULL`).all<Record<string, unknown>>(),
+        c.env.DB.prepare(`SELECT * FROM salon_gallery WHERE deleted_at IS NULL ORDER BY sort_order ASC`).all<Record<string, unknown>>(),
+        c.env.DB.prepare(`SELECT * FROM reviews WHERE moderation_status = 'approved' AND deleted_at IS NULL ORDER BY created_at DESC`).all<Record<string, unknown>>(),
+        c.env.DB.prepare(`SELECT * FROM salon_working_hours ORDER BY weekday ASC`).all<Record<string, unknown>>(),
+        c.env.DB.prepare(`SELECT * FROM products WHERE is_active = 1 AND deleted_at IS NULL ORDER BY popularity DESC`).all<Record<string, unknown>>(),
+        c.env.DB.prepare(`SELECT * FROM product_gallery WHERE deleted_at IS NULL ORDER BY sort_order ASC`).all<Record<string, unknown>>(),
+      ]);
+
+    const flagsMap = Object.fromEntries(
+      flagsRes.results.map((f) => [String(f.key), Number(f.is_enabled) === 1])
+    );
+
+    const salons = salonsRes.results
+      .filter((s) => flagsMap.women_section !== false || s.gender_target !== 'women')
+      .map((s) => {
+        const sid = String(s.id);
+        return mapSalonRow(
+          s,
+          servicesRes.results.filter((x) => String(x.salon_id) === sid),
+          barbersRes.results.filter((x) => String(x.salon_id) === sid),
+          galleryRes.results.filter((x) => String(x.salon_id) === sid),
+          reviewsRes.results.filter((x) => String(x.salon_id) === sid),
+          whRes.results.filter((x) => String(x.salon_id) === sid)
+        );
+      });
+
+    const products =
+      flagsMap.store === false
+        ? []
+        : productsRes.results.map((p) =>
+            mapProductRow(
+              p,
+              pGalleryRes.results.filter((g) => String(g.product_id) === String(p.id))
+            )
+          );
+
+    return c.json({
+      siteSettings: settingsRow
+        ? {
+            platformName: String(settingsRow.platform_name),
+            cityLabel: String(settingsRow.city_label),
+            supportTelegram: String(settingsRow.support_telegram),
+            storeBotHandle: String(settingsRow.store_bot_handle),
+            supportEmail: String(settingsRow.support_email),
+            instagramHandle: String(settingsRow.instagram_handle),
+            baleHandle: String(settingsRow.bale_handle),
+            eitaaHandle: String(settingsRow.eitaa_handle),
+            rubikaHandle: String(settingsRow.rubika_handle),
+            freeRegistrationActive: Number(settingsRow.free_registration_active) === 1,
+            womenSectionNotice: String(settingsRow.women_section_notice),
+            announcementText: String(settingsRow.announcement_text),
+            showAnnouncement: Number(settingsRow.show_announcement) === 1,
+            defaultCommissionRate: Number(settingsRow.default_commission_rate),
+          }
+        : null,
+      featureFlags: flagsMap,
+      integrations: integrationsRes.results,
+      salons,
+      products,
+    });
+  });
+
+  // Search/Filter Salons
+  router.get('/salons', async (c: AppContext) => {
+    const pageInput = Number(c.req.query('page') ?? 1);
+    const limitInput = Number(c.req.query('limit') ?? 20);
+    const page = Number.isFinite(pageInput) ? Math.max(1, Math.floor(pageInput)) : 1;
+    const limit = Number.isFinite(limitInput) ? Math.min(50, Math.max(1, Math.floor(limitInput))) : 20;
+    const offset = (page - 1) * limit;
+
+    const search = (c.req.query('q') ?? '').trim();
+    const neighborhood = (c.req.query('neighborhood') ?? '').trim();
+    const genderTarget = (c.req.query('gender_target') ?? '').trim();
+    const verified = c.req.query('verified');
+    const maxPrice = Number(c.req.query('max_price') ?? 0);
+    const sort = c.req.query('sort') ?? 'rating';
+
+    const conditions = ["status = 'active'", 'deleted_at IS NULL'];
+    const params: (string | number)[] = [];
+
+    if (search) {
+      conditions.push('(name LIKE ? OR short_label LIKE ? OR neighborhood LIKE ? OR address LIKE ?)');
+      const term = `%${search}%`;
+      params.push(term, term, term, term);
+    }
+    if (neighborhood) {
+      conditions.push('neighborhood = ?');
+      params.push(neighborhood);
+    }
+    if (['men', 'women', 'both'].includes(genderTarget)) {
+      conditions.push('gender_target = ?');
+      params.push(genderTarget);
+    }
+    if (verified === '1' || verified === 'true') {
+      conditions.push('is_verified = 1');
+    }
+    if (Number.isFinite(maxPrice) && maxPrice > 0) {
+      conditions.push('base_price <= ?');
+      params.push(maxPrice);
+    }
+
+    const orderBy =
+      sort === 'cheapest'
+        ? 'base_price ASC, rating DESC'
+        : sort === 'nearest'
+          ? 'distance_km ASC, rating DESC'
+          : sort === 'reviews'
+            ? 'review_count DESC, rating DESC'
+            : 'is_verified DESC, rating DESC, review_count DESC';
+
+    const whereClause = conditions.join(' AND ');
+    const salonsRes = await c.env.DB.prepare(
+      `SELECT * FROM salons WHERE ${whereClause} ORDER BY ${orderBy} LIMIT ? OFFSET ?`
+    )
+      .bind(...params, limit, offset)
+      .all<Record<string, unknown>>();
+
+    const countRow = await c.env.DB.prepare(`SELECT COUNT(*) AS total FROM salons WHERE ${whereClause}`)
+      .bind(...params)
+      .first<{ total: number }>();
+
+    const total = Number(countRow?.total ?? 0);
+    return c.json({
+      success: true,
+      data: salonsRes.results,
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages: Math.ceil(total / limit),
+        hasNextPage: page * limit < total,
+        hasPreviousPage: page > 1,
+      },
+    });
+  });
+
+  // Real available time slots for a salon
+  router.get('/salons/:idOrSlug/slots', async (c: AppContext) => {
+    const idOrSlug = c.req.param('idOrSlug') ?? '';
+    const salon = await c.env.DB.prepare(
+      `SELECT id, slug, name FROM salons WHERE (id = ? OR slug = ?) AND deleted_at IS NULL`
+    )
+      .bind(idOrSlug, idOrSlug)
+      .first<{ id: string; slug: string; name: string }>();
+
+    if (!salon) return c.json({ error: 'salon_not_found' }, 404);
+
+    const now = nowUtcIso();
+    const slotsRes = await c.env.DB.prepare(
+      `SELECT ts.id, ts.barber_id, sb.name AS barber_name, ts.start_at, ts.end_at, ts.status
+       FROM time_slots ts
+       JOIN salon_barbers sb ON sb.id = ts.barber_id
+       WHERE ts.salon_id = ? AND ts.deleted_at IS NULL AND sb.deleted_at IS NULL AND sb.is_active = 1
+         AND ts.start_at > ?
+         AND (ts.status = 'available' OR (ts.status = 'held' AND ts.held_until <= ?))
+       ORDER BY ts.start_at ASC
+       LIMIT 100`
+    )
+      .bind(salon.id, now, now)
+      .all<{
+        id: string;
+        barber_id: string;
+        barber_name: string;
+        start_at: string;
+        end_at: string;
+        status: string;
+      }>();
+
+    return c.json({ salonId: salon.id, slots: slotsRes.results });
+  });
+
+  // Atomic Booking (Authenticated or Guest if guest_checkout enabled)
+  router.post('/bookings', async (c: AppContext) => {
+    const allowed = await checkRateLimit(c, 'booking', getClientIp(c), 12, 600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تعداد درخواست بیش از حد مجاز.' }, 429);
+
+    const body = await readJsonBody(c);
+    const user = c.get('authUser');
+    let guestId: string | null = null;
+    if (!user) {
+      if (!(await isFlagEnabled(c, 'guest_checkout'))) {
+        return c.json({ error: 'auth_required', message: 'برای ثبت نوبت ابتدا وارد شوید.' }, 401);
+      }
+      guestId = await ensureOrReadGuestSession(c, true);
+    }
+
+    const salonKey = String(body?.salonId ?? '').trim();
+    const barberId = String(body?.barberId ?? '').trim();
+    const slotId = String(body?.slotId ?? '').trim();
+    const customerName = String(body?.customerName ?? user?.full_name ?? '').trim();
+    const customerPhone = String(body?.customerPhone ?? user?.phone ?? '').trim();
+    const serviceIds = Array.isArray(body?.serviceIds)
+      ? body!.serviceIds.map((x) => String(x))
+      : [];
+
+    if (!salonKey || !barberId || !slotId) {
+      return c.json({ error: 'missing_slot', message: 'انتخاب سالن، آرایشگر و بازه زمانی الزامی است.' }, 400);
+    }
+    if (customerName.length < 2 || !PHONE_RE.test(customerPhone)) {
+      return c.json({ error: 'invalid_customer', message: 'نام و شماره موبایل معتبر وارد کنید.' }, 400);
+    }
+
+    const salonRow = await c.env.DB.prepare(
+      `SELECT id, name, neighborhood FROM salons WHERE (id = ? OR slug = ?) AND status = 'active' AND deleted_at IS NULL`
+    )
+      .bind(salonKey, salonKey)
+      .first<{ id: string; name: string; neighborhood: string }>();
+
+    if (!salonRow) return c.json({ error: 'salon_not_found' }, 404);
+
+    const result = await bookTimeSlotAtomic(c.env.DB, {
+      salonId: salonRow.id,
+      barberId,
+      slotId,
+      customerUserId: user?.id ?? null,
+      guestSessionId: user ? null : guestId,
+      customerName,
+      customerPhone,
+      customerTelegram: body?.customerTelegram ? String(body.customerTelegram) : null,
+      notifyTelegram: body?.notifyTelegram !== false,
+      customerNote: body?.customerNote ? String(body.customerNote).slice(0, 400) : null,
+      serviceIds,
+    });
+
+    if (!result.ok) {
+      return c.json({ error: result.code, message: result.message }, 409);
+    }
+
+    // Queue in-app notification for logged-in customer
+    if (user) {
+      await c.env.DB.prepare(
+        `INSERT INTO notifications (id, user_id, channel, type, title, body, status)
+         VALUES (?, ?, 'in_app', 'booking_created', ?, ?, 'sent')`
+      )
+        .bind(
+          newUlid(),
+          user.id,
+          'درخواست نوبت ثبت شد',
+          `نوبت ${result.appointment.booking_code} در ${salonRow.name} ثبت شد و در انتظار تأیید سالن است.`
+        )
+        .run();
+    }
+
+    await writeAuditLog(c, {
+      actorUserId: user?.id ?? null,
+      actorRole: user?.role ?? 'anonymous',
+      action: 'BOOKING_CREATED',
+      targetType: 'appointments',
+      targetId: result.appointment.id,
+      metadata: { bookingCode: result.appointment.booking_code, salonId: salonRow.id },
+    });
+
+    return c.json({ appointment: result.appointment }, 201);
+  });
+
+  router.get('/my/bookings', async (c: AppContext) => {
+    const user = c.get('authUser');
+    const guestId = user ? null : await ensureOrReadGuestSession(c, false);
+    if (!user && !guestId) return c.json({ appointments: [] });
+
+    const rows = user
+      ? await c.env.DB.prepare(
+          `SELECT a.*, s.name AS salon_name, s.neighborhood AS salon_neighborhood
+           FROM appointments a
+           JOIN salons s ON s.id = a.salon_id
+           WHERE a.customer_user_id = ? AND a.deleted_at IS NULL
+           ORDER BY a.start_at DESC`
+        )
+          .bind(user.id)
+          .all()
+      : await c.env.DB.prepare(
+          `SELECT a.*, s.name AS salon_name, s.neighborhood AS salon_neighborhood
+           FROM appointments a
+           JOIN salons s ON s.id = a.salon_id
+           WHERE a.guest_session_id = ? AND a.deleted_at IS NULL
+           ORDER BY a.start_at DESC`
+        )
+          .bind(guestId!)
+          .all();
+
+    return c.json({ appointments: rows.results });
+  });
+
+  router.post('/my/bookings/:id/cancel', async (c: AppContext) => {
+    const user = c.get('authUser');
+    const guestId = user ? null : await ensureOrReadGuestSession(c, false);
+    if (!user && !guestId) return c.json({ error: 'unauthorized' }, 401);
+
+    const apptId = c.req.param('id') ?? '';
+    const appt = await c.env.DB.prepare(
+      `SELECT id, slot_id, customer_user_id, guest_session_id, status, status_history_json
+       FROM appointments WHERE id = ? AND deleted_at IS NULL`
+    )
+      .bind(apptId)
+      .first<{
+        id: string;
+        slot_id: string | null;
+        customer_user_id: string | null;
+        guest_session_id: string | null;
+        status: string;
+        status_history_json: string;
+      }>();
+
+    if (!appt) return c.json({ error: 'not_found' }, 404);
+    const owns =
+      (user && appt.customer_user_id === user.id) ||
+      (!user && guestId && appt.guest_session_id === guestId);
+    if (!owns) return c.json({ error: 'forbidden' }, 403);
+
+    if (!['pending', 'approved', 'upcoming'].includes(appt.status)) {
+      return c.json({ error: 'cannot_cancel', message: 'این نوبت قابل لغو نیست.' }, 400);
+    }
+
+    const now = nowUtcIso();
+    let history: { status: string; at: string }[] = [];
+    try {
+      history = JSON.parse(appt.status_history_json || '[]');
+    } catch {
+      history = [];
+    }
+    history.push({ status: 'canceled', at: now });
+
+    const stmts = [
+      c.env.DB.prepare(
+        `UPDATE appointments SET status = 'canceled', status_history_json = ?, updated_at = ? WHERE id = ?`
+      ).bind(JSON.stringify(history), now, appt.id),
+    ];
+    if (appt.slot_id) {
+      stmts.push(
+        c.env.DB.prepare(
+          `UPDATE time_slots SET status = 'available', updated_at = ? WHERE id = ?`
+        ).bind(now, appt.slot_id)
+      );
+    }
+    await c.env.DB.batch(stmts);
+
+    return c.json({ ok: true });
+  });
+
+  router.post('/my/bookings/:id/review', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    if (!(await isFlagEnabled(c, 'reviews'))) {
+      return c.json({ error: 'feature_disabled', message: 'ثبت نظر موقتاً غیرفعال است.' }, 403);
+    }
+    const apptId = c.req.param('id') ?? '';
+    const body = await readJsonBody(c);
+    const rating = Math.max(1, Math.min(5, Number(body?.rating ?? 5)));
+    const comment = String(body?.comment ?? '').trim();
+    if (comment.length < 4 || comment.length > 800) {
+      return c.json({ error: 'invalid_comment', message: 'متن نظر باید بین ۴ تا ۸۰۰ کاراکتر باشد.' }, 400);
+    }
+
+    const appt = await c.env.DB.prepare(
+      `SELECT id, salon_id, customer_user_id, status, reviewed FROM appointments WHERE id = ? AND deleted_at IS NULL`
+    )
+      .bind(apptId)
+      .first<{
+        id: string;
+        salon_id: string;
+        customer_user_id: string | null;
+        status: string;
+        reviewed: number;
+      }>();
+
+    if (!appt || appt.customer_user_id !== user.id) return c.json({ error: 'forbidden' }, 403);
+    if (appt.status !== 'completed') {
+      return c.json({ error: 'not_completed', message: 'فقط پس از انجام نوبت امکان ثبت نظر وجود دارد.' }, 400);
+    }
+    if (appt.reviewed === 1) {
+      return c.json({ error: 'already_reviewed', message: 'قبلاً برای این نوبت نظر ثبت کرده‌اید.' }, 409);
+    }
+
+    const now = nowUtcIso();
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `INSERT INTO reviews (id, salon_id, appointment_id, user_id, author_name, rating, comment, moderation_status)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`
+      ).bind(newUlid(), appt.salon_id, appt.id, user.id, user.full_name, rating, comment),
+      c.env.DB.prepare(`UPDATE appointments SET reviewed = 1, updated_at = ? WHERE id = ?`).bind(now, appt.id),
+    ]);
+
+    return c.json({ ok: true, moderationStatus: 'pending' }, 201);
+  });
+
+  // Persistent Cart (DB-backed for User and Guest)
+  router.get('/cart', async (c: AppContext) => {
+    return c.json(await buildCartResponse(c));
+  });
+
+  router.post('/cart/items', async (c: AppContext) => {
+    if (!(await isFlagEnabled(c, 'store'))) {
+      return c.json({ error: 'feature_disabled', message: 'فروشگاه موقتاً غیرفعال است.' }, 403);
+    }
+    const body = await readJsonBody(c);
+    const productKey = String(body?.productId ?? '').trim();
+    const qty = Math.max(1, Math.min(50, Math.floor(Number(body?.quantity ?? 1))));
+
+    const prod = await c.env.DB.prepare(
+      `SELECT id, stock_qty FROM products WHERE (id = ? OR slug = ?) AND is_active = 1 AND deleted_at IS NULL`
+    )
+      .bind(productKey, productKey)
+      .first<{ id: string; stock_qty: number }>();
+
+    if (!prod) return c.json({ error: 'product_not_found', message: 'کالا یافت نشد.' }, 404);
+    if (prod.stock_qty < 1) return c.json({ error: 'out_of_stock', message: 'موجودی کالا تمام شده است.' }, 400);
+
+    const user = c.get('authUser');
+    const now = nowUtcIso();
+
+    if (user) {
+      let cart = await c.env.DB.prepare(`SELECT id FROM carts WHERE user_id = ?`)
+        .bind(user.id)
+        .first<{ id: string }>();
+      if (!cart) {
+        const cartId = newUlid();
+        await c.env.DB.prepare(`INSERT INTO carts (id, user_id, created_at, updated_at) VALUES (?, ?, ?, ?)`)
+          .bind(cartId, user.id, now, now)
+          .run();
+        cart = { id: cartId };
+      }
+      await c.env.DB.prepare(
+        `INSERT INTO cart_items (id, cart_id, product_id, quantity, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?)
+         ON CONFLICT(cart_id, product_id) DO UPDATE SET
+           quantity = MIN(?, cart_items.quantity + excluded.quantity),
+           updated_at = excluded.updated_at`
+      )
+        .bind(newUlid(), cart.id, prod.id, Math.min(prod.stock_qty, qty), now, now, Math.min(50, prod.stock_qty))
+        .run();
+    } else {
+      const guestId = await ensureOrReadGuestSession(c, true);
+      const guest = await c.env.DB.prepare(`SELECT cart_json FROM guest_sessions WHERE id = ?`)
+        .bind(guestId!)
+        .first<{ cart_json: string }>();
+      let items: { productId: string; quantity: number }[] = [];
+      try {
+        const parsed = JSON.parse(guest?.cart_json || '[]');
+        if (Array.isArray(parsed)) items = parsed;
+      } catch {
+        items = [];
+      }
+      const idx = items.findIndex((i) => i.productId === prod.id);
+      if (idx >= 0) {
+        items[idx].quantity = Math.min(prod.stock_qty, items[idx].quantity + qty);
+      } else {
+        items.push({ productId: prod.id, quantity: Math.min(prod.stock_qty, qty) });
+      }
+      await c.env.DB.prepare(`UPDATE guest_sessions SET cart_json = ?, updated_at = ? WHERE id = ?`)
+        .bind(JSON.stringify(items), now, guestId!)
+        .run();
+    }
+
+    return c.json(await buildCartResponse(c));
+  });
+
+  router.patch('/cart/items/:productId', async (c: AppContext) => {
+    const productKey = c.req.param('productId') ?? '';
+    const body = await readJsonBody(c);
+    const qty = Math.floor(Number(body?.quantity ?? 1));
+    const user = c.get('authUser');
+    const now = nowUtcIso();
+
+    const prod = await c.env.DB.prepare(
+      `SELECT id, stock_qty FROM products WHERE (id = ? OR slug = ?) AND deleted_at IS NULL`
+    )
+      .bind(productKey, productKey)
+      .first<{ id: string; stock_qty: number }>();
+    const prodId = prod?.id ?? productKey;
+
+    if (user) {
+      const cart = await c.env.DB.prepare(`SELECT id FROM carts WHERE user_id = ?`)
+        .bind(user.id)
+        .first<{ id: string }>();
+      if (cart) {
+        if (qty <= 0) {
+          await c.env.DB.prepare(`DELETE FROM cart_items WHERE cart_id = ? AND product_id = ?`)
+            .bind(cart.id, prodId)
+            .run();
+        } else {
+          await c.env.DB.prepare(`UPDATE cart_items SET quantity = ?, updated_at = ? WHERE cart_id = ? AND product_id = ?`)
+            .bind(Math.min(prod?.stock_qty ?? 50, qty), now, cart.id, prodId)
+            .run();
+        }
+      }
+    } else {
+      const guestId = await ensureOrReadGuestSession(c, false);
+      if (guestId) {
+        const guest = await c.env.DB.prepare(`SELECT cart_json FROM guest_sessions WHERE id = ?`)
+          .bind(guestId)
+          .first<{ cart_json: string }>();
+        let items: { productId: string; quantity: number }[] = [];
+        try {
+          items = JSON.parse(guest?.cart_json || '[]');
+        } catch {
+          items = [];
+        }
+        items =
+          qty <= 0
+            ? items.filter((i) => i.productId !== prodId)
+            : items.map((i) =>
+                i.productId === prodId ? { ...i, quantity: Math.min(prod?.stock_qty ?? 50, qty) } : i
+              );
+        await c.env.DB.prepare(`UPDATE guest_sessions SET cart_json = ?, updated_at = ? WHERE id = ?`)
+          .bind(JSON.stringify(items), now, guestId)
+          .run();
+      }
+    }
+
+    return c.json(await buildCartResponse(c));
+  });
+
+  router.delete('/cart/items/:productId', async (c: AppContext) => {
+    const productKey = c.req.param('productId') ?? '';
+    const user = c.get('authUser');
+    const prod = await c.env.DB.prepare(`SELECT id FROM products WHERE id = ? OR slug = ?`)
+      .bind(productKey, productKey)
+      .first<{ id: string }>();
+    const prodId = prod?.id ?? productKey;
+
+    if (user) {
+      const cart = await c.env.DB.prepare(`SELECT id FROM carts WHERE user_id = ?`)
+        .bind(user.id)
+        .first<{ id: string }>();
+      if (cart) {
+        await c.env.DB.prepare(`DELETE FROM cart_items WHERE cart_id = ? AND product_id = ?`)
+          .bind(cart.id, prodId)
+          .run();
+      }
+    } else {
+      const guestId = await ensureOrReadGuestSession(c, false);
+      if (guestId) {
+        const guest = await c.env.DB.prepare(`SELECT cart_json FROM guest_sessions WHERE id = ?`)
+          .bind(guestId)
+          .first<{ cart_json: string }>();
+        let items: { productId: string; quantity: number }[] = [];
+        try {
+          items = JSON.parse(guest?.cart_json || '[]');
+        } catch {
+          items = [];
+        }
+        items = items.filter((i) => i.productId !== prodId);
+        await c.env.DB.prepare(`UPDATE guest_sessions SET cart_json = ?, updated_at = ? WHERE id = ?`)
+          .bind(JSON.stringify(items), nowUtcIso(), guestId)
+          .run();
+      }
+    }
+    return c.json(await buildCartResponse(c));
+  });
+
+  // Server-authoritative Checkout (supports Cart OR Direct Single Item)
+  router.post('/orders/checkout', async (c: AppContext) => {
+    if (!(await isFlagEnabled(c, 'store'))) {
+      return c.json({ error: 'feature_disabled', message: 'فروشگاه غیرفعال است.' }, 403);
+    }
+    const allowed = await checkRateLimit(c, 'checkout', getClientIp(c), 12, 600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'درخواست‌های زیاد، کمی صبر کنید.' }, 429);
+
+    const user = c.get('authUser');
+    let guestId: string | null = null;
+    if (!user) {
+      if (!(await isFlagEnabled(c, 'guest_checkout'))) {
+        return c.json({ error: 'auth_required', message: 'برای ثبت سفارش وارد حساب کاربری شوید.' }, 401);
+      }
+      guestId = await ensureOrReadGuestSession(c, true);
+    }
+
+    const body = await readJsonBody(c);
+    const customerName = String(body?.customerName ?? user?.full_name ?? '').trim();
+    const customerPhone = String(body?.customerPhone ?? user?.phone ?? '').trim();
+    const deliveryMethod = normalizeDeliveryMethod(body?.deliveryMethod);
+    const deliveryAddress = String(body?.deliveryAddress ?? '').trim() || deliveryLabel(deliveryMethod);
+    const idempotencyKey = body?.idempotencyKey ? String(body.idempotencyKey).slice(0, 80) : null;
+
+    if (customerName.length < 2 || !PHONE_RE.test(customerPhone)) {
+      return c.json({ error: 'invalid_customer', message: 'نام و شماره موبایل معتبر وارد کنید.' }, 400);
+    }
+
+    // Build target items: either explicit single-item quick order OR DB cart
+    let requestedItems: { productId: string; quantity: number }[] = [];
+    const directProductId = body?.productId ? String(body.productId).trim() : null;
+    if (directProductId) {
+      requestedItems = [{ productId: directProductId, quantity: Math.max(1, Math.min(50, Number(body?.quantity ?? 1))) }];
+    } else {
+      const cartData = await buildCartResponse(c);
+      requestedItems = cartData.items.map((i) => ({ productId: i.productId, quantity: i.quantity }));
+    }
+
+    if (requestedItems.length === 0) {
+      return c.json({ error: 'empty_cart', message: 'سبد خرید خالی است.' }, 400);
+    }
+
+    const now = nowUtcIso();
+    const groupId = newUlid();
+    const rndGroup = crypto.getRandomValues(new Uint32Array(1))[0];
+    const groupCode = `GRP-${1000 + (rndGroup % 9000)}`;
+
+    const resolvedLines: {
+      id: string;
+      name: string;
+      price: number;
+      supply_type: 'warehouse' | 'partner';
+      commission_rate: number;
+      seller_salon_id: string | null;
+      seller_name: string;
+      quantity: number;
+    }[] = [];
+
+    for (const reqItem of requestedItems) {
+      const prod = await c.env.DB.prepare(
+        `SELECT id, name, price, supply_type, commission_rate, seller_salon_id, seller_name, stock_qty
+         FROM products WHERE (id = ? OR slug = ?) AND is_active = 1 AND deleted_at IS NULL`
+      )
+        .bind(reqItem.productId, reqItem.productId)
+        .first<{
+          id: string;
+          name: string;
+          price: number;
+          supply_type: 'warehouse' | 'partner';
+          commission_rate: number;
+          seller_salon_id: string | null;
+          seller_name: string;
+          stock_qty: number;
+        }>();
+
+      if (!prod) return c.json({ error: 'product_not_found', message: 'کالای انتخاب‌شده یافت نشد.' }, 404);
+      if (prod.stock_qty < reqItem.quantity) {
+        return c.json({ error: 'insufficient_stock', message: `موجودی ${prod.name} کافی نیست.` }, 409);
+      }
+      resolvedLines.push({ ...prod, quantity: reqItem.quantity });
+    }
+
+    const subtotal = resolvedLines.reduce((s, l) => s + l.price * l.quantity, 0);
+    const shippingFee = deliveryMethod === 'salon_pickup' || subtotal >= 1_500_000 ? 0 : 65_000;
+    const totalGroupAmount = subtotal + shippingFee;
+
+    const stmts = [
+      c.env.DB.prepare(
+        `INSERT INTO order_groups
+          (id, group_code, customer_user_id, guest_session_id, subtotal_amount, shipping_fee, discount_amount, total_amount,
+           delivery_method, delivery_address, customer_name, customer_phone, payment_status, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 'unpaid', ?)`
+      ).bind(
+        groupId,
+        groupCode,
+        user?.id ?? null,
+        user ? null : guestId,
+        subtotal,
+        shippingFee,
+        totalGroupAmount,
+        deliveryMethod,
+        deliveryAddress,
+        customerName,
+        customerPhone,
+        now
+      ),
+    ];
+
+    const createdCodes: string[] = [];
+
+    for (const line of resolvedLines) {
+      const orderId = newUlid();
+      const rndOrd = crypto.getRandomValues(new Uint32Array(1))[0];
+      const orderCode = `ORD-${1000 + (rndOrd % 9000)}-${orderId.slice(-3)}`;
+      createdCodes.push(orderCode);
+
+      const unitPrice = line.price;
+      const totalPrice = unitPrice * line.quantity;
+      const commRate = line.supply_type === 'warehouse' ? 0 : line.commission_rate;
+      const commAmount = line.supply_type === 'warehouse' ? 0 : Math.round((totalPrice * commRate) / 100);
+      const platformNet = line.supply_type === 'warehouse' ? totalPrice : commAmount;
+      const sellerPayout = line.supply_type === 'warehouse' ? 0 : totalPrice - commAmount;
+
+      stmts.push(
+        c.env.DB.prepare(
+          `INSERT INTO store_orders (
+            id, order_code, idempotency_key, order_group_id, product_id, product_name,
+            customer_user_id, guest_session_id, quantity, unit_price, total_price,
+            supply_type, commission_rate, commission_amount, platform_net_share, seller_payout,
+            seller_salon_id, seller_name, customer_name, customer_phone,
+            delivery_address, delivery_method, channel, payment_status, status, tracking_note, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'online_web', 'unpaid', 'pending', ?, ?, ?)`
+        ).bind(
+          orderId,
+          orderCode,
+          idempotencyKey ? `${idempotencyKey}:${line.id}` : null,
+          groupId,
+          line.id,
+          line.name,
+          user?.id ?? null,
+          user ? null : guestId,
+          line.quantity,
+          unitPrice,
+          totalPrice,
+          line.supply_type,
+          commRate,
+          commAmount,
+          platformNet,
+          sellerPayout,
+          line.seller_salon_id,
+          line.seller_name,
+          customerName,
+          customerPhone,
+          deliveryAddress,
+          deliveryMethod,
+          line.supply_type === 'warehouse'
+            ? 'آماده پردازش در انبار مرکزی آرایشگاه‌یار (پرداخت آزمایشی)'
+            : `در انتظار تأیید موجودی توسط ${line.seller_name}`,
+          now,
+          now
+        )
+      );
+
+      stmts.push(
+        c.env.DB.prepare(
+          `INSERT INTO financial_ledger (
+            id, entry_type, order_id, salon_id, gross_amount, commission_amount, net_platform_amount, seller_payout_amount, status, note
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'recorded', ?)`
+        ).bind(
+          newUlid(),
+          line.supply_type === 'warehouse' ? 'warehouse_sale' : 'partner_commission',
+          orderId,
+          line.seller_salon_id,
+          totalPrice,
+          commAmount,
+          platformNet,
+          sellerPayout,
+          `ثبت سفارش ${orderCode}`
+        )
+      );
+
+      stmts.push(
+        c.env.DB.prepare(
+          `UPDATE products SET stock_qty = stock_qty - ?, popularity = popularity + 1, updated_at = ?
+           WHERE id = ? AND stock_qty >= ?`
+        ).bind(line.quantity, now, line.id, line.quantity)
+      );
+    }
+
+    if (!directProductId) {
+      if (user) {
+        stmts.push(
+          c.env.DB.prepare(
+            `DELETE FROM cart_items WHERE cart_id IN (SELECT id FROM carts WHERE user_id = ?)`
+          ).bind(user.id)
+        );
+      } else if (guestId) {
+        stmts.push(
+          c.env.DB.prepare(`UPDATE guest_sessions SET cart_json = '[]', updated_at = ? WHERE id = ?`).bind(
+            now,
+            guestId
+          )
+        );
+      }
+    }
+
+    await c.env.DB.batch(stmts);
+
+    await writeAuditLog(c, {
+      actorUserId: user?.id ?? null,
+      actorRole: user?.role ?? 'anonymous',
+      action: 'ORDER_CHECKOUT_CREATED',
+      targetType: 'order_groups',
+      targetId: groupId,
+      metadata: { orderCodes: createdCodes, totalGroupAmount },
+    });
+
+    return c.json(
+      {
+        orderCode: createdCodes[0],
+        orderCodes: createdCodes,
+        groupCode,
+        totalAmount: totalGroupAmount,
+        paymentMode: 'offline_test_no_gateway',
+      },
+      201
+    );
+  });
+
+  router.get('/my/orders', async (c: AppContext) => {
+    const user = c.get('authUser');
+    const guestId = user ? null : await ensureOrReadGuestSession(c, false);
+    if (!user && !guestId) return c.json({ orders: [] });
+
+    const rows = user
+      ? await c.env.DB.prepare(
+          `SELECT * FROM store_orders WHERE customer_user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC`
+        )
+          .bind(user.id)
+          .all()
+      : await c.env.DB.prepare(
+          `SELECT * FROM store_orders WHERE guest_session_id = ? AND deleted_at IS NULL ORDER BY created_at DESC`
+        )
+          .bind(guestId!)
+          .all();
+
+    return c.json({ orders: rows.results });
+  });
+
+  // Partner Registration + Real R2 Document Upload
+  router.post('/partner-applications', async (c: AppContext) => {
+    const allowed = await checkRateLimit(c, 'partner_app', getClientIp(c), 5, 3600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تعداد درخواست بیش از حد مجاز است.' }, 429);
+
+    const body = await readJsonBody(c);
+    const turnstileOk = await verifyTurnstile(c, String(body?.turnstile_token ?? ''));
+    if (!turnstileOk) return c.json({ error: 'turnstile_failed', message: 'تأیید امنیتی ناموفق بود.' }, 400);
+
+    const salonName = String(body?.salonName ?? '').trim();
+    const ownerName = String(body?.ownerName ?? '').trim();
+    const phone = String(body?.phone ?? '').trim();
+    const neighborhood = String(body?.neighborhood ?? '').trim();
+    const address = String(body?.address ?? '').trim();
+    const telegramId = String(body?.telegramId ?? '').trim();
+    const instagramId = String(body?.instagramId ?? '').trim();
+    const docsSummary = String(body?.docsSummary ?? '').trim();
+
+    if (salonName.length < 2 || ownerName.length < 2 || !PHONE_RE.test(phone) || !address) {
+      return c.json({ error: 'invalid_input', message: 'لطفاً تمام فیلدهای الزامی را تکمیل کنید.' }, 400);
+    }
+
+    const user = c.get('authUser');
+    const id = newUlid();
+    const now = nowUtcIso();
+
+    await c.env.DB.prepare(
+      `INSERT INTO partner_applications (
+        id, applicant_user_id, salon_name, owner_name, phone, neighborhood, address,
+        telegram_id, instagram_id, docs_summary, status, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`
+    )
+      .bind(
+        id,
+        user?.id ?? null,
+        salonName,
+        ownerName,
+        phone,
+        neighborhood || 'سایر مناطق شیراز',
+        address,
+        telegramId,
+        instagramId,
+        docsSummary || 'در انتظار بارگذاری مدارک',
+        now,
+        now
+      )
+      .run();
+
+    await writeAuditLog(c, {
+      actorUserId: user?.id ?? null,
+      actorRole: user?.role ?? 'anonymous',
+      action: 'PARTNER_APPLICATION_SUBMITTED',
+      targetType: 'partner_applications',
+      targetId: id,
+    });
+
+    return c.json({ id, status: 'pending' }, 201);
+  });
+
+  router.post('/partner-applications/:id/documents', async (c: AppContext) => {
+    const allowed = await checkRateLimit(c, 'doc_upload', getClientIp(c), 20, 3600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تعداد آپلود بیش از حد مجاز است.' }, 429);
+
+    const appId = c.req.param('id') ?? '';
+    const appRow = await c.env.DB.prepare(
+      `SELECT id FROM partner_applications WHERE id = ? AND deleted_at IS NULL`
+    )
+      .bind(appId)
+      .first<{ id: string }>();
+
+    if (!appRow) return c.json({ error: 'application_not_found' }, 404);
+    if (!c.env.R2) {
+      return c.json(
+        { error: 'storage_unconfigured', message: 'فضای ذخیره‌سازی R2 متصل نیست.' },
+        503
+      );
+    }
+
+    const formData = await c.req.formData();
+    const docTypeRaw = String(formData.get('docType') ?? 'license');
+    const docType = ['license', 'deed', 'national_id', 'salon_photo'].includes(docTypeRaw)
+      ? docTypeRaw
+      : 'license';
+    const file = formData.get('file');
+    if (!(file instanceof File)) {
+      return c.json({ error: 'missing_file', message: 'فایلی ارسال نشد.' }, 400);
+    }
+    if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) {
+      return c.json({ error: 'invalid_file_size', message: 'حجم فایل باید بین ۱ بایت تا ۵ مگابایت باشد.' }, 400);
+    }
+    if (!ALLOWED_MIME.has(file.type)) {
+      return c.json(
+        { error: 'invalid_file_type', message: 'فقط فرمت‌های JPG، PNG، WebP و PDF مجاز هستند.' },
+        400
+      );
+    }
+
+    const bytes = await file.arrayBuffer();
+    const digest = await sha256Hex(bytes);
+    const docId = newUlid();
+    const safeExt =
+      file.type === 'application/pdf'
+        ? 'pdf'
+        : file.type === 'image/png'
+          ? 'png'
+          : file.type === 'image/webp'
+            ? 'webp'
+            : 'jpg';
+    const storageKey = `partner-docs/${appId}/${docId}.${safeExt}`;
+
+    await c.env.R2.put(storageKey, bytes, { httpMetadata: { contentType: file.type } });
+
+    const user = c.get('authUser');
+    await c.env.DB.prepare(
+      `INSERT INTO partner_documents (
+        id, application_id, doc_type, storage_key, original_filename, mime_type, size_bytes, sha256, uploaded_by
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+      .bind(
+        docId,
+        appId,
+        docType,
+        storageKey,
+        file.name.slice(0, 120),
+        file.type,
+        file.size,
+        digest,
+        user?.id ?? null
+      )
+      .run();
+
+    return c.json({ id: docId, docType, originalFilename: file.name, sizeBytes: file.size }, 201);
+  });
+
+  // Complaints & Tracking
+  router.post('/complaints', async (c: AppContext) => {
+    const allowed = await checkRateLimit(c, 'complaints', getClientIp(c), 8, 3600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تعداد درخواست بیش از حد مجاز.' }, 429);
+
+    const body = await readJsonBody(c);
+    const turnstileOk = await verifyTurnstile(c, String(body?.turnstile_token ?? ''));
+    if (!turnstileOk) return c.json({ error: 'turnstile_failed', message: 'تأیید امنیتی ناموفق بود.' }, 400);
+
+    const typeRaw = String(body?.type ?? 'complaint');
+    const type = ['complaint', 'review', 'feedback'].includes(typeRaw) ? typeRaw : 'complaint';
+    const salonName = String(body?.salonName ?? 'پلتفرم').trim();
+    const topic = String(body?.topic ?? '').trim();
+    const description = String(body?.description ?? '').trim();
+    const senderName = String(body?.senderName ?? 'کاربر سایت').trim();
+    const senderPhone = String(body?.senderPhone ?? '').trim();
+    const hideName = body?.hideName === true ? 1 : 0;
+
+    if (!topic || description.length < 4 || !PHONE_RE.test(senderPhone)) {
+      return c.json(
+        { error: 'invalid_input', message: 'موضوع، توضیحات و شماره تماس ۱۱ رقمی معتبر الزامی است.' },
+        400
+      );
+    }
+
+    const user = c.get('authUser');
+    const id = newUlid();
+    const rnd = crypto.getRandomValues(new Uint32Array(1))[0];
+    const trackingCode = `AY-${1000 + (rnd % 9000)}`;
+    const now = nowUtcIso();
+
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `INSERT INTO complaints (
+          id, tracking_code, type, salon_name, appointment_code, topic, description,
+          sender_user_id, sender_name, sender_phone, hide_name_from_salon, status, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?)`
+      ).bind(
+        id,
+        trackingCode,
+        type,
+        salonName,
+        body?.appointmentCode ? String(body.appointmentCode).trim() : null,
+        topic,
+        description,
+        user?.id ?? null,
+        hideName ? 'کاربر ناشناس' : senderName,
+        senderPhone,
+        hideName,
+        now,
+        now
+      ),
+      c.env.DB.prepare(
+        `INSERT INTO complaint_events (
+          id, complaint_id, actor_user_id, actor_role, event_type, from_status, to_status, note, is_public
+        ) VALUES (?, ?, ?, ?, 'created', NULL, 'new', ?, 1)`
+      ).bind(newUlid(), id, user?.id ?? null, user?.role ?? 'customer', 'ثبت گزارش توسط کاربر'),
+    ]);
+
+    return c.json({ id, trackingCode, status: 'new' }, 201);
+  });
+
+  router.get('/complaints/track', async (c: AppContext) => {
+    const allowed = await checkRateLimit(c, 'complaint_track', getClientIp(c), 25, 600);
+    if (!allowed) return c.json({ error: 'rate_limited' }, 429);
+
+    const code = (c.req.query('code') ?? '').trim().toUpperCase();
+    const phone = (c.req.query('phone') ?? '').trim();
+    if (!code) return c.json({ error: 'missing_code', message: 'کد پیگیری را وارد کنید.' }, 400);
+
+    const row = phone
+      ? await c.env.DB.prepare(
+          `SELECT id, tracking_code, type, salon_name, topic, status, admin_reply, created_at, updated_at
+           FROM complaints WHERE tracking_code = ? AND sender_phone = ? AND deleted_at IS NULL`
+        )
+          .bind(code, phone)
+          .first<Record<string, unknown>>()
+      : await c.env.DB.prepare(
+          `SELECT id, tracking_code, type, salon_name, topic, status, admin_reply, created_at, updated_at
+           FROM complaints WHERE tracking_code = ? AND deleted_at IS NULL`
+        )
+          .bind(code)
+          .first<Record<string, unknown>>();
+
+    if (!row) {
+      return c.json({ error: 'not_found', message: 'گزارشی با این مشخصات یافت نشد.' }, 404);
+    }
+
+    const events = await c.env.DB.prepare(
+      `SELECT id, event_type, from_status, to_status, note, created_at
+       FROM complaint_events WHERE complaint_id = ? AND is_public = 1 ORDER BY created_at ASC`
+    )
+      .bind(String(row.id))
+      .all();
+
+    return c.json({ complaint: row, events: events.results });
+  });
+
+  // Contact Messages
+  router.post('/contact', async (c: AppContext) => {
+    const allowed = await checkRateLimit(c, 'contact', getClientIp(c), 8, 3600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تعداد پیام بیش از حد مجاز.' }, 429);
+
+    const body = await readJsonBody(c);
+    const turnstileOk = await verifyTurnstile(c, String(body?.turnstile_token ?? ''));
+    if (!turnstileOk) return c.json({ error: 'turnstile_failed', message: 'تأیید امنیتی ناموفق بود.' }, 400);
+
+    const name = String(body?.name ?? '').trim();
+    const phone = String(body?.phone ?? '').trim();
+    const message = String(body?.message ?? '').trim();
+
+    if (name.length < 2 || !PHONE_RE.test(phone) || message.length < 5) {
+      return c.json({ error: 'invalid_input', message: 'نام، شماره تماس معتبر و متن پیام الزامی است.' }, 400);
+    }
+
+    const id = newUlid();
+    await c.env.DB.prepare(
+      `INSERT INTO contact_messages (id, name, phone, message) VALUES (?, ?, ?, ?)`
+    )
+      .bind(id, name, phone, message)
+      .run();
+
+    return c.json({ ok: true, id }, 201);
+  });
+
+  // In-app notifications
+  router.get('/my/notifications', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const rows = await c.env.DB.prepare(
+      `SELECT id, type, title, body, status, read_at, created_at
+       FROM notifications WHERE user_id = ? AND channel = 'in_app'
+       ORDER BY created_at DESC LIMIT 40`
+    )
+      .bind(user.id)
+      .all();
+
+    return c.json({ notifications: rows.results });
+  });
+
+  router.post('/my/notifications/:id/read', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const id = c.req.param('id') ?? '';
+    const now = nowUtcIso();
+    await c.env.DB.prepare(
+      `UPDATE notifications SET status = 'read', read_at = ? WHERE id = ? AND user_id = ?`
+    )
+      .bind(now, id, user.id)
+      .run();
+    return c.json({ ok: true });
+  });
+
+  return router;
+}

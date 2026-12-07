@@ -1,14 +1,24 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
-import { IMAGES, SHIRAZ_NEIGHBORHOODS } from '../data/mockData';
+import { IMAGES, SHIRAZ_NEIGHBORHOODS, toFaDigits } from '../data/mockData';
+import { apiFetch, apiUploadFormData } from '../lib/api';
+
+type DocKey = 'license' | 'deed' | 'national_id' | 'salon_photo';
+
+const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+const MAX_BYTES = 5 * 1024 * 1024;
 
 export default function PartnerRegisterPage() {
-  const { addPartnerApplication } = useApp();
+  const { authUser, featureFlags } = useApp();
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [submitted, setSubmitted] = useState(false);
+  const [submittedAppId, setSubmittedAppId] = useState<string | null>(null);
+  const [uploadedCount, setUploadedCount] = useState(0);
+  const [submitting, setSubmitting] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Step 1 fields
   const [salonName, setSalonName] = useState('');
@@ -21,37 +31,96 @@ export default function PartnerRegisterPage() {
   const [telegramId, setTelegramId] = useState('');
   const [instagramId, setInstagramId] = useState('');
 
-  // Step 3 files
-  const [files, setFiles] = useState<Record<string, string>>({
-    license: '',
-    deed: '',
-    nationalId: '',
-    photos: '',
+  // Step 3 real File arrays
+  const [selectedFiles, setSelectedFiles] = useState<Record<DocKey, File[]>>({
+    license: [],
+    deed: [],
+    national_id: [],
+    salon_photo: [],
   });
 
-  const handleFileChange = (key: string, fileList: FileList | null) => {
+  useEffect(() => {
+    if (authUser) {
+      setOwnerName((prev) => prev || authUser.full_name || '');
+      setPhone((prev) => prev || authUser.phone || '');
+    }
+  }, [authUser]);
+
+  const handleFileChange = (key: DocKey, fileList: FileList | null) => {
+    setErrorMsg(null);
     if (!fileList || fileList.length === 0) return;
-    setFiles((prev) => ({
-      ...prev,
-      [key]: fileList.length > 1 ? `${fileList.length} فایل انتخاب شد` : fileList[0].name,
-    }));
+    const valid: File[] = [];
+    for (const file of Array.from(fileList)) {
+      if (!ALLOWED_TYPES.has(file.type)) {
+        setErrorMsg('فقط فایل‌های JPG، PNG، WebP و PDF مجاز هستند.');
+        return;
+      }
+      if (file.size <= 0 || file.size > MAX_BYTES) {
+        setErrorMsg(`حجم فایل «${file.name}» باید حداکثر ۵ مگابایت باشد.`);
+        return;
+      }
+      valid.push(file);
+    }
+    setSelectedFiles((prev) => ({ ...prev, [key]: valid }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    addPartnerApplication({
-      salonName: salonName.trim() || 'آرایشگاه جدید',
-      ownerName: ownerName.trim() || 'مالک سالن',
-      phone: phone.trim() || '09170000000',
-      neighborhood,
-      address: address.trim() || `شیراز، ${neighborhood}`,
-      telegramId: telegramId.trim() || '@arayeshgahyar',
-      instagramId: instagramId.trim() || '@arayeshgahyar',
-      docsSummary:
-        Object.values(files).filter(Boolean).join(' + ') || 'مدارک ارسالی آنلاین',
-    });
-    setSubmitted(true);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    setErrorMsg(null);
+
+    if (salonName.trim().length < 2 || ownerName.trim().length < 2 || !address.trim()) {
+      setErrorMsg('لطفاً مشخصات پایه آرایشگاه را به‌درستی تکمیل کنید.');
+      setStep(1);
+      return;
+    }
+
+    const totalFiles = Object.values(selectedFiles).reduce((sum, list) => sum + list.length, 0);
+    const docsSummary =
+      Object.entries(selectedFiles)
+        .filter(([, list]) => list.length > 0)
+        .map(([k, list]) => `${k}: ${list.map((f) => f.name).join(', ')}`)
+        .join(' | ') || 'ارسال بدون پیوست';
+
+    setSubmitting(true);
+    try {
+      setUploadStatus('در حال ثبت درخواست در سرور...');
+      const appRes = await apiFetch<{ id: string; status: string }>('/api/v1/partner-applications', {
+        method: 'POST',
+        body: JSON.stringify({
+          salonName: salonName.trim(),
+          ownerName: ownerName.trim(),
+          phone: phone.trim(),
+          neighborhood,
+          address: address.trim(),
+          telegramId: telegramId.trim(),
+          instagramId: instagramId.trim(),
+          docsSummary,
+        }),
+      });
+
+      let count = 0;
+      if (totalFiles > 0) {
+        for (const [docType, fileArr] of Object.entries(selectedFiles) as [DocKey, File[]][]) {
+          for (const file of fileArr) {
+            setUploadStatus(`در حال بارگذاری امن فایل ${count + 1} از ${totalFiles}...`);
+            const formData = new FormData();
+            formData.append('docType', docType);
+            formData.append('file', file);
+            await apiUploadFormData(`/api/v1/partner-applications/${appRes.id}/documents`, formData);
+            count += 1;
+          }
+        }
+      }
+
+      setUploadedCount(count);
+      setSubmittedAppId(appRes.id);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'خطا در ارسال درخواست همکاری');
+    } finally {
+      setSubmitting(false);
+      setUploadStatus(null);
+    }
   };
 
   return (
@@ -78,7 +147,7 @@ export default function PartnerRegisterPage() {
         </section>
 
         {/* Multi-Step Registration Form or Success State */}
-        {!submitted ? (
+        {!submittedAppId ? (
           <section className="flex flex-col gap-gutter-lg">
             {/* Step Progress */}
             <div className="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-md">
@@ -112,6 +181,12 @@ export default function PartnerRegisterPage() {
                 />
               </div>
             </div>
+
+            {errorMsg && (
+              <div className="p-3.5 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-md">
+                {errorMsg}
+              </div>
+            )}
 
             <form
               onSubmit={handleSubmit}
@@ -152,7 +227,7 @@ export default function PartnerRegisterPage() {
                     </div>
                     <div className="flex flex-col gap-1.5">
                       <label htmlFor="p-phone" className="font-label text-label-md text-on-surface">
-                        شماره تماس
+                        شماره تماس (۱۱ رقمی)
                       </label>
                       <input
                         id="p-phone"
@@ -205,10 +280,10 @@ export default function PartnerRegisterPage() {
                         </button>
                         <button
                           type="button"
-                          disabled
-                          className="min-h-[48px] rounded-md bg-surface-container-low border border-outline-variant text-on-surface-variant font-label text-label-sm cursor-not-allowed"
+                          disabled={!featureFlags.women_section}
+                          className="min-h-[48px] rounded-md bg-surface-container-low border border-outline-variant text-on-surface-variant font-label text-label-sm disabled:cursor-not-allowed"
                         >
-                          زنانه (به‌زودی)
+                          {featureFlags.women_section ? 'زنانه (فعال)' : 'زنانه (به‌زودی)'}
                         </button>
                       </div>
                     </div>
@@ -301,69 +376,95 @@ export default function PartnerRegisterPage() {
                 </div>
               )}
 
-              {/* Step 3: Demo Document Upload */}
+              {/* Step 3: Real Private R2 Document Upload */}
               {step === 3 && (
                 <div className="flex flex-col gap-gutter-md">
-                  <h2 className="font-title text-title-lg text-pearl">
-                    بارگذاری مدارک اعتبارسنجی (نمایشی)
-                  </h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-                    {[
-                      {
-                        key: 'license',
-                        title: 'پروانه کسب معتبر',
-                        sub: 'فایل را بکشید و رها کنید یا کلیک نمایید',
-                        multiple: false,
-                      },
-                      {
-                        key: 'deed',
-                        title: 'اجاره‌نامه یا سند مالکیت',
-                        sub: 'فایل را بکشید و رها کنید یا کلیک نمایید',
-                        multiple: false,
-                      },
-                      {
-                        key: 'nationalId',
-                        title: 'کارت ملی صاحب مرکز',
-                        sub: 'فایل را بکشید و رها کنید یا کلیک نمایید',
-                        multiple: false,
-                      },
-                      {
-                        key: 'photos',
-                        title: 'عکس مغازه و محیط کار',
-                        sub: 'حداقل ۲ تصویر از فضای داخلی و تابلو',
-                        multiple: true,
-                      },
-                    ].map((doc) => (
-                      <label
-                        key={doc.key}
-                        className={`cursor-pointer rounded-lg border-2 border-dashed p-6 flex flex-col items-center text-center gap-2 transition-colors ${
-                          files[doc.key]
-                            ? 'border-primary bg-primary/5'
-                            : 'border-outline hover:border-primary bg-surface-container-low'
-                        }`}
-                      >
-                        <span
-                          className="material-symbols-outlined text-headline-md text-primary"
-                          aria-hidden="true"
-                        >
-                          {files[doc.key] ? 'task_alt' : 'cloud_upload'}
-                        </span>
-                        <span className="font-title text-title-md text-pearl">{doc.title}</span>
-                        <span className="font-label text-label-sm text-on-surface-variant">
-                          {files[doc.key] ? files[doc.key] : doc.sub}
-                        </span>
-                        <input
-                          type="file"
-                          multiple={doc.multiple}
-                          className="hidden"
-                          onChange={(e) => handleFileChange(doc.key, e.target.files)}
-                        />
-                      </label>
-                    ))}
+                  <div>
+                    <h2 className="font-title text-title-lg text-pearl">
+                      بارگذاری مدارک اعتبارسنجی
+                    </h2>
+                    <p className="font-label text-label-sm text-on-surface-variant mt-1">
+                      فایل‌ها در فضای امن خصوصی ذخیره می‌شوند و فقط توسط مدیر ارزیابی با لینک موقت قابل مشاهده هستند (حداکثر ۵ مگابایت، فرمت‌های JPG/PNG/WebP/PDF).
+                    </p>
                   </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                    {(
+                      [
+                        {
+                          key: 'license',
+                          title: 'پروانه کسب معتبر',
+                          sub: 'کلیک کنید و فایل تصویر یا PDF را انتخاب کنید',
+                          multiple: false,
+                        },
+                        {
+                          key: 'deed',
+                          title: 'اجاره‌نامه یا سند مالکیت',
+                          sub: 'کلیک کنید و فایل تصویر یا PDF را انتخاب کنید',
+                          multiple: false,
+                        },
+                        {
+                          key: 'national_id',
+                          title: 'کارت ملی صاحب مرکز',
+                          sub: 'تصویر واضح کارت ملی',
+                          multiple: false,
+                        },
+                        {
+                          key: 'salon_photo',
+                          title: 'عکس مغازه و محیط کار',
+                          sub: 'انتخاب یک یا چند تصویر از فضای سالن',
+                          multiple: true,
+                        },
+                      ] as const
+                    ).map((doc) => {
+                      const picked = selectedFiles[doc.key];
+                      const hasFile = picked.length > 0;
+                      const summaryText = hasFile
+                        ? picked.length === 1
+                          ? `${picked[0].name} (${toFaDigits(Math.max(1, Math.round(picked[0].size / 1024)))} کیلوبایت)`
+                          : `${toFaDigits(picked.length)} فایل آماده ارسال`
+                        : doc.sub;
+                      return (
+                        <label
+                          key={doc.key}
+                          className={`cursor-pointer rounded-lg border-2 border-dashed p-6 flex flex-col items-center text-center gap-2 transition-colors ${
+                            hasFile
+                              ? 'border-primary bg-primary/5'
+                              : 'border-outline hover:border-primary bg-surface-container-low'
+                          }`}
+                        >
+                          <span
+                            className="material-symbols-outlined text-headline-md text-primary"
+                            aria-hidden="true"
+                          >
+                            {hasFile ? 'task_alt' : 'cloud_upload'}
+                          </span>
+                          <span className="font-title text-title-md text-pearl">{doc.title}</span>
+                          <span className="font-label text-label-sm text-on-surface-variant break-all">
+                            {summaryText}
+                          </span>
+                          <input
+                            type="file"
+                            accept=".jpg,.jpeg,.png,.webp,.pdf,image/jpeg,image/png,image/webp,application/pdf"
+                            multiple={doc.multiple}
+                            className="hidden"
+                            onChange={(e) => handleFileChange(doc.key, e.target.files)}
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+
+                  {uploadStatus && (
+                    <div className="p-3 rounded-lg bg-primary/10 border border-primary/40 text-primary font-label text-label-md text-center">
+                      {uploadStatus}
+                    </div>
+                  )}
+
                   <div className="flex items-center justify-between pt-2">
                     <button
                       type="button"
+                      disabled={submitting}
                       onClick={() => setStep(2)}
                       className="min-h-[44px] px-5 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-lg"
                     >
@@ -371,12 +472,15 @@ export default function PartnerRegisterPage() {
                     </button>
                     <button
                       type="submit"
-                      className="min-h-[48px] px-8 rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center gap-2"
+                      disabled={submitting}
+                      className="min-h-[48px] px-8 rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center gap-2 disabled:opacity-50"
                     >
                       <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                         check_circle
                       </span>
-                      <span>ارسال درخواست ثبت آرایشگاه</span>
+                      <span>
+                        {submitting ? 'در حال ارسال مدارک...' : 'ارسال درخواست ثبت آرایشگاه'}
+                      </span>
                     </button>
                   </div>
                 </div>
@@ -394,14 +498,26 @@ export default function PartnerRegisterPage() {
               درخواست ثبت آرایشگاه شما دریافت شد
             </h2>
             <p className="font-body text-body-md text-on-surface-variant max-w-lg">
-              تیم ارزیابی آرایشگاه‌یار مدارک شما را در کمتر از ۲۴ ساعت کاری بررسی کرده و نتیجه را از طریق تلگرام اطلاع‌رسانی می‌کند.
+              کد پرونده شما{' '}
+              <span dir="ltr" className="text-primary font-label">
+                {submittedAppId}
+              </span>{' '}
+              است ({toFaDigits(uploadedCount)} فایل مدرک در فضای امن بارگذاری شد). پس از بررسی مدارک و تأیید مدیر پلتفرم، حساب پنل آرایشگاه شما فعال خواهد شد.
             </p>
-            <Link
-              to="/barber-panel"
-              className="min-h-[48px] px-7 rounded-full bg-primary text-on-primary font-label text-label-lg inline-flex items-center"
-            >
-              ورود به پیش‌نمایش پنل آرایشگر
-            </Link>
+            <div className="flex flex-wrap justify-center gap-3 pt-2">
+              <Link
+                to="/"
+                className="min-h-[48px] px-7 rounded-full bg-primary text-on-primary font-label text-label-lg inline-flex items-center"
+              >
+                بازگشت به صفحه اصلی
+              </Link>
+              <Link
+                to="/account"
+                className="min-h-[48px] px-6 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md inline-flex items-center hover:border-primary"
+              >
+                مشاهده حساب کاربری
+              </Link>
+            </div>
           </section>
         )}
 

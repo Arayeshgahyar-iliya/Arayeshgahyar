@@ -1,5 +1,5 @@
 /**
- * Minimal structural interfaces matching Cloudflare D1 runtime API.
+ * Structural interfaces matching Cloudflare D1, R2, and KV runtime APIs.
  * All database queries MUST go through prepared statements with `.bind(...)`.
  * Never concatenate untrusted inputs into SQL strings.
  */
@@ -32,9 +32,29 @@ export interface D1DatabaseLike {
   ): Promise<D1QueryResult<T>[]>;
 }
 
-/**
- * Generates a 26-character sortable ULID-like identifier using Web Crypto CSPRNG.
- */
+export interface R2ObjectLike {
+  key: string;
+  size: number;
+  httpMetadata?: { contentType?: string };
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
+
+export interface R2BucketLike {
+  put(
+    key: string,
+    value: ArrayBuffer | Uint8Array | string,
+    options?: { httpMetadata?: { contentType?: string } }
+  ): Promise<unknown>;
+  get(key: string): Promise<R2ObjectLike | null>;
+  delete(key: string): Promise<void>;
+}
+
+export interface KVNamespaceLike {
+  get(key: string): Promise<string | null>;
+  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  delete(key: string): Promise<void>;
+}
+
 const CROCKFORD_BASE32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 
 export function newUlid(nowMs: number = Date.now()): string {

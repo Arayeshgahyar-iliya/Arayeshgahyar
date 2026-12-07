@@ -1,0 +1,844 @@
+import { Hono } from 'hono';
+import { deleteCookie, getCookie } from 'hono/cookie';
+import {
+  DUMMY_HASH,
+  decryptSecret,
+  encryptSecret,
+  generateNumericOtp,
+  generateRecoveryCodes,
+  generateTotpSecretBase32,
+  hashPassword,
+  hashWithPepper,
+  timingSafeEqualStr,
+  verifyPassword,
+  verifyTotpCode,
+} from '../auth';
+import { newUlid, nowUtcIso } from '../db/client';
+import {
+  checkRateLimit,
+  createUserSession,
+  ensureOrReadGuestSession,
+  getClientIp,
+  getUserPermissions,
+  guestCookieName,
+  readJsonBody,
+  requireAuth,
+  sessionCookieName,
+  verifyTurnstile,
+  writeAuditLog,
+} from '../security';
+import type { AppContext, AppVariables, Env, UserRole } from '../types';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_RE = /^09\d{9}$/;
+
+async function mergeGuestDataToUser(
+  c: AppContext,
+  guestId: string | null,
+  userId: string
+): Promise<void> {
+  if (!guestId) return;
+  const now = nowUtcIso();
+  try {
+    await c.env.DB.prepare(
+      `UPDATE appointments
+       SET customer_user_id = ?, updated_at = ?
+       WHERE guest_session_id = ? AND customer_user_id IS NULL AND deleted_at IS NULL`
+    )
+      .bind(userId, now, guestId)
+      .run();
+
+    await c.env.DB.prepare(
+      `UPDATE store_orders
+       SET customer_user_id = ?, updated_at = ?
+       WHERE guest_session_id = ? AND customer_user_id IS NULL AND deleted_at IS NULL`
+    )
+      .bind(userId, now, guestId)
+      .run();
+
+    await c.env.DB.prepare(
+      `UPDATE order_groups
+       SET customer_user_id = ?
+       WHERE guest_session_id = ? AND customer_user_id IS NULL`
+    )
+      .bind(userId, guestId)
+      .run();
+
+    // Merge guest_sessions.cart_json into user's DB cart
+    const guestRow = await c.env.DB.prepare(
+      `SELECT cart_json FROM guest_sessions WHERE id = ?`
+    )
+      .bind(guestId)
+      .first<{ cart_json: string }>();
+
+    if (guestRow?.cart_json) {
+      let guestItems: { productId: string; quantity: number }[] = [];
+      try {
+        const parsed = JSON.parse(guestRow.cart_json);
+        if (Array.isArray(parsed)) guestItems = parsed;
+      } catch {
+        guestItems = [];
+      }
+      if (guestItems.length > 0) {
+        let userCart = await c.env.DB.prepare(
+          `SELECT id FROM carts WHERE user_id = ?`
+        )
+          .bind(userId)
+          .first<{ id: string }>();
+
+        if (!userCart) {
+          const cartId = newUlid();
+          await c.env.DB.prepare(
+            `INSERT INTO carts (id, user_id, created_at, updated_at) VALUES (?, ?, ?, ?)`
+          )
+            .bind(cartId, userId, now, now)
+            .run();
+          userCart = { id: cartId };
+        }
+
+        for (const item of guestItems) {
+          if (!item?.productId || typeof item.quantity !== 'number' || item.quantity < 1) continue;
+          const qty = Math.min(50, Math.floor(item.quantity));
+          await c.env.DB.prepare(
+            `INSERT INTO cart_items (id, cart_id, product_id, quantity, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?)
+             ON CONFLICT(cart_id, product_id) DO UPDATE SET
+               quantity = MIN(50, cart_items.quantity + excluded.quantity),
+               updated_at = excluded.updated_at`
+          )
+            .bind(newUlid(), userCart.id, item.productId, qty, now, now)
+            .run();
+        }
+        await c.env.DB.prepare(
+          `UPDATE guest_sessions SET cart_json = '[]', updated_at = ? WHERE id = ?`
+        )
+          .bind(now, guestId)
+          .run();
+      }
+    }
+  } catch (err) {
+    console.error('Guest merge warning:', err);
+  }
+}
+
+async function createSignedChallenge(
+  userId: string,
+  pepper: string
+): Promise<string> {
+  const exp = Math.floor(Date.now() / 1000) + 300;
+  const payload = `${userId}.${exp}`;
+  const sig = await hashWithPepper(payload, pepper);
+  return `${payload}.${sig}`;
+}
+
+async function verifySignedChallenge(
+  token: string,
+  pepper: string
+): Promise<string | null> {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const [userId, expStr, sig] = parts;
+  const exp = Number.parseInt(expStr, 10);
+  if (!userId || !Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) {
+    return null;
+  }
+  const expected = await hashWithPepper(`${userId}.${expStr}`, pepper);
+  return timingSafeEqualStr(sig, expected) ? userId : null;
+}
+
+export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables }> {
+  const router = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+
+  router.get('/bootstrap-status', async (c: AppContext) => {
+    const owner = await c.env.DB.prepare(
+      `SELECT id FROM users WHERE role = 'owner' AND deleted_at IS NULL LIMIT 1`
+    ).first<{ id: string }>();
+
+    return c.json({
+      needsOwnerSetup: !owner,
+    });
+  });
+
+  router.post('/bootstrap-owner', async (c: AppContext) => {
+    const allowed = await checkRateLimit(c, 'bootstrap_owner', getClientIp(c), 5, 900);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تعداد تلاش بیش از حد مجاز است.' }, 429);
+
+    const existingOwner = await c.env.DB.prepare(
+      `SELECT id FROM users WHERE role = 'owner' AND deleted_at IS NULL LIMIT 1`
+    ).first<{ id: string }>();
+
+    if (existingOwner) {
+      return c.json(
+        { error: 'owner_already_exists', message: 'مالک پلتفرم قبلاً ثبت شده و این مسیر بسته است.' },
+        409
+      );
+    }
+
+    const body = await readJsonBody(c);
+    const fullName = String(body?.full_name ?? '').trim();
+    const email = String(body?.email ?? '').trim().toLowerCase();
+    const phone = String(body?.phone ?? '').trim();
+    const password = String(body?.password ?? '');
+
+    if (fullName.length < 2 || fullName.length > 80) {
+      return c.json({ error: 'invalid_name', message: 'نام کامل باید بین ۲ تا ۸۰ کاراکتر باشد.' }, 400);
+    }
+    if (!EMAIL_RE.test(email) || email.length > 254) {
+      return c.json({ error: 'invalid_email', message: 'ایمیل معتبر نیست.' }, 400);
+    }
+    if (!PHONE_RE.test(phone)) {
+      return c.json({ error: 'invalid_phone', message: 'شماره تماس باید ۱۱ رقمی و با 09 شروع شود.' }, 400);
+    }
+    if (password.length < 10 || password.length > 128) {
+      return c.json(
+        { error: 'invalid_password', message: 'رمز عبور مالک باید حداقل ۱۰ کاراکتر باشد.' },
+        400
+      );
+    }
+
+    const conflict = await c.env.DB.prepare(
+      `SELECT id FROM users WHERE (email = ? OR phone = ?) AND deleted_at IS NULL`
+    )
+      .bind(email, phone)
+      .first<{ id: string }>();
+
+    if (conflict) {
+      return c.json(
+        { error: 'account_conflict', message: 'این ایمیل یا شماره تماس قبلاً ثبت شده است.' },
+        409
+      );
+    }
+
+    const id = newUlid();
+    const now = nowUtcIso();
+    const passwordHash = await hashPassword(password);
+
+    try {
+      await c.env.DB.prepare(
+        `INSERT INTO users
+          (id, email, password_hash, phone, full_name, role, email_verified_at, is_active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'owner', ?, 1, ?, ?)`
+      )
+        .bind(id, email, passwordHash, phone, fullName, now, now, now)
+        .run();
+    } catch {
+      return c.json(
+        { error: 'owner_already_exists', message: 'ثبت مالک امکان‌پذیر نشد؛ ممکن است قبلاً ثبت شده باشد.' },
+        409
+      );
+    }
+
+    await createUserSession(c, { id, role: 'owner' }, { totpVerified: true });
+    await writeAuditLog(c, {
+      actorUserId: id,
+      actorRole: 'owner',
+      action: 'OWNER_BOOTSTRAPPED',
+      targetType: 'users',
+      targetId: id,
+      metadata: { email },
+    });
+
+    return c.json(
+      {
+        user: {
+          id,
+          email,
+          phone,
+          full_name: fullName,
+          role: 'owner',
+          salon_id: null,
+          totp_enabled: false,
+          email_verified_at: now,
+          permissions: ['*'],
+        },
+      },
+      201
+    );
+  });
+
+  router.post('/register', async (c: AppContext) => {
+    const ip = getClientIp(c);
+    const allowed = await checkRateLimit(c, 'register', ip, 10, 900);
+    if (!allowed) {
+      return c.json({ error: 'rate_limited', message: 'تعداد درخواست بیش از حد مجاز است.' }, 429);
+    }
+
+    const body = await readJsonBody(c);
+    const turnstileOk = await verifyTurnstile(c, String(body?.turnstile_token ?? ''));
+    if (!turnstileOk) {
+      return c.json({ error: 'turnstile_failed', message: 'تأیید امنیتی Turnstile ناموفق بود.' }, 400);
+    }
+
+    const fullName = String(body?.full_name ?? '').trim();
+    const phone = String(body?.phone ?? '').trim();
+    const email = String(body?.email ?? '').trim().toLowerCase();
+    const password = String(body?.password ?? '');
+
+    if (fullName.length < 2 || fullName.length > 80) {
+      return c.json({ error: 'invalid_name', message: 'نام و نام خانوادگی معتبر وارد کنید.' }, 400);
+    }
+    if (!PHONE_RE.test(phone)) {
+      return c.json({ error: 'invalid_phone', message: 'شماره موبایل باید به صورت 09XXXXXXXXX باشد.' }, 400);
+    }
+    if (!EMAIL_RE.test(email) || email.length > 254) {
+      return c.json({ error: 'invalid_email', message: 'ایمیل معتبر وارد کنید.' }, 400);
+    }
+    if (password.length < 8 || password.length > 128) {
+      return c.json({ error: 'invalid_password', message: 'رمز عبور باید حداقل ۸ کاراکتر باشد.' }, 400);
+    }
+
+    const existing = await c.env.DB.prepare(
+      `SELECT id FROM users WHERE (email = ? OR phone = ?) AND deleted_at IS NULL`
+    )
+      .bind(email, phone)
+      .first<{ id: string }>();
+
+    if (existing) {
+      return c.json(
+        { error: 'account_exists', message: 'حسابی با این ایمیل یا شماره تماس قبلاً ثبت شده است.' },
+        409
+      );
+    }
+
+    const id = newUlid();
+    const now = nowUtcIso();
+    const passwordHash = await hashPassword(password);
+
+    await c.env.DB.prepare(
+      `INSERT INTO users
+        (id, email, password_hash, phone, full_name, role, is_active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'customer', 1, ?, ?)`
+    )
+      .bind(id, email, passwordHash, phone, fullName, now, now)
+      .run();
+
+    // Generate hashed email verification token (queued unless email integration is active)
+    const verifyCode = generateNumericOtp(6);
+    const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
+    const tokenHash = await hashWithPepper(`email_verify:${id}:${verifyCode}`, otpPepper);
+    await c.env.DB.prepare(
+      `INSERT INTO auth_tokens (id, user_id, purpose, token_hash, target, expires_at)
+       VALUES (?, ?, 'email_verify', ?, ?, ?)`
+    )
+      .bind(newUlid(), id, tokenHash, email, new Date(Date.now() + 15 * 60_000).toISOString())
+      .run();
+
+    const guestId = c.get('guestSessionId') ?? getCookie(c, guestCookieName(c)) ?? null;
+    await mergeGuestDataToUser(c, guestId, id);
+    await createUserSession(c, { id, role: 'customer' });
+
+    await writeAuditLog(c, {
+      actorUserId: id,
+      actorRole: 'customer',
+      action: 'USER_REGISTERED',
+      targetType: 'users',
+      targetId: id,
+    });
+
+    return c.json(
+      {
+        user: {
+          id,
+          email,
+          phone,
+          full_name: fullName,
+          role: 'customer',
+          salon_id: null,
+          totp_enabled: false,
+          email_verified_at: null,
+          permissions: [],
+        },
+        emailVerificationPending: true,
+        devVerificationHint: c.env.ENVIRONMENT !== 'production' ? verifyCode : undefined,
+      },
+      201
+    );
+  });
+
+  router.post('/login', async (c: AppContext) => {
+    const ip = getClientIp(c);
+    const allowed = await checkRateLimit(c, 'login', ip, 15, 900);
+    if (!allowed) {
+      return c.json({ error: 'rate_limited', message: 'تعداد تلاش‌های ورود بیش از حد مجاز است.' }, 429);
+    }
+
+    const body = await readJsonBody(c);
+    const turnstileOk = await verifyTurnstile(c, String(body?.turnstile_token ?? ''));
+    if (!turnstileOk) {
+      return c.json({ error: 'turnstile_failed', message: 'تأیید امنیتی ناموفق بود.' }, 400);
+    }
+
+    const email = String(body?.email ?? '').trim().toLowerCase();
+    const password = String(body?.password ?? '');
+    if (!email || !password || password.length > 128) {
+      return c.json({ error: 'invalid_credentials', message: 'ایمیل یا رمز عبور نادرست است.' }, 401);
+    }
+
+    const user = await c.env.DB.prepare(
+      `SELECT id, email, phone, full_name, role, salon_id, password_hash,
+              email_verified_at, totp_enabled, failed_login_count, locked_until
+       FROM users
+       WHERE email = ? AND is_active = 1 AND deleted_at IS NULL`
+    )
+      .bind(email)
+      .first<{
+        id: string;
+        email: string;
+        phone: string | null;
+        full_name: string;
+        role: UserRole;
+        salon_id: string | null;
+        password_hash: string | null;
+        email_verified_at: string | null;
+        totp_enabled: number;
+        failed_login_count: number;
+        locked_until: string | null;
+      }>();
+
+    const now = nowUtcIso();
+    if (user?.locked_until && user.locked_until > now) {
+      return c.json(
+        { error: 'account_locked', message: 'حساب شما به دلیل تلاش‌های ناموفق موقتاً قفل شده است.' },
+        423
+      );
+    }
+
+    const passwordOk = await verifyPassword(password, user?.password_hash ?? DUMMY_HASH);
+    if (!user || !passwordOk) {
+      if (user) {
+        const nextFails = (user.failed_login_count || 0) + 1;
+        const lockUntil = nextFails >= 5 ? new Date(Date.now() + 15 * 60_000).toISOString() : null;
+        await c.env.DB.prepare(
+          `UPDATE users SET failed_login_count = ?, locked_until = ?, updated_at = ? WHERE id = ?`
+        )
+          .bind(nextFails, lockUntil, now, user.id)
+          .run();
+      }
+      await writeAuditLog(c, {
+        actorUserId: user?.id ?? null,
+        actorRole: user?.role ?? 'anonymous',
+        action: 'LOGIN_FAILED',
+        targetType: 'users',
+        targetId: user?.id ?? null,
+        metadata: { email },
+      });
+      return c.json({ error: 'invalid_credentials', message: 'ایمیل یا رمز عبور نادرست است.' }, 401);
+    }
+
+    await c.env.DB.prepare(
+      `UPDATE users SET failed_login_count = 0, locked_until = NULL, last_login_at = ?, updated_at = ? WHERE id = ?`
+    )
+      .bind(now, now, user.id)
+      .run();
+
+    if (user.totp_enabled === 1) {
+      const challengeToken = await createSignedChallenge(user.id, c.env.SESSION_PEPPER);
+      return c.json({
+        requires2FA: true,
+        challengeToken,
+      });
+    }
+
+    const guestId = c.get('guestSessionId') ?? getCookie(c, guestCookieName(c)) ?? null;
+    await mergeGuestDataToUser(c, guestId, user.id);
+    await createUserSession(c, { id: user.id, role: user.role }, { totpVerified: false });
+    const permissions = await getUserPermissions(c, user.id, user.role);
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'USER_LOGGED_IN',
+      targetType: 'users',
+      targetId: user.id,
+    });
+
+    return c.json({
+      user: {
+        id: user.id,
+        email: user.email,
+        phone: user.phone,
+        full_name: user.full_name,
+        role: user.role,
+        salon_id: user.salon_id,
+        totp_enabled: false,
+        email_verified_at: user.email_verified_at,
+        permissions,
+      },
+    });
+  });
+
+  router.post('/2fa/verify-login', async (c: AppContext) => {
+    const allowed = await checkRateLimit(c, '2fa_login', getClientIp(c), 10, 600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تلاش بیش از حد مجاز.' }, 429);
+
+    const body = await readJsonBody(c);
+    const challengeToken = String(body?.challengeToken ?? '');
+    const code = String(body?.code ?? '').trim();
+    const userId = await verifySignedChallenge(challengeToken, c.env.SESSION_PEPPER);
+    if (!userId) {
+      return c.json({ error: 'invalid_challenge', message: 'نشست تأیید دو مرحله‌ای منقضی شده است.' }, 401);
+    }
+
+    const user = await c.env.DB.prepare(
+      `SELECT id, email, phone, full_name, role, salon_id, email_verified_at, totp_secret_enc, totp_enabled
+       FROM users WHERE id = ? AND is_active = 1 AND deleted_at IS NULL`
+    )
+      .bind(userId)
+      .first<{
+        id: string;
+        email: string | null;
+        phone: string | null;
+        full_name: string;
+        role: UserRole;
+        salon_id: string | null;
+        email_verified_at: string | null;
+        totp_secret_enc: string | null;
+        totp_enabled: number;
+      }>();
+
+    if (!user || !user.totp_enabled || !user.totp_secret_enc) {
+      return c.json({ error: 'invalid_2fa', message: 'تأیید دو مرحله‌ای فعال نیست.' }, 400);
+    }
+
+    const encKey = c.env.TOTP_ENCRYPTION_KEY || c.env.SESSION_PEPPER;
+    const secretBase32 = await decryptSecret(user.totp_secret_enc, encKey);
+    let verified = await verifyTotpCode(secretBase32, code);
+
+    if (!verified) {
+      const codeHash = await hashWithPepper(code.toUpperCase(), c.env.SESSION_PEPPER);
+      const rec = await c.env.DB.prepare(
+        `SELECT id FROM totp_recovery_codes WHERE user_id = ? AND code_hash = ? AND used_at IS NULL`
+      )
+        .bind(user.id, codeHash)
+        .first<{ id: string }>();
+
+      if (rec) {
+        await c.env.DB.prepare(`UPDATE totp_recovery_codes SET used_at = ? WHERE id = ?`)
+          .bind(nowUtcIso(), rec.id)
+          .run();
+        verified = true;
+      }
+    }
+
+    if (!verified) {
+      return c.json({ error: 'invalid_totp', message: 'کد دو مرحله‌ای نامعتبر است.' }, 401);
+    }
+
+    const guestId = c.get('guestSessionId') ?? getCookie(c, guestCookieName(c)) ?? null;
+    await mergeGuestDataToUser(c, guestId, user.id);
+    await createUserSession(c, { id: user.id, role: user.role }, { totpVerified: true });
+    const permissions = await getUserPermissions(c, user.id, user.role);
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'LOGIN_2FA_VERIFIED',
+      targetType: 'users',
+      targetId: user.id,
+    });
+
+    return c.json({
+      user: {
+        id: user.id,
+        email: user.email,
+        phone: user.phone,
+        full_name: user.full_name,
+        role: user.role,
+        salon_id: user.salon_id,
+        totp_enabled: true,
+        email_verified_at: user.email_verified_at,
+        permissions,
+      },
+    });
+  });
+
+  router.post('/2fa/setup', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const secret = generateTotpSecretBase32();
+    const encKey = c.env.TOTP_ENCRYPTION_KEY || c.env.SESSION_PEPPER;
+    const encSecret = await encryptSecret(secret, encKey);
+
+    await c.env.DB.prepare(
+      `UPDATE users SET totp_secret_enc = ?, updated_at = ? WHERE id = ?`
+    )
+      .bind(encSecret, nowUtcIso(), user.id)
+      .run();
+
+    const issuer = encodeURIComponent('ArayeshgahYar');
+    const account = encodeURIComponent(user.email || user.phone || user.id);
+    const otpauthUrl = `otpauth://totp/${issuer}:${account}?secret=${secret}&issuer=${issuer}`;
+
+    return c.json({ secret, otpauthUrl });
+  });
+
+  router.post('/2fa/enable', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const body = await readJsonBody(c);
+    const code = String(body?.code ?? '').trim();
+
+    const row = await c.env.DB.prepare(`SELECT totp_secret_enc FROM users WHERE id = ?`)
+      .bind(user.id)
+      .first<{ totp_secret_enc: string | null }>();
+
+    if (!row?.totp_secret_enc) {
+      return c.json({ error: 'no_totp_setup', message: 'ابتدا راه‌اندازی کد دو مرحله‌ای را شروع کنید.' }, 400);
+    }
+
+    const encKey = c.env.TOTP_ENCRYPTION_KEY || c.env.SESSION_PEPPER;
+    const secret = await decryptSecret(row.totp_secret_enc, encKey);
+    const ok = await verifyTotpCode(secret, code);
+    if (!ok) {
+      return c.json({ error: 'invalid_totp', message: 'کد شش‌رقمی صحیح نیست.' }, 400);
+    }
+
+    const recoveryCodes = generateRecoveryCodes(8);
+    const now = nowUtcIso();
+    const stmts = [
+      c.env.DB.prepare(`UPDATE users SET totp_enabled = 1, updated_at = ? WHERE id = ?`).bind(now, user.id),
+      c.env.DB.prepare(`UPDATE sessions SET totp_verified = 1 WHERE id = ?`).bind(user.session_id),
+      c.env.DB.prepare(`DELETE FROM totp_recovery_codes WHERE user_id = ?`).bind(user.id),
+    ];
+
+    for (const rc of recoveryCodes) {
+      const hash = await hashWithPepper(rc, c.env.SESSION_PEPPER);
+      stmts.push(
+        c.env.DB.prepare(
+          `INSERT INTO totp_recovery_codes (id, user_id, code_hash) VALUES (?, ?, ?)`
+        ).bind(newUlid(), user.id, hash)
+      );
+    }
+    await c.env.DB.batch(stmts);
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: '2FA_ENABLED',
+      targetType: 'users',
+      targetId: user.id,
+    });
+
+    return c.json({ ok: true, recoveryCodes });
+  });
+
+  router.post('/2fa/disable', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const body = await readJsonBody(c);
+    const password = String(body?.password ?? '');
+    const row = await c.env.DB.prepare(`SELECT password_hash FROM users WHERE id = ?`)
+      .bind(user.id)
+      .first<{ password_hash: string | null }>();
+
+    if (!row?.password_hash || !(await verifyPassword(password, row.password_hash))) {
+      return c.json({ error: 'invalid_password', message: 'رمز عبور فعلی نادرست است.' }, 401);
+    }
+
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `UPDATE users SET totp_enabled = 0, totp_secret_enc = NULL, updated_at = ? WHERE id = ?`
+      ).bind(nowUtcIso(), user.id),
+      c.env.DB.prepare(`DELETE FROM totp_recovery_codes WHERE user_id = ?`).bind(user.id),
+    ]);
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: '2FA_DISABLED',
+      targetType: 'users',
+      targetId: user.id,
+    });
+
+    return c.json({ ok: true });
+  });
+
+  router.post('/email/send-code', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    if (!user.email) return c.json({ error: 'no_email', message: 'ایمیلی ثبت نشده است.' }, 400);
+    const allowed = await checkRateLimit(c, 'email_otp', user.id, 3, 600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'لطفاً چند دقیقه بعد مجدداً تلاش کنید.' }, 429);
+
+    const code = generateNumericOtp(6);
+    const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
+    const tokenHash = await hashWithPepper(`email_verify:${user.id}:${code}`, otpPepper);
+
+    await c.env.DB.prepare(
+      `INSERT INTO auth_tokens (id, user_id, purpose, token_hash, target, expires_at)
+       VALUES (?, ?, 'email_verify', ?, ?, ?)`
+    )
+      .bind(newUlid(), user.id, tokenHash, user.email, new Date(Date.now() + 15 * 60_000).toISOString())
+      .run();
+
+    return c.json({
+      ok: true,
+      emailIntegrationEnabled: c.env.EMAIL_ENABLED === 'true',
+      devVerificationHint: c.env.ENVIRONMENT !== 'production' ? code : undefined,
+    });
+  });
+
+  router.post('/email/verify', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const body = await readJsonBody(c);
+    const code = String(body?.code ?? '').trim();
+    if (!/^\d{6}$/.test(code)) {
+      return c.json({ error: 'invalid_code', message: 'کد تأیید ۶ رقمی وارد کنید.' }, 400);
+    }
+
+    const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
+    const tokenHash = await hashWithPepper(`email_verify:${user.id}:${code}`, otpPepper);
+    const now = nowUtcIso();
+
+    const row = await c.env.DB.prepare(
+      `SELECT id FROM auth_tokens
+       WHERE user_id = ? AND purpose = 'email_verify' AND token_hash = ? AND used_at IS NULL AND expires_at > ?`
+    )
+      .bind(user.id, tokenHash, now)
+      .first<{ id: string }>();
+
+    if (!row) {
+      return c.json({ error: 'invalid_or_expired', message: 'کد واردشده نامعتبر یا منقضی شده است.' }, 400);
+    }
+
+    await c.env.DB.batch([
+      c.env.DB.prepare(`UPDATE auth_tokens SET used_at = ? WHERE id = ?`).bind(now, row.id),
+      c.env.DB.prepare(`UPDATE users SET email_verified_at = ?, updated_at = ? WHERE id = ?`).bind(now, now, user.id),
+    ]);
+
+    return c.json({ ok: true, email_verified_at: now });
+  });
+
+  router.get('/me', async (c: AppContext) => {
+    const user = c.get('authUser');
+    const flagsRes = await c.env.DB.prepare(
+      `SELECT key, label_fa, is_enabled FROM feature_flags`
+    ).all<{ key: string; label_fa: string; is_enabled: number }>();
+
+    const featureFlags = Object.fromEntries(
+      flagsRes.results.map((f) => [f.key, f.is_enabled === 1])
+    );
+
+    return c.json({
+      user: user
+        ? {
+            id: user.id,
+            email: user.email,
+            phone: user.phone,
+            full_name: user.full_name,
+            role: user.role,
+            salon_id: user.salon_id,
+            email_verified_at: user.email_verified_at,
+            totp_enabled: user.totp_enabled,
+            permissions: user.permissions,
+          }
+        : null,
+      featureFlags,
+    });
+  });
+
+  router.get('/sessions', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const rows = await c.env.DB.prepare(
+      `SELECT id, ip_address, user_agent, totp_verified, created_at, last_seen_at, expires_at
+       FROM sessions
+       WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?
+       ORDER BY last_seen_at DESC`
+    )
+      .bind(user.id, nowUtcIso())
+      .all<{
+        id: string;
+        ip_address: string | null;
+        user_agent: string | null;
+        totp_verified: number;
+        created_at: string;
+        last_seen_at: string;
+        expires_at: string;
+      }>();
+
+    return c.json({
+      sessions: rows.results.map((s) => ({
+        ...s,
+        isCurrent: s.id === user.session_id,
+      })),
+    });
+  });
+
+  router.post('/sessions/:id/revoke', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const targetId = c.req.param('id') ?? '';
+    await c.env.DB.prepare(
+      `UPDATE sessions SET revoked_at = ? WHERE id = ? AND user_id = ? AND revoked_at IS NULL`
+    )
+      .bind(nowUtcIso(), targetId, user.id)
+      .run();
+
+    return c.json({ ok: true });
+  });
+
+  router.post('/logout', async (c: AppContext) => {
+    const user = c.get('authUser');
+    if (user) {
+      await c.env.DB.prepare(`UPDATE sessions SET revoked_at = ? WHERE id = ?`)
+        .bind(nowUtcIso(), user.session_id)
+        .run();
+    }
+    deleteCookie(c, sessionCookieName(c), { path: '/' });
+    return c.json({ ok: true });
+  });
+
+  router.post('/logout-all', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    await c.env.DB.prepare(
+      `UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`
+    )
+      .bind(nowUtcIso(), user.id)
+      .run();
+    deleteCookie(c, sessionCookieName(c), { path: '/' });
+    return c.json({ ok: true });
+  });
+
+  router.get('/guest-session', async (c: AppContext) => {
+    const guestId = await ensureOrReadGuestSession(c, false);
+    if (!guestId) {
+      return c.json({ guest: null });
+    }
+    const row = await c.env.DB.prepare(
+      `SELECT id, cart_json, booking_draft_json, customer_name, customer_phone, customer_email, expires_at
+       FROM guest_sessions WHERE id = ?`
+    )
+      .bind(guestId)
+      .first();
+
+    return c.json({ guest: row });
+  });
+
+  router.put('/guest-session', async (c: AppContext) => {
+    const guestId = await ensureOrReadGuestSession(c, true);
+    const body = await readJsonBody(c);
+    const now = nowUtcIso();
+    const bookingDraft =
+      body?.bookingDraft && typeof body.bookingDraft === 'object'
+        ? JSON.stringify(body.bookingDraft)
+        : undefined;
+
+    await c.env.DB.prepare(
+      `UPDATE guest_sessions
+       SET customer_name = COALESCE(?, customer_name),
+           customer_phone = COALESCE(?, customer_phone),
+           customer_email = COALESCE(?, customer_email),
+           booking_draft_json = COALESCE(?, booking_draft_json),
+           updated_at = ?
+       WHERE id = ?`
+    )
+      .bind(
+        body?.customerName ? String(body.customerName).trim().slice(0, 80) : null,
+        body?.customerPhone ? String(body.customerPhone).trim().slice(0, 20) : null,
+        body?.customerEmail ? String(body.customerEmail).trim().slice(0, 120) : null,
+        bookingDraft ?? null,
+        now,
+        guestId!
+      )
+      .run();
+
+    return c.json({ ok: true, guestId });
+  });
+
+  return router;
+}

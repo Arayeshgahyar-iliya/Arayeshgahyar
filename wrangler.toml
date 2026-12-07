@@ -1,13 +1,11 @@
-# Cloudflare Worker & D1/R2/KV Configuration for ArayeshgahYar (arayeshgahyar.ir)
-# Stage 1: Database (D1) foundation.
-# Replace placeholder resource IDs after running the manual `wrangler` commands.
+# Cloudflare Worker and D1/R2/KV configuration for ArayeshgahYar (arayeshgahyar.ir)
 
 name = "arayeshgahyar-api"
 main = "api/src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
-# The Worker answers only on https://arayeshgahyar.ir/api/*  (the rest stays on GitHub Pages)
+# Routes API traffic under https://arayeshgahyar.ir/api/*
 routes = [
   { pattern = "arayeshgahyar.ir/api/*", zone_name = "arayeshgahyar.ir" }
 ]
@@ -15,15 +13,29 @@ routes = [
 [vars]
 ENVIRONMENT = "production"
 APP_ORIGIN = "https://arayeshgahyar.ir"
-# SMS is prepared but OFF. Change to "true" only when you have a provider account.
 SMS_ENABLED = "false"
 SMS_PROVIDER = "kavenegar"
+EMAIL_ENABLED = "false"
+PAYMENT_ENABLED = "false"
+TELEGRAM_ENABLED = "false"
 
-# Cloudflare D1 Database (create via: npx wrangler d1 create arayeshgahyar-db)
+# Cloudflare D1 Database
 [[d1_databases]]
 binding = "DB"
 database_name = "arayeshgahyar-db"
 database_id = "72c45ef7-d3b6-44cf-966c-0fd87b746f0d"
 migrations_dir = "migrations"
 
-# KV and R2 are added later, when they are needed.
+# Uncomment after creating R2 bucket: `npx wrangler r2 bucket create arayeshgahyar-private`
+# [[r2_buckets]]
+# binding = "R2"
+# bucket_name = "arayeshgahyar-private"
+
+# Uncomment after creating KV namespace: `npx wrangler kv namespace create RATE_LIMIT_KV`
+# [[kv_namespaces]]
+# binding = "KV"
+# id = "YOUR_KV_NAMESPACE_ID"
+
+# Optional cron trigger for 20-minute appointment reminders (every 5 minutes)
+# [triggers]
+# crons = ["*/5 * * * *"]

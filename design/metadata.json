@@ -1,6 +1,0 @@
-{
-  "name": "آرایشگاه‌یار — پنل مدیریت کل",
-  "description": "پنل نظارت و مدیریت جامع پلتفرم آرایشگاه‌یار برای مدیریت آرایشگاه‌ها، درخواست‌های همکاری، نوبت‌ها، شکایات، فروشگاه و محتوای سایت.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

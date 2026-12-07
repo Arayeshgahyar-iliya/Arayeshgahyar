@@ -1,0 +1,463 @@
+export type UserRole = 'customer' | 'barber' | 'admin' | 'owner';
+export type DeliveryMethod = 'city_courier' | 'salon_pickup';
+
+export class ApiError extends Error {
+  status: number;
+  code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.status = status;
+    this.code = code;
+  }
+}
+
+const ERROR_MESSAGES_FA: Record<string, string> = {
+  rate_limited: 'تعداد درخواست‌ها بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید.',
+  turnstile_failed: 'تأیید امنیتی انجام نشد.',
+  invalid_credentials: 'ایمیل یا رمز عبور نادرست است.',
+  account_locked: 'حساب شما به دلیل تلاش‌های ناموفق موقتاً قفل شده است.',
+  account_exists: 'حسابی با این ایمیل یا شماره تماس قبلاً ثبت شده است.',
+  owner_already_exists: 'مالک پلتفرم قبلاً راه‌اندازی شده است.',
+  unauthorized: 'برای دسترسی به این بخش ابتدا وارد حساب کاربری شوید.',
+  auth_required: 'برای ادامه وارد حساب کاربری شوید.',
+  forbidden: 'شما مجوز دسترسی به این بخش را ندارید.',
+  slot_unavailable: 'این بازه زمانی دیگر آزاد نیست. لطفاً ساعت دیگری انتخاب کنید.',
+  insufficient_stock: 'موجودی این کالا برای تعداد انتخابی کافی نیست.',
+  out_of_stock: 'موجودی این کالا به پایان رسیده است.',
+  feature_disabled: 'این بخش در حال حاضر توسط مدیریت غیرفعال است.',
+  invalid_totp: 'کد تأیید دو مرحله‌ای نادرست یا منقضی است.',
+  invalid_challenge: 'نشست تأیید دو مرحله‌ای منقضی شده است. دوباره وارد شوید.',
+  storage_unconfigured: 'فضای ذخیره‌سازی فایل (R2) روی سرور پیکربندی نشده است.',
+};
+
+export async function apiFetch<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const headers = new Headers(options.headers);
+  if (
+    options.body !== undefined &&
+    !(options.body instanceof FormData) &&
+    !headers.has('Content-Type')
+  ) {
+    headers.set('Content-Type', 'application/json');
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(path.startsWith('/') ? path : `/api/v1/${path}`, {
+      ...options,
+      headers,
+      credentials: 'include',
+    });
+  } catch {
+    throw new ApiError(0, 'network_error', 'ارتباط با سرور برقرار نشد. لطفاً اتصال اینترنت را بررسی کنید.');
+  }
+
+  let payload: Record<string, unknown> | null = null;
+  const contentType = res.headers.get('Content-Type') || '';
+  if (contentType.includes('application/json')) {
+    try {
+      payload = (await res.json()) as Record<string, unknown>;
+    } catch {
+      payload = null;
+    }
+  }
+
+  if (!res.ok) {
+    const code = String(payload?.error || `http_${res.status}`);
+    const message = String(
+      payload?.message || ERROR_MESSAGES_FA[code] || 'خطایی در پردازش درخواست رخ داد.'
+    );
+    throw new ApiError(res.status, code, message);
+  }
+
+  return (payload ?? {}) as T;
+}
+
+export async function apiUploadFormData<T>(
+  path: string,
+  formData: FormData
+): Promise<T> {
+  return apiFetch<T>(path, {
+    method: 'POST',
+    body: formData,
+  });
+}
+
+export function formatJalaliDate(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  try {
+    return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    }).format(d);
+  } catch {
+    return iso;
+  }
+}
+
+export function formatJalaliDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  try {
+    return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(d);
+  } catch {
+    return iso;
+  }
+}
+
+export function formatJalaliTime(iso: string | null | undefined): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  try {
+    return new Intl.DateTimeFormat('fa-IR', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(d);
+  } catch {
+    return iso;
+  }
+}
+
+export function getJalaliDayKey(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(0, 10);
+  try {
+    return new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    }).format(d);
+  } catch {
+    return iso.slice(0, 10);
+  }
+}
+
+export interface AuthUser {
+  id: string;
+  email: string | null;
+  phone: string | null;
+  full_name: string;
+  role: UserRole;
+  salon_id: string | null;
+  email_verified_at: string | null;
+  totp_enabled: boolean;
+  permissions: string[];
+}
+
+export interface SiteSettings {
+  platformName: string;
+  cityLabel: string;
+  supportTelegram: string;
+  storeBotHandle: string;
+  supportEmail: string;
+  instagramHandle: string;
+  baleHandle: string;
+  eitaaHandle: string;
+  rubikaHandle: string;
+  freeRegistrationActive: boolean;
+  womenSectionNotice: string;
+  announcementText: string;
+  showAnnouncement: boolean;
+  defaultCommissionRate: number;
+}
+
+export interface IntegrationItem {
+  provider: string;
+  display_name: string;
+  status: 'disabled' | 'pending_approval' | 'active';
+  updated_at?: string;
+}
+
+export interface CartItem {
+  productId: string;
+  slug: string;
+  name: string;
+  unitPrice: number;
+  quantity: number;
+  lineTotal: number;
+  supplyType: 'warehouse' | 'partner';
+  sellerName: string;
+  image: string;
+  stockQty: number;
+}
+
+export interface CartState {
+  items: CartItem[];
+  subtotal: number;
+  shippingFee: number;
+  discountAmount: number;
+  totalAmount: number;
+  deliveryMethod: DeliveryMethod;
+  deliveryAddress: string;
+}
+
+export interface TimeSlotItem {
+  id: string;
+  barber_id: string;
+  barber_name: string;
+  start_at: string;
+  end_at: string;
+  status: 'available' | 'held' | 'booked' | 'blocked';
+}
+
+export interface MyAppointmentRow {
+  id: string;
+  booking_code: string;
+  salon_id: string;
+  salon_name: string;
+  salon_neighborhood?: string;
+  barber_id: string;
+  slot_id: string | null;
+  customer_name: string;
+  customer_phone: string;
+  services_text: string;
+  barber_name: string;
+  start_at: string;
+  duration_mins: number;
+  price: number;
+  status: 'pending' | 'approved' | 'upcoming' | 'completed' | 'canceled' | 'rejected';
+  reviewed: number;
+  created_at: string;
+}
+
+export interface StoreOrderRow {
+  id: string;
+  order_code: string;
+  order_group_id?: string | null;
+  product_id: string;
+  product_name: string;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+  supply_type: 'warehouse' | 'partner';
+  commission_rate: number;
+  commission_amount: number;
+  platform_net_share: number;
+  seller_payout: number;
+  seller_salon_id: string | null;
+  seller_name: string;
+  customer_name: string;
+  customer_phone: string;
+  delivery_address: string;
+  delivery_method: DeliveryMethod;
+  channel: string;
+  payment_status: string;
+  status: 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'canceled';
+  tracking_note: string | null;
+  created_at: string;
+}
+
+export interface UserSessionItem {
+  id: string;
+  ip_address: string | null;
+  user_agent: string | null;
+  totp_verified: number;
+  created_at: string;
+  last_seen_at: string;
+  expires_at: string;
+  isCurrent: boolean;
+}
+
+export interface NotificationItem {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  status: 'sent' | 'read';
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface ComplaintTrackResult {
+  complaint: {
+    id: string;
+    tracking_code: string;
+    type: string;
+    salon_name: string;
+    topic: string;
+    status: 'new' | 'investigating' | 'resolved';
+    admin_reply: string | null;
+    created_at: string;
+    updated_at: string;
+  };
+  events: {
+    id: string;
+    event_type: string;
+    from_status: string | null;
+    to_status: string;
+    note: string;
+    created_at: string;
+  }[];
+}
+
+export interface PartnerDocumentMeta {
+  id: string;
+  application_id: string;
+  doc_type: string;
+  original_filename: string;
+  mime_type: string;
+  size_bytes: number;
+  created_at: string;
+  signedUrl: string;
+}
+
+export interface AdminDashboardPayload {
+  salons: Record<string, unknown>[];
+  partnerApplications: Record<string, unknown>[];
+  partnerDocuments: PartnerDocumentMeta[];
+  appointments: Record<string, unknown>[];
+  orders: StoreOrderRow[];
+  products: Record<string, unknown>[];
+  reviews: Record<string, unknown>[];
+  complaints: Record<string, unknown>[];
+  contactMessages: Record<string, unknown>[];
+  users: {
+    id: string;
+    email: string | null;
+    phone: string | null;
+    full_name: string;
+    role: UserRole;
+    salon_id: string | null;
+    is_active: number;
+    totp_enabled: number;
+    last_login_at: string | null;
+    created_at: string;
+  }[];
+  ledger: {
+    id: string;
+    entry_type: string;
+    order_id: string | null;
+    salon_id: string | null;
+    gross_amount: number;
+    commission_amount: number;
+    net_platform_amount: number;
+    seller_payout_amount: number;
+    status: string;
+    note: string;
+    created_at: string;
+  }[];
+}
+
+export interface BarberDashboardPayload {
+  salon: Record<string, unknown>;
+  services: {
+    id: string;
+    code: string;
+    name: string;
+    duration_mins: number;
+    price: number;
+  }[];
+  barbers: {
+    id: string;
+    initial: string;
+    name: string;
+    experience_years: number;
+    specialty: string;
+  }[];
+  workingHours: {
+    id: string;
+    weekday: number;
+    open_time: string;
+    close_time: string;
+    is_closed: number;
+  }[];
+  slots: TimeSlotItem[];
+  appointments: MyAppointmentRow[];
+  products: Record<string, unknown>[];
+  orders: StoreOrderRow[];
+  reviews: {
+    id: string;
+    author_name: string;
+    rating: number;
+    comment: string;
+    salon_reply: string | null;
+    moderation_status: string;
+    created_at: string;
+  }[];
+  complaints: {
+    id: string;
+    tracking_code: string;
+    topic: string;
+    description: string;
+    status: string;
+    admin_reply: string | null;
+    created_at: string;
+  }[];
+}
+
+export interface OwnerDashboardPayload {
+  health: {
+    dbOk: boolean;
+    r2Bound: boolean;
+    kvBound: boolean;
+    environment: string;
+    availablePermissions: string[];
+  };
+  stats: {
+    usersByRole: { role: string; cnt: number }[];
+    salonsByStatus: { status: string; cnt: number }[];
+    appointmentsByStatus: { status: string; cnt: number }[];
+    orders: {
+      count: number;
+      gross: number;
+      net_platform: number;
+      seller_payout: number;
+    };
+    telegramUpdatesCount: number;
+  };
+  admins: {
+    id: string;
+    email: string | null;
+    phone: string | null;
+    full_name: string;
+    role: 'admin';
+    is_active: number;
+    totp_enabled: number;
+    last_login_at: string | null;
+    created_at: string;
+    permissions: string[];
+  }[];
+  featureFlags: {
+    key: string;
+    label_fa: string;
+    description: string;
+    is_enabled: number;
+    updated_at: string;
+  }[];
+  integrations: IntegrationItem[];
+  auditLogs: {
+    id: string;
+    actor_user_id: string | null;
+    actor_role: string;
+    action: string;
+    target_type: string | null;
+    target_id: string | null;
+    ip_address: string | null;
+    metadata_json: string | null;
+    created_at: string;
+  }[];
+  telegramUsers: {
+    id: string;
+    telegram_user_id: string;
+    username: string | null;
+    first_name: string | null;
+    linked_user_id: string | null;
+    created_at: string;
+  }[];
+}

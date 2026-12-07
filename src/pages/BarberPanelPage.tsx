@@ -1,12 +1,19 @@
-import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
 import { formatToman, IMAGES, STORE_CATEGORIES, toFaDigits } from '../data/mockData';
+import {
+  apiFetch,
+  formatJalaliDateTime,
+  formatJalaliTime,
+  type BarberDashboardPayload,
+} from '../lib/api';
 
 type PanelTab =
   | 'appointments'
+  | 'slots'
   | 'services'
   | 'products'
   | 'orders'
@@ -16,94 +23,259 @@ type PanelTab =
   | 'verification';
 
 const SIDEBAR_TABS: { id: PanelTab; label: string; mobileLabel: string; icon: string }[] = [
-  { id: 'appointments', label: 'نوبت‌های امروز و درخواست‌ها', mobileLabel: 'نوبت‌ها', icon: 'calendar_today' },
+  { id: 'appointments', label: 'نوبت‌ها و درخواست‌ها', mobileLabel: 'نوبت‌ها', icon: 'calendar_today' },
+  { id: 'slots', label: 'زمان‌بندی و بازه‌های آزاد', mobileLabel: 'بازه‌ها', icon: 'schedule' },
   { id: 'services', label: 'مدیریت خدمات و قیمت', mobileLabel: 'خدمات', icon: 'content_cut' },
   { id: 'products', label: 'مدیریت کالاها', mobileLabel: 'کالاها', icon: 'inventory_2' },
   { id: 'orders', label: 'سفارش‌های فروشگاه', mobileLabel: 'سفارشات', icon: 'local_shipping' },
-  { id: 'reviews', label: 'نظرات و امتیاز', mobileLabel: 'نظرات', icon: 'star' },
+  { id: 'reviews', label: 'نظرات و شکایات', mobileLabel: 'نظرات', icon: 'star' },
   { id: 'analytics', label: 'آمار و گزارش', mobileLabel: 'آمار', icon: 'bar_chart' },
-  { id: 'profile', label: 'پروفایل، گالری و ساعت کاری', mobileLabel: 'پروفایل', icon: 'storefront' },
+  { id: 'profile', label: 'پروفایل و ساعت کاری', mobileLabel: 'پروفایل', icon: 'storefront' },
   { id: 'verification', label: 'وضعیت تأیید مرکز', mobileLabel: 'تأیید', icon: 'verified_user' },
 ];
 
 export default function BarberPanelPage() {
-  const {
-    barberRequests,
-    updateBarberRequestStatus,
-    barberServices,
-    updateBarberService,
-    products,
-    addBarberProduct,
-    storeOrders,
-    updateStoreOrderStatus,
-  } = useApp();
+  const { authUser, salons, refreshBootstrap, logout } = useApp();
+  const navigate = useNavigate();
+
+  const [selectedSalonId, setSelectedSalonId] = useState<string>('');
+  const [data, setData] = useState<BarberDashboardPayload | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const [activeTab, setActiveTab] = useState<PanelTab>('appointments');
 
-  // Services editable state
-  const [serviceDrafts, setServiceDrafts] = useState<Record<string, { mins: string; price: string }>>(
-    () =>
-      Object.fromEntries(
-        barberServices.map((s) => [s.id, { mins: String(s.durationMins), price: String(s.price) }])
-      )
-  );
-  const [servicesSaved, setServicesSaved] = useState(false);
+  // Services drafts
+  const [serviceDrafts, setServiceDrafts] = useState<Record<string, { mins: string; price: string }>>({});
+
+  // Slot creation state
+  const [slotBarberId, setSlotBarberId] = useState('');
+  const [slotDate, setSlotDate] = useState(() => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10));
+  const [slotTime, setSlotTime] = useState('17:00');
+  const [slotDuration, setSlotDuration] = useState(45);
+  const [creatingSlot, setCreatingSlot] = useState(false);
 
   // Add Product modal state
   const [addProdOpen, setAddProdOpen] = useState(false);
   const [newProdName, setNewProdName] = useState('');
   const [newProdPrice, setNewProdPrice] = useState('');
+  const [newProdStock, setNewProdStock] = useState('10');
   const [newProdCategory, setNewProdCategory] = useState(STORE_CATEGORIES[1].id);
+  const [newProdDesc, setNewProdDesc] = useState('');
 
-  // Complaint reply state
-  const [complaintReply, setComplaintReply] = useState('');
-  const [replySubmitted, setReplySubmitted] = useState(false);
+  // Review replies
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
 
-  const ariaProducts = useMemo(
-    () => products.filter((p) => p.sellerId === 'aria'),
-    [products]
-  );
+  // Profile form state
+  const [profDesc, setProfDesc] = useState('');
+  const [profPhone, setProfPhone] = useState('');
+  const [profHours, setProfHours] = useState('');
+  const [profOpen, setProfOpen] = useState(true);
 
-  const ariaOrders = useMemo(
-    () => storeOrders.filter((o) => o.sellerId === 'aria'),
-    [storeOrders]
-  );
+  const showToast = (msg: string) => {
+    setNotice(msg);
+    setTimeout(() => setNotice(null), 3000);
+  };
 
-  const handleSaveService = (id: string) => {
+  const loadDashboard = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg(null);
+    try {
+      const qs = selectedSalonId ? `?salonId=${encodeURIComponent(selectedSalonId)}` : '';
+      const res = await apiFetch<BarberDashboardPayload>(`/api/v1/barber/dashboard${qs}`);
+      setData(res);
+      setServiceDrafts(
+        Object.fromEntries(
+          res.services.map((s) => [s.id, { mins: String(s.duration_mins), price: String(s.price) }])
+        )
+      );
+      if (res.barbers.length > 0) {
+        setSlotBarberId((prev) => prev || res.barbers[0].id);
+      }
+      setProfDesc(String(res.salon.description || ''));
+      setProfPhone(String(res.salon.phone || ''));
+      setProfHours(String(res.salon.hours_label || ''));
+      setProfOpen(Number(res.salon.is_open) === 1);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'خطا در دریافت اطلاعات پنل آرایشگر');
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedSalonId]);
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
+
+  const handleApptStatus = async (id: string, status: string) => {
+    try {
+      await apiFetch(`/api/v1/barber/appointments/${id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      });
+      await loadDashboard();
+      showToast('وضعیت نوبت به‌روزرسانی شد.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'تغییر وضعیت نوبت ناموفق بود.');
+    }
+  };
+
+  const handleCreateSlot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!slotBarberId || !slotDate || !slotTime) return;
+    setCreatingSlot(true);
+    setErrorMsg(null);
+    try {
+      const localIso = new Date(`${slotDate}T${slotTime}:00`).toISOString();
+      await apiFetch('/api/v1/barber/slots', {
+        method: 'POST',
+        body: JSON.stringify({
+          barberId: slotBarberId,
+          startAt: localIso,
+          durationMins: slotDuration,
+        }),
+      });
+      await loadDashboard();
+      showToast('بازه زمانی آزاد جدید به تقویم اضافه شد.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ثبت بازه زمانی ناموفق بود.');
+    } finally {
+      setCreatingSlot(false);
+    }
+  };
+
+  const handleToggleSlot = async (slotId: string, nextStatus: 'available' | 'blocked') => {
+    try {
+      await apiFetch(`/api/v1/barber/slots/${slotId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: nextStatus }),
+      });
+      await loadDashboard();
+      showToast(nextStatus === 'blocked' ? 'بازه زمانی مسدود شد.' : 'بازه زمانی آزاد شد.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'تغییر وضعیت بازه ناموفق بود.');
+    }
+  };
+
+  const handleSaveService = async (id: string) => {
     const draft = serviceDrafts[id];
     if (!draft) return;
-    const mins = Math.max(5, parseInt(draft.mins, 10) || 30);
-    const price = Math.max(10000, parseInt(draft.price, 10) || 100000);
-    updateBarberService(id, mins, price);
-    setServicesSaved(true);
-    setTimeout(() => setServicesSaved(false), 2000);
+    const durationMins = Math.max(5, parseInt(draft.mins, 10) || 30);
+    const price = Math.max(0, parseInt(draft.price, 10) || 0);
+    try {
+      await apiFetch(`/api/v1/barber/services/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ durationMins, price }),
+      });
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      showToast('تعرفه خدمت ذخیره شد.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ذخیره خدمت ناموفق بود.');
+    }
   };
 
-  const handleAddProductSubmit = (e: React.FormEvent) => {
+  const handleAddProductSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = newProdName.trim();
-    const numericPrice = parseInt(newProdPrice.replace(/[^\d]/g, ''), 10) || 350000;
-    if (!cleanName) return;
-    addBarberProduct(cleanName, numericPrice, newProdCategory);
-    setNewProdName('');
-    setNewProdPrice('');
-    setAddProdOpen(false);
+    const numericPrice = parseInt(newProdPrice.replace(/[^\d]/g, ''), 10) || 0;
+    const stockQty = parseInt(newProdStock, 10) || 10;
+    if (!cleanName || numericPrice < 10_000) return;
+
+    try {
+      await apiFetch('/api/v1/barber/products', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: cleanName,
+          price: numericPrice,
+          category: newProdCategory,
+          stockQty,
+          description: newProdDesc.trim() || undefined,
+        }),
+      });
+      setNewProdName('');
+      setNewProdPrice('');
+      setNewProdDesc('');
+      setAddProdOpen(false);
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      showToast('محصول سالن در فروشگاه ثبت شد.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ثبت محصول ناموفق بود.');
+    }
   };
+
+  const handleOrderStatus = async (orderId: string, status: string, trackingNote: string) => {
+    try {
+      await apiFetch(`/api/v1/barber/orders/${orderId}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status, trackingNote }),
+      });
+      await loadDashboard();
+      showToast('وضعیت سفارش به‌روزرسانی شد.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'تغییر وضعیت سفارش ناموفق بود.');
+    }
+  };
+
+  const handleReplyReview = async (reviewId: string) => {
+    const reply = (replyDrafts[reviewId] || '').trim();
+    if (reply.length < 2) return;
+    try {
+      await apiFetch(`/api/v1/barber/reviews/${reviewId}/reply`, {
+        method: 'POST',
+        body: JSON.stringify({ reply }),
+      });
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      showToast('پاسخ شما به نظر مشتری ثبت شد.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ثبت پاسخ ناموفق بود.');
+    }
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiFetch('/api/v1/barber/profile', {
+        method: 'PUT',
+        body: JSON.stringify({
+          description: profDesc,
+          phone: profPhone,
+          hoursLabel: profHours,
+          isOpen: profOpen,
+        }),
+      });
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      showToast('مشخصات سالن ذخیره شد.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ذخیره پروفایل ناموفق بود.');
+    }
+  };
+
+  const stats = useMemo(() => {
+    const appts = data?.appointments ?? [];
+    const activeAppts = appts.filter((a) => a.status !== 'canceled' && a.status !== 'rejected');
+    const estimatedApptRevenue = activeAppts.reduce((s, a) => s + Number(a.price || 0), 0);
+    const activeOrders = (data?.orders ?? []).filter((o) => o.status !== 'canceled');
+    const netOrderPayout = activeOrders.reduce((s, o) => s + Number(o.seller_payout || 0), 0);
+    return {
+      totalAppts: appts.length,
+      pendingAppts: appts.filter((a) => a.status === 'pending').length,
+      estimatedApptRevenue,
+      netOrderPayout,
+    };
+  }, [data]);
+
+  const salonName = String(data?.salon?.name || 'پنل آرایشگر');
+  const salonSlug = String(data?.salon?.slug || data?.salon?.id || '');
+  const isVerified = Number(data?.salon?.is_verified) === 1;
 
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface pb-20 lg:pb-0">
-      {/* Demo Banner */}
-      <div className="bg-primary/15 border-b border-primary/40 px-4 py-2 text-center">
-        <span className="font-label text-label-md text-primary">
-          نسخه نمایشی پنل آرایشگر — تمام داده‌ها و اقدامات به‌صورت نمونه و سمت کاربر هستند
-        </span>
-      </div>
-
       {/* Top Bar */}
-      <header className="sticky top-0 z-40 w-full bg-surface/80 backdrop-blur-md border-b border-outline-variant">
+      <header className="sticky top-0 z-40 w-full bg-surface/85 backdrop-blur-md border-b border-outline-variant">
         <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-[68px] flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <Link to="/" className="flex items-center gap-2.5 font-title text-title-md text-pearl">
+          <div className="flex items-center gap-3 min-w-0">
+            <Link to="/" className="flex items-center gap-2.5 font-title text-title-md text-pearl shrink-0">
               <SafeImage
                 src={IMAGES.logo}
                 alt="لوگوی آرایشگاه‌یار"
@@ -112,16 +284,37 @@ export default function BarberPanelPage() {
               <span>آرایشگاه‌یار</span>
             </Link>
             <span className="text-outline">|</span>
-            <span className="font-label text-label-lg text-primary">پنل باربرشاپ آریا</span>
+            <span className="font-label text-label-lg text-primary truncate">{salonName}</span>
           </div>
-          <div className="flex items-center gap-3">
-            <VerifiedBadge className="hidden sm:inline-flex" />
+          <div className="flex items-center gap-2">
+            {(authUser?.role === 'admin' || authUser?.role === 'owner') && salons.length > 0 && (
+              <select
+                value={selectedSalonId || salonSlug}
+                onChange={(e) => setSelectedSalonId(e.target.value)}
+                aria-label="انتخاب سالن"
+                className="min-h-[38px] px-3 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-sm"
+              >
+                {salons.map((s) => (
+                  <option key={s.id} value={s.dbId || s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {isVerified && <VerifiedBadge className="hidden sm:inline-flex" />}
             <Link
               to="/"
-              className="min-h-[40px] px-4 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-md inline-flex items-center hover:border-primary"
+              className="min-h-[38px] px-4 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-sm inline-flex items-center hover:border-primary"
             >
               مشاهده سایت
             </Link>
+            <button
+              type="button"
+              onClick={() => void logout().then(() => navigate('/login'))}
+              className="min-h-[38px] px-3 rounded-full bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error"
+            >
+              خروج
+            </button>
           </div>
         </div>
       </header>
@@ -136,7 +329,7 @@ export default function BarberPanelPage() {
               className="w-9 h-9 rounded-full object-cover border border-primary/50 shrink-0"
             />
             <div className="min-w-0">
-              <p className="font-title text-title-md text-pearl truncate">آرایشگاه‌یار</p>
+              <p className="font-title text-title-md text-pearl truncate">{salonName}</p>
               <p className="font-label text-label-sm text-primary truncate">پنل اختصاصی آرایشگر</p>
             </div>
           </div>
@@ -164,393 +357,638 @@ export default function BarberPanelPage() {
 
         {/* Main Panel Area */}
         <main className="lg:col-span-9 min-w-0 flex flex-col gap-gutter-lg">
-          {/* 1. Today's Appointments & New Requests */}
-          {activeTab === 'appointments' && (
-            <section className="flex flex-col gap-gutter-md">
-              <h1 className="font-headline text-headline-md text-pearl">
-                نوبت‌های امروز و درخواست‌های جدید
-              </h1>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-                {barberRequests.map((req) => (
-                  <article
-                    key={req.id}
-                    className="bg-surface-container border border-outline-variant rounded-lg p-gutter-md flex flex-col gap-3"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <h2 className="font-title text-title-md text-pearl">{req.customerName}</h2>
-                      {req.status === 'pending' && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-primary/15 text-primary font-label text-label-sm">
-                          درخواست جدید
-                        </span>
-                      )}
-                      {req.status === 'approved' && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-primary/20 border border-primary/40 text-primary font-label text-label-sm">
-                          تأیید شد
-                        </span>
-                      )}
-                      {req.status === 'rejected' && (
-                        <span className="px-2.5 py-0.5 rounded-full bg-error/15 text-error font-label text-label-sm">
-                          رد شد
-                        </span>
-                      )}
-                    </div>
-                    <p className="font-body text-body-md text-on-surface-variant tabular-nums">
-                      {req.servicesText} • {req.dateTimeText}
-                    </p>
-                    <div className="flex items-center justify-between text-label-sm text-on-surface-variant">
-                      <span>آرایشگر: {req.barberName}</span>
-                      <span className="text-primary tabular-nums">{formatToman(req.price)}</span>
-                    </div>
-                    <div className="flex items-center gap-2 pt-2">
-                      <button
-                        type="button"
-                        onClick={() => updateBarberRequestStatus(req.id, 'approved')}
-                        className="flex-1 min-h-[44px] rounded-full bg-primary text-on-primary font-label text-label-md"
-                      >
-                        تأیید نوبت
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => updateBarberRequestStatus(req.id, 'rejected')}
-                        className="flex-1 min-h-[44px] rounded-full bg-surface-container-low border border-outline text-error font-label text-label-md"
-                      >
-                        رد درخواست
-                      </button>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </section>
+          {notice && (
+            <div className="p-3 rounded-lg bg-primary/15 border border-primary/40 text-primary font-label text-label-md">
+              {notice}
+            </div>
+          )}
+          {errorMsg && (
+            <div className="p-3 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-md">
+              {errorMsg}
+            </div>
           )}
 
-          {/* 2. Services & Prices Table */}
-          {activeTab === 'services' && (
-            <section className="flex flex-col gap-gutter-md">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <h2 className="font-headline text-headline-md text-pearl">مدیریت خدمات و قیمت</h2>
-                {servicesSaved && (
-                  <span className="px-3 py-1 rounded-full bg-primary/15 text-primary font-label text-label-sm">
-                    تغییرات ذخیره شد
-                  </span>
-                )}
-              </div>
-              <div className="bg-surface-container border border-outline-variant rounded-lg overflow-x-auto">
-                <table className="w-full text-right text-body-md">
-                  <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-md">
-                    <tr>
-                      <th className="p-4">نام خدمت</th>
-                      <th className="p-4">مدت (دقیقه)</th>
-                      <th className="p-4">قیمت (تومان)</th>
-                      <th className="p-4">عملیات</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-outline-variant tabular-nums">
-                    {barberServices.map((svc) => {
-                      const draft = serviceDrafts[svc.id] || {
-                        mins: String(svc.durationMins),
-                        price: String(svc.price),
-                      };
-                      return (
-                        <tr key={svc.id}>
-                          <td className="p-4 text-pearl font-medium">{svc.name}</td>
-                          <td className="p-4">
-                            <input
-                              type="number"
-                              value={draft.mins}
-                              onChange={(e) =>
-                                setServiceDrafts((prev) => ({
-                                  ...prev,
-                                  [svc.id]: { ...draft, mins: e.target.value },
-                                }))
-                              }
-                              className="w-20 bg-surface-container-low border border-outline-variant rounded px-2.5 py-1.5 text-pearl focus:border-primary focus:outline-none"
-                            />
-                          </td>
-                          <td className="p-4">
-                            <input
-                              type="number"
-                              step={10000}
-                              value={draft.price}
-                              onChange={(e) =>
-                                setServiceDrafts((prev) => ({
-                                  ...prev,
-                                  [svc.id]: { ...draft, price: e.target.value },
-                                }))
-                              }
-                              className="w-32 bg-surface-container-low border border-outline-variant rounded px-2.5 py-1.5 text-primary focus:border-primary focus:outline-none"
-                            />
-                          </td>
-                          <td className="p-4">
-                            <button
-                              type="button"
-                              onClick={() => handleSaveService(svc.id)}
-                              className="min-h-[38px] px-4 rounded-full bg-primary/15 border border-primary/50 text-primary font-label text-label-sm hover:bg-primary hover:text-on-primary transition-colors"
-                            >
-                              ذخیره
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </section>
-          )}
-
-          {/* 3. Products Management */}
-          {activeTab === 'products' && (
-            <section className="flex flex-col gap-gutter-md">
-              <div className="flex items-center justify-between flex-wrap gap-3">
-                <h2 className="font-headline text-headline-md text-pearl">مدیریت کالاها</h2>
-                <button
-                  type="button"
-                  onClick={() => setAddProdOpen(true)}
-                  className="min-h-[44px] px-5 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center gap-1.5"
-                >
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    add
-                  </span>
-                  <span>افزودن کالا</span>
-                </button>
-              </div>
-              <div className="bg-surface-container border border-outline-variant rounded-lg divide-y divide-outline-variant">
-                {ariaProducts.map((prod) => (
-                  <div key={prod.id} className="p-4 flex items-center justify-between gap-3">
-                    <div>
-                      <p className="font-title text-title-md text-pearl">{prod.name}</p>
-                      <span className="text-label-md text-primary tabular-nums">
-                        {formatToman(prod.price)} • {prod.category} • کمیسیون پلتفرم: {toFaDigits(prod.commissionRate)}٪
-                      </span>
-                    </div>
-                    <span className="text-label-sm text-on-surface-variant">موجود</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* 3B. Salon Orders Management */}
-          {activeTab === 'orders' && (
-            <section className="flex flex-col gap-gutter-md">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div>
-                  <h2 className="font-headline text-headline-md text-pearl">سفارش‌های فروشگاه سالن</h2>
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    سفارش‌های ثبت‌شده برای کالاهای باربرشاپ آریا
-                  </p>
-                </div>
-                <span className="px-3 py-1 rounded-full bg-primary/15 text-primary font-label text-label-sm tabular-nums">
-                  {toFaDigits(ariaOrders.length)} سفارش
-                </span>
-              </div>
-              <div className="flex flex-col gap-3">
-                {ariaOrders.map((ord) => (
-                  <article
-                    key={ord.id}
-                    className="bg-surface-container border border-outline-variant rounded-lg p-gutter-md flex flex-col gap-3"
-                  >
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex items-center gap-2">
-                        <span dir="ltr" className="font-label text-label-sm text-primary tabular-nums">
-                          {ord.orderCode}
-                        </span>
-                        <h3 className="font-title text-title-md text-pearl">{ord.customerName}</h3>
-                      </div>
-                      <span className="px-2.5 py-0.5 rounded-full bg-surface-container-high font-label text-label-sm text-pearl">
-                        {ord.status === 'pending'
-                          ? 'در انتظار تأیید'
-                          : ord.status === 'confirmed'
-                            ? 'در حال آماده‌سازی'
-                            : ord.status === 'shipped'
-                              ? 'ارسال‌شده با پیک'
-                              : ord.status === 'delivered'
-                                ? 'تحویل شد'
-                                : 'لغوشده'}
-                      </span>
-                    </div>
-                    <p className="font-body text-body-md text-on-surface-variant">
-                      {ord.productName} ({toFaDigits(ord.quantity)} عدد) • مبلغ کل:{' '}
-                      <span className="text-pearl tabular-nums">{formatToman(ord.totalPrice)}</span> •{' '}
-                      سهم خالص سالن:{' '}
-                      <span className="text-primary tabular-nums">{formatToman(ord.sellerPayout)}</span>{' '}
-                      (کسر {toFaDigits(ord.commissionRate)}٪ کمیسیون) • {ord.deliveryMethod}
-                    </p>
-                    <p className="font-label text-label-sm text-on-surface-variant">
-                      {ord.deliveryAddress}
-                    </p>
-                    {ord.status !== 'delivered' && ord.status !== 'canceled' && (
-                      <div className="flex items-center gap-2 flex-wrap pt-1">
-                        {ord.status === 'pending' && (
-                          <button
-                            type="button"
-                            onClick={() => updateStoreOrderStatus(ord.id, 'confirmed', 'تأیید و آماده ارسال توسط سالن')}
-                            className="min-h-[38px] px-4 rounded-full bg-primary text-on-primary font-label text-label-sm"
-                          >
-                            تأیید و آماده‌سازی
-                          </button>
-                        )}
-                        {(ord.status === 'pending' || ord.status === 'confirmed') && (
-                          <button
-                            type="button"
-                            onClick={() => updateStoreOrderStatus(ord.id, 'shipped', 'ارسال توسط پیک سالن انجام شد')}
-                            className="min-h-[38px] px-4 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-sm"
-                          >
-                            ارسال با پیک
-                          </button>
-                        )}
-                        {ord.status === 'shipped' && (
-                          <button
-                            type="button"
-                            onClick={() => updateStoreOrderStatus(ord.id, 'delivered', 'به مشتری تحویل داده شد')}
-                            className="min-h-[38px] px-4 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-sm"
-                          >
-                            ثبت تحویل
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* 4. Reviews & Rating */}
-          {activeTab === 'reviews' && (
-            <section className="flex flex-col gap-gutter-md">
-              <h2 className="font-headline text-headline-md text-pearl">نظرات و امتیاز</h2>
-              <div className="bg-surface-container border border-outline-variant rounded-lg p-6 flex items-center justify-between">
-                <div>
-                  <p className="font-display text-display-lg text-pearl tabular-nums">۴٫۸</p>
-                  <span className="text-primary font-label text-label-md tabular-nums">
-                    {toFaDigits(124)} نظر از مشتریان نوبت‌گرفته
-                  </span>
-                </div>
-                <span className="material-symbols-outlined text-display-lg text-primary" aria-hidden="true">
-                  star
-                </span>
-              </div>
-              <div className="bg-surface-container border border-outline-variant rounded-lg p-gutter-md flex flex-col gap-3">
-                <h3 className="font-title text-title-md text-pearl">
-                  شکایات و پاسخ به آن‌ها (نمایشی)
-                </h3>
-                <div className="p-3 rounded-md bg-surface-container-low border border-outline-variant flex flex-col gap-3">
+          {loading && !data ? (
+            <div className="h-72 rounded-xl bg-surface-container border border-outline-variant animate-pulse" />
+          ) : data ? (
+            <>
+              {/* 1. Appointments & Requests */}
+              {activeTab === 'appointments' && (
+                <section className="flex flex-col gap-gutter-md">
                   <div className="flex items-center justify-between flex-wrap gap-2">
-                    <span className="font-label text-label-md text-pearl">
-                      کد پیگیری: AY-4829 • تأخیر نوبت
-                    </span>
-                    <span className="px-2 py-0.5 rounded-full bg-primary/15 text-primary font-label text-label-sm">
-                      {replySubmitted ? 'پاسخ ثبت شد' : 'در حال بررسی'}
+                    <h1 className="font-headline text-headline-md text-pearl">
+                      نوبت‌ها و درخواست‌های رزرو
+                    </h1>
+                    <span className="px-3 py-1 rounded-full bg-primary/15 text-primary font-label text-label-sm tabular-nums">
+                      {toFaDigits(data.appointments.length)} نوبت
                     </span>
                   </div>
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    لطفاً توضیح خود را برای تیم پشتیبانی آرایشگاه‌یار ثبت نمایید.
-                  </p>
-                  <div className="flex flex-col sm:flex-row gap-2">
-                    <input
-                      type="text"
-                      value={complaintReply}
-                      onChange={(e) => setComplaintReply(e.target.value)}
-                      placeholder="پاسخ یا توضیح سالن..."
-                      className="flex-1 min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                    />
+                  {data.appointments.length === 0 ? (
+                    <div className="bg-surface-container border border-outline-variant rounded-lg p-8 text-center text-on-surface-variant">
+                      هنوز نوبتی برای این سالن ثبت نشده است.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                      {data.appointments.map((req) => (
+                        <article
+                          key={req.id}
+                          className="bg-surface-container border border-outline-variant rounded-lg p-gutter-md flex flex-col gap-3"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div>
+                              <h2 className="font-title text-title-md text-pearl">{req.customer_name}</h2>
+                              <span dir="ltr" className="font-label text-label-sm text-primary tabular-nums">
+                                {req.booking_code} • {req.customer_phone}
+                              </span>
+                            </div>
+                            <span className="px-2.5 py-0.5 rounded-full bg-primary/15 text-primary font-label text-label-sm">
+                              {req.status === 'pending'
+                                ? 'در انتظار تأیید'
+                                : req.status === 'approved'
+                                  ? 'تأییدشده'
+                                  : req.status === 'completed'
+                                    ? 'انجام‌شده'
+                                    : req.status === 'rejected'
+                                      ? 'ردشده'
+                                      : req.status === 'canceled'
+                                        ? 'لغوشده'
+                                        : 'پیش‌رو'}
+                            </span>
+                          </div>
+                          <p className="font-body text-body-md text-on-surface-variant tabular-nums">
+                            {req.services_text} • {formatJalaliDateTime(req.start_at)}
+                          </p>
+                          <div className="flex items-center justify-between text-label-sm text-on-surface-variant">
+                            <span>آرایشگر: {req.barber_name}</span>
+                            <span className="text-primary tabular-nums">{formatToman(req.price)}</span>
+                          </div>
+                          <div className="flex items-center gap-2 pt-2 flex-wrap">
+                            {req.status === 'pending' && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleApptStatus(req.id, 'approved')}
+                                  className="flex-1 min-h-[40px] rounded-full bg-primary text-on-primary font-label text-label-sm"
+                                >
+                                  تأیید نوبت
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleApptStatus(req.id, 'rejected')}
+                                  className="flex-1 min-h-[40px] rounded-full bg-surface-container-low border border-outline text-error font-label text-label-sm"
+                                >
+                                  رد درخواست
+                                </button>
+                              </>
+                            )}
+                            {(req.status === 'approved' || req.status === 'upcoming') && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleApptStatus(req.id, 'completed')}
+                                  className="flex-1 min-h-[40px] rounded-full bg-primary text-on-primary font-label text-label-sm"
+                                >
+                                  ثبت انجام نوبت
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleApptStatus(req.id, 'canceled')}
+                                  className="min-h-[40px] px-4 rounded-full bg-surface-container-low border border-outline text-error font-label text-label-sm"
+                                >
+                                  لغو
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* 2. Real Time Slots Calendar Manager */}
+              {activeTab === 'slots' && (
+                <section className="flex flex-col gap-gutter-md">
+                  <h2 className="font-headline text-headline-md text-pearl">
+                    مدیریت بازه‌های زمانی نوبت‌دهی
+                  </h2>
+                  <form
+                    onSubmit={handleCreateSlot}
+                    className="bg-surface-container border border-outline-variant rounded-xl p-4 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end"
+                  >
+                    <div className="flex flex-col gap-1">
+                      <label className="font-label text-label-sm text-on-surface-variant">آرایشگر</label>
+                      <select
+                        value={slotBarberId}
+                        onChange={(e) => setSlotBarberId(e.target.value)}
+                        className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                      >
+                        {data.barbers.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="font-label text-label-sm text-on-surface-variant">تاریخ میلادی</label>
+                      <input
+                        type="date"
+                        dir="ltr"
+                        required
+                        value={slotDate}
+                        onChange={(e) => setSlotDate(e.target.value)}
+                        className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="font-label text-label-sm text-on-surface-variant">ساعت شروع</label>
+                      <input
+                        type="time"
+                        dir="ltr"
+                        required
+                        value={slotTime}
+                        onChange={(e) => setSlotTime(e.target.value)}
+                        className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="font-label text-label-sm text-on-surface-variant">مدت (دقیقه)</label>
+                      <input
+                        type="number"
+                        min={15}
+                        max={240}
+                        step={15}
+                        dir="ltr"
+                        value={slotDuration}
+                        onChange={(e) => setSlotDuration(Number(e.target.value) || 45)}
+                        className="min-h-[42px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={creatingSlot}
+                      className="min-h-[42px] px-4 rounded-full bg-primary text-on-primary font-label text-label-md disabled:opacity-50"
+                    >
+                      {creatingSlot ? 'در حال ثبت...' : 'افزودن بازه آزاد'}
+                    </button>
+                  </form>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {data.slots.map((slot) => (
+                      <div
+                        key={slot.id}
+                        className="bg-surface-container border border-outline-variant rounded-lg p-3.5 flex items-center justify-between gap-2"
+                      >
+                        <div>
+                          <p className="font-title text-title-sm text-pearl">
+                            {formatJalaliDateTime(slot.start_at)}
+                          </p>
+                          <p className="font-label text-label-sm text-on-surface-variant">
+                            {slot.barber_name} • تا {formatJalaliTime(slot.end_at)}
+                          </p>
+                        </div>
+                        {slot.status === 'booked' || slot.status === 'held' ? (
+                          <span className="px-2.5 py-1 rounded-full bg-primary/15 text-primary font-label text-label-sm">
+                            {slot.status === 'booked' ? 'رزروشده' : 'در حال رزرو'}
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void handleToggleSlot(
+                                slot.id,
+                                slot.status === 'blocked' ? 'available' : 'blocked'
+                              )
+                            }
+                            className={`min-h-[34px] px-3 rounded-full border font-label text-label-sm ${
+                              slot.status === 'blocked'
+                                ? 'bg-error/10 border-error/40 text-error'
+                                : 'bg-surface-container-low border-outline text-pearl hover:border-primary'
+                            }`}
+                          >
+                            {slot.status === 'blocked' ? 'آزاد کردن' : 'مسدود کردن'}
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {/* 3. Services & Prices Table */}
+              {activeTab === 'services' && (
+                <section className="flex flex-col gap-gutter-md">
+                  <h2 className="font-headline text-headline-md text-pearl">مدیریت خدمات و قیمت</h2>
+                  <div className="bg-surface-container border border-outline-variant rounded-lg overflow-x-auto">
+                    <table className="w-full text-right text-body-md">
+                      <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-md">
+                        <tr>
+                          <th className="p-4">نام خدمت</th>
+                          <th className="p-4">مدت (دقیقه)</th>
+                          <th className="p-4">قیمت (تومان)</th>
+                          <th className="p-4">عملیات</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-outline-variant tabular-nums">
+                        {data.services.map((svc) => {
+                          const draft = serviceDrafts[svc.id] || {
+                            mins: String(svc.duration_mins),
+                            price: String(svc.price),
+                          };
+                          return (
+                            <tr key={svc.id}>
+                              <td className="p-4 text-pearl font-medium">{svc.name}</td>
+                              <td className="p-4">
+                                <input
+                                  type="number"
+                                  value={draft.mins}
+                                  onChange={(e) =>
+                                    setServiceDrafts((prev) => ({
+                                      ...prev,
+                                      [svc.id]: { ...draft, mins: e.target.value },
+                                    }))
+                                  }
+                                  className="w-20 bg-surface-container-low border border-outline-variant rounded px-2.5 py-1.5 text-pearl focus:border-primary focus:outline-none"
+                                />
+                              </td>
+                              <td className="p-4">
+                                <input
+                                  type="number"
+                                  step={10000}
+                                  value={draft.price}
+                                  onChange={(e) =>
+                                    setServiceDrafts((prev) => ({
+                                      ...prev,
+                                      [svc.id]: { ...draft, price: e.target.value },
+                                    }))
+                                  }
+                                  className="w-32 bg-surface-container-low border border-outline-variant rounded px-2.5 py-1.5 text-primary focus:border-primary focus:outline-none"
+                                />
+                              </td>
+                              <td className="p-4">
+                                <button
+                                  type="button"
+                                  onClick={() => void handleSaveService(svc.id)}
+                                  className="min-h-[38px] px-4 rounded-full bg-primary/15 border border-primary/50 text-primary font-label text-label-sm hover:bg-primary hover:text-on-primary transition-colors"
+                                >
+                                  ذخیره
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              )}
+
+              {/* 4. Products Management */}
+              {activeTab === 'products' && (
+                <section className="flex flex-col gap-gutter-md">
+                  <div className="flex items-center justify-between flex-wrap gap-3">
+                    <h2 className="font-headline text-headline-md text-pearl">مدیریت کالاهای سالن</h2>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (complaintReply.trim()) setReplySubmitted(true);
-                      }}
-                      className="min-h-[42px] px-5 rounded-full bg-primary text-on-primary font-label text-label-md shrink-0"
+                      onClick={() => setAddProdOpen(true)}
+                      className="min-h-[44px] px-5 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center gap-1.5"
                     >
-                      ثبت پاسخ
+                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                        add
+                      </span>
+                      <span>افزودن کالا</span>
                     </button>
                   </div>
-                </div>
-              </div>
-            </section>
-          )}
-
-          {/* 5. Analytics & Reports */}
-          {activeTab === 'analytics' && (
-            <section className="flex flex-col gap-gutter-md">
-              <h2 className="font-headline text-headline-md text-pearl">
-                آمار و گزارش هفته جاری (نمونه)
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-                <div className="bg-surface-container border border-outline-variant rounded-lg p-gutter-lg">
-                  <p className="font-label text-label-md text-on-surface-variant mb-1">
-                    نوبت‌های ثبت‌شده این هفته
-                  </p>
-                  <p className="font-display text-headline-lg text-primary tabular-nums">۴۶ نوبت</p>
-                  <div className="mt-4 h-24 flex items-end gap-2">
-                    <div className="flex-1 bg-primary/40 rounded-t h-[50%]" />
-                    <div className="flex-1 bg-primary/60 rounded-t h-[70%]" />
-                    <div className="flex-1 bg-primary rounded-t h-[90%]" />
-                    <div className="flex-1 bg-primary/70 rounded-t h-[65%]" />
-                    <div className="flex-1 bg-primary/80 rounded-t h-[85%]" />
+                  <div className="bg-surface-container border border-outline-variant rounded-lg divide-y divide-outline-variant">
+                    {data.products.length === 0 ? (
+                      <div className="p-8 text-center text-on-surface-variant">
+                        هنوز محصولی برای این سالن ثبت نشده است.
+                      </div>
+                    ) : (
+                      data.products.map((prod) => (
+                        <div key={String(prod.id)} className="p-4 flex items-center justify-between gap-3">
+                          <div>
+                            <p className="font-title text-title-md text-pearl">{String(prod.name)}</p>
+                            <span className="text-label-md text-primary tabular-nums">
+                              {formatToman(Number(prod.price))} • {String(prod.category)} • کمیسیون پلتفرم:{' '}
+                              {toFaDigits(Number(prod.commission_rate))}٪
+                            </span>
+                          </div>
+                          <span className="text-label-sm text-on-surface-variant tabular-nums">
+                            موجودی: {toFaDigits(Number(prod.stock_qty ?? 0))}
+                          </span>
+                        </div>
+                      ))
+                    )}
                   </div>
-                </div>
-                <div className="bg-surface-container border border-outline-variant rounded-lg p-gutter-lg">
-                  <p className="font-label text-label-md text-on-surface-variant mb-1">
-                    درآمد تخمینی هفته
-                  </p>
-                  <p className="font-display text-headline-lg text-pearl tabular-nums">
-                    ۱۱٬۴۰۰٬۰۰۰ تومان
-                  </p>
-                  <p className="font-body text-body-md text-primary mt-4">
-                    +۱۸٪ نسبت به هفته گذشته
-                  </p>
-                </div>
-              </div>
-            </section>
-          )}
+                </section>
+              )}
 
-          {/* 6. Profile, Gallery & Hours */}
-          {activeTab === 'profile' && (
-            <section className="flex flex-col gap-gutter-md">
-              <h2 className="font-headline text-headline-md text-pearl">
-                پروفایل، گالری و ساعت کاری
-              </h2>
-              <div className="bg-surface-container border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-3">
-                <p className="font-title text-title-md text-pearl">
-                  باربرشاپ آریا — معالی‌آباد، شیراز
-                </p>
-                <p className="font-body text-body-md text-on-surface-variant">
-                  ساعت کاری: شنبه تا چهارشنبه ۱۰:۰۰ تا ۲۲:۰۰ • پنج‌شنبه تا ۲۳:۰۰
-                </p>
-                <div className="pt-2">
-                  <Link
-                    to="/salon/aria"
-                    className="inline-flex min-h-[42px] px-5 rounded-full bg-surface-container-low border border-outline text-primary font-label text-label-md items-center hover:border-primary"
+              {/* 5. Salon Orders Management */}
+              {activeTab === 'orders' && (
+                <section className="flex flex-col gap-gutter-md">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <h2 className="font-headline text-headline-md text-pearl">سفارش‌های فروشگاه سالن</h2>
+                    <span className="px-3 py-1 rounded-full bg-primary/15 text-primary font-label text-label-sm tabular-nums">
+                      {toFaDigits(data.orders.length)} سفارش
+                    </span>
+                  </div>
+                  {data.orders.length === 0 ? (
+                    <div className="bg-surface-container border border-outline-variant rounded-lg p-8 text-center text-on-surface-variant">
+                      هنوز سفارشی برای کالاهای این سالن ثبت نشده است.
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-3">
+                      {data.orders.map((ord) => (
+                        <article
+                          key={ord.id}
+                          className="bg-surface-container border border-outline-variant rounded-lg p-gutter-md flex flex-col gap-3"
+                        >
+                          <div className="flex items-center justify-between flex-wrap gap-2">
+                            <div className="flex items-center gap-2">
+                              <span dir="ltr" className="font-label text-label-sm text-primary tabular-nums">
+                                {ord.order_code}
+                              </span>
+                              <h3 className="font-title text-title-md text-pearl">{ord.customer_name}</h3>
+                            </div>
+                            <span className="px-2.5 py-0.5 rounded-full bg-surface-container-high font-label text-label-sm text-pearl">
+                              {ord.status === 'pending'
+                                ? 'در انتظار تأیید'
+                                : ord.status === 'confirmed'
+                                  ? 'در حال آماده‌سازی'
+                                  : ord.status === 'shipped'
+                                    ? 'ارسال‌شده با پیک'
+                                    : ord.status === 'delivered'
+                                      ? 'تحویل شد'
+                                      : 'لغوشده'}
+                            </span>
+                          </div>
+                          <p className="font-body text-body-md text-on-surface-variant">
+                            {ord.product_name} ({toFaDigits(ord.quantity)} عدد) • مبلغ کل:{' '}
+                            <span className="text-pearl tabular-nums">{formatToman(ord.total_price)}</span> •{' '}
+                            سهم خالص سالن:{' '}
+                            <span className="text-primary tabular-nums">{formatToman(ord.seller_payout)}</span>{' '}
+                            (کسر {toFaDigits(ord.commission_rate)}٪ کمیسیون) •{' '}
+                            {ord.delivery_method === 'salon_pickup' ? 'تحویل حضوری در سالن' : 'پیک شهری شیراز'}
+                          </p>
+                          <p className="font-label text-label-sm text-on-surface-variant">
+                            {ord.delivery_address} • {ord.customer_phone}
+                          </p>
+                          {ord.status !== 'delivered' && ord.status !== 'canceled' && (
+                            <div className="flex items-center gap-2 flex-wrap pt-1">
+                              {ord.status === 'pending' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleOrderStatus(
+                                      ord.id,
+                                      'confirmed',
+                                      'تأیید و آماده ارسال توسط سالن'
+                                    )
+                                  }
+                                  className="min-h-[38px] px-4 rounded-full bg-primary text-on-primary font-label text-label-sm"
+                                >
+                                  تأیید و آماده‌سازی
+                                </button>
+                              )}
+                              {(ord.status === 'pending' || ord.status === 'confirmed') && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleOrderStatus(
+                                      ord.id,
+                                      'shipped',
+                                      'ارسال توسط پیک سالن انجام شد'
+                                    )
+                                  }
+                                  className="min-h-[38px] px-4 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-sm"
+                                >
+                                  ارسال با پیک
+                                </button>
+                              )}
+                              {ord.status === 'shipped' && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    void handleOrderStatus(ord.id, 'delivered', 'به مشتری تحویل داده شد')
+                                  }
+                                  className="min-h-[38px] px-4 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-sm"
+                                >
+                                  ثبت تحویل
+                                </button>
+                              )}
+                            </div>
+                          )}
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* 6. Reviews & Complaints */}
+              {activeTab === 'reviews' && (
+                <section className="flex flex-col gap-gutter-md">
+                  <h2 className="font-headline text-headline-md text-pearl">نظرات مشتریان و شکایات</h2>
+                  <div className="bg-surface-container border border-outline-variant rounded-lg p-6 flex items-center justify-between">
+                    <div>
+                      <p className="font-display text-display-lg text-pearl tabular-nums">
+                        {Number(data.salon.rating || 4.8).toFixed(1).replace('.', '٫')}
+                      </p>
+                      <span className="text-primary font-label text-label-md tabular-nums">
+                        {toFaDigits(data.reviews.length)} نظر ثبت‌شده در سامانه
+                      </span>
+                    </div>
+                    <span className="material-symbols-outlined text-display-lg text-primary" aria-hidden="true">
+                      star
+                    </span>
+                  </div>
+
+                  {data.reviews.map((rev) => (
+                    <article
+                      key={rev.id}
+                      className="bg-surface-container border border-outline-variant rounded-lg p-4 flex flex-col gap-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-title text-title-md text-pearl">{rev.author_name}</span>
+                        <span className="font-label text-label-sm text-primary tabular-nums">
+                          امتیاز {toFaDigits(rev.rating)} از ۵ • {rev.moderation_status}
+                        </span>
+                      </div>
+                      <p className="font-body text-body-md text-on-surface-variant">{rev.comment}</p>
+                      {rev.salon_reply ? (
+                        <p className="p-2.5 rounded bg-primary/10 border border-primary/30 font-label text-label-sm text-primary">
+                          پاسخ شما: {rev.salon_reply}
+                        </p>
+                      ) : (
+                        <div className="flex flex-col sm:flex-row gap-2 pt-1">
+                          <input
+                            type="text"
+                            placeholder="پاسخ محترمانه به نظر مشتری..."
+                            value={replyDrafts[rev.id] || ''}
+                            onChange={(e) =>
+                              setReplyDrafts((prev) => ({ ...prev, [rev.id]: e.target.value }))
+                            }
+                            className="flex-1 min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void handleReplyReview(rev.id)}
+                            className="min-h-[40px] px-5 rounded-full bg-primary text-on-primary font-label text-label-sm"
+                          >
+                            ثبت پاسخ
+                          </button>
+                        </div>
+                      )}
+                    </article>
+                  ))}
+
+                  {data.complaints.length > 0 && (
+                    <div className="flex flex-col gap-2 pt-4 border-t border-outline-variant">
+                      <h3 className="font-title text-title-md text-pearl">شکایات ارجاع‌شده به سالن</h3>
+                      {data.complaints.map((cmp) => (
+                        <div
+                          key={cmp.id}
+                          className="bg-surface-container-low border border-outline-variant rounded-lg p-3 flex flex-col gap-1"
+                        >
+                          <div className="flex justify-between">
+                            <span className="font-label text-label-md text-pearl">
+                              {cmp.tracking_code} • {cmp.topic}
+                            </span>
+                            <span className="text-label-sm text-primary">{cmp.status}</span>
+                          </div>
+                          <p className="text-body-md text-on-surface-variant">{cmp.description}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {/* 7. Real Analytics */}
+              {activeTab === 'analytics' && (
+                <section className="flex flex-col gap-gutter-md">
+                  <h2 className="font-headline text-headline-md text-pearl">آمار و گزارش واقعی سالن</h2>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
+                    <div className="bg-surface-container border border-outline-variant rounded-lg p-gutter-lg">
+                      <p className="font-label text-label-md text-on-surface-variant mb-1">کل نوبت‌های ثبت‌شده</p>
+                      <p className="font-display text-headline-lg text-primary tabular-nums">
+                        {toFaDigits(stats.totalAppts)} نوبت
+                      </p>
+                      <p className="font-label text-label-sm text-on-surface-variant mt-2">
+                        {toFaDigits(stats.pendingAppts)} در انتظار تأیید
+                      </p>
+                    </div>
+                    <div className="bg-surface-container border border-outline-variant rounded-lg p-gutter-lg">
+                      <p className="font-label text-label-md text-on-surface-variant mb-1">ارزش نوبت‌های فعال</p>
+                      <p className="font-title text-title-lg text-pearl tabular-nums">
+                        {formatToman(stats.estimatedApptRevenue)}
+                      </p>
+                    </div>
+                    <div className="bg-surface-container border border-outline-variant rounded-lg p-gutter-lg">
+                      <p className="font-label text-label-md text-on-surface-variant mb-1">سهم خالص فروش کالا</p>
+                      <p className="font-title text-title-lg text-primary tabular-nums">
+                        {formatToman(stats.netOrderPayout)}
+                      </p>
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              {/* 8. Profile & Working Hours */}
+              {activeTab === 'profile' && (
+                <section className="flex flex-col gap-gutter-md">
+                  <h2 className="font-headline text-headline-md text-pearl">پروفایل و ساعت کاری</h2>
+                  <form
+                    onSubmit={handleSaveProfile}
+                    className="bg-surface-container border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-4"
                   >
-                    مشاهده صفحه عمومی سالن
-                  </Link>
-                </div>
-              </div>
-            </section>
-          )}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="flex flex-col gap-1">
+                        <label className="font-label text-label-sm text-on-surface">تلفن سالن</label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          value={profPhone}
+                          onChange={(e) => setProfPhone(e.target.value)}
+                          className="min-h-[42px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="font-label text-label-sm text-on-surface">ساعت کاری</label>
+                        <input
+                          type="text"
+                          value={profHours}
+                          onChange={(e) => setProfHours(e.target.value)}
+                          className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="font-label text-label-sm text-on-surface">توضیحات سالن</label>
+                      <textarea
+                        rows={3}
+                        value={profDesc}
+                        onChange={(e) => setProfDesc(e.target.value)}
+                        className="p-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                      />
+                    </div>
+                    <label className="inline-flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={profOpen}
+                        onChange={(e) => setProfOpen(e.target.checked)}
+                        className="accent-[#19e6e6]"
+                      />
+                      <span className="font-label text-label-md text-pearl">سالن هم‌اکنون باز است</span>
+                    </label>
+                    <div className="flex flex-wrap gap-3">
+                      <button
+                        type="submit"
+                        className="min-h-[42px] px-6 rounded-full bg-primary text-on-primary font-label text-label-md"
+                      >
+                        ذخیره تغییرات پروفایل
+                      </button>
+                      {salonSlug && (
+                        <Link
+                          to={`/salon/${salonSlug}`}
+                          className="inline-flex min-h-[42px] px-5 rounded-full bg-surface-container-low border border-outline text-primary font-label text-label-md items-center hover:border-primary"
+                        >
+                          مشاهده صفحه عمومی سالن
+                        </Link>
+                      )}
+                    </div>
+                  </form>
+                </section>
+              )}
 
-          {/* 7. Verification Status */}
-          {activeTab === 'verification' && (
-            <section className="flex flex-col gap-gutter-md">
-              <h2 className="font-headline text-headline-md text-pearl">وضعیت تأیید مرکز</h2>
-              <div className="bg-surface-container border border-primary/50 rounded-lg p-gutter-lg flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3">
-                  <span className="material-symbols-outlined text-headline-lg text-primary" aria-hidden="true">
-                    verified
-                  </span>
-                  <div>
-                    <p className="font-title text-title-lg text-pearl">
-                      نشان «آرایشگاه تأییدشده» فعال است
-                    </p>
-                    <p className="font-body text-body-md text-on-surface-variant">
-                      تمام مدارک صنفی و مکانی شما تأیید شده‌اند.
-                    </p>
+              {/* 9. Verification Status */}
+              {activeTab === 'verification' && (
+                <section className="flex flex-col gap-gutter-md">
+                  <h2 className="font-headline text-headline-md text-pearl">وضعیت تأیید مرکز</h2>
+                  <div className="bg-surface-container border border-primary/50 rounded-lg p-gutter-lg flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-3">
+                      <span className="material-symbols-outlined text-headline-lg text-primary" aria-hidden="true">
+                        verified
+                      </span>
+                      <div>
+                        <p className="font-title text-title-lg text-pearl">
+                          {isVerified
+                            ? 'نشان «آرایشگاه تأییدشده» فعال است'
+                            : 'در انتظار تکمیل بررسی و فعال‌سازی نشان'}
+                        </p>
+                        <p className="font-body text-body-md text-on-surface-variant">
+                          وضعیت پرونده سالن در سرور: {String(data.salon.status || 'active')}
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                </div>
-              </div>
-            </section>
-          )}
+                </section>
+              )}
+            </>
+          ) : null}
         </main>
       </div>
 
@@ -567,7 +1005,7 @@ export default function BarberPanelPage() {
             className="w-full max-w-md bg-surface-container border border-outline rounded-xl p-gutter-lg flex flex-col gap-4"
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-title text-title-lg text-pearl">افزودن کالای جدید</h3>
+              <h3 className="font-title text-title-lg text-pearl">افزودن کالای جدید سالن</h3>
               <button
                 type="button"
                 onClick={() => setAddProdOpen(false)}
@@ -579,51 +1017,52 @@ export default function BarberPanelPage() {
                 </span>
               </button>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="np-name" className="font-label text-label-md text-on-surface">
-                نام کالا
-              </label>
+            <input
+              type="text"
+              required
+              placeholder="نام کالا (مثلاً اسپری حالت‌دهنده)"
+              value={newProdName}
+              onChange={(e) => setNewProdName(e.target.value)}
+              className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+            />
+            <div className="grid grid-cols-2 gap-2">
               <input
-                id="np-name"
-                type="text"
-                required
-                placeholder="مثلاً اسپری حالت‌دهنده"
-                value={newProdName}
-                onChange={(e) => setNewProdName(e.target.value)}
-                className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="np-price" className="font-label text-label-md text-on-surface">
-                قیمت (تومان)
-              </label>
-              <input
-                id="np-price"
                 type="number"
                 required
-                placeholder="350000"
+                min={10000}
+                placeholder="قیمت (تومان)"
                 value={newProdPrice}
                 onChange={(e) => setNewProdPrice(e.target.value)}
-                className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
+              />
+              <input
+                type="number"
+                required
+                min={0}
+                placeholder="موجودی"
+                value={newProdStock}
+                onChange={(e) => setNewProdStock(e.target.value)}
+                className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
               />
             </div>
-            <div className="flex flex-col gap-1.5">
-              <label htmlFor="np-cat" className="font-label text-label-md text-on-surface">
-                دسته‌بندی
-              </label>
-              <select
-                id="np-cat"
-                value={newProdCategory}
-                onChange={(e) => setNewProdCategory(e.target.value)}
-                className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-              >
-                {STORE_CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.shortLabel}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <select
+              value={newProdCategory}
+              onChange={(e) => setNewProdCategory(e.target.value)}
+              className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+            >
+              {STORE_CATEGORIES.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.shortLabel}
+                </option>
+              ))}
+            </select>
+            <textarea
+              rows={2}
+              placeholder="توضیحات کوتاه محصول..."
+              value={newProdDesc}
+              onChange={(e) => setNewProdDesc(e.target.value)}
+              className="p-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+            />
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
@@ -636,14 +1075,14 @@ export default function BarberPanelPage() {
                 type="submit"
                 className="min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-md"
               >
-                افزودن به فروشگاه
+                ثبت در فروشگاه
               </button>
             </div>
           </form>
         </div>
       )}
 
-      {/* Mobile Bottom Bar for Panel */}
+      {/* Mobile Bottom Bar */}
       <nav
         aria-label="منوی پنل موبایل"
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/90 backdrop-blur-md border-t border-outline overflow-x-auto"
@@ -666,19 +1105,6 @@ export default function BarberPanelPage() {
           })}
         </div>
       </nav>
-      <footer className="border-t border-outline-variant bg-surface-container-low py-4 px-gutter-md mt-auto">
-        <div className="max-w-7xl mx-auto flex items-center justify-between flex-wrap gap-2 text-on-surface-variant">
-          <div className="flex items-center gap-2">
-            <SafeImage
-              src={IMAGES.logo}
-              alt="لوگوی آرایشگاه‌یار"
-              className="w-7 h-7 rounded-full object-cover border border-primary/40"
-            />
-            <span className="font-label text-label-sm text-pearl">آرایشگاه‌یار • پنل آرایشگر</span>
-          </div>
-          <span className="font-label text-label-sm">پیدا کن • مقایسه کن • نوبت بگیر</span>
-        </div>
-      </footer>
     </div>
   );
 }

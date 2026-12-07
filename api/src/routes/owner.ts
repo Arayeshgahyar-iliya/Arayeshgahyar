@@ -1,0 +1,240 @@
+import { Hono } from 'hono';
+import { hashPassword } from '../auth';
+import { newUlid, nowUtcIso } from '../db/client';
+import { readJsonBody, requireOwner, writeAuditLog } from '../security';
+import { ADMIN_PERMISSIONS, type AppContext, type AppVariables, type Env } from '../types';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_RE = /^09\d{9}$/;
+
+export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariables }> {
+  const router = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+  router.use('*', requireOwner());
+
+  router.get('/dashboard', async (c: AppContext) => {
+    const [
+      userCounts,
+      salonCounts,
+      apptCounts,
+      orderStats,
+      adminsRes,
+      permsRes,
+      flagsRes,
+      integrationsRes,
+      auditRes,
+      telegramUsersRes,
+      telegramUpdatesRes,
+    ] = await Promise.all([
+      c.env.DB.prepare(`SELECT role, COUNT(*) AS cnt FROM users WHERE deleted_at IS NULL GROUP BY role`).all(),
+      c.env.DB.prepare(`SELECT status, COUNT(*) AS cnt FROM salons WHERE deleted_at IS NULL GROUP BY status`).all(),
+      c.env.DB.prepare(`SELECT status, COUNT(*) AS cnt FROM appointments WHERE deleted_at IS NULL GROUP BY status`).all(),
+      c.env.DB.prepare(`SELECT COUNT(*) AS count, COALESCE(SUM(total_price),0) AS gross, COALESCE(SUM(platform_net_share),0) AS net_platform, COALESCE(SUM(seller_payout),0) AS seller_payout FROM store_orders WHERE deleted_at IS NULL AND status != 'canceled'`).first(),
+      c.env.DB.prepare(`SELECT id, email, phone, full_name, role, is_active, totp_enabled, last_login_at, created_at FROM users WHERE role = 'admin' AND deleted_at IS NULL ORDER BY created_at DESC`).all(),
+      c.env.DB.prepare(`SELECT user_id, permission, granted_at FROM admin_permissions`).all<{ user_id: string; permission: string; granted_at: string }>(),
+      c.env.DB.prepare(`SELECT * FROM feature_flags ORDER BY key ASC`).all(),
+      c.env.DB.prepare(`SELECT * FROM integrations ORDER BY provider ASC`).all(),
+      c.env.DB.prepare(`SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 100`).all(),
+      c.env.DB.prepare(`SELECT * FROM telegram_users ORDER BY created_at DESC LIMIT 50`).all(),
+      c.env.DB.prepare(`SELECT COUNT(*) AS cnt FROM telegram_updates`).first<{ cnt: number }>(),
+    ]);
+
+    const permsByAdmin = new Map<string, string[]>();
+    for (const p of permsRes.results) {
+      const list = permsByAdmin.get(p.user_id) ?? [];
+      list.push(p.permission);
+      permsByAdmin.set(p.user_id, list);
+    }
+
+    const admins = adminsRes.results.map((a) => ({
+      ...a,
+      permissions: permsByAdmin.get(String(a.id)) ?? [],
+    }));
+
+    return c.json({
+      health: {
+        dbOk: true,
+        r2Bound: Boolean(c.env.R2),
+        kvBound: Boolean(c.env.KV),
+        environment: c.env.ENVIRONMENT,
+        availablePermissions: ADMIN_PERMISSIONS,
+      },
+      stats: {
+        usersByRole: userCounts.results,
+        salonsByStatus: salonCounts.results,
+        appointmentsByStatus: apptCounts.results,
+        orders: orderStats,
+        telegramUpdatesCount: telegramUpdatesRes?.cnt ?? 0,
+      },
+      admins,
+      featureFlags: flagsRes.results,
+      integrations: integrationsRes.results,
+      auditLogs: auditRes.results,
+      telegramUsers: telegramUsersRes.results,
+    });
+  });
+
+  // Create new Admin with specific granular permissions (never Owner!)
+  router.post('/admins', async (c: AppContext) => {
+    const owner = c.get('authUser')!;
+    const body = await readJsonBody(c);
+    const fullName = String(body?.full_name ?? '').trim();
+    const email = String(body?.email ?? '').trim().toLowerCase();
+    const phone = String(body?.phone ?? '').trim();
+    const password = String(body?.password ?? '');
+    const rawPerms = Array.isArray(body?.permissions) ? body!.permissions.map(String) : [];
+    const permissions = rawPerms.filter((p) =>
+      (ADMIN_PERMISSIONS as readonly string[]).includes(p)
+    );
+
+    if (fullName.length < 2 || !EMAIL_RE.test(email) || !PHONE_RE.test(phone) || password.length < 8) {
+      return c.json({ error: 'invalid_input', message: 'مشخصات مدیر یا رمز عبور معتبر نیست.' }, 400);
+    }
+
+    const exists = await c.env.DB.prepare(
+      `SELECT id FROM users WHERE (email = ? OR phone = ?) AND deleted_at IS NULL`
+    )
+      .bind(email, phone)
+      .first<{ id: string }>();
+
+    if (exists) {
+      return c.json({ error: 'account_exists', message: 'ایمیل یا شماره تماس قبلاً ثبت شده است.' }, 409);
+    }
+
+    const id = newUlid();
+    const now = nowUtcIso();
+    const passwordHash = await hashPassword(password);
+
+    const stmts = [
+      c.env.DB.prepare(
+        `INSERT INTO users (id, email, password_hash, phone, full_name, role, email_verified_at, is_active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'admin', ?, 1, ?, ?)`
+      ).bind(id, email, passwordHash, phone, fullName, now, now, now),
+    ];
+
+    for (const perm of permissions) {
+      stmts.push(
+        c.env.DB.prepare(
+          `INSERT INTO admin_permissions (user_id, permission, granted_by, granted_at) VALUES (?, ?, ?, ?)`
+        ).bind(id, perm, owner.id, now)
+      );
+    }
+
+    await c.env.DB.batch(stmts);
+    await writeAuditLog(c, {
+      actorUserId: owner.id,
+      actorRole: 'owner',
+      action: 'OWNER_CREATED_ADMIN',
+      targetType: 'users',
+      targetId: id,
+      metadata: { email, permissions },
+    });
+
+    return c.json({ id, email, full_name: fullName, role: 'admin', permissions }, 201);
+  });
+
+  router.put('/admins/:userId/permissions', async (c: AppContext) => {
+    const owner = c.get('authUser')!;
+    const targetId = c.req.param('userId') ?? '';
+    const body = await readJsonBody(c);
+    const rawPerms = Array.isArray(body?.permissions) ? body!.permissions.map(String) : [];
+    const permissions = rawPerms.filter((p) =>
+      (ADMIN_PERMISSIONS as readonly string[]).includes(p)
+    );
+
+    const target = await c.env.DB.prepare(
+      `SELECT id, role FROM users WHERE id = ? AND deleted_at IS NULL`
+    )
+      .bind(targetId)
+      .first<{ id: string; role: string }>();
+
+    if (!target) return c.json({ error: 'not_found' }, 404);
+    if (target.role !== 'admin') {
+      return c.json({ error: 'not_an_admin', message: 'مجوزها فقط برای نقش مدیر قابل تنظیم است.' }, 400);
+    }
+
+    const now = nowUtcIso();
+    const stmts = [c.env.DB.prepare(`DELETE FROM admin_permissions WHERE user_id = ?`).bind(targetId)];
+    for (const perm of permissions) {
+      stmts.push(
+        c.env.DB.prepare(
+          `INSERT INTO admin_permissions (user_id, permission, granted_by, granted_at) VALUES (?, ?, ?, ?)`
+        ).bind(targetId, perm, owner.id, now)
+      );
+    }
+
+    await c.env.DB.batch(stmts);
+    await writeAuditLog(c, {
+      actorUserId: owner.id,
+      actorRole: 'owner',
+      action: 'OWNER_UPDATED_ADMIN_PERMISSIONS',
+      targetType: 'users',
+      targetId,
+      metadata: { permissions },
+    });
+
+    return c.json({ ok: true, permissions });
+  });
+
+  router.patch('/feature-flags/:key', async (c: AppContext) => {
+    const owner = c.get('authUser')!;
+    const key = c.req.param('key') ?? '';
+    const body = await readJsonBody(c);
+    const isEnabled = body?.isEnabled === true ? 1 : 0;
+
+    const res = await c.env.DB.prepare(
+      `UPDATE feature_flags SET is_enabled = ?, updated_by = ?, updated_at = ? WHERE key = ?`
+    )
+      .bind(isEnabled, owner.id, nowUtcIso(), key)
+      .run();
+
+    if (res.meta.changes === 0) return c.json({ error: 'flag_not_found' }, 404);
+
+    await writeAuditLog(c, {
+      actorUserId: owner.id,
+      actorRole: 'owner',
+      action: 'OWNER_TOGGLED_FEATURE_FLAG',
+      targetType: 'feature_flags',
+      targetId: key,
+      metadata: { isEnabled: isEnabled === 1 },
+    });
+
+    return c.json({ ok: true, key, isEnabled: isEnabled === 1 });
+  });
+
+  router.patch('/integrations/:provider', async (c: AppContext) => {
+    const owner = c.get('authUser')!;
+    const provider = c.req.param('provider') ?? '';
+    const body = await readJsonBody(c);
+    const status = ['disabled', 'pending_approval', 'active'].includes(String(body?.status ?? ''))
+      ? String(body?.status)
+      : 'disabled';
+    const now = nowUtcIso();
+
+    const res = await c.env.DB.prepare(
+      `UPDATE integrations
+       SET status = ?,
+           approved_by = CASE WHEN ? = 'active' THEN ? ELSE approved_by END,
+           approved_at = CASE WHEN ? = 'active' THEN ? ELSE approved_at END,
+           updated_by = ?,
+           updated_at = ?
+       WHERE provider = ?`
+    )
+      .bind(status, status, owner.id, status, now, owner.id, now, provider)
+      .run();
+
+    if (res.meta.changes === 0) return c.json({ error: 'integration_not_found' }, 404);
+
+    await writeAuditLog(c, {
+      actorUserId: owner.id,
+      actorRole: 'owner',
+      action: 'OWNER_UPDATED_INTEGRATION',
+      targetType: 'integrations',
+      targetId: provider,
+      metadata: { status },
+    });
+
+    return c.json({ ok: true, provider, status });
+  });
+
+  return router;
+}

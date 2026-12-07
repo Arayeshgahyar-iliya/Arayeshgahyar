@@ -1,80 +1,108 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { PlatformId, PlatformLogo } from '../components/PlatformLogo';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
 import { IMAGES } from '../data/mockData';
+import { apiFetch } from '../lib/api';
 
-const CHANNELS: {
-  name: string;
-  handle: string;
-  href: string;
-  platform: PlatformId;
-  external: boolean;
-}[] = [
-  {
-    name: 'تلگرام',
-    handle: 't.me/arayeshgahyar',
-    href: 'https://t.me/arayeshgahyar',
-    platform: 'telegram',
-    external: true,
-  },
-  {
-    name: 'اینستاگرام',
-    handle: 'instagram.com/arayeshgahyar',
-    href: 'https://instagram.com/arayeshgahyar',
-    platform: 'instagram',
-    external: true,
-  },
-  {
-    name: 'ایمیل',
-    handle: 'arayeshgahyar@gmail.com',
-    href: 'mailto:arayeshgahyar@gmail.com',
-    platform: 'email',
-    external: false,
-  },
-  {
-    name: 'بله',
-    handle: 'ble.ir/arayeshgahyar',
-    href: 'https://ble.ir/arayeshgahyar',
-    platform: 'bale',
-    external: true,
-  },
-  {
-    name: 'ایتا',
-    handle: 'eitaa.com/arayeshgahyar',
-    href: 'https://eitaa.com/arayeshgahyar',
-    platform: 'eitaa',
-    external: true,
-  },
-  {
-    name: 'روبیکا',
-    handle: 'rubika.ir/arayeshgahyar',
-    href: 'https://rubika.ir/arayeshgahyar',
-    platform: 'rubika',
-    external: true,
-  },
-];
+function cleanHandle(url: string): string {
+  return url.replace(/^https?:\/\//, '');
+}
 
 export default function ContactPage() {
-  const { addContactMessage } = useApp();
+  const { siteSettings, authUser } = useApp();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (authUser) {
+      setName((p) => p || authUser.full_name || '');
+      setPhone((p) => p || authUser.phone || '');
+    }
+  }, [authUser]);
+
+  const channels = useMemo<
+    {
+      name: string;
+      handle: string;
+      href: string;
+      platform: PlatformId;
+      external: boolean;
+    }[]
+  >(
+    () => [
+      {
+        name: 'تلگرام',
+        handle: cleanHandle(siteSettings.supportTelegram),
+        href: siteSettings.supportTelegram,
+        platform: 'telegram',
+        external: true,
+      },
+      {
+        name: 'اینستاگرام',
+        handle: cleanHandle(siteSettings.instagramHandle),
+        href: siteSettings.instagramHandle,
+        platform: 'instagram',
+        external: true,
+      },
+      {
+        name: 'ایمیل',
+        handle: siteSettings.supportEmail,
+        href: `mailto:${siteSettings.supportEmail}`,
+        platform: 'email',
+        external: false,
+      },
+      {
+        name: 'بله',
+        handle: cleanHandle(siteSettings.baleHandle),
+        href: siteSettings.baleHandle,
+        platform: 'bale',
+        external: true,
+      },
+      {
+        name: 'ایتا',
+        handle: cleanHandle(siteSettings.eitaaHandle),
+        href: siteSettings.eitaaHandle,
+        platform: 'eitaa',
+        external: true,
+      },
+      {
+        name: 'روبیکا',
+        handle: cleanHandle(siteSettings.rubikaHandle),
+        href: siteSettings.rubikaHandle,
+        platform: 'rubika',
+        external: true,
+      },
+    ],
+    [siteSettings]
+  );
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    addContactMessage({
-      name: name.trim(),
-      phone: phone.trim(),
-      message: message.trim(),
-    });
-    setSent(true);
-    setName('');
-    setPhone('');
-    setMessage('');
+    setErrorMsg(null);
+    setSending(true);
+    try {
+      await apiFetch('/api/v1/contact', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: name.trim(),
+          phone: phone.trim(),
+          message: message.trim(),
+        }),
+      });
+      setSent(true);
+      setMessage('');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'خطا در ارسال پیام');
+    } finally {
+      setSending(false);
+    }
   };
 
   return (
@@ -86,7 +114,7 @@ export default function ContactPage() {
               با آرایشگاه‌یار در ارتباط باشید
             </h1>
             <p className="font-body text-body-lg text-on-surface-variant">
-              نام نمایشی تمام کانال‌ها و صفحات رسمی: آرایشگاه‌یار | ArayeshgahYar
+              نام نمایشی تمام کانال‌ها و صفحات رسمی: {siteSettings.platformName}
             </p>
           </div>
           <SafeImage
@@ -98,7 +126,7 @@ export default function ContactPage() {
 
         {/* Large Contact Cards */}
         <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
-          {CHANNELS.map((ch) => (
+          {channels.map((ch) => (
             <a
               key={ch.name}
               href={ch.href}
@@ -128,12 +156,12 @@ export default function ContactPage() {
                 ربات سفارش کالا و اطلاعیه‌های نوبت
               </h2>
               <p className="font-body text-body-md text-primary" dir="ltr">
-                t.me/ArayeshgahyarStoreBot
+                {cleanHandle(siteSettings.storeBotHandle)}
               </p>
             </div>
           </div>
           <a
-            href="https://t.me/ArayeshgahyarStoreBot"
+            href={siteSettings.storeBotHandle}
             target="_blank"
             rel="noopener noreferrer"
             className="min-h-[48px] px-6 rounded-full bg-primary text-on-primary font-label text-label-lg inline-flex items-center gap-2 shrink-0"
@@ -148,6 +176,11 @@ export default function ContactPage() {
           {/* Simple Contact Form */}
           <div className="lg:col-span-5 bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
             <h2 className="font-headline text-headline-md text-pearl">ارسال پیام</h2>
+            {errorMsg && (
+              <div className="p-3 rounded-md bg-error/15 border border-error/40 text-error font-label text-label-sm">
+                {errorMsg}
+              </div>
+            )}
             <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="c-name" className="font-label text-label-md text-on-surface">
@@ -167,13 +200,14 @@ export default function ContactPage() {
               </div>
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="c-phone" className="font-label text-label-md text-on-surface">
-                  شماره تماس
+                  شماره تماس (۱۱ رقمی)
                 </label>
                 <input
                   id="c-phone"
                   type="tel"
                   required
                   dir="ltr"
+                  placeholder="09170000000"
                   value={phone}
                   onChange={(e) => {
                     setPhone(e.target.value);
@@ -190,6 +224,7 @@ export default function ContactPage() {
                   id="c-msg"
                   rows={4}
                   required
+                  minLength={5}
                   value={message}
                   onChange={(e) => {
                     setMessage(e.target.value);
@@ -200,9 +235,10 @@ export default function ContactPage() {
               </div>
               <button
                 type="submit"
-                className="w-full min-h-[48px] rounded-full bg-primary text-on-primary font-label text-label-lg"
+                disabled={sending}
+                className="w-full min-h-[48px] rounded-full bg-primary text-on-primary font-label text-label-lg disabled:opacity-50"
               >
-                {sent ? 'پیام شما ثبت شد' : 'ارسال پیام'}
+                {sending ? 'در حال ارسال...' : sent ? 'پیام شما در سامانه ثبت شد' : 'ارسال پیام'}
               </button>
             </form>
             <Link
@@ -249,7 +285,7 @@ export default function ContactPage() {
                   </span>
                 </summary>
                 <p className="font-body text-body-md text-on-surface-variant mt-2">
-                  خدمت، آرایشگر و ساعت آزاد را انتخاب می‌کنید و درخواست به تلگرام آرایشگاه ارسال می‌شود.
+                  خدمت، آرایشگر و بازه زمانی آزاد را به‌صورت لحظه‌ای رزرو می‌کنید تا از تداخل نوبت جلوگیری شود.
                 </p>
               </details>
               <details className="bg-surface-container border border-outline-variant rounded-lg p-4">
@@ -271,7 +307,7 @@ export default function ContactPage() {
                   </span>
                 </summary>
                 <p className="font-body text-body-md text-on-surface-variant mt-2">
-                  فقط مشتریان نوبت‌گرفته نظر می‌دهند. سفارش کالاها مستقیماً در ربات تلگرام ثبت می‌شود.
+                  فقط مشتریان پس از اتمام نوبت نظر می‌دهند. سفارش کالاها هم از طریق سبد خرید آنلاین و هم ربات تلگرام قابل ثبت است.
                 </p>
               </details>
             </div>
@@ -298,17 +334,6 @@ export default function ContactPage() {
                 </summary>
                 <p className="font-body text-body-md text-on-surface-variant mt-2">
                   با ارسال آنلاین پروانه کسب، سند یا اجاره‌نامه، کارت ملی و تصاویر سالن و بررسی توسط تیم ما.
-                </p>
-              </details>
-              <details className="bg-surface-container border border-outline-variant rounded-lg p-4">
-                <summary className="cursor-pointer font-title text-title-md text-pearl flex items-center justify-between">
-                  آیا فقط برای آرایشگاه‌های مردانه است و سایت چه زمانی راه‌اندازی می‌شود؟
-                  <span className="material-symbols-outlined text-primary" aria-hidden="true">
-                    expand_more
-                  </span>
-                </summary>
-                <p className="font-body text-body-md text-on-surface-variant mt-2">
-                  فعالیت از آرایشگاه‌های مردانه شیراز شروع شده و بخش زنانه به‌زودی اضافه می‌شود.
                 </p>
               </details>
             </div>

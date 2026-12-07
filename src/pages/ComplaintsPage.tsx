@@ -1,17 +1,21 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { PlatformLogo } from '../components/PlatformLogo';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
 import { IMAGES, toFaDigits } from '../data/mockData';
+import { apiFetch, formatJalaliDateTime, type ComplaintTrackResult } from '../lib/api';
 
 type MsgType = 'complaint' | 'review' | 'feedback';
 
 export default function ComplaintsPage() {
-  const { salons, complaints, addComplaint } = useApp();
+  const { salons, authUser, siteSettings } = useApp();
   const [msgType, setMsgType] = useState<MsgType>('complaint');
   const [submitted, setSubmitted] = useState(false);
-  const [trackingCode, setTrackingCode] = useState('AY-4829');
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [trackingCode, setTrackingCode] = useState('');
   const [copied, setCopied] = useState(false);
 
   // Complaint state
@@ -19,7 +23,6 @@ export default function ComplaintsPage() {
   const [cmpApptCode, setCmpApptCode] = useState('');
   const [cmpTopic, setCmpTopic] = useState('برخورد نامناسب');
   const [cmpDesc, setCmpDesc] = useState('');
-  const [cmpFile, setCmpFile] = useState<string>('');
   const [cmpName, setCmpName] = useState('');
   const [cmpPhone, setCmpPhone] = useState('');
   const [cmpTelegram, setCmpTelegram] = useState('');
@@ -31,71 +34,146 @@ export default function ComplaintsPage() {
   const [revCode, setRevCode] = useState('');
   const [revStars, setRevStars] = useState(5);
   const [revText, setRevText] = useState('');
+  const [revName, setRevName] = useState('');
+  const [revPhone, setRevPhone] = useState('');
 
   // Feedback state
   const [fbSubject, setFbSubject] = useState('');
   const [fbBody, setFbBody] = useState('');
-  const [fbContact, setFbContact] = useState('');
+  const [fbName, setFbName] = useState('');
+  const [fbPhone, setFbPhone] = useState('');
 
   // Tracking lookup
-  const [lookupInput, setLookupInput] = useState('AY-4829');
-  const [activeLookupCode, setActiveLookupCode] = useState('AY-4829');
-  const [lookupStep, setLookupStep] = useState<number>(2);
+  const [lookupInput, setLookupInput] = useState('');
+  const [lookupPhone, setLookupPhone] = useState('');
+  const [lookupLoading, setLookupLoading] = useState(false);
+  const [lookupError, setLookupError] = useState<string | null>(null);
+  const [trackResult, setTrackResult] = useState<ComplaintTrackResult | null>(null);
 
-  const handleFormSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (authUser) {
+      setCmpName((p) => p || authUser.full_name || '');
+      setCmpPhone((p) => p || authUser.phone || '');
+      setRevName((p) => p || authUser.full_name || '');
+      setRevPhone((p) => p || authUser.phone || '');
+      setFbName((p) => p || authUser.full_name || '');
+      setFbPhone((p) => p || authUser.phone || '');
+    }
+  }, [authUser]);
+
+  useEffect(() => {
+    if (salons.length > 0) {
+      setCmpSalon((p) => p || `${salons[0].name} (${salons[0].neighborhood})`);
+      setRevSalon((p) => p || salons[0].name);
+    }
+  }, [salons]);
+
+  const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const code = addComplaint({
-      type: msgType,
-      salonName:
+    setFormError(null);
+    setSubmitting(true);
+
+    try {
+      const payload =
         msgType === 'complaint'
-          ? cmpSalon
+          ? {
+              type: 'complaint',
+              salonName: cmpSalon,
+              appointmentCode: cmpApptCode.trim() || undefined,
+              topic: cmpTopic,
+              description: cmpTelegram.trim()
+                ? `${cmpDesc.trim()} | تلگرام: ${cmpTelegram.trim()}`
+                : cmpDesc.trim(),
+              senderName: cmpHideName ? 'کاربر ناشناس' : cmpName.trim() || 'کاربر سایت',
+              senderPhone: cmpPhone.trim(),
+              hideName: cmpHideName,
+            }
           : msgType === 'review'
-            ? revSalon
-            : 'پیشنهاد کلی پلتفرم',
-      topic:
-        msgType === 'complaint'
-          ? cmpTopic
-          : msgType === 'review'
-            ? `نظر با امتیاز ${toFaDigits(revStars)}`
-            : fbSubject || 'پیشنهاد کاربر',
-      description:
-        msgType === 'complaint'
-          ? cmpDesc || 'ثبت شده توسط کاربر'
-          : msgType === 'review'
-            ? revText || 'نظر ثبت‌شده توسط مشتری'
-            : fbBody || 'پیشنهاد ثبت‌شده',
-      senderName: cmpHideName ? 'کاربر ناشناس' : cmpName || 'کاربر سایت',
-      senderPhone: cmpPhone || fbContact || '09170000000',
-    });
-    setTrackingCode(code);
-    setLookupInput(code);
-    setActiveLookupCode(code);
-    setLookupStep(1);
-    setSubmitted(true);
-    setCopied(false);
+            ? {
+                type: 'review',
+                salonName: revSalon,
+                appointmentCode: revCode.trim() || undefined,
+                topic: `نظر و امتیاز (${toFaDigits(revStars)} از ۵)`,
+                description: revText.trim(),
+                senderName: revName.trim() || 'مشتری سایت',
+                senderPhone: revPhone.trim(),
+                hideName: false,
+              }
+            : {
+                type: 'feedback',
+                salonName: 'پیشنهاد کلی پلتفرم',
+                topic: fbSubject.trim(),
+                description: fbBody.trim(),
+                senderName: fbName.trim() || 'کاربر سایت',
+                senderPhone: fbPhone.trim(),
+                hideName: false,
+              };
+
+      const res = await apiFetch<{ id: string; trackingCode: string; status: string }>(
+        '/api/v1/complaints',
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        }
+      );
+
+      setTrackingCode(res.trackingCode);
+      setLookupInput(res.trackingCode);
+      setSubmitted(true);
+      setCopied(false);
+
+      // Immediately fetch tracking record so the timeline appears below if desired
+      try {
+        const tr = await apiFetch<ComplaintTrackResult>(
+          `/api/v1/complaints/track?code=${encodeURIComponent(res.trackingCode)}`
+        );
+        setTrackResult(tr);
+      } catch {
+        // Ignore auto-lookup failure
+      }
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'ثبت پیام ناموفق بود.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleCopyCode = () => {
-    if (navigator.clipboard) {
+    if (navigator.clipboard && trackingCode) {
       navigator.clipboard.writeText(trackingCode).catch(() => {});
     }
     setCopied(true);
   };
 
-  const handleLookup = () => {
-    const clean = lookupInput.trim() || 'AY-4829';
-    setActiveLookupCode(clean);
-    const matched = complaints.find((c) => c.trackingCode === clean);
-    if (matched) {
-      setLookupStep(matched.status === 'resolved' ? 4 : matched.status === 'investigating' ? 2 : 1);
-    } else if (clean === 'AY-4829') {
-      setLookupStep(2);
-    } else if (clean.length > 4) {
-      setLookupStep(3);
-    } else {
-      setLookupStep(1);
+  const handleLookup = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const clean = lookupInput.trim().toUpperCase();
+    if (!clean) {
+      setLookupError('کد پیگیری را وارد کنید.');
+      return;
+    }
+    setLookupError(null);
+    setLookupLoading(true);
+    try {
+      const qs = new URLSearchParams({ code: clean });
+      if (lookupPhone.trim()) qs.set('phone', lookupPhone.trim());
+      const res = await apiFetch<ComplaintTrackResult>(`/api/v1/complaints/track?${qs.toString()}`);
+      setTrackResult(res);
+    } catch (err) {
+      setTrackResult(null);
+      setLookupError(err instanceof Error ? err.message : 'گزارشی با این کد یافت نشد.');
+    } finally {
+      setLookupLoading(false);
     }
   };
+
+  const lookupStep = trackResult
+    ? trackResult.complaint.status === 'resolved'
+      ? 4
+      : trackResult.complaint.status === 'investigating'
+        ? 2
+        : 1
+    : 0;
 
   return (
     <Layout>
@@ -129,6 +207,7 @@ export default function ComplaintsPage() {
             onClick={() => {
               setMsgType('complaint');
               setSubmitted(false);
+              setFormError(null);
             }}
             className={`text-right bg-surface-container rounded-xl p-gutter-lg flex flex-col gap-3 transition-transform hover:-translate-y-1 ${
               msgType === 'complaint'
@@ -139,7 +218,9 @@ export default function ComplaintsPage() {
             <span className="material-symbols-outlined text-headline-md text-primary" aria-hidden="true">
               report_problem
             </span>
-            <h2 className="font-title text-title-lg text-pearl">ثبت شکایت از یک آرایشگاه یا فروشنده</h2>
+            <h2 className="font-title text-title-lg text-pearl">
+              ثبت شکایت از یک آرایشگاه یا فروشنده
+            </h2>
           </button>
 
           <button
@@ -147,6 +228,7 @@ export default function ComplaintsPage() {
             onClick={() => {
               setMsgType('review');
               setSubmitted(false);
+              setFormError(null);
             }}
             className={`text-right bg-surface-container rounded-xl p-gutter-lg flex flex-col gap-3 transition-transform hover:-translate-y-1 ${
               msgType === 'review'
@@ -165,6 +247,7 @@ export default function ComplaintsPage() {
             onClick={() => {
               setMsgType('feedback');
               setSubmitted(false);
+              setFormError(null);
             }}
             className={`text-right bg-surface-container rounded-xl p-gutter-lg flex flex-col gap-3 transition-transform hover:-translate-y-1 ${
               msgType === 'feedback'
@@ -182,6 +265,12 @@ export default function ComplaintsPage() {
         {/* Dynamic Form Container or Success State */}
         {!submitted ? (
           <section className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg">
+            {formError && (
+              <div className="mb-4 p-3 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-md">
+                {formError}
+              </div>
+            )}
+
             {msgType === 'complaint' && (
               <form onSubmit={handleFormSubmit} className="flex flex-col gap-gutter-md">
                 <h3 className="font-title text-title-lg text-pearl">فرم ثبت شکایت</h3>
@@ -201,11 +290,14 @@ export default function ComplaintsPage() {
                           {s.name} ({s.neighborhood})
                         </option>
                       ))}
+                      <option value="فروشگاه / انبار مرکزی آرایشگاه‌یار">
+                        فروشگاه / انبار مرکزی آرایشگاه‌یار
+                      </option>
                     </select>
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="cmp-code" className="font-label text-label-md text-on-surface">
-                      کد پیگیری نوبت (برای شکایت از نوبت‌ها)
+                      کد پیگیری نوبت یا سفارش (اختیاری)
                     </label>
                     <input
                       id="cmp-code"
@@ -245,26 +337,12 @@ export default function ComplaintsPage() {
                     id="cmp-desc"
                     rows={3}
                     required
+                    minLength={4}
                     value={cmpDesc}
                     onChange={(e) => setCmpDesc(e.target.value)}
                     className="p-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                   />
                 </div>
-
-                <label className="cursor-pointer rounded-lg border border-dashed border-outline bg-surface-container-low p-4 flex items-center justify-center gap-2 text-on-surface-variant hover:border-primary">
-                  <span className="material-symbols-outlined text-primary" aria-hidden="true">
-                    add_photo_alternate
-                  </span>
-                  <span className="font-label text-label-md">
-                    {cmpFile ? `فایل انتخاب‌شده: ${cmpFile}` : 'پیوست عکس (اختیاری و نمایشی)'}
-                  </span>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => setCmpFile(e.target.files?.[0]?.name || '')}
-                  />
-                </label>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
                   <input
@@ -278,7 +356,7 @@ export default function ComplaintsPage() {
                   <input
                     type="tel"
                     required
-                    placeholder="شماره تماس"
+                    placeholder="09170000000"
                     dir="ltr"
                     value={cmpPhone}
                     onChange={(e) => setCmpPhone(e.target.value)}
@@ -286,7 +364,7 @@ export default function ComplaintsPage() {
                   />
                   <input
                     type="text"
-                    placeholder="آیدی تلگرام"
+                    placeholder="آیدی تلگرام (اختیاری)"
                     dir="ltr"
                     value={cmpTelegram}
                     onChange={(e) => setCmpTelegram(e.target.value)}
@@ -322,16 +400,22 @@ export default function ComplaintsPage() {
 
                 <button
                   type="submit"
-                  className="self-start min-h-[48px] px-8 rounded-full bg-primary text-on-primary font-label text-label-lg"
+                  disabled={submitting}
+                  className="self-start min-h-[48px] px-8 rounded-full bg-primary text-on-primary font-label text-label-lg disabled:opacity-50"
                 >
-                  ثبت شکایت
+                  {submitting ? 'در حال ثبت...' : 'ثبت شکایت'}
                 </button>
               </form>
             )}
 
             {msgType === 'review' && (
               <form onSubmit={handleFormSubmit} className="flex flex-col gap-gutter-md">
-                <h3 className="font-title text-title-lg text-pearl">ثبت نظر و امتیاز</h3>
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <h3 className="font-title text-title-lg text-pearl">ثبت نظر و امتیاز</h3>
+                  <Link to="/account" className="font-label text-label-sm text-primary hover:underline">
+                    ثبت نظر مستقیم روی نوبت‌های انجام‌شده در حساب من
+                  </Link>
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
                   <select
                     value={revSalon}
@@ -352,6 +436,23 @@ export default function ComplaintsPage() {
                     value={revCode}
                     onChange={(e) => setRevCode(e.target.value)}
                     className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    required
+                    placeholder="نام شما"
+                    value={revName}
+                    onChange={(e) => setRevName(e.target.value)}
+                    className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                  />
+                  <input
+                    type="tel"
+                    required
+                    dir="ltr"
+                    placeholder="09170000000"
+                    value={revPhone}
+                    onChange={(e) => setRevPhone(e.target.value)}
+                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
                   />
                 </div>
                 <div className="flex items-center gap-3">
@@ -380,19 +481,21 @@ export default function ComplaintsPage() {
                 <textarea
                   rows={3}
                   required
+                  minLength={4}
                   placeholder="متن نظر شما..."
                   value={revText}
                   onChange={(e) => setRevText(e.target.value)}
                   className="p-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                 />
                 <p className="font-label text-label-sm text-primary">
-                  فقط مشتریانی که از طریق آرایشگاه‌یار نوبت گرفته‌اند می‌توانند نظر ثبت کنند.
+                  فقط مشتریانی که از طریق آرایشگاه‌یار نوبت گرفته‌اند می‌توانند نظر تأییدشده ثبت کنند.
                 </p>
                 <button
                   type="submit"
-                  className="self-start min-h-[48px] px-8 rounded-full bg-primary text-on-primary font-label text-label-lg"
+                  disabled={submitting}
+                  className="self-start min-h-[48px] px-8 rounded-full bg-primary text-on-primary font-label text-label-lg disabled:opacity-50"
                 >
-                  ثبت نظر
+                  {submitting ? 'در حال ثبت...' : 'ثبت نظر'}
                 </button>
               </form>
             )}
@@ -411,23 +514,37 @@ export default function ComplaintsPage() {
                 <textarea
                   rows={3}
                   required
+                  minLength={4}
                   placeholder="متن پیام..."
                   value={fbBody}
                   onChange={(e) => setFbBody(e.target.value)}
                   className="p-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                 />
-                <input
-                  type="text"
-                  placeholder="راه ارتباطی (اختیاری)"
-                  value={fbContact}
-                  onChange={(e) => setFbContact(e.target.value)}
-                  className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                  <input
+                    type="text"
+                    required
+                    placeholder="نام شما"
+                    value={fbName}
+                    onChange={(e) => setFbName(e.target.value)}
+                    className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                  />
+                  <input
+                    type="tel"
+                    required
+                    dir="ltr"
+                    placeholder="شماره تماس برای پیگیری (0917...)"
+                    value={fbPhone}
+                    onChange={(e) => setFbPhone(e.target.value)}
+                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                  />
+                </div>
                 <button
                   type="submit"
-                  className="self-start min-h-[48px] px-8 rounded-full bg-primary text-on-primary font-label text-label-lg"
+                  disabled={submitting}
+                  className="self-start min-h-[48px] px-8 rounded-full bg-primary text-on-primary font-label text-label-lg disabled:opacity-50"
                 >
-                  ارسال پیشنهاد
+                  {submitting ? 'در حال ارسال...' : 'ارسال پیشنهاد'}
                 </button>
               </form>
             )}
@@ -437,7 +554,7 @@ export default function ComplaintsPage() {
             <span className="material-symbols-outlined text-display-lg text-primary" aria-hidden="true">
               check_circle
             </span>
-            <h2 className="font-headline text-headline-md text-pearl">پیام شما ثبت شد</h2>
+            <h2 className="font-headline text-headline-md text-pearl">پیام شما در سامانه ثبت شد</h2>
             <div
               className="px-6 py-3 rounded-lg bg-surface-container-low border border-outline font-title text-title-lg text-primary tabular-nums"
               dir="ltr"
@@ -456,7 +573,7 @@ export default function ComplaintsPage() {
                 type="button"
                 onClick={() => {
                   setSubmitted(false);
-                  setTrackingCode('AY-4829');
+                  setTrackingCode('');
                 }}
                 className="min-h-[44px] px-6 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md"
               >
@@ -466,53 +583,100 @@ export default function ComplaintsPage() {
           </section>
         )}
 
-        {/* Tracking by Code Box */}
+        {/* Tracking by Code Box (Real Backend API) */}
         <section className="bg-surface-container-low border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <h2 className="font-title text-title-lg text-pearl">پیگیری با کد</h2>
-            <span className="font-label text-label-sm text-primary" dir="ltr">
-              {activeLookupCode}
-            </span>
+            <h2 className="font-title text-title-lg text-pearl">پیگیری واقعی وضعیت با کد</h2>
+            {trackResult && (
+              <span className="font-label text-label-sm text-primary" dir="ltr">
+                {trackResult.complaint.tracking_code}
+              </span>
+            )}
           </div>
-          <div className="flex flex-col sm:flex-row gap-3">
+          <form onSubmit={handleLookup} className="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <input
               type="text"
               value={lookupInput}
               onChange={(e) => setLookupInput(e.target.value)}
               dir="ltr"
-              placeholder="کد پیگیری را وارد کنید"
-              className="flex-1 min-h-[48px] px-3.5 text-right bg-surface-container border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+              placeholder="کد پیگیری (مثلاً AY-4829)"
+              className="sm:col-span-5 min-h-[48px] px-3.5 text-right bg-surface-container border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+            />
+            <input
+              type="tel"
+              value={lookupPhone}
+              onChange={(e) => setLookupPhone(e.target.value)}
+              dir="ltr"
+              placeholder="شماره تماس (اختیاری)"
+              className="sm:col-span-4 min-h-[48px] px-3.5 text-right bg-surface-container border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none tabular-nums"
             />
             <button
-              type="button"
-              onClick={handleLookup}
-              className="min-h-[48px] px-6 rounded-full bg-primary text-on-primary font-label text-label-lg shrink-0"
+              type="submit"
+              disabled={lookupLoading}
+              className="sm:col-span-3 min-h-[48px] px-6 rounded-full bg-primary text-on-primary font-label text-label-lg disabled:opacity-50"
             >
-              مشاهده وضعیت
+              {lookupLoading ? 'در حال جست‌وجو...' : 'مشاهده وضعیت'}
             </button>
-          </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 text-center font-label text-label-md">
-            {[
-              { step: 1, label: '۱. ثبت‌شده' },
-              { step: 2, label: '۲. در حال بررسی' },
-              { step: 3, label: '۳. پاسخ آرایشگاه' },
-              { step: 4, label: '۴. نتیجه نهایی' },
-            ].map((item) => {
-              const active = item.step <= lookupStep;
-              return (
-                <div
-                  key={item.step}
-                  className={`p-3 rounded-md border ${
-                    active
-                      ? 'bg-primary/15 border-primary text-primary'
-                      : 'bg-surface-container border-outline-variant text-on-surface-variant'
-                  }`}
-                >
-                  {item.label}
+          </form>
+
+          {lookupError && (
+            <div className="p-3 rounded-md bg-error/15 border border-error/40 text-error font-label text-label-sm">
+              {lookupError}
+            </div>
+          )}
+
+          {trackResult && (
+            <div className="flex flex-col gap-4 pt-2">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center font-label text-label-md">
+                {[
+                  { step: 1, label: '۱. ثبت‌شده' },
+                  { step: 2, label: '۲. در حال بررسی' },
+                  { step: 3, label: '۳. پاسخ‌دهی' },
+                  { step: 4, label: '۴. نتیجه نهایی' },
+                ].map((item) => {
+                  const active = item.step <= lookupStep;
+                  return (
+                    <div
+                      key={item.step}
+                      className={`p-3 rounded-md border ${
+                        active
+                          ? 'bg-primary/15 border-primary text-primary'
+                          : 'bg-surface-container border-outline-variant text-on-surface-variant'
+                      }`}
+                    >
+                      {item.label}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="bg-surface-container border border-outline-variant rounded-lg p-4 flex flex-col gap-2">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <span className="font-title text-title-md text-pearl">
+                    {trackResult.complaint.salon_name} — {trackResult.complaint.topic}
+                  </span>
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    ثبت در: {formatJalaliDateTime(trackResult.complaint.created_at)}
+                  </span>
                 </div>
-              );
-            })}
-          </div>
+                {trackResult.complaint.admin_reply && (
+                  <p className="font-body text-body-md text-primary bg-primary/10 border border-primary/30 rounded p-3">
+                    پاسخ پشتیبانی: {trackResult.complaint.admin_reply}
+                  </p>
+                )}
+                {trackResult.events.length > 0 && (
+                  <div className="border-t border-outline-variant pt-2 flex flex-col gap-1.5">
+                    {trackResult.events.map((ev) => (
+                      <div key={ev.id} className="flex items-center justify-between text-label-sm text-on-surface-variant">
+                        <span>• {ev.note}</span>
+                        <span className="tabular-nums">{formatJalaliDateTime(ev.created_at)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </section>
 
         {/* Handling Process & Our Commitment */}
@@ -541,7 +705,7 @@ export default function ComplaintsPage() {
             </p>
             <div className="flex flex-wrap gap-2 pt-2">
               <a
-                href="https://t.me/arayeshgahyar"
+                href={siteSettings.supportTelegram}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-3 py-1.5 rounded-full bg-surface-container border border-outline text-label-sm text-primary inline-flex items-center gap-1.5 hover:border-primary"
@@ -550,14 +714,14 @@ export default function ComplaintsPage() {
                 <span>تلگرام</span>
               </a>
               <a
-                href="mailto:arayeshgahyar@gmail.com"
+                href={`mailto:${siteSettings.supportEmail}`}
                 className="px-3 py-1.5 rounded-full bg-surface-container border border-outline text-label-sm text-primary inline-flex items-center gap-1.5 hover:border-primary"
               >
                 <PlatformLogo platform="email" size="xs" />
                 <span>ایمیل</span>
               </a>
               <a
-                href="https://t.me/ArayeshgahyarStoreBot"
+                href={siteSettings.storeBotHandle}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-3 py-1.5 rounded-full bg-surface-container border border-outline text-label-sm text-primary inline-flex items-center gap-1.5 hover:border-primary"

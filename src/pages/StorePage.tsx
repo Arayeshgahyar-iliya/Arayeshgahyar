@@ -1,27 +1,51 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { PlatformLogo } from '../components/PlatformLogo';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
-import { IMAGES, Product, formatToman, STORE_CATEGORIES, toFaDigits } from '../data/mockData';
+import { formatToman, IMAGES, Product, STORE_CATEGORIES, toFaDigits } from '../data/mockData';
+import type { DeliveryMethod } from '../lib/api';
 
 export default function StorePage() {
-  const { products, salons, addStoreOrder } = useApp();
+  const {
+    products,
+    salons,
+    bootstrapLoading,
+    featureFlags,
+    siteSettings,
+    authUser,
+    addToCart,
+    openCartDrawer,
+    checkoutCart,
+  } = useApp();
+
   const [search, setSearch] = useState('');
   const [supplyFilter, setSupplyFilter] = useState<'all' | 'warehouse' | 'partner'>('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [sellerFilter, setSellerFilter] = useState('all');
   const [sortBy, setSortBy] = useState<'popular' | 'price-asc' | 'price-desc'>('popular');
 
+  const [addingId, setAddingId] = useState<string | null>(null);
+  const [cartNotice, setCartNotice] = useState<string | null>(null);
+
   const [orderingProduct, setOrderingProduct] = useState<Product | null>(null);
-  const [ordName, setOrdName] = useState('رضا کریمی');
-  const [ordPhone, setOrdPhone] = useState('09171234567');
+  const [ordName, setOrdName] = useState('');
+  const [ordPhone, setOrdPhone] = useState('');
   const [ordQty, setOrdQty] = useState(1);
-  const [ordMethod, setOrdMethod] = useState<'پیک شهری شیراز' | 'تحویل حضوری در سالن'>('پیک شهری شیراز');
-  const [ordAddr, setOrdAddr] = useState('شیراز، بلوار معالی‌آباد');
+  const [ordMethod, setOrdMethod] = useState<DeliveryMethod>('city_courier');
+  const [ordAddr, setOrdAddr] = useState('');
+  const [ordLoading, setOrdLoading] = useState(false);
+  const [ordError, setOrdError] = useState<string | null>(null);
   const [createdOrderCode, setCreatedOrderCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (authUser) {
+      setOrdName((prev) => prev || authUser.full_name || '');
+      setOrdPhone((prev) => prev || authUser.phone || '');
+    }
+  }, [authUser]);
 
   const warehouseCount = useMemo(
     () => products.filter((p) => p.supplyType === 'warehouse').length,
@@ -63,6 +87,43 @@ export default function StorePage() {
     setSortBy('popular');
   };
 
+  const handleAddToCart = async (product: Product) => {
+    setCartNotice(null);
+    setAddingId(product.id);
+    try {
+      await addToCart(product.dbId || product.id, 1);
+      openCartDrawer();
+    } catch (err) {
+      setCartNotice(err instanceof Error ? err.message : 'افزودن به سبد خرید ناموفق بود.');
+    } finally {
+      setAddingId(null);
+    }
+  };
+
+  const handleQuickOrderSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!orderingProduct) return;
+    setOrdError(null);
+    setOrdLoading(true);
+    try {
+      const res = await checkoutCart({
+        productId: orderingProduct.dbId || orderingProduct.id,
+        quantity: ordQty,
+        customerName: ordName.trim(),
+        customerPhone: ordPhone.trim(),
+        deliveryMethod: ordMethod,
+        deliveryAddress:
+          ordAddr.trim() ||
+          (ordMethod === 'salon_pickup' ? 'تحویل حضوری در محل' : 'شیراز'),
+      });
+      setCreatedOrderCode(res.orderCode);
+    } catch (err) {
+      setOrdError(err instanceof Error ? err.message : 'خطا در ثبت سفارش');
+    } finally {
+      setOrdLoading(false);
+    }
+  };
+
   return (
     <Layout>
       <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-12 flex flex-col gap-gutter-xl">
@@ -83,237 +144,316 @@ export default function StorePage() {
           />
         </section>
 
-        {/* Category Bar with Icons + Admin Approval Note */}
-        <section className="flex flex-col gap-3">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-gutter-sm">
-            {STORE_CATEGORIES.map((cat) => {
-              const active = categoryFilter === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setCategoryFilter(active ? 'all' : cat.id)}
-                  className={`min-h-[56px] px-3 py-2.5 rounded-lg border flex items-center gap-2.5 text-right transition-colors ${
-                    active
-                      ? 'bg-primary/15 border-primary text-primary'
-                      : 'bg-surface-container border-outline-variant hover:border-primary text-pearl'
-                  }`}
-                >
-                  <span className="material-symbols-outlined text-primary text-title-lg shrink-0" aria-hidden="true">
-                    {cat.icon}
-                  </span>
-                  <span className="font-label text-label-sm">{cat.label}</span>
-                </button>
-              );
-            })}
-          </div>
-          <p className="font-label text-label-md text-on-surface-variant">
-            سایر کالاهای آرایشی و بهداشتی پس از تأیید مدیر سایت اضافه می‌شوند.
-          </p>
-        </section>
-
-        {/* Supply Source Tabs: Warehouse vs Partner */}
-        <section className="flex flex-wrap items-center gap-2.5">
-          {(
-            [
-              { id: 'all', label: `همه کالاها (${toFaDigits(products.length)})`, icon: 'apps' },
-              {
-                id: 'warehouse',
-                label: `انبار مرکزی آرایشگاه‌یار (${toFaDigits(warehouseCount)})`,
-                icon: 'warehouse',
-              },
-              {
-                id: 'partner',
-                label: `آرایشگاه‌های همکار (${toFaDigits(partnerCount)})`,
-                icon: 'storefront',
-              },
-            ] as const
-          ).map((tab) => {
-            const active = supplyFilter === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setSupplyFilter(tab.id)}
-                className={`min-h-[44px] px-4 py-2 rounded-full border font-label text-label-md inline-flex items-center gap-2 transition-colors ${
-                  active
-                    ? 'bg-primary text-on-primary border-primary'
-                    : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
-                }`}
-              >
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  {tab.icon}
-                </span>
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </section>
-
-        {/* Search, Filters & Sorting */}
-        <section className="bg-surface-container/75 backdrop-blur-md border border-outline rounded-lg p-gutter-md grid grid-cols-1 md:grid-cols-12 gap-gutter-sm items-center">
-          <div className="md:col-span-4 relative flex items-center">
-            <span
-              className="material-symbols-outlined text-primary text-title-md absolute right-3 pointer-events-none"
-              aria-hidden="true"
-            >
-              search
+        {featureFlags.store === false ? (
+          <section className="bg-surface-container border border-outline rounded-xl p-10 text-center flex flex-col items-center gap-3">
+            <span className="material-symbols-outlined text-headline-lg text-primary" aria-hidden="true">
+              storefront
             </span>
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="جست‌وجوی نام کالا..."
-              className="w-full min-h-[44px] pr-10 pl-4 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-            />
-          </div>
-          <div className="md:col-span-3">
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              aria-label="فیلتر دسته‌بندی"
-              className="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+            <h2 className="font-title text-title-lg text-pearl">
+              فروشگاه موقتاً غیرفعال است
+            </h2>
+            <p className="font-body text-body-md text-on-surface-variant">
+              بخش فروشگاه در حال حاضر توسط مدیریت متوقف شده است. لطفاً بعداً سر بزنید.
+            </p>
+            <Link
+              to="/salons"
+              className="mt-2 min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center"
             >
-              <option value="all">همه دسته‌ها</option>
-              {STORE_CATEGORIES.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.shortLabel}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="md:col-span-3">
-            <select
-              value={sellerFilter}
-              onChange={(e) => setSellerFilter(e.target.value)}
-              aria-label="فیلتر عرضه‌کننده"
-              className="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-            >
-              <option value="all">همه عرضه‌کنندگان</option>
-              <option value="انبار مرکزی آرایشگاه‌یار">انبار مرکزی آرایشگاه‌یار (ارسال مستقیم)</option>
-              {salons.map((s) => (
-                <option key={s.id} value={s.name}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="md:col-span-2">
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as 'popular' | 'price-asc' | 'price-desc')}
-              aria-label="مرتب‌سازی"
-              className="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-            >
-              <option value="popular">پرفروش‌ترین</option>
-              <option value="price-asc">ارزان‌ترین</option>
-              <option value="price-desc">گران‌ترین</option>
-            </select>
-          </div>
-        </section>
-
-        {/* Product Cards Grid */}
-        {filteredProducts.length > 0 ? (
-          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
-            {filteredProducts.map((product) => {
-              const isWarehouse = product.supplyType === 'warehouse';
-              return (
-              <article
-                key={product.id}
-                className={`bg-surface-container border rounded-md overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1.5 hover:border-primary/50 ${
-                  isWarehouse ? 'border-primary/45' : 'border-outline-variant'
-                }`}
-              >
-                <div>
-                  <div className="relative">
-                    <SafeImage
-                      src={product.image}
-                      alt={product.name}
-                      className="w-full h-44 object-cover bg-surface"
-                    />
-                    <span
-                      className={`absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full font-label text-label-sm backdrop-blur-md border ${
-                        isWarehouse
-                          ? 'bg-primary/90 text-on-primary border-primary'
-                          : 'bg-surface/85 text-pearl border-outline'
-                      }`}
-                    >
-                      {isWarehouse ? 'ارسال مستقیم انبار ما' : 'فروشنده همکار'}
-                    </span>
-                  </div>
-                  <div className="p-gutter-md flex flex-col gap-2">
-                    <span className="font-label text-label-sm text-on-surface-variant">
-                      {product.category}
-                    </span>
-                    <h2 className="font-title text-title-md text-pearl">{product.name}</h2>
-                    <span className="font-label text-label-lg text-primary tabular-nums">
-                      {formatToman(product.price)}
-                    </span>
-                    <div className="pt-2 border-t border-outline-variant flex items-center justify-between gap-2">
-                      <span className="font-label text-label-sm text-on-surface-variant truncate">
-                        {product.sellerName}
-                      </span>
-                      {isWarehouse ? (
-                        <span className="font-label text-label-sm text-primary shrink-0">
-                          ارسال مستقیم
-                        </span>
-                      ) : (
-                        <VerifiedBadge compact />
-                      )}
-                    </div>
-                  </div>
-                </div>
-                <div className="p-gutter-md pt-0 flex flex-col gap-2">
-                  <div className="grid grid-cols-2 gap-2">
-                    <Link
-                      to={`/product/${product.id}`}
-                      className="min-h-[42px] rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md flex items-center justify-center hover:border-primary"
-                    >
-                      مشاهده
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setOrderingProduct(product);
-                        setOrdQty(1);
-                        setCreatedOrderCode(null);
-                      }}
-                      className="min-h-[42px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center"
-                    >
-                      ثبت سفارش آنلاین
-                    </button>
-                  </div>
-                  <a
-                    href="https://t.me/ArayeshgahyarStoreBot"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="min-h-[38px] rounded-full bg-surface-container-low border border-outline-variant text-secondary font-label text-label-sm flex items-center justify-center gap-1.5 hover:border-primary hover:text-primary"
-                  >
-                    <PlatformLogo platform="telegram" size="xs" />
-                    <span>سفارش در ربات تلگرام</span>
-                  </a>
-                </div>
-              </article>
-              );
-            })}
+              مشاهده آرایشگاه‌ها
+            </Link>
           </section>
         ) : (
-          <section className="bg-surface-container-low border border-outline-variant rounded-xl p-10 text-center flex flex-col items-center gap-3">
-            <span className="material-symbols-outlined text-headline-lg text-primary" aria-hidden="true">
-              inventory_2
-            </span>
-            <h2 className="font-title text-title-lg text-pearl">کالایی با این فیلتر یافت نشد</h2>
-            <p className="font-body text-body-md text-on-surface-variant">
-              عبارت جست‌وجو یا دسته‌بندی را تغییر دهید.
-            </p>
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="mt-2 min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-lg"
-            >
-              نمایش همه کالاها
-            </button>
-          </section>
+          <>
+            {cartNotice && (
+              <div className="p-3 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-md">
+                {cartNotice}
+              </div>
+            )}
+
+            {/* Category Bar with Icons */}
+            <section className="flex flex-col gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-gutter-sm">
+                {STORE_CATEGORIES.map((cat) => {
+                  const active = categoryFilter === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setCategoryFilter(active ? 'all' : cat.id)}
+                      className={`min-h-[56px] px-3 py-2.5 rounded-lg border flex items-center gap-2.5 text-right transition-colors ${
+                        active
+                          ? 'bg-primary/15 border-primary text-primary'
+                          : 'bg-surface-container border-outline-variant hover:border-primary text-pearl'
+                      }`}
+                    >
+                      <span
+                        className="material-symbols-outlined text-primary text-title-lg shrink-0"
+                        aria-hidden="true"
+                      >
+                        {cat.icon}
+                      </span>
+                      <span className="font-label text-label-sm">{cat.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="font-label text-label-md text-on-surface-variant">
+                سایر کالاهای آرایشی و بهداشتی پس از تأیید مدیر سایت اضافه می‌شوند.
+              </p>
+            </section>
+
+            {/* Supply Source Tabs: Warehouse vs Partner */}
+            <section className="flex flex-wrap items-center gap-2.5">
+              {(
+                [
+                  { id: 'all', label: `همه کالاها (${toFaDigits(products.length)})`, icon: 'apps' },
+                  {
+                    id: 'warehouse',
+                    label: `انبار مرکزی آرایشگاه‌یار (${toFaDigits(warehouseCount)})`,
+                    icon: 'warehouse',
+                  },
+                  {
+                    id: 'partner',
+                    label: `آرایشگاه‌های همکار (${toFaDigits(partnerCount)})`,
+                    icon: 'storefront',
+                  },
+                ] as const
+              ).map((tab) => {
+                const active = supplyFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setSupplyFilter(tab.id)}
+                    className={`min-h-[44px] px-4 py-2 rounded-full border font-label text-label-md inline-flex items-center gap-2 transition-colors ${
+                      active
+                        ? 'bg-primary text-on-primary border-primary'
+                        : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                      {tab.icon}
+                    </span>
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </section>
+
+            {/* Search, Filters & Sorting */}
+            <section className="bg-surface-container/75 backdrop-blur-md border border-outline rounded-lg p-gutter-md grid grid-cols-1 md:grid-cols-12 gap-gutter-sm items-center">
+              <div className="md:col-span-4 relative flex items-center">
+                <span
+                  className="material-symbols-outlined text-primary text-title-md absolute right-3 pointer-events-none"
+                  aria-hidden="true"
+                >
+                  search
+                </span>
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="جست‌وجوی نام کالا..."
+                  className="w-full min-h-[44px] pr-10 pl-4 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                />
+              </div>
+              <div className="md:col-span-3">
+                <select
+                  value={categoryFilter}
+                  onChange={(e) => setCategoryFilter(e.target.value)}
+                  aria-label="فیلتر دسته‌بندی"
+                  className="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                >
+                  <option value="all">همه دسته‌ها</option>
+                  {STORE_CATEGORIES.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.shortLabel}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="md:col-span-3">
+                <select
+                  value={sellerFilter}
+                  onChange={(e) => setSellerFilter(e.target.value)}
+                  aria-label="فیلتر عرضه‌کننده"
+                  className="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                >
+                  <option value="all">همه عرضه‌کنندگان</option>
+                  <option value="انبار مرکزی آرایشگاه‌یار">
+                    انبار مرکزی آرایشگاه‌یار (ارسال مستقیم)
+                  </option>
+                  {salons.map((s) => (
+                    <option key={s.id} value={s.name}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="md:col-span-2">
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as 'popular' | 'price-asc' | 'price-desc')}
+                  aria-label="مرتب‌سازی"
+                  className="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                >
+                  <option value="popular">پرفروش‌ترین</option>
+                  <option value="price-asc">ارزان‌ترین</option>
+                  <option value="price-desc">گران‌ترین</option>
+                </select>
+              </div>
+            </section>
+
+            {/* Product Cards Grid */}
+            {bootstrapLoading && products.length === 0 ? (
+              <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg">
+                {[1, 2, 3, 4].map((n) => (
+                  <div
+                    key={n}
+                    className="h-80 rounded-md bg-surface-container border border-outline-variant animate-pulse"
+                  />
+                ))}
+              </section>
+            ) : filteredProducts.length > 0 ? (
+              <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+                {filteredProducts.map((product) => {
+                  const isWarehouse = product.supplyType === 'warehouse';
+                  const outOfStock = (product.stockQty ?? 0) <= 0;
+                  return (
+                    <article
+                      key={product.id}
+                      className={`bg-surface-container border rounded-md overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1.5 hover:border-primary/50 ${
+                        isWarehouse ? 'border-primary/45' : 'border-outline-variant'
+                      }`}
+                    >
+                      <div>
+                        <Link to={`/product/${product.id}`} className="block relative">
+                          <SafeImage
+                            src={product.image}
+                            alt={product.name}
+                            className="w-full h-44 object-cover bg-surface"
+                          />
+                          <span
+                            className={`absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full font-label text-label-sm backdrop-blur-md border ${
+                              isWarehouse
+                                ? 'bg-primary/90 text-on-primary border-primary'
+                                : 'bg-surface/85 text-pearl border-outline'
+                            }`}
+                          >
+                            {isWarehouse ? 'ارسال مستقیم انبار ما' : 'فروشنده همکار'}
+                          </span>
+                          {outOfStock && (
+                            <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-error/90 text-white font-label text-label-sm">
+                              ناموجود
+                            </span>
+                          )}
+                        </Link>
+                        <div className="p-gutter-md flex flex-col gap-2">
+                          <span className="font-label text-label-sm text-on-surface-variant">
+                            {product.category}
+                          </span>
+                          <Link
+                            to={`/product/${product.id}`}
+                            className="font-title text-title-md text-pearl hover:text-primary transition-colors"
+                          >
+                            {product.name}
+                          </Link>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-label text-label-lg text-primary tabular-nums">
+                              {formatToman(product.price)}
+                            </span>
+                            {!outOfStock && (
+                              <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
+                                موجودی: {toFaDigits(product.stockQty ?? 0)}
+                              </span>
+                            )}
+                          </div>
+                          <div className="pt-2 border-t border-outline-variant flex items-center justify-between gap-2">
+                            <span className="font-label text-label-sm text-on-surface-variant truncate">
+                              {product.sellerName}
+                            </span>
+                            {isWarehouse ? (
+                              <span className="font-label text-label-sm text-primary shrink-0">
+                                ارسال مستقیم
+                              </span>
+                            ) : (
+                              <VerifiedBadge compact />
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="p-gutter-md pt-0 flex flex-col gap-2">
+                        <button
+                          type="button"
+                          disabled={outOfStock || addingId === product.id}
+                          onClick={() => void handleAddToCart(product)}
+                          className="min-h-[42px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center gap-1.5 disabled:opacity-50"
+                        >
+                          <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                            add_shopping_cart
+                          </span>
+                          <span>
+                            {outOfStock
+                              ? 'ناموجود'
+                              : addingId === product.id
+                                ? 'در حال افزودن...'
+                                : 'افزودن به سبد خرید'}
+                          </span>
+                        </button>
+                        <div className="grid grid-cols-2 gap-2">
+                          <Link
+                            to={`/product/${product.id}`}
+                            className="min-h-[38px] rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-sm flex items-center justify-center hover:border-primary"
+                          >
+                            جزئیات
+                          </Link>
+                          <button
+                            type="button"
+                            disabled={outOfStock}
+                            onClick={() => {
+                              setOrderingProduct(product);
+                              setOrdQty(1);
+                              setOrdError(null);
+                              setCreatedOrderCode(null);
+                            }}
+                            className="min-h-[38px] rounded-full bg-surface-container-low border border-primary/40 text-primary font-label text-label-sm flex items-center justify-center hover:bg-primary/10 disabled:opacity-50"
+                          >
+                            خرید سریع
+                          </button>
+                        </div>
+                        <a
+                          href={siteSettings.storeBotHandle}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="min-h-[36px] rounded-full bg-surface-container-low border border-outline-variant text-secondary font-label text-label-sm flex items-center justify-center gap-1.5 hover:border-primary hover:text-primary"
+                        >
+                          <PlatformLogo platform="telegram" size="xs" />
+                          <span>سفارش در ربات تلگرام</span>
+                        </a>
+                      </div>
+                    </article>
+                  );
+                })}
+              </section>
+            ) : (
+              <section className="bg-surface-container-low border border-outline-variant rounded-xl p-10 text-center flex flex-col items-center gap-3">
+                <span className="material-symbols-outlined text-headline-lg text-primary" aria-hidden="true">
+                  inventory_2
+                </span>
+                <h2 className="font-title text-title-lg text-pearl">کالایی با این فیلتر یافت نشد</h2>
+                <p className="font-body text-body-md text-on-surface-variant">
+                  عبارت جست‌وجو یا دسته‌بندی را تغییر دهید.
+                </p>
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="mt-2 min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-lg"
+                >
+                  نمایش همه کالاها
+                </button>
+              </section>
+            )}
+          </>
         )}
 
         {/* Quick Order Modal */}
@@ -342,28 +482,18 @@ export default function StorePage() {
               </div>
 
               {!createdOrderCode ? (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const code = addStoreOrder({
-                      productId: orderingProduct.id,
-                      quantity: ordQty,
-                      customerName: ordName,
-                      customerPhone: ordPhone,
-                      deliveryAddress: ordAddr,
-                      deliveryMethod: ordMethod,
-                      channel: 'سفارش آنلاین سایت',
-                    });
-                    setCreatedOrderCode(code);
-                  }}
-                  className="flex flex-col gap-3"
-                >
+                <form onSubmit={handleQuickOrderSubmit} className="flex flex-col gap-3">
                   <div className="bg-surface-container-low border border-outline-variant rounded-lg p-3 flex items-center justify-between gap-2">
                     <span className="font-title text-title-sm text-pearl">{orderingProduct.name}</span>
                     <span className="font-label text-label-md text-primary tabular-nums shrink-0">
                       {formatToman(orderingProduct.price * ordQty)}
                     </span>
                   </div>
+                  {ordError && (
+                    <div className="p-2.5 rounded-md bg-error/15 border border-error/40 text-error font-label text-label-sm">
+                      {ordError}
+                    </div>
+                  )}
                   <div className="grid grid-cols-2 gap-2">
                     <input
                       type="text"
@@ -387,23 +517,27 @@ export default function StorePage() {
                     <input
                       type="number"
                       min={1}
+                      max={Math.max(1, orderingProduct.stockQty || 1)}
                       dir="ltr"
                       value={ordQty}
-                      onChange={(e) => setOrdQty(Math.max(1, Number(e.target.value) || 1))}
+                      onChange={(e) =>
+                        setOrdQty(
+                          Math.max(
+                            1,
+                            Math.min(orderingProduct.stockQty || 50, Number(e.target.value) || 1)
+                          )
+                        )
+                      }
                       aria-label="تعداد"
                       className="min-h-[42px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
                     />
                     <select
                       value={ordMethod}
-                      onChange={(e) =>
-                        setOrdMethod(
-                          e.target.value as 'پیک شهری شیراز' | 'تحویل حضوری در سالن'
-                        )
-                      }
+                      onChange={(e) => setOrdMethod(e.target.value as DeliveryMethod)}
                       className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
                     >
-                      <option value="پیک شهری شیراز">پیک شهری شیراز</option>
-                      <option value="تحویل حضوری در سالن">
+                      <option value="city_courier">پیک شهری شیراز</option>
+                      <option value="salon_pickup">
                         {orderingProduct.supplyType === 'warehouse'
                           ? 'تحویل حضوری در دفتر مرکزی شیراز'
                           : 'تحویل حضوری در سالن'}
@@ -412,6 +546,7 @@ export default function StorePage() {
                   </div>
                   <input
                     type="text"
+                    required={ordMethod === 'city_courier'}
                     value={ordAddr}
                     onChange={(e) => setOrdAddr(e.target.value)}
                     placeholder="آدرس کامل در شیراز"
@@ -419,9 +554,12 @@ export default function StorePage() {
                   />
                   <button
                     type="submit"
-                    className="min-h-[46px] rounded-full bg-primary text-on-primary font-label text-label-lg mt-1"
+                    disabled={ordLoading}
+                    className="min-h-[46px] rounded-full bg-primary text-on-primary font-label text-label-lg mt-1 disabled:opacity-50"
                   >
-                    تأیید و ثبت سفارش ({toFaDigits(ordQty)} عدد)
+                    {ordLoading
+                      ? 'در حال ثبت سفارش...'
+                      : `تأیید و ثبت سفارش (${toFaDigits(ordQty)} عدد)`}
                   </button>
                 </form>
               ) : (
@@ -431,9 +569,7 @@ export default function StorePage() {
                       check_circle
                     </span>
                   </div>
-                  <p className="font-body text-body-md text-on-surface">
-                    کد پیگیری سفارش شما:
-                  </p>
+                  <p className="font-body text-body-md text-on-surface">کد پیگیری سفارش شما:</p>
                   <span
                     dir="ltr"
                     className="px-4 py-1.5 rounded-full bg-primary/15 border border-primary/50 font-title text-title-lg text-primary tabular-nums"
@@ -441,11 +577,11 @@ export default function StorePage() {
                     {createdOrderCode}
                   </span>
                   <p className="font-label text-label-sm text-on-surface-variant">
-                    سفارش شما به پنل مدیریت سفارشات و فروشگاه {orderingProduct.sellerName} ارسال شد.
+                    سفارش شما با محاسبه قیمت رسمی سرور ثبت شد و برای {orderingProduct.sellerName} ارسال گردید.
                   </p>
                   <div className="flex items-center gap-2 pt-2 w-full">
                     <Link
-                      to="/login"
+                      to="/account"
                       onClick={() => setOrderingProduct(null)}
                       className="flex-1 min-h-[42px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center"
                     >

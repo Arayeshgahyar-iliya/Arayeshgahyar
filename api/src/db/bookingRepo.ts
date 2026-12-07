@@ -5,7 +5,8 @@ export interface BookSlotInput {
   salonId: string;
   barberId: string;
   slotId: string;
-  customerUserId: string;
+  customerUserId: string | null;
+  guestSessionId: string | null;
   customerName: string;
   customerPhone: string;
   customerTelegram?: string | null;
@@ -16,26 +17,29 @@ export interface BookSlotInput {
 
 export type BookSlotResult =
   | { ok: true; appointment: DbAppointment }
-  | { ok: false; code: 'INVALID_SERVICES' | 'SLOT_UNAVAILABLE'; message: string };
+  | { ok: false; code: 'INVALID_SERVICES' | 'SLOT_UNAVAILABLE' | 'AUTH_OR_GUEST_REQUIRED'; message: string };
 
 /**
- * Reserves an available time slot and inserts the appointment inside a single
- * D1 batch transaction. Double booking is blocked at three layers:
- *   1. Conditional UPDATE (`status = 'available'`)
- *   2. UNIQUE(salon_id, barber_id, start_at) on `time_slots`
- *   3. Partial unique index `idx_appointments_active_slot` on `appointments(slot_id)`
- *
+ * Reserves an available (or expired-held / caller-held) time slot and inserts the
+ * appointment inside a single D1 batch transaction.
  * Total price and duration are calculated strictly from DB `salon_services`.
  */
 export async function bookTimeSlotAtomic(
   db: D1DatabaseLike,
   input: BookSlotInput
 ): Promise<BookSlotResult> {
+  if (!input.customerUserId && !input.guestSessionId) {
+    return {
+      ok: false,
+      code: 'AUTH_OR_GUEST_REQUIRED',
+      message: 'شناسه کاربری یا نشست مهمان برای ثبت نوبت الزامی است.',
+    };
+  }
+
   if (input.serviceIds.length === 0) {
     return { ok: false, code: 'INVALID_SERVICES', message: 'حداقل یک خدمت باید انتخاب شود.' };
   }
 
-  // Deduplicate requested service IDs
   const uniqueServiceIds = Array.from(new Set(input.serviceIds));
   const placeholders = uniqueServiceIds.map(() => '?').join(', ');
 
@@ -58,11 +62,15 @@ export async function bookTimeSlotAtomic(
 
   const slotRow = await db
     .prepare(
-      `SELECT ts.id, ts.salon_id, ts.barber_id, ts.start_at, ts.status, sb.name AS barber_name
+      `SELECT ts.id, ts.salon_id, ts.barber_id, ts.start_at, ts.status,
+              ts.held_until, ts.held_by_user_id, ts.held_by_guest_id,
+              sb.name AS barber_name
        FROM time_slots ts
        JOIN salon_barbers sb ON sb.id = ts.barber_id
+       JOIN salons s ON s.id = ts.salon_id
        WHERE ts.id = ? AND ts.salon_id = ? AND ts.barber_id = ?
-         AND ts.deleted_at IS NULL AND sb.deleted_at IS NULL AND sb.is_active = 1`
+         AND ts.deleted_at IS NULL AND sb.deleted_at IS NULL AND sb.is_active = 1
+         AND s.deleted_at IS NULL AND s.status = 'active'`
     )
     .bind(input.slotId, input.salonId, input.barberId)
     .first<{
@@ -71,10 +79,22 @@ export async function bookTimeSlotAtomic(
       barber_id: string;
       start_at: string;
       status: string;
+      held_until: string | null;
+      held_by_user_id: string | null;
+      held_by_guest_id: string | null;
       barber_name: string;
     }>();
 
-  if (!slotRow || slotRow.status !== 'available') {
+  const now = nowUtcIso();
+  const isAvailable =
+    slotRow &&
+    (slotRow.status === 'available' ||
+      (slotRow.status === 'held' &&
+        ((slotRow.held_until && slotRow.held_until <= now) ||
+          (input.customerUserId && slotRow.held_by_user_id === input.customerUserId) ||
+          (input.guestSessionId && slotRow.held_by_guest_id === input.guestSessionId))));
+
+  if (!slotRow || !isAvailable) {
     return {
       ok: false,
       code: 'SLOT_UNAVAILABLE',
@@ -85,7 +105,6 @@ export async function bookTimeSlotAtomic(
   const totalPrice = servicesRes.results.reduce((sum, s) => sum + s.price, 0);
   const totalDurationMins = servicesRes.results.reduce((sum, s) => sum + s.duration_mins, 0);
   const servicesText = servicesRes.results.map((s) => s.name).join('، ');
-  const now = nowUtcIso();
   const appointmentId = newUlid();
   const randomDigits = new Uint32Array(1);
   crypto.getRandomValues(randomDigits);
@@ -93,21 +112,23 @@ export async function bookTimeSlotAtomic(
   const statusHistoryJson = JSON.stringify([{ status: 'pending', at: now }]);
   const serviceIdsJson = JSON.stringify(uniqueServiceIds);
 
-  // Guarded atomic batch inside one D1 transaction:
-  // 1. INSERT only if the slot is still 'available' (and no active appointment holds slot_id)
-  // 2. UPDATE transitions the slot from 'available' -> 'booked'
+  const claimCondition = `(
+    status = 'available'
+    OR (status = 'held' AND (held_until <= ? OR held_by_user_id = ? OR held_by_guest_id = ?))
+  )`;
+
   const insertAppointmentStmt = db
     .prepare(
       `INSERT INTO appointments (
-        id, booking_code, salon_id, barber_id, slot_id, customer_user_id,
+        id, booking_code, salon_id, barber_id, slot_id, customer_user_id, guest_session_id,
         customer_name, customer_phone, customer_telegram, notify_telegram, customer_note,
         service_ids_json, services_text, barber_name, start_at, duration_mins, price,
         status, status_history_json, reviewed, created_at, updated_at
       )
-      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, 0, ?, ?
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, 0, ?, ?
       WHERE EXISTS (
         SELECT 1 FROM time_slots
-        WHERE id = ? AND salon_id = ? AND barber_id = ? AND status = 'available' AND deleted_at IS NULL
+        WHERE id = ? AND salon_id = ? AND barber_id = ? AND deleted_at IS NULL AND ${claimCondition}
       )`
     )
     .bind(
@@ -117,6 +138,7 @@ export async function bookTimeSlotAtomic(
       input.barberId,
       input.slotId,
       input.customerUserId,
+      input.guestSessionId,
       input.customerName.trim(),
       input.customerPhone.trim(),
       input.customerTelegram ? input.customerTelegram.trim() : null,
@@ -133,16 +155,27 @@ export async function bookTimeSlotAtomic(
       now,
       input.slotId,
       input.salonId,
-      input.barberId
+      input.barberId,
+      now,
+      input.customerUserId ?? '__none__',
+      input.guestSessionId ?? '__none__'
     );
 
   const claimSlotStmt = db
     .prepare(
       `UPDATE time_slots
-       SET status = 'booked', updated_at = ?
-       WHERE id = ? AND salon_id = ? AND barber_id = ? AND status = 'available' AND deleted_at IS NULL`
+       SET status = 'booked', held_until = NULL, held_by_user_id = NULL, held_by_guest_id = NULL, updated_at = ?
+       WHERE id = ? AND salon_id = ? AND barber_id = ? AND deleted_at IS NULL AND ${claimCondition}`
     )
-    .bind(now, input.slotId, input.salonId, input.barberId);
+    .bind(
+      now,
+      input.slotId,
+      input.salonId,
+      input.barberId,
+      now,
+      input.customerUserId ?? '__none__',
+      input.guestSessionId ?? '__none__'
+    );
 
   const [insertResult, claimResult] = await db.batch([insertAppointmentStmt, claimSlotStmt]);
 
@@ -163,6 +196,7 @@ export async function bookTimeSlotAtomic(
       barber_id: input.barberId,
       slot_id: input.slotId,
       customer_user_id: input.customerUserId,
+      guest_session_id: input.guestSessionId,
       customer_name: input.customerName.trim(),
       customer_phone: input.customerPhone.trim(),
       customer_telegram: input.customerTelegram ? input.customerTelegram.trim() : null,
