@@ -1,17 +1,27 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
+import { PasswordInput } from '../components/PasswordInput';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
 import { IMAGES } from '../data/mockData';
-import { apiFetch, type AuthUser } from '../lib/api';
+import { apiFetch, type AuthUser, type BotProtectionPayload } from '../lib/api';
 
 type AuthTab = 'login' | 'register' | 'guest';
 
 export function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { authUser, needsOwnerSetup, refreshAuth, logout } = useApp();
+  const {
+    authUser,
+    needsOwnerSetup,
+    refreshAuth,
+    logout,
+    openLegalModal,
+    cookieConsent,
+    saveCookieConsent,
+  } = useApp();
 
   const returnTo = (location.state as { from?: string } | null)?.from;
 
@@ -42,6 +52,11 @@ export function LoginPage() {
   const [guestName, setGuestName] = useState('');
   const [guestPhone, setGuestPhone] = useState('');
 
+  // Security & Mandatory Policy Acceptance state
+  const [acceptedPolicies, setAcceptedPolicies] = useState(false);
+  const [botPayload, setBotPayload] = useState<BotProtectionPayload>({});
+  const [botResetKey, setBotResetKey] = useState(0);
+
   const navigateAfterAuth = (user: AuthUser) => {
     if (returnTo && returnTo !== '/login') {
       navigate(returnTo, { replace: true });
@@ -58,9 +73,18 @@ export function LoginPage() {
     }
   };
 
+  const ensurePolicyChecked = () => {
+    if (!acceptedPolicies) {
+      setErrorMsg('لطفاً ابتدا قوانین، حریم خصوصی، کوکی‌ها و مقررات پرداخت را مطالعه کرده و تیک پذیرش را فعال کنید.');
+      return false;
+    }
+    return true;
+  };
+
   const handleBootstrapOwner = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    if (!ensurePolicyChecked()) return;
     setLoading(true);
     try {
       const res = await apiFetch<{ user: AuthUser }>('/api/v1/auth/bootstrap-owner', {
@@ -70,11 +94,19 @@ export function LoginPage() {
           email: ownerEmail.trim(),
           phone: ownerPhone.trim(),
           password: ownerPassword,
+          accept_policies: true,
+          cookies_preferences: cookieConsent?.cookiesPreferences ?? true,
+          ...botPayload,
         }),
+      });
+      await saveCookieConsent({
+        cookiesPreferences: cookieConsent?.cookiesPreferences ?? true,
+        syncServer: false,
       });
       await refreshAuth();
       navigateAfterAuth(res.user);
     } catch (err) {
+      setBotResetKey((k) => k + 1);
       setErrorMsg(err instanceof Error ? err.message : 'ثبت حساب مالک انجام نشد.');
     } finally {
       setLoading(false);
@@ -85,6 +117,7 @@ export function LoginPage() {
     e.preventDefault();
     setErrorMsg(null);
     setInfoMsg(null);
+    if (!ensurePolicyChecked()) return;
     setLoading(true);
     try {
       const res = await apiFetch<{
@@ -96,6 +129,9 @@ export function LoginPage() {
         body: JSON.stringify({
           email: loginEmail.trim(),
           password: loginPassword,
+          accept_policies: true,
+          cookies_preferences: cookieConsent?.cookiesPreferences ?? true,
+          ...botPayload,
         }),
       });
 
@@ -105,10 +141,15 @@ export function LoginPage() {
       }
 
       if (res.user) {
+        await saveCookieConsent({
+          cookiesPreferences: cookieConsent?.cookiesPreferences ?? true,
+          syncServer: false,
+        });
         await refreshAuth();
         navigateAfterAuth(res.user);
       }
     } catch (err) {
+      setBotResetKey((k) => k + 1);
       setErrorMsg(err instanceof Error ? err.message : 'ورود با خطا مواجه شد.');
     } finally {
       setLoading(false);
@@ -128,6 +169,10 @@ export function LoginPage() {
           code: totpCode.trim(),
         }),
       });
+      await saveCookieConsent({
+        cookiesPreferences: cookieConsent?.cookiesPreferences ?? true,
+        syncServer: false,
+      });
       await refreshAuth();
       navigateAfterAuth(res.user);
     } catch (err) {
@@ -141,6 +186,7 @@ export function LoginPage() {
     e.preventDefault();
     setErrorMsg(null);
     setInfoMsg(null);
+    if (!ensurePolicyChecked()) return;
     setLoading(true);
     try {
       const res = await apiFetch<{
@@ -153,7 +199,14 @@ export function LoginPage() {
           phone: regPhone.trim(),
           email: regEmail.trim(),
           password: regPassword,
+          accept_policies: true,
+          cookies_preferences: cookieConsent?.cookiesPreferences ?? true,
+          ...botPayload,
         }),
+      });
+      await saveCookieConsent({
+        cookiesPreferences: cookieConsent?.cookiesPreferences ?? true,
+        syncServer: false,
       });
       await refreshAuth();
       if (res.devVerificationHint) {
@@ -161,6 +214,7 @@ export function LoginPage() {
       }
       navigateAfterAuth(res.user);
     } catch (err) {
+      setBotResetKey((k) => k + 1);
       setErrorMsg(err instanceof Error ? err.message : 'ثبت‌نام ناموفق بود.');
     } finally {
       setLoading(false);
@@ -170,23 +224,71 @@ export function LoginPage() {
   const handleGuestContinue = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    if (!ensurePolicyChecked()) return;
     setLoading(true);
     try {
       await apiFetch('/api/v1/auth/guest-session', {
         method: 'PUT',
         body: JSON.stringify({
+          guestEntry: true,
+          accept_policies: true,
+          cookies_preferences: cookieConsent?.cookiesPreferences ?? true,
           customerName: guestName.trim() || undefined,
           customerPhone: guestPhone.trim() || undefined,
+          ...botPayload,
         }),
+      });
+      await saveCookieConsent({
+        cookiesPreferences: cookieConsent?.cookiesPreferences ?? true,
+        syncServer: false,
       });
       await refreshAuth();
       navigate(returnTo && returnTo !== '/login' ? returnTo : '/salons', { replace: true });
     } catch (err) {
+      setBotResetKey((k) => k + 1);
       setErrorMsg(err instanceof Error ? err.message : 'ایجاد نشست مهمان انجام نشد.');
     } finally {
       setLoading(false);
     }
   };
+
+  const policyConsentBlock = (
+    <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-2.5">
+      <div className="flex flex-wrap items-center gap-1.5 font-label text-label-sm">
+        <span className="text-on-surface-variant">مطالعه پیش از ورود:</span>
+        <button type="button" onClick={() => openLegalModal('terms')} className="text-primary hover:underline">
+          شرایط استفاده
+        </button>
+        <span className="text-outline">•</span>
+        <button type="button" onClick={() => openLegalModal('privacy')} className="text-primary hover:underline">
+          حریم خصوصی
+        </button>
+        <span className="text-outline">•</span>
+        <button type="button" onClick={() => openLegalModal('cookies')} className="text-primary hover:underline">
+          سیاست کوکی‌ها
+        </button>
+        <span className="text-outline">•</span>
+        <button type="button" onClick={() => openLegalModal('payment')} className="text-primary hover:underline">
+          قوانین پرداخت و مرجوعی
+        </button>
+      </div>
+      <label className="inline-flex items-start gap-2.5 cursor-pointer select-none">
+        <input
+          type="checkbox"
+          required
+          checked={acceptedPolicies}
+          onChange={(e) => {
+            setAcceptedPolicies(e.target.checked);
+            if (e.target.checked) setErrorMsg(null);
+          }}
+          className="mt-1 w-4 h-4 accent-[#19e6e6] rounded shrink-0"
+        />
+        <span className="font-body text-body-sm text-pearl leading-relaxed">
+          تمامی قوانین استفاده، سیاست حریم خصوصی، کوکی‌ها و مقررات پرداخت آرایشگاه‌یار را مطالعه کرده و می‌پذیرم.
+        </span>
+      </label>
+    </div>
+  );
 
   return (
     <Layout withAmbientGlow>
@@ -305,22 +407,32 @@ export function LoginPage() {
                 placeholder="09170000001"
                 className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface tabular-nums"
               />
-              <input
-                type="password"
-                required
-                minLength={10}
-                dir="ltr"
-                value={ownerPassword}
-                onChange={(e) => setOwnerPassword(e.target.value)}
-                placeholder="رمز عبور قوی مالک (حداقل ۱۰ کاراکتر)"
-                className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface"
-              />
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="owner-password" className="font-label text-label-md text-on-surface">
+                  رمز عبور امن مالک (حداقل ۱۰ کاراکتر)
+                </label>
+                <PasswordInput
+                  id="owner-password"
+                  required
+                  minLength={10}
+                  autoComplete="new-password"
+                  value={ownerPassword}
+                  onChange={(e) => setOwnerPassword(e.target.value)}
+                  placeholder="حداقل ۱۰ کاراکتر ترکیبی از حروف و عدد"
+                  showStrengthHint
+                />
+              </div>
+              {policyConsentBlock}
+              <BotProtectionWidget onChange={setBotPayload} resetKey={botResetKey} />
               <button
                 type="submit"
                 disabled={loading}
-                className="min-h-[48px] rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg disabled:opacity-60"
+                className="min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-2 transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
               >
-                {loading ? 'در حال ثبت مالک...' : 'ثبت نهایی مالک و ورود به پنل'}
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  verified_user
+                </span>
+                <span>{loading ? 'در حال ثبت نهایی مالک...' : 'تأیید، ثبت حساب مالک و ورود به پنل'}</span>
               </button>
             </form>
           </section>
@@ -343,30 +455,40 @@ export function LoginPage() {
             </div>
 
             {!challengeToken && (
-              <div className="grid grid-cols-3 gap-2 p-1 rounded-full bg-surface-container-low border border-outline-variant">
-                {(
-                  [
-                    { id: 'login', label: 'ورود' },
-                    { id: 'register', label: 'ثبت‌نام مشتری' },
-                    { id: 'guest', label: 'ورود مهمان' },
-                  ] as const
-                ).map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setTab(item.id);
-                      setErrorMsg(null);
-                    }}
-                    className={`min-h-[40px] rounded-full font-label text-label-md transition-colors ${
-                      tab === item.id
-                        ? 'bg-primary text-on-primary'
-                        : 'text-on-surface-variant hover:text-pearl'
-                    }`}
-                  >
-                    {item.label}
-                  </button>
-                ))}
+              <div className="flex flex-col gap-3">
+                <div className="grid grid-cols-3 gap-1.5 p-1.5 rounded-xl bg-surface-container-low border border-outline-variant">
+                  {(
+                    [
+                      { id: 'login', label: 'ورود به حساب' },
+                      { id: 'register', label: 'ثبت‌نام جدید' },
+                      { id: 'guest', label: 'ورود مهمان' },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setTab(item.id);
+                        setErrorMsg(null);
+                        setBotResetKey((k) => k + 1);
+                      }}
+                      className={`min-h-[44px] px-2 rounded-lg font-label text-label-md whitespace-nowrap transition-colors ${
+                        tab === item.id
+                          ? 'bg-primary text-on-primary shadow-sm'
+                          : 'text-on-surface-variant hover:text-pearl'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+                <p className="font-body text-body-md text-on-surface-variant px-1">
+                  {tab === 'login'
+                    ? 'راهنما: اگر پیش‌تر حساب ساخته‌اید، با ایمیل و رمز عبور وارد شوید تا به نوبت‌ها و سبد خرید خود دسترسی داشته باشید.'
+                    : tab === 'register'
+                      ? 'راهنما: با ساخت حساب دائمی، سابقه نوبت‌ها، سفارش‌ها و امکان ثبت نظر پس از مراجعه برای شما فعال می‌شود.'
+                      : 'راهنما: برای رزرو سریع یا خرید بدون ساخت حساب دائمی از ورود مهمان استفاده کنید.'}
+                </p>
               </div>
             )}
 
@@ -420,40 +542,45 @@ export function LoginPage() {
               <form onSubmit={handleLogin} className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="login-email" className="font-label text-label-md text-on-surface">
-                    ایمیل
+                    ایمیل ثبت‌شده
                   </label>
                   <input
                     id="login-email"
                     type="email"
                     required
                     dir="ltr"
+                    autoComplete="email"
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
                     placeholder="name@example.com"
-                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface"
+                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface focus:border-primary focus:outline-none"
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="login-password" className="font-label text-label-md text-on-surface">
                     رمز عبور
                   </label>
-                  <input
+                  <PasswordInput
                     id="login-password"
-                    type="password"
                     required
-                    dir="ltr"
+                    autoComplete="current-password"
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface"
+                    showStrengthHint
                   />
                 </div>
+                {policyConsentBlock}
+                <BotProtectionWidget onChange={setBotPayload} resetKey={botResetKey} />
                 <button
                   type="submit"
                   disabled={loading}
-                  className="min-h-[48px] rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg disabled:opacity-60"
+                  className="min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-2 transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
                 >
-                  {loading ? 'در حال ورود...' : 'ورود به حساب کاربری'}
+                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                    login
+                  </span>
+                  <span>{loading ? 'در حال بررسی اطلاعات...' : 'تأیید و ورود به حساب کاربری'}</span>
                 </button>
               </form>
             ) : tab === 'register' ? (
@@ -466,96 +593,108 @@ export function LoginPage() {
                     id="reg-name"
                     type="text"
                     required
+                    autoComplete="name"
                     value={regName}
                     onChange={(e) => setRegName(e.target.value)}
-                    placeholder="رضا کریمی"
-                    className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline rounded-md text-on-surface"
+                    placeholder="مثلاً رضا کریمی"
+                    className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline rounded-md text-on-surface focus:border-primary focus:outline-none"
                   />
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="reg-phone" className="font-label text-label-md text-on-surface">
-                      شماره موبایل
+                      شماره موبایل (۱۱ رقمی)
                     </label>
                     <input
                       id="reg-phone"
                       type="tel"
                       required
                       dir="ltr"
+                      autoComplete="tel"
                       value={regPhone}
                       onChange={(e) => setRegPhone(e.target.value)}
                       placeholder="09171234567"
-                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface tabular-nums"
+                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="reg-email" className="font-label text-label-md text-on-surface">
-                      ایمیل
+                      ایمیل معتبر
                     </label>
                     <input
                       id="reg-email"
                       type="email"
                       required
                       dir="ltr"
+                      autoComplete="email"
                       value={regEmail}
                       onChange={(e) => setRegEmail(e.target.value)}
                       placeholder="reza@example.com"
-                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface"
+                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface focus:border-primary focus:outline-none"
                     />
                   </div>
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="reg-pass" className="font-label text-label-md text-on-surface">
-                    رمز عبور (حداقل ۸ کاراکتر)
+                    انتخاب رمز عبور (حداقل ۸ کاراکتر)
                   </label>
-                  <input
+                  <PasswordInput
                     id="reg-pass"
-                    type="password"
                     required
                     minLength={8}
-                    dir="ltr"
+                    autoComplete="new-password"
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface"
+                    placeholder="حداقل ۸ کاراکتر ترکیبی"
+                    showStrengthHint
                   />
                 </div>
+                {policyConsentBlock}
+                <BotProtectionWidget onChange={setBotPayload} resetKey={botResetKey} />
                 <button
                   type="submit"
                   disabled={loading}
-                  className="min-h-[48px] rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg disabled:opacity-60"
+                  className="min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-2 transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
                 >
-                  {loading ? 'در حال ثبت‌نام...' : 'ایجاد حساب کاربری'}
+                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                    person_add
+                  </span>
+                  <span>{loading ? 'در حال ساخت حساب...' : 'ثبت‌نام و ورود به حساب'}</span>
                 </button>
               </form>
             ) : (
               <form onSubmit={handleGuestContinue} className="flex flex-col gap-4">
                 <p className="font-body text-body-md text-on-surface-variant">
-                  بدون نیاز به ساخت حساب می‌توانید نوبت رزرو کنید و خرید انجام دهید. در صورت ثبت‌نام بعدی، سبد خرید و نوبت‌های مهمان به حساب شما منتقل می‌شوند.
+                  در حالت مهمان، نشست شما در همین مرورگر ثبت می‌شود تا بدون ساخت حساب کاربری بتوانید نوبت رزرو کنید یا خرید انجام دهید.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <input
                     type="text"
                     value={guestName}
                     onChange={(e) => setGuestName(e.target.value)}
-                    placeholder="نام شما (اختیاری)"
-                    className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline rounded-md text-on-surface"
+                    placeholder="نام نمایشی شما (اختیاری)"
+                    className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline rounded-md text-on-surface focus:border-primary focus:outline-none"
                   />
                   <input
                     type="tel"
                     dir="ltr"
                     value={guestPhone}
                     onChange={(e) => setGuestPhone(e.target.value)}
-                    placeholder="شماره تماس (اختیاری)"
-                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface tabular-nums"
+                    placeholder="شماره تماس برای هماهنگی (اختیاری)"
+                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
                   />
                 </div>
+                {policyConsentBlock}
+                <BotProtectionWidget onChange={setBotPayload} resetKey={botResetKey} />
                 <button
                   type="submit"
                   disabled={loading}
-                  className="min-h-[48px] rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg disabled:opacity-60"
+                  className="min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-2 transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
                 >
-                  {loading ? 'در حال آماده‌سازی...' : 'ادامه به‌عنوان مهمان'}
+                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                    arrow_back
+                  </span>
+                  <span>{loading ? 'در حال آماده‌سازی...' : 'ورود سریع به‌عنوان مهمان'}</span>
                 </button>
               </form>
             )}

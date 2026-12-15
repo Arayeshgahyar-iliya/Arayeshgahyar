@@ -15,16 +15,21 @@ import {
 } from '../auth';
 import { newUlid, nowUtcIso } from '../db/client';
 import {
+  CURRENT_POLICY_VERSION,
   checkRateLimit,
   createUserSession,
   ensureOrReadGuestSession,
+  getBotProtectionConfig,
   getClientIp,
+  getCookiePolicy,
   getUserPermissions,
   guestCookieName,
+  maskEmailForLog,
   readJsonBody,
+  recordUserConsent,
   requireAuth,
   sessionCookieName,
-  verifyTurnstile,
+  verifyBotProtection,
   writeAuditLog,
 } from '../security';
 import type { AppContext, AppVariables, Env, UserRole } from '../types';
@@ -125,8 +130,9 @@ async function createSignedChallenge(
   userId: string,
   pepper: string
 ): Promise<string> {
+  const jti = newUlid();
   const exp = Math.floor(Date.now() / 1000) + 300;
-  const payload = `${userId}.${exp}`;
+  const payload = `${userId}.${jti}.${exp}`;
   const sig = await hashWithPepper(payload, pepper);
   return `${payload}.${sig}`;
 }
@@ -134,16 +140,16 @@ async function createSignedChallenge(
 async function verifySignedChallenge(
   token: string,
   pepper: string
-): Promise<string | null> {
+): Promise<{ userId: string; jti: string; exp: number } | null> {
   const parts = token.split('.');
-  if (parts.length !== 3) return null;
-  const [userId, expStr, sig] = parts;
+  if (parts.length !== 4) return null;
+  const [userId, jti, expStr, sig] = parts;
   const exp = Number.parseInt(expStr, 10);
-  if (!userId || !Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) {
+  if (!userId || !jti || !Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) {
     return null;
   }
-  const expected = await hashWithPepper(`${userId}.${expStr}`, pepper);
-  return timingSafeEqualStr(sig, expected) ? userId : null;
+  const expected = await hashWithPepper(`${userId}.${jti}.${expStr}`, pepper);
+  return timingSafeEqualStr(sig, expected) ? { userId, jti, exp } : null;
 }
 
 export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables }> {
@@ -175,6 +181,20 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     }
 
     const body = await readJsonBody(c);
+    if (body?.accept_policies !== true) {
+      return c.json(
+        { error: 'policies_required', message: 'مطالعه و پذیرش قوانین، شرایط استفاده و سیاست کوکی‌ها الزامی است.' },
+        400
+      );
+    }
+    const botOk = await verifyBotProtection(c, body);
+    if (!botOk) {
+      return c.json(
+        { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+        400
+      );
+    }
+
     const fullName = String(body?.full_name ?? '').trim();
     const email = String(body?.email ?? '').trim().toLowerCase();
     const phone = String(body?.phone ?? '').trim();
@@ -216,10 +236,10 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     try {
       await c.env.DB.prepare(
         `INSERT INTO users
-          (id, email, password_hash, phone, full_name, role, email_verified_at, is_active, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, 'owner', ?, 1, ?, ?)`
+          (id, email, password_hash, phone, full_name, role, email_verified_at, is_active, accepted_terms_version, accepted_terms_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 'owner', ?, 1, ?, ?, ?, ?)`
       )
-        .bind(id, email, passwordHash, phone, fullName, now, now, now)
+        .bind(id, email, passwordHash, phone, fullName, now, CURRENT_POLICY_VERSION, now, now, now)
         .run();
     } catch {
       return c.json(
@@ -228,6 +248,13 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       );
     }
 
+    await recordUserConsent(c, {
+      userId: id,
+      policyVersion: CURRENT_POLICY_VERSION,
+      cookiesPreferences: body?.cookies_preferences !== false,
+      consentContext: 'owner_setup',
+    });
+
     await createUserSession(c, { id, role: 'owner' }, { totpVerified: true });
     await writeAuditLog(c, {
       actorUserId: id,
@@ -235,7 +262,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       action: 'OWNER_BOOTSTRAPPED',
       targetType: 'users',
       targetId: id,
-      metadata: { email },
+      metadata: { emailMasked: maskEmailForLog(email), consentVersion: CURRENT_POLICY_VERSION },
     });
 
     return c.json(
@@ -264,9 +291,18 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     }
 
     const body = await readJsonBody(c);
-    const turnstileOk = await verifyTurnstile(c, String(body?.turnstile_token ?? ''));
-    if (!turnstileOk) {
-      return c.json({ error: 'turnstile_failed', message: 'تأیید امنیتی Turnstile ناموفق بود.' }, 400);
+    if (body?.accept_policies !== true) {
+      return c.json(
+        { error: 'policies_required', message: 'مطالعه و پذیرش قوانین، شرایط استفاده و سیاست کوکی‌ها پیش از ثبت‌نام الزامی است.' },
+        400
+      );
+    }
+    const botOk = await verifyBotProtection(c, body);
+    if (!botOk) {
+      return c.json(
+        { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+        400
+      );
     }
 
     const fullName = String(body?.full_name ?? '').trim();
@@ -306,10 +342,10 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
     await c.env.DB.prepare(
       `INSERT INTO users
-        (id, email, password_hash, phone, full_name, role, is_active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, 'customer', 1, ?, ?)`
+        (id, email, password_hash, phone, full_name, role, is_active, accepted_terms_version, accepted_terms_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 'customer', 1, ?, ?, ?, ?)`
     )
-      .bind(id, email, passwordHash, phone, fullName, now, now)
+      .bind(id, email, passwordHash, phone, fullName, CURRENT_POLICY_VERSION, now, now, now)
       .run();
 
     // Generate hashed email verification token (queued unless email integration is active)
@@ -324,6 +360,13 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       .run();
 
     const guestId = c.get('guestSessionId') ?? getCookie(c, guestCookieName(c)) ?? null;
+    await recordUserConsent(c, {
+      userId: id,
+      guestSessionId: guestId,
+      policyVersion: CURRENT_POLICY_VERSION,
+      cookiesPreferences: body?.cookies_preferences !== false,
+      consentContext: 'register',
+    });
     await mergeGuestDataToUser(c, guestId, id);
     await createUserSession(c, { id, role: 'customer' });
 
@@ -333,6 +376,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       action: 'USER_REGISTERED',
       targetType: 'users',
       targetId: id,
+      metadata: { consentVersion: CURRENT_POLICY_VERSION },
     });
 
     return c.json(
@@ -363,9 +407,18 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     }
 
     const body = await readJsonBody(c);
-    const turnstileOk = await verifyTurnstile(c, String(body?.turnstile_token ?? ''));
-    if (!turnstileOk) {
-      return c.json({ error: 'turnstile_failed', message: 'تأیید امنیتی ناموفق بود.' }, 400);
+    if (body?.accept_policies !== true) {
+      return c.json(
+        { error: 'policies_required', message: 'مطالعه و پذیرش قوانین، شرایط استفاده و سیاست کوکی‌ها برای ورود الزامی است.' },
+        400
+      );
+    }
+    const botOk = await verifyBotProtection(c, body);
+    if (!botOk) {
+      return c.json(
+        { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+        400
+      );
     }
 
     const email = String(body?.email ?? '').trim().toLowerCase();
@@ -420,16 +473,28 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         action: 'LOGIN_FAILED',
         targetType: 'users',
         targetId: user?.id ?? null,
-        metadata: { email },
+        metadata: { emailMasked: maskEmailForLog(email) },
       });
       return c.json({ error: 'invalid_credentials', message: 'ایمیل یا رمز عبور نادرست است.' }, 401);
     }
 
     await c.env.DB.prepare(
-      `UPDATE users SET failed_login_count = 0, locked_until = NULL, last_login_at = ?, updated_at = ? WHERE id = ?`
+      `UPDATE users
+       SET failed_login_count = 0, locked_until = NULL, last_login_at = ?,
+           accepted_terms_version = ?, accepted_terms_at = ?, updated_at = ?
+       WHERE id = ?`
     )
-      .bind(now, now, user.id)
+      .bind(now, CURRENT_POLICY_VERSION, now, now, user.id)
       .run();
+
+    const guestId = c.get('guestSessionId') ?? getCookie(c, guestCookieName(c)) ?? null;
+    await recordUserConsent(c, {
+      userId: user.id,
+      guestSessionId: guestId,
+      policyVersion: CURRENT_POLICY_VERSION,
+      cookiesPreferences: body?.cookies_preferences !== false,
+      consentContext: 'login',
+    });
 
     if (user.totp_enabled === 1) {
       const challengeToken = await createSignedChallenge(user.id, c.env.SESSION_PEPPER);
@@ -439,7 +504,6 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       });
     }
 
-    const guestId = c.get('guestSessionId') ?? getCookie(c, guestCookieName(c)) ?? null;
     await mergeGuestDataToUser(c, guestId, user.id);
     await createUserSession(c, { id: user.id, role: user.role }, { totpVerified: false });
     const permissions = await getUserPermissions(c, user.id, user.role);
@@ -450,6 +514,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       action: 'USER_LOGGED_IN',
       targetType: 'users',
       targetId: user.id,
+      metadata: { consentVersion: CURRENT_POLICY_VERSION },
     });
 
     return c.json({
@@ -474,8 +539,8 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const body = await readJsonBody(c);
     const challengeToken = String(body?.challengeToken ?? '');
     const code = String(body?.code ?? '').trim();
-    const userId = await verifySignedChallenge(challengeToken, c.env.SESSION_PEPPER);
-    if (!userId) {
+    const challenge = await verifySignedChallenge(challengeToken, c.env.SESSION_PEPPER);
+    if (!challenge) {
       return c.json({ error: 'invalid_challenge', message: 'نشست تأیید دو مرحله‌ای منقضی شده است.' }, 401);
     }
 
@@ -483,7 +548,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       `SELECT id, email, phone, full_name, role, salon_id, email_verified_at, totp_secret_enc, totp_enabled
        FROM users WHERE id = ? AND is_active = 1 AND deleted_at IS NULL`
     )
-      .bind(userId)
+      .bind(challenge.userId)
       .first<{
         id: string;
         email: string | null;
@@ -505,7 +570,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     let verified = await verifyTotpCode(secretBase32, code);
 
     if (!verified) {
-      const codeHash = await hashWithPepper(code.toUpperCase(), c.env.SESSION_PEPPER);
+      const codeHash = await hashWithPepper(code.trim().toUpperCase(), c.env.SESSION_PEPPER);
       const rec = await c.env.DB.prepare(
         `SELECT id FROM totp_recovery_codes WHERE user_id = ? AND code_hash = ? AND used_at IS NULL`
       )
@@ -522,6 +587,17 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
     if (!verified) {
       return c.json({ error: 'invalid_totp', message: 'کد دو مرحله‌ای نامعتبر است.' }, 401);
+    }
+
+    // Consume 2FA challenge single-use so it cannot be replayed
+    try {
+      await c.env.DB.prepare(
+        `INSERT INTO used_security_challenges (challenge_id, expires_at, consumed_at) VALUES (?, ?, ?)`
+      )
+        .bind(`2fa:${challenge.jti}`, new Date(challenge.exp * 1000).toISOString(), nowUtcIso())
+        .run();
+    } catch {
+      return c.json({ error: 'invalid_challenge', message: 'این نشست تأیید قبلاً استفاده شده است.' }, 401);
     }
 
     const guestId = c.get('guestSessionId') ?? getCookie(c, guestCookieName(c)) ?? null;
@@ -554,6 +630,9 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
   router.post('/2fa/setup', requireAuth(), async (c: AppContext) => {
     const user = c.get('authUser')!;
+    const allowed = await checkRateLimit(c, '2fa_setup', user.id, 10, 900);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تلاش بیش از حد مجاز.' }, 429);
+
     const secret = generateTotpSecretBase32();
     const encKey = c.env.TOTP_ENCRYPTION_KEY || c.env.SESSION_PEPPER;
     const encSecret = await encryptSecret(secret, encKey);
@@ -573,6 +652,9 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
   router.post('/2fa/enable', requireAuth(), async (c: AppContext) => {
     const user = c.get('authUser')!;
+    const allowed = await checkRateLimit(c, '2fa_enable', user.id, 8, 600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تلاش بیش از حد مجاز.' }, 429);
+
     const body = await readJsonBody(c);
     const code = String(body?.code ?? '').trim();
 
@@ -596,11 +678,12 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const stmts = [
       c.env.DB.prepare(`UPDATE users SET totp_enabled = 1, updated_at = ? WHERE id = ?`).bind(now, user.id),
       c.env.DB.prepare(`UPDATE sessions SET totp_verified = 1 WHERE id = ?`).bind(user.session_id),
+      c.env.DB.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id != ? AND revoked_at IS NULL`).bind(now, user.id, user.session_id),
       c.env.DB.prepare(`DELETE FROM totp_recovery_codes WHERE user_id = ?`).bind(user.id),
     ];
 
     for (const rc of recoveryCodes) {
-      const hash = await hashWithPepper(rc, c.env.SESSION_PEPPER);
+      const hash = await hashWithPepper(rc.trim().toUpperCase(), c.env.SESSION_PEPPER);
       stmts.push(
         c.env.DB.prepare(
           `INSERT INTO totp_recovery_codes (id, user_id, code_hash) VALUES (?, ?, ?)`
@@ -622,6 +705,9 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
   router.post('/2fa/disable', requireAuth(), async (c: AppContext) => {
     const user = c.get('authUser')!;
+    const allowed = await checkRateLimit(c, '2fa_disable', user.id, 5, 900);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تلاش بیش از حد مجاز.' }, 429);
+
     const body = await readJsonBody(c);
     const password = String(body?.password ?? '');
     const row = await c.env.DB.prepare(`SELECT password_hash FROM users WHERE id = ?`)
@@ -632,10 +718,12 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       return c.json({ error: 'invalid_password', message: 'رمز عبور فعلی نادرست است.' }, 401);
     }
 
+    const now = nowUtcIso();
     await c.env.DB.batch([
       c.env.DB.prepare(
         `UPDATE users SET totp_enabled = 0, totp_secret_enc = NULL, updated_at = ? WHERE id = ?`
-      ).bind(nowUtcIso(), user.id),
+      ).bind(now, user.id),
+      c.env.DB.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id != ? AND revoked_at IS NULL`).bind(now, user.id, user.session_id),
       c.env.DB.prepare(`DELETE FROM totp_recovery_codes WHERE user_id = ?`).bind(user.id),
     ]);
 
@@ -676,6 +764,9 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
   router.post('/email/verify', requireAuth(), async (c: AppContext) => {
     const user = c.get('authUser')!;
+    const allowed = await checkRateLimit(c, 'email_verify', user.id, 5, 600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تعداد تلاش بیش از حد مجاز.' }, 429);
+
     const body = await readJsonBody(c);
     const code = String(body?.code ?? '').trim();
     if (!/^\d{6}$/.test(code)) {
@@ -707,14 +798,24 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
   router.get('/me', async (c: AppContext) => {
     const user = c.get('authUser');
-    const flagsRes = await c.env.DB.prepare(
-      `SELECT key, label_fa, is_enabled FROM feature_flags`
-    ).all<{ key: string; label_fa: string; is_enabled: number }>();
+    const [flagsRes, ownerRow] = await Promise.all([
+      c.env.DB.prepare(`SELECT key, label_fa, is_enabled FROM feature_flags`).all<{
+        key: string;
+        label_fa: string;
+        is_enabled: number;
+      }>(),
+      user
+        ? Promise.resolve(null)
+        : c.env.DB.prepare(`SELECT id FROM users WHERE role = 'owner' AND deleted_at IS NULL LIMIT 1`).first<{
+            id: string;
+          }>(),
+    ]);
 
     const featureFlags = Object.fromEntries(
       flagsRes.results.map((f) => [f.key, f.is_enabled === 1])
     );
 
+    const botCfg = getBotProtectionConfig(c.env);
     return c.json({
       user: user
         ? {
@@ -729,7 +830,14 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
             permissions: user.permissions,
           }
         : null,
+      needsOwnerSetup: user ? false : !ownerRow,
       featureFlags,
+      security: {
+        mode: botCfg.mode,
+        turnstileSiteKey: botCfg.turnstileSiteKey,
+        policyVersion: CURRENT_POLICY_VERSION,
+        onlinePaymentEnabled: c.env.PAYMENT_ENABLED === 'true',
+      },
     });
   });
 
@@ -779,7 +887,12 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         .bind(nowUtcIso(), user.session_id)
         .run();
     }
-    deleteCookie(c, sessionCookieName(c), { path: '/' });
+    const cookiePolicy = getCookiePolicy(c);
+    deleteCookie(c, sessionCookieName(c), {
+      path: '/',
+      secure: cookiePolicy.secure,
+      sameSite: cookiePolicy.sameSite,
+    });
     return c.json({ ok: true });
   });
 
@@ -790,7 +903,12 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     )
       .bind(nowUtcIso(), user.id)
       .run();
-    deleteCookie(c, sessionCookieName(c), { path: '/' });
+    const cookiePolicy = getCookiePolicy(c);
+    deleteCookie(c, sessionCookieName(c), {
+      path: '/',
+      secure: cookiePolicy.secure,
+      sameSite: cookiePolicy.sameSite,
+    });
     return c.json({ ok: true });
   });
 
@@ -810,8 +928,28 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
   });
 
   router.put('/guest-session', async (c: AppContext) => {
-    const guestId = await ensureOrReadGuestSession(c, true);
     const body = await readJsonBody(c);
+    if (body?.guestEntry === true) {
+      const allowed = await checkRateLimit(c, 'guest_entry', getClientIp(c), 20, 900);
+      if (!allowed) {
+        return c.json({ error: 'rate_limited', message: 'تعداد درخواست بیش از حد مجاز است.' }, 429);
+      }
+      if (body?.accept_policies !== true) {
+        return c.json(
+          { error: 'policies_required', message: 'مطالعه و پذیرش قوانین و سیاست کوکی‌ها پیش از ادامه الزامی است.' },
+          400
+        );
+      }
+      const botOk = await verifyBotProtection(c, body);
+      if (!botOk) {
+        return c.json(
+          { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+          400
+        );
+      }
+    }
+
+    const guestId = await ensureOrReadGuestSession(c, true);
     const now = nowUtcIso();
     const bookingDraft =
       body?.bookingDraft && typeof body.bookingDraft === 'object'
@@ -836,6 +974,15 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         guestId!
       )
       .run();
+
+    if (body?.guestEntry === true) {
+      await recordUserConsent(c, {
+        guestSessionId: guestId,
+        policyVersion: CURRENT_POLICY_VERSION,
+        cookiesPreferences: body?.cookies_preferences !== false,
+        consentContext: 'guest',
+      });
+    }
 
     return c.json({ ok: true, guestId });
   });

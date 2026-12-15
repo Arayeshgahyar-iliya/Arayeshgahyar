@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { PasswordInput } from '../components/PasswordInput';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
 import { formatToman, IMAGES, toFaDigits } from '../data/mockData';
@@ -165,7 +166,15 @@ export default function OwnerPanelPage() {
         body: JSON.stringify({ isEnabled: !currentEnabled }),
       });
       await Promise.all([loadDashboard(), refreshBootstrap()]);
-      showToast('کلید قابلیت سایت به‌روزرسانی شد.');
+      if (key === 'women_section') {
+        showToast(
+          !currentEnabled
+            ? 'بخش آرایشگاه‌های زنانه فعال شد و در فهرست سالن‌ها و ثبت همکاری نمایش داده می‌شود.'
+            : 'بخش آرایشگاه‌های زنانه غیرفعال شد و سایت روی نسخه مردانه قرار گرفت.'
+        );
+      } else {
+        showToast('کلید قابلیت سایت به‌روزرسانی شد.');
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'تغییر قابلیت ناموفق بود.');
     }
@@ -193,6 +202,11 @@ export default function OwnerPanelPage() {
   );
 
   const availablePerms = data?.health.availablePermissions ?? Object.keys(PERM_LABELS);
+  const womenSectionFlag = useMemo(
+    () => data?.featureFlags.find((f) => f.key === 'women_section') ?? null,
+    [data]
+  );
+  const womenSectionEnabled = womenSectionFlag?.is_enabled === 1;
 
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface pb-20 lg:pb-0">
@@ -305,7 +319,10 @@ export default function OwnerPanelPage() {
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {[
                       { label: 'دیتابیس D1 / SQL', ok: data.health.dbOk },
-                      { label: 'ذخیره‌سازی فایل R2', ok: data.health.r2Bound },
+                      {
+                        label: `ذخیره مدارک (${data.health.storageProvider === 'r2' ? 'R2' : 'D1 امن'})`,
+                        ok: data.health.storageReady ?? (data.health.dbOk || data.health.r2Bound),
+                      },
                       { label: 'حافظه سریع KV', ok: data.health.kvBound },
                       { label: `محیط: ${data.health.environment}`, ok: true },
                     ].map((h) => (
@@ -350,6 +367,61 @@ export default function OwnerPanelPage() {
                       <p className="font-title text-title-lg text-primary tabular-nums mt-1">
                         {formatToman(Number(data.stats.orders?.net_platform ?? 0))}
                       </p>
+                    </div>
+                  </div>
+
+                  {/* Quick Gender Section Control */}
+                  <div className="bg-surface-container border border-primary/35 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="material-symbols-outlined text-primary text-title-lg" aria-hidden="true">
+                          tune
+                        </span>
+                        <h2 className="font-title text-title-md text-pearl">
+                          کنترل نمایش بخش آرایشگاه‌های زنانه (مردانه / زنانه)
+                        </h2>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full font-label text-label-sm ${
+                            womenSectionEnabled
+                              ? 'bg-primary/15 text-primary border border-primary/40'
+                              : 'bg-surface-container-low text-secondary border border-outline-variant'
+                          }`}
+                        >
+                          {womenSectionEnabled ? 'بخش زنانه فعال است' : 'فقط نسخه مردانه فعال است'}
+                        </span>
+                      </div>
+                      <p className="font-body text-body-md text-on-surface-variant">
+                        {womenSectionEnabled
+                          ? 'هم‌اکنون هر دو بخش آرایشگاه‌های مردانه و زنانه در فهرست سالن‌ها، نوبت‌دهی و فرم ثبت همکاری فعال هستند.'
+                          : 'در فاز اول، بخش آرایشگاه‌های زنانه غیرفعال است و کاربران فقط آرایشگاه‌های مردانه را مشاهده و رزرو می‌کنند. هر زمان آماده بودید می‌توانید از همینجا فعال کنید.'}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => void handleToggleFlag('women_section', womenSectionEnabled)}
+                        className={`min-h-[44px] px-5 rounded-xl font-label text-label-md inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                          womenSectionEnabled
+                            ? 'bg-surface-container-low border border-error/50 text-error hover:bg-error/10'
+                            : 'bg-primary text-on-primary shadow-[0_6px_18px_rgba(25,230,230,0.2)]'
+                        }`}
+                      >
+                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                          {womenSectionEnabled ? 'toggle_off' : 'toggle_on'}
+                        </span>
+                        <span>
+                          {womenSectionEnabled
+                            ? 'غیرفعالسازی بخش آرایشگاه‌های زنانه'
+                            : 'فعالسازی بخش آرایشگاه‌های زنانه'}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/owner/flags')}
+                        className="min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary whitespace-nowrap"
+                      >
+                        همه کلیدهای سایت
+                      </button>
                     </div>
                   </div>
 
@@ -481,19 +553,34 @@ export default function OwnerPanelPage() {
               {/* 3. FEATURE FLAGS */}
               {activeSection === 'flags' && (
                 <section className="flex flex-col gap-gutter-md">
-                  <h1 className="font-headline text-headline-md text-pearl">
-                    کلیدهای کنترل قابلیت‌های سایت
-                  </h1>
+                  <div>
+                    <h1 className="font-headline text-headline-md text-pearl">
+                      کلیدهای کنترل قابلیت‌های سایت
+                    </h1>
+                    <p className="font-body text-body-md text-on-surface-variant mt-1">
+                      از این بخش می‌توانید بخش آرایشگاه‌های زنانه، فروشگاه، نظرات و سایر امکانات پلتفرم را بدون تغییر کد فعال یا غیرفعال کنید.
+                    </p>
+                  </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
                     {data.featureFlags.map((flag) => {
                       const enabled = flag.is_enabled === 1;
+                      const isWomenFlag = flag.key === 'women_section';
                       return (
                         <article
                           key={flag.key}
-                          className="bg-surface-container border border-outline-variant rounded-lg p-4 flex items-center justify-between gap-4"
+                          className={`bg-surface-container rounded-lg p-4 flex items-center justify-between gap-4 border ${
+                            isWomenFlag ? 'border-primary/45' : 'border-outline-variant'
+                          }`}
                         >
                           <div>
-                            <h2 className="font-title text-title-md text-pearl">{flag.label_fa}</h2>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <h2 className="font-title text-title-md text-pearl">{flag.label_fa}</h2>
+                              {isWomenFlag && (
+                                <span className="px-2 py-0.5 rounded-full bg-primary/15 text-primary font-label text-label-sm">
+                                  تنظیم نسخه مردانه / زنانه
+                                </span>
+                              )}
+                            </div>
                             <p className="font-body text-body-md text-on-surface-variant">{flag.description}</p>
                             <span dir="ltr" className="font-label text-label-sm text-primary">
                               {flag.key}
@@ -502,13 +589,13 @@ export default function OwnerPanelPage() {
                           <button
                             type="button"
                             onClick={() => void handleToggleFlag(flag.key, enabled)}
-                            className={`min-h-[40px] px-4 rounded-full font-label text-label-sm shrink-0 ${
+                            className={`min-h-[42px] px-4 rounded-xl font-label text-label-sm shrink-0 whitespace-nowrap ${
                               enabled
                                 ? 'bg-primary text-on-primary'
-                                : 'bg-surface-container-low border border-outline text-on-surface-variant'
+                                : 'bg-surface-container-low border border-outline text-on-surface-variant hover:border-primary hover:text-pearl'
                             }`}
                           >
-                            {enabled ? 'فعال' : 'غیرفعال'}
+                            {enabled ? 'فعال (کلیک برای غیرفعالسازی)' : 'غیرفعال (کلیک برای فعالسازی)'}
                           </button>
                         </article>
                       );
@@ -713,15 +800,14 @@ export default function OwnerPanelPage() {
                 onChange={(e) => setNewPhone(e.target.value)}
                 className="min-h-[42px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
               />
-              <input
-                type="password"
+              <PasswordInput
                 required
                 minLength={8}
-                dir="ltr"
+                autoComplete="new-password"
                 placeholder="رمز عبور (حداقل ۸ کاراکتر)"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
-                className="min-h-[42px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                inputClassName="min-h-[42px]"
               />
             </div>
 

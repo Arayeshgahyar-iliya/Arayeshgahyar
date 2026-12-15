@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
 import { IMAGES, SHIRAZ_NEIGHBORHOODS, toFaDigits } from '../data/mockData';
-import { apiFetch, apiUploadFormData } from '../lib/api';
+import { apiFetch, apiUploadFormData, type BotProtectionPayload } from '../lib/api';
 
 type DocKey = 'license' | 'deed' | 'national_id' | 'salon_photo';
 
@@ -19,13 +20,22 @@ export default function PartnerRegisterPage() {
   const [submitting, setSubmitting] = useState(false);
   const [uploadStatus, setUploadStatus] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [botPayload, setBotPayload] = useState<BotProtectionPayload>({});
+  const [botResetKey, setBotResetKey] = useState(0);
 
   // Step 1 fields
   const [salonName, setSalonName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
   const [neighborhood, setNeighborhood] = useState(SHIRAZ_NEIGHBORHOODS[0]);
+  const [genderTarget, setGenderTarget] = useState<'men' | 'women'>('men');
   const [address, setAddress] = useState('');
+
+  useEffect(() => {
+    if (!featureFlags.women_section && genderTarget === 'women') {
+      setGenderTarget('men');
+    }
+  }, [featureFlags.women_section, genderTarget]);
 
   // Step 2 fields
   const [telegramId, setTelegramId] = useState('');
@@ -84,17 +94,19 @@ export default function PartnerRegisterPage() {
     setSubmitting(true);
     try {
       setUploadStatus('در حال ثبت درخواست در سرور...');
-      const appRes = await apiFetch<{ id: string; status: string }>('/api/v1/partner-applications', {
+      const appRes = await apiFetch<{ id: string; status: string; uploadToken?: string }>('/api/v1/partner-applications', {
         method: 'POST',
         body: JSON.stringify({
           salonName: salonName.trim(),
           ownerName: ownerName.trim(),
           phone: phone.trim(),
           neighborhood,
+          genderTarget: featureFlags.women_section ? genderTarget : 'men',
           address: address.trim(),
           telegramId: telegramId.trim(),
           instagramId: instagramId.trim(),
           docsSummary,
+          ...botPayload,
         }),
       });
 
@@ -104,6 +116,9 @@ export default function PartnerRegisterPage() {
           for (const file of fileArr) {
             setUploadStatus(`در حال بارگذاری امن فایل ${count + 1} از ${totalFiles}...`);
             const formData = new FormData();
+            if (appRes.uploadToken) {
+              formData.append('uploadToken', appRes.uploadToken);
+            }
             formData.append('docType', docType);
             formData.append('file', file);
             await apiUploadFormData(`/api/v1/partner-applications/${appRes.id}/documents`, formData);
@@ -116,6 +131,7 @@ export default function PartnerRegisterPage() {
       setSubmittedAppId(appRes.id);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     } catch (err) {
+      setBotResetKey((k) => k + 1);
       setErrorMsg(err instanceof Error ? err.message : 'خطا در ارسال درخواست همکاری');
     } finally {
       setSubmitting(false);
@@ -195,7 +211,12 @@ export default function PartnerRegisterPage() {
               {/* Step 1 */}
               {step === 1 && (
                 <div className="flex flex-col gap-gutter-md">
-                  <h2 className="font-title text-title-lg text-pearl">اطلاعات پایه آرایشگاه</h2>
+                  <div>
+                    <h2 className="font-title text-title-lg text-pearl">۱. اطلاعات پایه آرایشگاه</h2>
+                    <p className="font-label text-label-sm text-primary mt-1">
+                      راهنما: نام دقیق سالن و نشانی کامل در شیراز را وارد کنید تا مشتریان راحت‌تر پیدایتان کنند.
+                    </p>
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
                     <div className="flex flex-col gap-1.5">
                       <label htmlFor="p-salon" className="font-label text-label-md text-on-surface">
@@ -274,18 +295,35 @@ export default function PartnerRegisterPage() {
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
-                          className="min-h-[48px] rounded-md bg-primary/15 border border-primary text-primary font-label text-label-md"
+                          onClick={() => setGenderTarget('men')}
+                          className={`min-h-[48px] rounded-md border font-label text-label-md transition-colors ${
+                            genderTarget === 'men' || !featureFlags.women_section
+                              ? 'bg-primary/15 border-primary text-primary'
+                              : 'bg-surface-container-low border-outline-variant text-on-surface-variant hover:border-primary'
+                          }`}
                         >
                           مردانه
                         </button>
                         <button
                           type="button"
                           disabled={!featureFlags.women_section}
-                          className="min-h-[48px] rounded-md bg-surface-container-low border border-outline-variant text-on-surface-variant font-label text-label-sm disabled:cursor-not-allowed"
+                          onClick={() => featureFlags.women_section && setGenderTarget('women')}
+                          className={`min-h-[48px] rounded-md border font-label text-label-sm transition-colors disabled:cursor-not-allowed ${
+                            !featureFlags.women_section
+                              ? 'bg-surface-container-low border-outline-variant text-on-surface-variant/75'
+                              : genderTarget === 'women'
+                                ? 'bg-primary/15 border-primary text-primary'
+                                : 'bg-surface-container-low border-outline-variant text-on-surface-variant hover:border-primary'
+                          }`}
                         >
-                          {featureFlags.women_section ? 'زنانه (فعال)' : 'زنانه (به‌زودی)'}
+                          {featureFlags.women_section ? 'زنانه' : 'زنانه (غیرفعال • به‌زودی)'}
                         </button>
                       </div>
+                      {!featureFlags.women_section && (
+                        <span className="font-label text-label-sm text-on-surface-variant">
+                          ثبت‌نام در نسخه اول فقط برای آرایشگاه‌های مردانه فعال است.
+                        </span>
+                      )}
                     </div>
                   </div>
                   <div className="flex flex-col gap-1.5">
@@ -306,9 +344,9 @@ export default function PartnerRegisterPage() {
                     <button
                       type="button"
                       onClick={() => setStep(2)}
-                      className="min-h-[48px] px-7 rounded-full bg-primary text-on-primary font-label text-label-lg inline-flex items-center gap-2"
+                      className="min-h-[48px] px-7 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center gap-2 whitespace-nowrap"
                     >
-                      <span>مرحله بعد</span>
+                      <span>مرحله بعد: راه‌های ارتباطی</span>
                       <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                         arrow_back
                       </span>
@@ -320,9 +358,14 @@ export default function PartnerRegisterPage() {
               {/* Step 2 */}
               {step === 2 && (
                 <div className="flex flex-col gap-gutter-md">
-                  <h2 className="font-title text-title-lg text-pearl">
-                    راه‌های ارتباطی و دریافت نوبت
-                  </h2>
+                  <div>
+                    <h2 className="font-title text-title-lg text-pearl">
+                      ۲. راه‌های ارتباطی و دریافت نوبت
+                    </h2>
+                    <p className="font-label text-label-sm text-primary mt-1">
+                      راهنما: شناسه تلگرام برای اطلاع‌رسانی سریع درخواست‌های نوبت و ارتباط با مشتریان استفاده می‌شود.
+                    </p>
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
                     <div className="flex flex-col gap-1.5">
                       <label htmlFor="p-tg" className="font-label text-label-md text-on-surface">
@@ -354,20 +397,20 @@ export default function PartnerRegisterPage() {
                       />
                     </div>
                   </div>
-                  <div className="flex items-center justify-between pt-2">
+                  <div className="flex items-center justify-between pt-2 gap-2">
                     <button
                       type="button"
                       onClick={() => setStep(1)}
-                      className="min-h-[44px] px-5 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-lg"
+                      className="min-h-[44px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md whitespace-nowrap"
                     >
-                      مرحله قبل
+                      مرحله قبل: مشخصات مرکز
                     </button>
                     <button
                       type="button"
                       onClick={() => setStep(3)}
-                      className="min-h-[48px] px-7 rounded-full bg-primary text-on-primary font-label text-label-lg inline-flex items-center gap-2"
+                      className="min-h-[48px] px-7 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center gap-2 whitespace-nowrap"
                     >
-                      <span>مرحله بعد: مدارک</span>
+                      <span>مرحله بعد: بارگذاری مدارک</span>
                       <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                         arrow_back
                       </span>
@@ -461,25 +504,27 @@ export default function PartnerRegisterPage() {
                     </div>
                   )}
 
-                  <div className="flex items-center justify-between pt-2">
+                  <BotProtectionWidget compact onChange={setBotPayload} resetKey={botResetKey} />
+
+                  <div className="flex items-center justify-between pt-2 gap-2">
                     <button
                       type="button"
                       disabled={submitting}
                       onClick={() => setStep(2)}
-                      className="min-h-[44px] px-5 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-lg"
+                      className="min-h-[44px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md whitespace-nowrap"
                     >
-                      مرحله قبل
+                      مرحله قبل: راه‌های ارتباطی
                     </button>
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="min-h-[48px] px-8 rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center gap-2 disabled:opacity-50"
+                      className="min-h-[48px] px-7 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md inline-flex items-center gap-2 disabled:opacity-50 whitespace-nowrap"
                     >
                       <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                         check_circle
                       </span>
                       <span>
-                        {submitting ? 'در حال ارسال مدارک...' : 'ارسال درخواست ثبت آرایشگاه'}
+                        {submitting ? 'در حال ارسال مدارک...' : 'تکمیل و ارسال درخواست عضویت'}
                       </span>
                     </button>
                   </div>

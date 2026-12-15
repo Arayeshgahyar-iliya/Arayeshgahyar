@@ -1,41 +1,145 @@
 import { Hono } from 'hono';
 import { signDocumentToken, timingSafeEqualStr } from '../auth';
 import { newUlid, nowUtcIso } from '../db/client';
-import { readJsonBody, requirePermission, writeAuditLog } from '../security';
-import type { AppContext, AppVariables, Env } from '../types';
+import {
+  DEFAULT_MAINTENANCE_MESSAGE,
+  normalizePageStatesInput,
+  readJsonBody,
+  requirePermission,
+  sanitizeHttpUrl,
+  writeAuditLog,
+} from '../security';
+import { readPrivateDocument } from '../storage';
+import type { AppContext, AppVariables, AuthUser, Env } from '../types';
+
+function hasPerm(user: AuthUser, perm: string): boolean {
+  return user.role === 'owner' || user.permissions.includes('*') || user.permissions.includes(perm);
+}
 
 export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariables }> {
   const router = new Hono<{ Bindings: Env; Variables: AppVariables }>();
 
-  // Main admin dashboard overview (any admin or owner)
+  // Main admin dashboard overview (strictly scoped by admin's granted permissions & omitting owner PII)
   router.get('/dashboard', requirePermission('reports.view'), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const canSalons = hasPerm(user, 'salons.manage');
+    const canAppts = hasPerm(user, 'appointments.manage') || hasPerm(user, 'reports.view');
+    const canOrders = hasPerm(user, 'orders.view') || hasPerm(user, 'orders.manage');
+    const canProducts =
+      hasPerm(user, 'products.create') ||
+      hasPerm(user, 'products.edit') ||
+      hasPerm(user, 'products.delete') ||
+      hasPerm(user, 'reports.view');
+    const canReviews = hasPerm(user, 'reviews.moderate') || hasPerm(user, 'reports.view');
+    const canComplaints = hasPerm(user, 'complaints.manage');
+    const canManageUsers = hasPerm(user, 'users.manage');
+    const canNotify = hasPerm(user, 'notifications.send');
+    const canReports = hasPerm(user, 'reports.view');
+
     const [salons, partners, partnerDocs, appointments, orders, products, reviews, complaints, messages, users, ledger] =
       await Promise.all([
-        c.env.DB.prepare(`SELECT * FROM salons WHERE deleted_at IS NULL ORDER BY created_at DESC`).all(),
-        c.env.DB.prepare(`SELECT * FROM partner_applications WHERE deleted_at IS NULL ORDER BY created_at DESC`).all(),
-        c.env.DB.prepare(`SELECT id, application_id, doc_type, original_filename, mime_type, size_bytes, created_at FROM partner_documents WHERE deleted_at IS NULL`).all(),
-        c.env.DB.prepare(`SELECT a.*, s.name AS salon_name, s.neighborhood FROM appointments a JOIN salons s ON s.id = a.salon_id WHERE a.deleted_at IS NULL ORDER BY a.created_at DESC LIMIT 200`).all(),
-        c.env.DB.prepare(`SELECT * FROM store_orders WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 200`).all(),
-        c.env.DB.prepare(`SELECT * FROM products WHERE deleted_at IS NULL ORDER BY popularity DESC`).all(),
-        c.env.DB.prepare(`SELECT r.*, s.name AS salon_name FROM reviews r JOIN salons s ON s.id = r.salon_id WHERE r.deleted_at IS NULL ORDER BY r.created_at DESC LIMIT 100`).all(),
-        c.env.DB.prepare(`SELECT * FROM complaints WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 100`).all(),
-        c.env.DB.prepare(`SELECT * FROM contact_messages WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 100`).all(),
-        c.env.DB.prepare(`SELECT id, email, phone, full_name, role, salon_id, is_active, totp_enabled, last_login_at, created_at FROM users WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 200`).all(),
-        c.env.DB.prepare(`SELECT * FROM financial_ledger ORDER BY created_at DESC LIMIT 200`).all(),
+        c.env.DB.prepare(
+          `SELECT id, slug, name, short_label, neighborhood, address, lat, lng, gender_target,
+                  phone, telegram_handle, rating, review_count, base_price, is_open, hours_label,
+                  is_verified, status, created_at
+           FROM salons WHERE deleted_at IS NULL ORDER BY created_at DESC`
+        ).all(),
+        canSalons
+          ? c.env.DB.prepare(
+              `SELECT id, salon_name, owner_name, phone, neighborhood, address, telegram_id,
+                      instagram_id, docs_summary, status, admin_note, approved_salon_id, created_at, updated_at
+               FROM partner_applications WHERE deleted_at IS NULL ORDER BY created_at DESC`
+            ).all()
+          : Promise.resolve({ results: [] }),
+        canSalons
+          ? c.env.DB.prepare(
+              `SELECT id, application_id, doc_type, original_filename, mime_type, size_bytes, created_at
+               FROM partner_documents WHERE deleted_at IS NULL`
+            ).all()
+          : Promise.resolve({ results: [] }),
+        canAppts
+          ? c.env.DB.prepare(
+              `SELECT a.id, a.booking_code, a.salon_id, s.name AS salon_name, s.neighborhood,
+                      a.barber_name, a.services_text, a.customer_name, a.customer_phone,
+                      a.start_at, a.duration_mins, a.price, a.status, a.created_at
+               FROM appointments a
+               JOIN salons s ON s.id = a.salon_id
+               WHERE a.deleted_at IS NULL ORDER BY a.created_at DESC LIMIT 200`
+            ).all()
+          : Promise.resolve({ results: [] }),
+        canOrders
+          ? c.env.DB.prepare(
+              `SELECT id, order_code, order_group_id, product_id, product_name, quantity,
+                      unit_price, total_price, supply_type, commission_rate, commission_amount,
+                      platform_net_share, seller_payout, seller_salon_id, seller_name,
+                      customer_name, customer_phone, delivery_address, delivery_method,
+                      channel, payment_status, status, tracking_note, created_at
+               FROM store_orders WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 200`
+            ).all()
+          : Promise.resolve({ results: [] }),
+        canProducts
+          ? c.env.DB.prepare(
+              `SELECT id, slug, name, category, price, supply_type, commission_rate,
+                      seller_salon_id, seller_name, stock_qty, popularity, is_active, created_at
+               FROM products WHERE deleted_at IS NULL ORDER BY popularity DESC`
+            ).all()
+          : Promise.resolve({ results: [] }),
+        canReviews
+          ? c.env.DB.prepare(
+              `SELECT r.id, r.salon_id, s.name AS salon_name, r.author_name, r.rating,
+                      r.comment, r.moderation_status, r.created_at
+               FROM reviews r
+               JOIN salons s ON s.id = r.salon_id
+               WHERE r.deleted_at IS NULL ORDER BY r.created_at DESC LIMIT 100`
+            ).all()
+          : Promise.resolve({ results: [] }),
+        canComplaints
+          ? c.env.DB.prepare(
+              `SELECT id, tracking_code, type, salon_name, topic, description,
+                      sender_name, status, admin_reply, created_at
+               FROM complaints WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 100`
+            ).all()
+          : Promise.resolve({ results: [] }),
+        canComplaints
+          ? c.env.DB.prepare(
+              `SELECT id, name, phone, message, is_read, created_at
+               FROM contact_messages WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 100`
+            ).all()
+          : Promise.resolve({ results: [] }),
+        canManageUsers
+          ? c.env.DB.prepare(
+              `SELECT id, email, phone, full_name, role, salon_id, is_active, totp_enabled, last_login_at, created_at
+               FROM users WHERE role != 'owner' AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 200`
+            ).all()
+          : canNotify
+            ? c.env.DB.prepare(
+                `SELECT id, NULL AS email, NULL AS phone, full_name, role, NULL AS salon_id, is_active, 0 AS totp_enabled, NULL AS last_login_at, created_at
+                 FROM users WHERE role != 'owner' AND is_active = 1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 200`
+              ).all()
+            : Promise.resolve({ results: [] }),
+        canReports && canOrders
+          ? c.env.DB.prepare(
+              `SELECT id, entry_type, order_id, salon_id, gross_amount, commission_amount,
+                      net_platform_amount, seller_payout_amount, status, note, created_at
+               FROM financial_ledger ORDER BY created_at DESC LIMIT 200`
+            ).all()
+          : Promise.resolve({ results: [] }),
       ]);
 
     const secret = c.env.R2_SIGNED_URL_SECRET || c.env.SESSION_PEPPER;
     const exp = Math.floor(Date.now() / 1000) + 300;
-    const docsWithLinks = await Promise.all(
-      partnerDocs.results.map(async (d) => {
-        const docId = String(d.id);
-        const sig = await signDocumentToken(docId, exp, secret);
-        return {
-          ...d,
-          signedUrl: `/api/v1/admin/documents/${docId}/download?exp=${exp}&sig=${sig}`,
-        };
-      })
-    );
+    const docsWithLinks = canSalons
+      ? await Promise.all(
+          partnerDocs.results.map(async (d) => {
+            const docId = String(d.id);
+            const sig = await signDocumentToken(docId, exp, secret);
+            return {
+              ...d,
+              signedUrl: `/api/v1/admin/documents/${docId}/download?exp=${exp}&sig=${sig}`,
+            };
+          })
+        )
+      : [];
 
     return c.json({
       salons: salons.results,
@@ -68,16 +172,21 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     }
 
     const docRow = await c.env.DB.prepare(
-      `SELECT storage_key, original_filename, mime_type FROM partner_documents WHERE id = ? AND deleted_at IS NULL`
+      `SELECT id, storage_key, storage_provider, original_filename, mime_type FROM partner_documents WHERE id = ? AND deleted_at IS NULL`
     )
       .bind(docId)
-      .first<{ storage_key: string; original_filename: string; mime_type: string }>();
+      .first<{
+        id: string;
+        storage_key: string;
+        storage_provider: string;
+        original_filename: string;
+        mime_type: string;
+      }>();
 
     if (!docRow) return c.json({ error: 'not_found' }, 404);
-    if (!c.env.R2) return c.json({ error: 'storage_unconfigured' }, 503);
 
-    const obj = await c.env.R2.get(docRow.storage_key);
-    if (!obj) return c.json({ error: 'file_missing_in_r2' }, 404);
+    const bytes = await readPrivateDocument(c.env, docRow);
+    if (!bytes) return c.json({ error: 'file_missing', message: 'فایل در فضای ذخیره‌سازی یافت نشد.' }, 404);
 
     const user = c.get('authUser')!;
     await writeAuditLog(c, {
@@ -88,13 +197,14 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       targetId: docId,
     });
 
-    const buf = await obj.arrayBuffer();
     const safeFilename = docRow.original_filename.replace(/[^a-zA-Z0-9._-]/g, '_');
-    return new Response(buf, {
+    const bodyBuf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+    return new Response(bodyBuf, {
       headers: {
         'Content-Type': docRow.mime_type || 'application/octet-stream',
         'Content-Disposition': `inline; filename="${safeFilename}"`,
         'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
         'Cache-Control': 'no-store',
       },
     });
@@ -585,7 +695,7 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
            city_label = COALESCE(?, city_label),
            support_telegram = COALESCE(?, support_telegram),
            store_bot_handle = COALESCE(?, store_bot_handle),
-           support_email = COALESCE(?, support_email),
+           support_email = '',
            instagram_handle = COALESCE(?, instagram_handle),
            bale_handle = COALESCE(?, bale_handle),
            eitaa_handle = COALESCE(?, eitaa_handle),
@@ -600,18 +710,17 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
        WHERE id = 'default'`
     )
       .bind(
-        body?.platformName ? String(body.platformName) : null,
-        body?.cityLabel ? String(body.cityLabel) : null,
-        body?.supportTelegram !== undefined ? String(body.supportTelegram) : null,
-        body?.storeBotHandle !== undefined ? String(body.storeBotHandle) : null,
-        body?.supportEmail !== undefined ? String(body.supportEmail) : null,
-        body?.instagramHandle !== undefined ? String(body.instagramHandle) : null,
-        body?.baleHandle !== undefined ? String(body.baleHandle) : null,
-        body?.eitaaHandle !== undefined ? String(body.eitaaHandle) : null,
-        body?.rubikaHandle !== undefined ? String(body.rubikaHandle) : null,
+        body?.platformName ? String(body.platformName).trim().slice(0, 100) : null,
+        body?.cityLabel ? String(body.cityLabel).trim().slice(0, 100) : null,
+        body?.supportTelegram !== undefined ? sanitizeHttpUrl(body.supportTelegram, 'https://t.me/arayeshgahyar') : null,
+        body?.storeBotHandle !== undefined ? sanitizeHttpUrl(body.storeBotHandle, 'https://t.me/ArayeshgahyarStoreBot') : null,
+        body?.instagramHandle !== undefined ? sanitizeHttpUrl(body.instagramHandle, 'https://instagram.com/arayeshgahyar') : null,
+        body?.baleHandle !== undefined ? sanitizeHttpUrl(body.baleHandle, 'https://ble.ir/arayeshgahyar') : null,
+        body?.eitaaHandle !== undefined ? sanitizeHttpUrl(body.eitaaHandle, 'https://eitaa.com/arayeshgahyar') : null,
+        body?.rubikaHandle !== undefined ? sanitizeHttpUrl(body.rubikaHandle, 'https://rubika.ir/arayeshgahyar') : null,
         typeof body?.freeRegistrationActive === 'boolean' ? (body.freeRegistrationActive ? 1 : 0) : null,
-        body?.womenSectionNotice !== undefined ? String(body.womenSectionNotice) : null,
-        body?.announcementText !== undefined ? String(body.announcementText) : null,
+        body?.womenSectionNotice !== undefined ? String(body.womenSectionNotice).trim().slice(0, 200) : null,
+        body?.announcementText !== undefined ? String(body.announcementText).trim().slice(0, 300) : null,
         typeof body?.showAnnouncement === 'boolean' ? (body.showAnnouncement ? 1 : 0) : null,
         typeof body?.defaultCommissionRate === 'number'
           ? Math.max(0, Math.min(50, Math.floor(body.defaultCommissionRate)))
@@ -630,6 +739,51 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     });
 
     return c.json({ ok: true });
+  });
+
+  // Page availability & site maintenance mode controls (Admin with settings.manage & Owner)
+  router.put('/page-controls', requirePermission('settings.manage'), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const body = await readJsonBody(c);
+    const maintenanceMode = body?.maintenanceMode === true ? 1 : 0;
+    const rawMsg =
+      typeof body?.maintenanceMessage === 'string' ? body.maintenanceMessage.trim().slice(0, 400) : '';
+    const maintenanceMessage = rawMsg || DEFAULT_MAINTENANCE_MESSAGE;
+    const pageStates = normalizePageStatesInput(body?.pageStates);
+    const now = nowUtcIso();
+
+    await c.env.DB.prepare(
+      `UPDATE site_settings
+       SET maintenance_mode = ?,
+           maintenance_message = ?,
+           page_states_json = ?,
+           updated_at = ?,
+           updated_by = ?
+       WHERE id = 'default'`
+    )
+      .bind(maintenanceMode, maintenanceMessage, JSON.stringify(pageStates), now, user.id)
+      .run();
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'SITE_PAGE_CONTROLS_UPDATED',
+      targetType: 'site_settings',
+      targetId: 'default',
+      metadata: {
+        maintenanceMode: maintenanceMode === 1,
+        disabledPages: Object.entries(pageStates)
+          .filter(([, v]) => v?.enabled === false)
+          .map(([k]) => k),
+      },
+    });
+
+    return c.json({
+      ok: true,
+      maintenanceMode: maintenanceMode === 1,
+      maintenanceMessage,
+      pageStates,
+    });
   });
 
   // Notifications broadcast / targeted send

@@ -804,11 +804,11 @@ export default function AdminPanelPage() {
                 </section>
               )}
 
-              {/* 3. PARTNER APPLICATIONS + REAL SIGNED R2 DOCS */}
+              {/* 3. PARTNER APPLICATIONS + REAL SIGNED SECURE DOCS */}
               {activeSection === 'partners' && (
                 <section className="flex flex-col gap-gutter-md">
                   <h1 className="font-headline text-headline-md text-pearl">
-                    درخواست‌های همکاری و مدارک امن (R2)
+                    درخواست‌های همکاری و مدارک امن
                   </h1>
                   {partners.length === 0 ? (
                     <div className="bg-surface-container border border-outline-variant rounded-lg p-8 text-center text-on-surface-variant">

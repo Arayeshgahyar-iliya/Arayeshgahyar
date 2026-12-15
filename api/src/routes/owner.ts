@@ -1,7 +1,15 @@
 import { Hono } from 'hono';
 import { hashPassword } from '../auth';
 import { newUlid, nowUtcIso } from '../db/client';
-import { readJsonBody, requireOwner, writeAuditLog } from '../security';
+import {
+  CURRENT_POLICY_VERSION,
+  DEFAULT_MAINTENANCE_MESSAGE,
+  getBotProtectionConfig,
+  normalizePageStatesInput,
+  readJsonBody,
+  requireOwner,
+  writeAuditLog,
+} from '../security';
 import { ADMIN_PERMISSIONS, type AppContext, type AppVariables, type Env } from '../types';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -50,12 +58,18 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       permissions: permsByAdmin.get(String(a.id)) ?? [],
     }));
 
+    const botCfg = getBotProtectionConfig(c.env);
     return c.json({
       health: {
         dbOk: true,
         r2Bound: Boolean(c.env.R2),
+        storageProvider: c.env.R2 ? 'r2' : 'd1',
+        storageReady: true,
         kvBound: Boolean(c.env.KV),
         environment: c.env.ENVIRONMENT,
+        botProtectionMode: botCfg.mode,
+        turnstileConfigured: botCfg.mode === 'turnstile',
+        policyVersion: CURRENT_POLICY_VERSION,
         availablePermissions: ADMIN_PERMISSIONS,
       },
       stats: {
@@ -234,6 +248,50 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     });
 
     return c.json({ ok: true, provider, status });
+  });
+
+  router.put('/page-controls', async (c: AppContext) => {
+    const owner = c.get('authUser')!;
+    const body = await readJsonBody(c);
+    const maintenanceMode = body?.maintenanceMode === true ? 1 : 0;
+    const rawMsg =
+      typeof body?.maintenanceMessage === 'string' ? body.maintenanceMessage.trim().slice(0, 400) : '';
+    const maintenanceMessage = rawMsg || DEFAULT_MAINTENANCE_MESSAGE;
+    const pageStates = normalizePageStatesInput(body?.pageStates);
+    const now = nowUtcIso();
+
+    await c.env.DB.prepare(
+      `UPDATE site_settings
+       SET maintenance_mode = ?,
+           maintenance_message = ?,
+           page_states_json = ?,
+           updated_at = ?,
+           updated_by = ?
+       WHERE id = 'default'`
+    )
+      .bind(maintenanceMode, maintenanceMessage, JSON.stringify(pageStates), now, owner.id)
+      .run();
+
+    await writeAuditLog(c, {
+      actorUserId: owner.id,
+      actorRole: 'owner',
+      action: 'OWNER_UPDATED_PAGE_CONTROLS',
+      targetType: 'site_settings',
+      targetId: 'default',
+      metadata: {
+        maintenanceMode: maintenanceMode === 1,
+        disabledPages: Object.entries(pageStates)
+          .filter(([, v]) => v?.enabled === false)
+          .map(([k]) => k),
+      },
+    });
+
+    return c.json({
+      ok: true,
+      maintenanceMode: maintenanceMode === 1,
+      maintenanceMessage,
+      pageStates,
+    });
   });
 
   return router;

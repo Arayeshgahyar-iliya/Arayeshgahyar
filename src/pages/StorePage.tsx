@@ -1,12 +1,16 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
+import { PaginationControls } from '../components/PaginationControls';
 import { PlatformLogo } from '../components/PlatformLogo';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
 import { formatToman, IMAGES, Product, STORE_CATEGORIES, toFaDigits } from '../data/mockData';
-import type { DeliveryMethod } from '../lib/api';
+import type { BotProtectionPayload, DeliveryMethod } from '../lib/api';
+
+const PRODUCTS_PER_PAGE = 8;
 
 export default function StorePage() {
   const {
@@ -19,6 +23,8 @@ export default function StorePage() {
     addToCart,
     openCartDrawer,
     checkoutCart,
+    openLegalModal,
+    securityConfig,
   } = useApp();
 
   const [search, setSearch] = useState('');
@@ -26,6 +32,8 @@ export default function StorePage() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [sellerFilter, setSellerFilter] = useState('all');
   const [sortBy, setSortBy] = useState<'popular' | 'price-asc' | 'price-desc'>('popular');
+  const [currentPage, setCurrentPage] = useState(1);
+  const gridTopRef = useRef<HTMLDivElement | null>(null);
 
   const [addingId, setAddingId] = useState<string | null>(null);
   const [cartNotice, setCartNotice] = useState<string | null>(null);
@@ -39,6 +47,8 @@ export default function StorePage() {
   const [ordLoading, setOrdLoading] = useState(false);
   const [ordError, setOrdError] = useState<string | null>(null);
   const [createdOrderCode, setCreatedOrderCode] = useState<string | null>(null);
+  const [botPayload, setBotPayload] = useState<BotProtectionPayload>({});
+  const [botResetKey, setBotResetKey] = useState(0);
 
   useEffect(() => {
     if (authUser) {
@@ -79,12 +89,29 @@ export default function StorePage() {
     return [...list].sort((a, b) => b.popularity - a.popularity);
   }, [products, search, supplyFilter, categoryFilter, sellerFilter, sortBy]);
 
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PRODUCTS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const pagedProducts = useMemo(
+    () => filteredProducts.slice((safePage - 1) * PRODUCTS_PER_PAGE, safePage * PRODUCTS_PER_PAGE),
+    [filteredProducts, safePage]
+  );
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, supplyFilter, categoryFilter, sellerFilter, sortBy]);
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    gridTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   const resetFilters = () => {
     setSearch('');
     setSupplyFilter('all');
     setCategoryFilter('all');
     setSellerFilter('all');
     setSortBy('popular');
+    setCurrentPage(1);
   };
 
   const handleAddToCart = async (product: Product) => {
@@ -115,9 +142,12 @@ export default function StorePage() {
         deliveryAddress:
           ordAddr.trim() ||
           (ordMethod === 'salon_pickup' ? 'تحویل حضوری در محل' : 'شیراز'),
+        ...botPayload,
       });
       setCreatedOrderCode(res.orderCode);
+      setBotResetKey((k) => k + 1);
     } catch (err) {
+      setBotResetKey((k) => k + 1);
       setOrdError(err instanceof Error ? err.message : 'خطا در ثبت سفارش');
     } finally {
       setOrdLoading(false);
@@ -128,13 +158,13 @@ export default function StorePage() {
     <Layout>
       <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-12 flex flex-col gap-gutter-xl">
         {/* Short Hero */}
-        <section className="relative overflow-hidden rounded-xl bg-surface-container-low border border-outline p-gutter-lg md:p-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex flex-col gap-3">
+        <section className="relative overflow-hidden rounded-xl bg-surface-container-low border border-outline p-gutter-lg md:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex flex-col gap-2">
             <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
-              فروشگاه آرایشگاه‌یار
+              فروشگاه تخصصی آرایشگاه‌یار
             </h1>
-            <p className="font-body text-body-lg text-on-surface-variant max-w-prose">
-              محصولات اختصاصی انبار مرکزی آرایشگاه‌یار در کنار کالاهای تأییدشده آرایشگاه‌های همکار
+            <p className="font-body text-body-md text-on-surface-variant max-w-prose">
+              تهیه کالاهای مراقبتی و اصلاح از انبار مرکزی با ارسال مستقیم یا از سالن‌های تأییدشده شیراز
             </p>
           </div>
           <SafeImage
@@ -170,9 +200,9 @@ export default function StorePage() {
               </div>
             )}
 
-            {/* Category Bar with Icons */}
-            <section className="flex flex-col gap-3">
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-gutter-sm">
+            {/* Compact Horizontal Category Strip on Mobile + 6-Col Grid on Desktop */}
+            <section className="flex flex-col gap-2.5">
+              <div className="flex overflow-x-auto pb-1.5 lg:pb-0 lg:grid lg:grid-cols-6 gap-2.5">
                 {STORE_CATEGORIES.map((cat) => {
                   const active = categoryFilter === cat.id;
                   return (
@@ -180,14 +210,14 @@ export default function StorePage() {
                       key={cat.id}
                       type="button"
                       onClick={() => setCategoryFilter(active ? 'all' : cat.id)}
-                      className={`min-h-[56px] px-3 py-2.5 rounded-lg border flex items-center gap-2.5 text-right transition-colors ${
+                      className={`shrink-0 min-h-[48px] px-3.5 py-2 rounded-xl border flex items-center gap-2 text-right transition-colors whitespace-nowrap ${
                         active
                           ? 'bg-primary/15 border-primary text-primary'
                           : 'bg-surface-container border-outline-variant hover:border-primary text-pearl'
                       }`}
                     >
                       <span
-                        className="material-symbols-outlined text-primary text-title-lg shrink-0"
+                        className="material-symbols-outlined text-primary text-title-md shrink-0"
                         aria-hidden="true"
                       >
                         {cat.icon}
@@ -197,19 +227,19 @@ export default function StorePage() {
                   );
                 })}
               </div>
-              <p className="font-label text-label-md text-on-surface-variant">
-                سایر کالاهای آرایشی و بهداشتی پس از تأیید مدیر سایت اضافه می‌شوند.
+              <p className="font-label text-label-sm text-on-surface-variant">
+                راهنما: برای مشاهده سریع دسته‌ای خاص روی عنوان آن کلیک کنید و برای نمایش همه دوباره روی همان دسته بزنید.
               </p>
             </section>
 
             {/* Supply Source Tabs: Warehouse vs Partner */}
-            <section className="flex flex-wrap items-center gap-2.5">
+            <section className="flex flex-wrap items-center gap-2">
               {(
                 [
                   { id: 'all', label: `همه کالاها (${toFaDigits(products.length)})`, icon: 'apps' },
                   {
                     id: 'warehouse',
-                    label: `انبار مرکزی آرایشگاه‌یار (${toFaDigits(warehouseCount)})`,
+                    label: `انبار مرکزی (${toFaDigits(warehouseCount)})`,
                     icon: 'warehouse',
                   },
                   {
@@ -225,9 +255,9 @@ export default function StorePage() {
                     key={tab.id}
                     type="button"
                     onClick={() => setSupplyFilter(tab.id)}
-                    className={`min-h-[44px] px-4 py-2 rounded-full border font-label text-label-md inline-flex items-center gap-2 transition-colors ${
+                    className={`min-h-[44px] px-4 py-2 rounded-xl border font-label text-label-md inline-flex items-center gap-2 transition-colors whitespace-nowrap ${
                       active
-                        ? 'bg-primary text-on-primary border-primary'
+                        ? 'bg-primary text-on-primary border-primary shadow-[0_4px_14px_rgba(25,230,230,0.2)]'
                         : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
                     }`}
                   >
@@ -304,155 +334,167 @@ export default function StorePage() {
               </div>
             </section>
 
-            {/* Product Cards Grid */}
-            {bootstrapLoading && products.length === 0 ? (
-              <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg">
-                {[1, 2, 3, 4].map((n) => (
-                  <div
-                    key={n}
-                    className="h-80 rounded-md bg-surface-container border border-outline-variant animate-pulse"
+            {/* Product Cards Grid + Pagination */}
+            <div ref={gridTopRef} className="scroll-mt-24 flex flex-col gap-gutter-md">
+              {bootstrapLoading && products.length === 0 ? (
+                <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg">
+                  {[1, 2, 3, 4].map((n) => (
+                    <div
+                      key={n}
+                      className="h-80 rounded-xl bg-surface-container border border-outline-variant animate-pulse"
+                    />
+                  ))}
+                </section>
+              ) : filteredProducts.length > 0 ? (
+                <>
+                  <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+                    {pagedProducts.map((product) => {
+                      const isWarehouse = product.supplyType === 'warehouse';
+                      const outOfStock = (product.stockQty ?? 0) <= 0;
+                      return (
+                        <article
+                          key={product.id}
+                          className={`bg-surface-container border rounded-xl overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1 hover:border-primary/50 ${
+                            isWarehouse ? 'border-primary/45' : 'border-outline-variant'
+                          }`}
+                        >
+                          <div>
+                            <Link to={`/product/${product.id}`} className="block relative">
+                              <SafeImage
+                                src={product.image}
+                                alt={product.name}
+                                className="w-full h-44 object-cover bg-surface"
+                              />
+                              <span
+                                className={`absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg font-label text-label-sm backdrop-blur-md border ${
+                                  isWarehouse
+                                    ? 'bg-primary/90 text-on-primary border-primary'
+                                    : 'bg-surface/85 text-pearl border-outline'
+                                }`}
+                              >
+                                {isWarehouse ? 'ارسال مستقیم انبار ما' : 'فروشنده همکار'}
+                              </span>
+                              {outOfStock && (
+                                <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-error/90 text-white font-label text-label-sm">
+                                  ناموجود
+                                </span>
+                              )}
+                            </Link>
+                            <div className="p-gutter-md flex flex-col gap-2">
+                              <span className="font-label text-label-sm text-on-surface-variant">
+                                {product.category}
+                              </span>
+                              <Link
+                                to={`/product/${product.id}`}
+                                className="font-title text-title-md text-pearl hover:text-primary transition-colors"
+                              >
+                                {product.name}
+                              </Link>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-label text-label-lg text-primary tabular-nums">
+                                  {formatToman(product.price)}
+                                </span>
+                                {!outOfStock && (
+                                  <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
+                                    موجودی: {toFaDigits(product.stockQty ?? 0)}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="pt-2 border-t border-outline-variant flex items-center justify-between gap-2">
+                                <span className="font-label text-label-sm text-on-surface-variant truncate">
+                                  {product.sellerName}
+                                </span>
+                                {isWarehouse ? (
+                                  <span className="font-label text-label-sm text-primary shrink-0">
+                                    تأمین مستقیم
+                                  </span>
+                                ) : (
+                                  <VerifiedBadge compact />
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="p-gutter-md pt-0 flex flex-col gap-2">
+                            <button
+                              type="button"
+                              disabled={outOfStock || addingId === product.id}
+                              onClick={() => void handleAddToCart(product)}
+                              className="min-h-[44px] rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md flex items-center justify-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
+                            >
+                              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                                add_shopping_cart
+                              </span>
+                              <span>
+                                {outOfStock
+                                  ? 'ناموجود'
+                                  : addingId === product.id
+                                    ? 'در حال افزودن...'
+                                    : 'افزودن به سبد خرید'}
+                              </span>
+                            </button>
+                            <div className="grid grid-cols-2 gap-2">
+                              <Link
+                                to={`/product/${product.id}`}
+                                className="min-h-[40px] rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm flex items-center justify-center hover:border-primary whitespace-nowrap"
+                              >
+                                مشخصات و بررسی
+                              </Link>
+                              <button
+                                type="button"
+                                disabled={outOfStock}
+                                onClick={() => {
+                                  setOrderingProduct(product);
+                                  setOrdQty(1);
+                                  setOrdError(null);
+                                  setCreatedOrderCode(null);
+                                }}
+                                className="min-h-[40px] rounded-xl bg-surface-container-low border border-primary/40 text-primary font-label text-label-sm flex items-center justify-center hover:bg-primary/10 disabled:opacity-50 whitespace-nowrap"
+                              >
+                                سفارش سریع
+                              </button>
+                            </div>
+                            <a
+                              href={siteSettings.storeBotHandle}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="min-h-[38px] rounded-xl bg-surface-container-low border border-outline-variant text-secondary font-label text-label-sm flex items-center justify-center gap-1.5 hover:border-primary hover:text-primary whitespace-nowrap"
+                            >
+                              <PlatformLogo platform="telegram" size="xs" />
+                              <span>سفارش از ربات تلگرام</span>
+                            </a>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </section>
+
+                  <PaginationControls
+                    currentPage={safePage}
+                    totalPages={totalPages}
+                    totalItems={filteredProducts.length}
+                    itemLabel="محصول"
+                    onPageChange={handlePageChange}
                   />
-                ))}
-              </section>
-            ) : filteredProducts.length > 0 ? (
-              <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
-                {filteredProducts.map((product) => {
-                  const isWarehouse = product.supplyType === 'warehouse';
-                  const outOfStock = (product.stockQty ?? 0) <= 0;
-                  return (
-                    <article
-                      key={product.id}
-                      className={`bg-surface-container border rounded-md overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1.5 hover:border-primary/50 ${
-                        isWarehouse ? 'border-primary/45' : 'border-outline-variant'
-                      }`}
-                    >
-                      <div>
-                        <Link to={`/product/${product.id}`} className="block relative">
-                          <SafeImage
-                            src={product.image}
-                            alt={product.name}
-                            className="w-full h-44 object-cover bg-surface"
-                          />
-                          <span
-                            className={`absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full font-label text-label-sm backdrop-blur-md border ${
-                              isWarehouse
-                                ? 'bg-primary/90 text-on-primary border-primary'
-                                : 'bg-surface/85 text-pearl border-outline'
-                            }`}
-                          >
-                            {isWarehouse ? 'ارسال مستقیم انبار ما' : 'فروشنده همکار'}
-                          </span>
-                          {outOfStock && (
-                            <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-full bg-error/90 text-white font-label text-label-sm">
-                              ناموجود
-                            </span>
-                          )}
-                        </Link>
-                        <div className="p-gutter-md flex flex-col gap-2">
-                          <span className="font-label text-label-sm text-on-surface-variant">
-                            {product.category}
-                          </span>
-                          <Link
-                            to={`/product/${product.id}`}
-                            className="font-title text-title-md text-pearl hover:text-primary transition-colors"
-                          >
-                            {product.name}
-                          </Link>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-label text-label-lg text-primary tabular-nums">
-                              {formatToman(product.price)}
-                            </span>
-                            {!outOfStock && (
-                              <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                                موجودی: {toFaDigits(product.stockQty ?? 0)}
-                              </span>
-                            )}
-                          </div>
-                          <div className="pt-2 border-t border-outline-variant flex items-center justify-between gap-2">
-                            <span className="font-label text-label-sm text-on-surface-variant truncate">
-                              {product.sellerName}
-                            </span>
-                            {isWarehouse ? (
-                              <span className="font-label text-label-sm text-primary shrink-0">
-                                ارسال مستقیم
-                              </span>
-                            ) : (
-                              <VerifiedBadge compact />
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="p-gutter-md pt-0 flex flex-col gap-2">
-                        <button
-                          type="button"
-                          disabled={outOfStock || addingId === product.id}
-                          onClick={() => void handleAddToCart(product)}
-                          className="min-h-[42px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center gap-1.5 disabled:opacity-50"
-                        >
-                          <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                            add_shopping_cart
-                          </span>
-                          <span>
-                            {outOfStock
-                              ? 'ناموجود'
-                              : addingId === product.id
-                                ? 'در حال افزودن...'
-                                : 'افزودن به سبد خرید'}
-                          </span>
-                        </button>
-                        <div className="grid grid-cols-2 gap-2">
-                          <Link
-                            to={`/product/${product.id}`}
-                            className="min-h-[38px] rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-sm flex items-center justify-center hover:border-primary"
-                          >
-                            جزئیات
-                          </Link>
-                          <button
-                            type="button"
-                            disabled={outOfStock}
-                            onClick={() => {
-                              setOrderingProduct(product);
-                              setOrdQty(1);
-                              setOrdError(null);
-                              setCreatedOrderCode(null);
-                            }}
-                            className="min-h-[38px] rounded-full bg-surface-container-low border border-primary/40 text-primary font-label text-label-sm flex items-center justify-center hover:bg-primary/10 disabled:opacity-50"
-                          >
-                            خرید سریع
-                          </button>
-                        </div>
-                        <a
-                          href={siteSettings.storeBotHandle}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="min-h-[36px] rounded-full bg-surface-container-low border border-outline-variant text-secondary font-label text-label-sm flex items-center justify-center gap-1.5 hover:border-primary hover:text-primary"
-                        >
-                          <PlatformLogo platform="telegram" size="xs" />
-                          <span>سفارش در ربات تلگرام</span>
-                        </a>
-                      </div>
-                    </article>
-                  );
-                })}
-              </section>
-            ) : (
-              <section className="bg-surface-container-low border border-outline-variant rounded-xl p-10 text-center flex flex-col items-center gap-3">
-                <span className="material-symbols-outlined text-headline-lg text-primary" aria-hidden="true">
-                  inventory_2
-                </span>
-                <h2 className="font-title text-title-lg text-pearl">کالایی با این فیلتر یافت نشد</h2>
-                <p className="font-body text-body-md text-on-surface-variant">
-                  عبارت جست‌وجو یا دسته‌بندی را تغییر دهید.
-                </p>
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="mt-2 min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-lg"
-                >
-                  نمایش همه کالاها
-                </button>
-              </section>
-            )}
+                </>
+              ) : (
+                <section className="bg-surface-container-low border border-outline-variant rounded-xl p-10 text-center flex flex-col items-center gap-3">
+                  <span className="material-symbols-outlined text-headline-lg text-primary" aria-hidden="true">
+                    inventory_2
+                  </span>
+                  <h2 className="font-title text-title-lg text-pearl">کالایی با این فیلتر یافت نشد</h2>
+                  <p className="font-body text-body-md text-on-surface-variant">
+                    عبارت جست‌وجو یا دسته‌بندی را تغییر دهید تا محصولات مرتبط نمایش داده شوند.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="mt-2 min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-lg"
+                  >
+                    نمایش همه کالاهای فروشگاه
+                  </button>
+                </section>
+              )}
+            </div>
           </>
         )}
 
@@ -552,6 +594,21 @@ export default function StorePage() {
                     placeholder="آدرس کامل در شیراز"
                     className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
                   />
+                  <div className="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface-variant flex items-center justify-between gap-2">
+                    <span>
+                      {securityConfig.onlinePaymentEnabled
+                        ? 'پرداخت از طریق درگاه آنلاین'
+                        : 'تسویه هماهنگ‌شده (بدون کسر آنلاین)'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openLegalModal('payment')}
+                      className="text-primary hover:underline shrink-0"
+                    >
+                      قوانین پرداخت
+                    </button>
+                  </div>
+                  <BotProtectionWidget compact onChange={setBotPayload} resetKey={botResetKey} />
                   <button
                     type="submit"
                     disabled={ordLoading}

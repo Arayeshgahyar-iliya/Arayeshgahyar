@@ -1,20 +1,30 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
 import { PlatformLogo } from '../components/PlatformLogo';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
 import { IMAGES, toFaDigits } from '../data/mockData';
-import { apiFetch, formatJalaliDateTime, type ComplaintTrackResult } from '../lib/api';
+import {
+  apiFetch,
+  formatJalaliDateTime,
+  type BotProtectionPayload,
+  type ComplaintTrackResult,
+} from '../lib/api';
 
 type MsgType = 'complaint' | 'review' | 'feedback';
+type PageMode = 'submit' | 'track';
 
 export default function ComplaintsPage() {
-  const { salons, authUser, siteSettings } = useApp();
+  const { salons, authUser, siteSettings, openLegalModal } = useApp();
+  const [pageMode, setPageMode] = useState<PageMode>('submit');
   const [msgType, setMsgType] = useState<MsgType>('complaint');
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [botPayload, setBotPayload] = useState<BotProtectionPayload>({});
+  const [botResetKey, setBotResetKey] = useState(0);
   const [trackingCode, setTrackingCode] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -113,25 +123,35 @@ export default function ComplaintsPage() {
         '/api/v1/complaints',
         {
           method: 'POST',
-          body: JSON.stringify(payload),
+          body: JSON.stringify({
+            ...payload,
+            ...botPayload,
+          }),
         }
       );
 
       setTrackingCode(res.trackingCode);
       setLookupInput(res.trackingCode);
+      setLookupPhone(payload.senderPhone);
       setSubmitted(true);
+      setBotResetKey((k) => k + 1);
       setCopied(false);
 
-      // Immediately fetch tracking record so the timeline appears below if desired
+      // Immediately fetch tracking record using both tracking code and registered phone
       try {
+        const qs = new URLSearchParams({
+          code: res.trackingCode,
+          phone: payload.senderPhone,
+        });
         const tr = await apiFetch<ComplaintTrackResult>(
-          `/api/v1/complaints/track?code=${encodeURIComponent(res.trackingCode)}`
+          `/api/v1/complaints/track?${qs.toString()}`
         );
         setTrackResult(tr);
       } catch {
         // Ignore auto-lookup failure
       }
     } catch (err) {
+      setBotResetKey((k) => k + 1);
       setFormError(err instanceof Error ? err.message : 'ثبت پیام ناموفق بود.');
     } finally {
       setSubmitting(false);
@@ -148,20 +168,20 @@ export default function ComplaintsPage() {
   const handleLookup = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const clean = lookupInput.trim().toUpperCase();
-    if (!clean) {
-      setLookupError('کد پیگیری را وارد کنید.');
+    const phone = lookupPhone.trim();
+    if (!clean || !/^09\d{9}$/.test(phone)) {
+      setLookupError('برای حفظ محرمانگی، وارد کردن کد پیگیری و شماره تماس ۱۱ رقمی ثبت‌شده الزامی است.');
       return;
     }
     setLookupError(null);
     setLookupLoading(true);
     try {
-      const qs = new URLSearchParams({ code: clean });
-      if (lookupPhone.trim()) qs.set('phone', lookupPhone.trim());
+      const qs = new URLSearchParams({ code: clean, phone });
       const res = await apiFetch<ComplaintTrackResult>(`/api/v1/complaints/track?${qs.toString()}`);
       setTrackResult(res);
     } catch (err) {
       setTrackResult(null);
-      setLookupError(err instanceof Error ? err.message : 'گزارشی با این کد یافت نشد.');
+      setLookupError(err instanceof Error ? err.message : 'گزارشی با این مشخصات یافت نشد.');
     } finally {
       setLookupLoading(false);
     }
@@ -200,67 +220,116 @@ export default function ComplaintsPage() {
           </div>
         </section>
 
-        {/* 3 Large Message-Type Selection Cards */}
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
-          <button
-            type="button"
-            onClick={() => {
-              setMsgType('complaint');
-              setSubmitted(false);
-              setFormError(null);
-            }}
-            className={`text-right bg-surface-container rounded-xl p-gutter-lg flex flex-col gap-3 transition-transform hover:-translate-y-1 ${
-              msgType === 'complaint'
-                ? 'border-2 border-primary'
-                : 'border border-outline-variant hover:border-primary'
-            }`}
-          >
-            <span className="material-symbols-outlined text-headline-md text-primary" aria-hidden="true">
-              report_problem
-            </span>
-            <h2 className="font-title text-title-lg text-pearl">
-              ثبت شکایت از یک آرایشگاه یا فروشنده
-            </h2>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMsgType('review');
-              setSubmitted(false);
-              setFormError(null);
-            }}
-            className={`text-right bg-surface-container rounded-xl p-gutter-lg flex flex-col gap-3 transition-transform hover:-translate-y-1 ${
-              msgType === 'review'
-                ? 'border-2 border-primary'
-                : 'border border-outline-variant hover:border-primary'
-            }`}
-          >
-            <span className="material-symbols-outlined text-headline-md text-primary" aria-hidden="true">
-              star
-            </span>
-            <h2 className="font-title text-title-lg text-pearl">ثبت نظر و امتیاز</h2>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setMsgType('feedback');
-              setSubmitted(false);
-              setFormError(null);
-            }}
-            className={`text-right bg-surface-container rounded-xl p-gutter-lg flex flex-col gap-3 transition-transform hover:-translate-y-1 ${
-              msgType === 'feedback'
-                ? 'border-2 border-primary'
-                : 'border border-outline-variant hover:border-primary'
-            }`}
-          >
-            <span className="material-symbols-outlined text-headline-md text-primary" aria-hidden="true">
-              lightbulb
-            </span>
-            <h2 className="font-title text-title-lg text-pearl">انتقاد یا پیشنهاد درباره سایت</h2>
-          </button>
+        {/* Top Page Mode Switch: Submit vs Track */}
+        <section className="flex flex-col gap-3">
+          <div className="flex flex-wrap gap-2 p-1.5 rounded-xl bg-surface-container border border-outline-variant">
+            <button
+              type="button"
+              onClick={() => setPageMode('submit')}
+              className={`flex-1 min-h-[46px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
+                pageMode === 'submit'
+                  ? 'bg-primary text-on-primary shadow-[0_4px_14px_rgba(25,230,230,0.2)]'
+                  : 'text-on-surface-variant hover:text-pearl'
+              }`}
+            >
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                edit_note
+              </span>
+              <span>ثبت شکایت، نظر یا پیشنهاد جدید</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPageMode('track')}
+              className={`flex-1 min-h-[46px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
+                pageMode === 'track'
+                  ? 'bg-primary text-on-primary shadow-[0_4px_14px_rgba(25,230,230,0.2)]'
+                  : 'text-on-surface-variant hover:text-pearl'
+              }`}
+            >
+              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                manage_search
+              </span>
+              <span>پیگیری وضعیت پرونده و روند رسیدگی</span>
+            </button>
+          </div>
+          <p className="font-label text-label-sm text-on-surface-variant">
+            راهنما: اگر هنوز پیامی ثبت نکرده‌اید در همین بخش نوع گزارش را انتخاب کنید؛ در صورت داشتن کد پیگیری وارد تب «پیگیری وضعیت پرونده» شوید.
+          </p>
         </section>
+
+        {pageMode === 'submit' && (
+          <>
+            {/* 3 Message-Type Selection Cards */}
+            <section className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+              <button
+                type="button"
+                onClick={() => {
+                  setMsgType('complaint');
+                  setSubmitted(false);
+                  setFormError(null);
+                  setBotResetKey((k) => k + 1);
+                }}
+                className={`text-right bg-surface-container rounded-xl p-gutter-md flex items-center gap-3 transition-transform hover:-translate-y-0.5 ${
+                  msgType === 'complaint'
+                    ? 'border-2 border-primary'
+                    : 'border border-outline-variant hover:border-primary'
+                }`}
+              >
+                <span className="material-symbols-outlined text-headline-md text-primary shrink-0" aria-hidden="true">
+                  report_problem
+                </span>
+                <div>
+                  <h2 className="font-title text-title-md text-pearl">ثبت شکایت از سالن یا فروشگاه</h2>
+                  <p className="font-body text-body-sm text-on-surface-variant">بررسی تخلف تعرفه، تأخیر یا مشکل سفارش</p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMsgType('review');
+                  setSubmitted(false);
+                  setFormError(null);
+                  setBotResetKey((k) => k + 1);
+                }}
+                className={`text-right bg-surface-container rounded-xl p-gutter-md flex items-center gap-3 transition-transform hover:-translate-y-0.5 ${
+                  msgType === 'review'
+                    ? 'border-2 border-primary'
+                    : 'border border-outline-variant hover:border-primary'
+                }`}
+              >
+                <span className="material-symbols-outlined text-headline-md text-primary shrink-0" aria-hidden="true">
+                  star
+                </span>
+                <div>
+                  <h2 className="font-title text-title-md text-pearl">ثبت نظر و امتیاز مشتری</h2>
+                  <p className="font-body text-body-sm text-on-surface-variant">ثبت تجربه واقعی با کد نوبت</p>
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setMsgType('feedback');
+                  setSubmitted(false);
+                  setFormError(null);
+                  setBotResetKey((k) => k + 1);
+                }}
+                className={`text-right bg-surface-container rounded-xl p-gutter-md flex items-center gap-3 transition-transform hover:-translate-y-0.5 ${
+                  msgType === 'feedback'
+                    ? 'border-2 border-primary'
+                    : 'border border-outline-variant hover:border-primary'
+                }`}
+              >
+                <span className="material-symbols-outlined text-headline-md text-primary shrink-0" aria-hidden="true">
+                  lightbulb
+                </span>
+                <div>
+                  <h2 className="font-title text-title-md text-pearl">انتقاد یا پیشنهاد درباره سایت</h2>
+                  <p className="font-body text-body-sm text-on-surface-variant">بهبود امکانات و خدمات پلتفرم</p>
+                </div>
+              </button>
+            </section>
 
         {/* Dynamic Form Container or Success State */}
         {!submitted ? (
@@ -393,10 +462,19 @@ export default function ComplaintsPage() {
                       className="w-4 h-4 rounded border-outline bg-surface-container-low text-primary accent-[#19e6e6]"
                     />
                     <span className="font-body text-body-md text-on-surface-variant">
-                      قوانین و حریم خصوصی را می‌پذیرم
+                      <button
+                        type="button"
+                        onClick={() => openLegalModal('privacy')}
+                        className="text-primary hover:underline"
+                      >
+                        قوانین و حریم خصوصی
+                      </button>{' '}
+                      را می‌پذیرم
                     </span>
                   </label>
                 </div>
+
+                <BotProtectionWidget compact onChange={setBotPayload} resetKey={botResetKey} />
 
                 <button
                   type="submit"
@@ -490,6 +568,7 @@ export default function ComplaintsPage() {
                 <p className="font-label text-label-sm text-primary">
                   فقط مشتریانی که از طریق آرایشگاه‌یار نوبت گرفته‌اند می‌توانند نظر تأییدشده ثبت کنند.
                 </p>
+                <BotProtectionWidget compact onChange={setBotPayload} resetKey={botResetKey} />
                 <button
                   type="submit"
                   disabled={submitting}
@@ -539,12 +618,13 @@ export default function ComplaintsPage() {
                     className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
                   />
                 </div>
+                <BotProtectionWidget compact onChange={setBotPayload} resetKey={botResetKey} />
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="self-start min-h-[48px] px-8 rounded-full bg-primary text-on-primary font-label text-label-lg disabled:opacity-50"
+                  className="self-start min-h-[48px] px-8 rounded-xl bg-primary text-on-primary font-label text-label-lg disabled:opacity-50"
                 >
-                  {submitting ? 'در حال ارسال...' : 'ارسال پیشنهاد'}
+                  {submitting ? 'در حال ارسال...' : 'ارسال پیشنهاد به پشتیبانی'}
                 </button>
               </form>
             )}
@@ -554,9 +634,12 @@ export default function ComplaintsPage() {
             <span className="material-symbols-outlined text-display-lg text-primary" aria-hidden="true">
               check_circle
             </span>
-            <h2 className="font-headline text-headline-md text-pearl">پیام شما در سامانه ثبت شد</h2>
+            <h2 className="font-headline text-headline-md text-pearl">پیام شما با موفقیت در سامانه ثبت شد</h2>
+            <p className="font-body text-body-sm text-on-surface-variant">
+              کد پیگیری زیر را نگه دارید تا در هر زمان بتوانید وضعیت پاسخ را بررسی کنید:
+            </p>
             <div
-              className="px-6 py-3 rounded-lg bg-surface-container-low border border-outline font-title text-title-lg text-primary tabular-nums"
+              className="px-6 py-3 rounded-xl bg-surface-container-low border border-outline font-title text-title-lg text-primary tabular-nums"
               dir="ltr"
             >
               {trackingCode}
@@ -565,9 +648,16 @@ export default function ComplaintsPage() {
               <button
                 type="button"
                 onClick={handleCopyCode}
-                className="min-h-[44px] px-6 rounded-full bg-primary/15 border border-primary/50 text-primary font-label text-label-md"
+                className="min-h-[44px] px-5 rounded-xl bg-primary/15 border border-primary/50 text-primary font-label text-label-md"
               >
                 {copied ? 'کد پیگیری کپی شد' : 'کپی کد پیگیری'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPageMode('track')}
+                className="min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md"
+              >
+                مشاهده وضعیت همین پرونده
               </button>
               <button
                 type="button"
@@ -575,18 +665,27 @@ export default function ComplaintsPage() {
                   setSubmitted(false);
                   setTrackingCode('');
                 }}
-                className="min-h-[44px] px-6 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md"
+                className="min-h-[44px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md"
               >
                 ثبت پیام جدید
               </button>
             </div>
           </section>
         )}
+          </>
+        )}
 
-        {/* Tracking by Code Box (Real Backend API) */}
+        {/* Tracking by Code & Process (shown in Track tab) */}
+        {pageMode === 'track' && (
+        <>
         <section className="bg-surface-container-low border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-4">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <h2 className="font-title text-title-lg text-pearl">پیگیری واقعی وضعیت با کد</h2>
+            <div>
+              <h2 className="font-title text-title-lg text-pearl">پیگیری وضعیت پرونده با کد پیگیری</h2>
+              <p className="font-label text-label-sm text-on-surface-variant mt-0.5">
+                راهنما: برای حفظ محرمانگی، کد پرونده را همراه با شماره تماس ثبت‌شده وارد کنید.
+              </p>
+            </div>
             {trackResult && (
               <span className="font-label text-label-sm text-primary" dir="ltr">
                 {trackResult.complaint.tracking_code}
@@ -604,10 +703,11 @@ export default function ComplaintsPage() {
             />
             <input
               type="tel"
+              required
               value={lookupPhone}
               onChange={(e) => setLookupPhone(e.target.value)}
               dir="ltr"
-              placeholder="شماره تماس (اختیاری)"
+              placeholder="شماره تماس ثبت‌شده (09...)"
               className="sm:col-span-4 min-h-[48px] px-3.5 text-right bg-surface-container border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none tabular-nums"
             />
             <button
@@ -714,13 +814,6 @@ export default function ComplaintsPage() {
                 <span>تلگرام</span>
               </a>
               <a
-                href={`mailto:${siteSettings.supportEmail}`}
-                className="px-3 py-1.5 rounded-full bg-surface-container border border-outline text-label-sm text-primary inline-flex items-center gap-1.5 hover:border-primary"
-              >
-                <PlatformLogo platform="email" size="xs" />
-                <span>ایمیل</span>
-              </a>
-              <a
                 href={siteSettings.storeBotHandle}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -732,6 +825,8 @@ export default function ComplaintsPage() {
             </div>
           </div>
         </section>
+        </>
+        )}
       </main>
     </Layout>
   );

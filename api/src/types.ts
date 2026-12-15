@@ -34,6 +34,7 @@ export type Env = {
   OTP_PEPPER?: string;
   TOTP_ENCRYPTION_KEY?: string;
   R2_SIGNED_URL_SECRET?: string;
+  TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
   SMS_ENABLED?: string;
   SMS_PROVIDER?: string;

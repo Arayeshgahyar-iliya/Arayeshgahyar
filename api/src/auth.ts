@@ -93,9 +93,16 @@ export async function hashSessionToken(token: string, pepper: string): Promise<s
 }
 
 export function generateNumericOtp(digits = 6): string {
-  const arr = new Uint32Array(digits);
-  crypto.getRandomValues(arr);
-  return Array.from(arr, (n) => String(n % 10)).join('');
+  const maxValid = Math.floor(0x1_0000_0000 / 10) * 10;
+  let out = '';
+  const buf = new Uint32Array(1);
+  while (out.length < digits) {
+    crypto.getRandomValues(buf);
+    if (buf[0] < maxValid) {
+      out += String(buf[0] % 10);
+    }
+  }
+  return out;
 }
 
 export function generateTotpSecretBase32(byteLength = 20): string {

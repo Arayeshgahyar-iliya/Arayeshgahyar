@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
-import type { DeliveryMethod } from '../lib/api';
+import type { BotProtectionPayload, DeliveryMethod } from '../lib/api';
+import { BotProtectionWidget } from './BotProtectionWidget';
 import { SafeImage } from './SafeImage';
 
 export function CartDrawer() {
@@ -15,6 +16,8 @@ export function CartDrawer() {
     checkoutCart,
     authUser,
     featureFlags,
+    openLegalModal,
+    securityConfig,
   } = useApp();
 
   const [customerName, setCustomerName] = useState('');
@@ -23,6 +26,8 @@ export function CartDrawer() {
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [botPayload, setBotPayload] = useState<BotProtectionPayload>({});
+  const [botResetKey, setBotResetKey] = useState(0);
   const [successInfo, setSuccessInfo] = useState<{
     orderCodes: string[];
     groupCode: string;
@@ -57,9 +62,12 @@ export function CartDrawer() {
           deliveryMethod === 'salon_pickup'
             ? deliveryAddress.trim() || 'تحویل حضوری در سالن'
             : deliveryAddress.trim(),
+        ...botPayload,
       });
       setSuccessInfo(res);
+      setBotResetKey((k) => k + 1);
     } catch (err) {
+      setBotResetKey((k) => k + 1);
       setErrorMsg(err instanceof Error ? err.message : 'ثبت سفارش با خطا مواجه شد.');
     } finally {
       setSubmitting(false);
@@ -299,6 +307,21 @@ export function CartDrawer() {
                     }
                     className="p-3 bg-surface-container border border-outline rounded-md text-on-surface"
                   />
+                  <div className="p-2.5 rounded-lg bg-surface-container border border-outline-variant font-label text-label-sm text-on-surface-variant flex items-center justify-between gap-2">
+                    <span>
+                      {securityConfig.onlinePaymentEnabled
+                        ? 'پرداخت آنلاین از درگاه رسمی'
+                        : 'پرداخت آنلاین غیرفعال (تسویه هماهنگ‌شده)'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openLegalModal('payment')}
+                      className="text-primary hover:underline shrink-0"
+                    >
+                      قوانین پرداخت
+                    </button>
+                  </div>
+                  <BotProtectionWidget compact onChange={setBotPayload} resetKey={botResetKey} />
                   <button
                     type="submit"
                     disabled={submitting}

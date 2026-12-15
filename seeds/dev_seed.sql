@@ -378,7 +378,7 @@ INSERT OR IGNORE INTO site_settings (
   'شروع فعالیت از شهر شیراز',
   'https://t.me/arayeshgahyar',
   'https://t.me/ArayeshgahyarStoreBot',
-  'arayeshgahyar@gmail.com',
+  '',
   'https://instagram.com/arayeshgahyar',
   'https://ble.ir/arayeshgahyar',
   'https://eitaa.com/arayeshgahyar',

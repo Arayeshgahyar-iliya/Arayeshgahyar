@@ -5,9 +5,16 @@ interface SafeImageProps {
   alt: string;
   className?: string;
   fallbackIcon?: string;
+  eager?: boolean;
 }
 
-export function SafeImage({ src, alt, className = '', fallbackIcon = 'content_cut' }: SafeImageProps) {
+export function SafeImage({
+  src,
+  alt,
+  className = '',
+  fallbackIcon = 'content_cut',
+  eager = false,
+}: SafeImageProps) {
   const [failed, setFailed] = useState(false);
 
   if (failed || !src) {
@@ -31,6 +38,8 @@ export function SafeImage({ src, alt, className = '', fallbackIcon = 'content_cu
     <img
       src={src}
       alt={alt}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
       referrerPolicy="no-referrer"
       className={className}
       onError={() => setFailed(true)}

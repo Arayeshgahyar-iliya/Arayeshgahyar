@@ -1,23 +1,40 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppProvider } from './context/AppContext';
-import AboutPage from './pages/AboutPage';
-import { AccountPage } from './pages/AccountPage';
-import AdminPanelPage from './pages/AdminPanelPage';
-import BarberPanelPage from './pages/BarberPanelPage';
-import BookingPage from './pages/BookingPage';
-import ComplaintsPage from './pages/ComplaintsPage';
-import ContactPage from './pages/ContactPage';
 import { HomePage } from './pages/HomePage';
-import { LoginPage } from './pages/LoginPage';
-import OwnerPanelPage from './pages/OwnerPanelPage';
-import PartnerRegisterPage from './pages/PartnerRegisterPage';
-import ProductDetailPage from './pages/ProductDetailPage';
-import { SalonDetailPage } from './pages/SalonDetailPage';
-import { SalonsPage } from './pages/SalonsPage';
-import StorePage from './pages/StorePage';
-import VerifiedPage from './pages/VerifiedPage';
+
+// Code-split secondary & privileged management bundles so unauthorized visitors
+// never download Admin/Owner/Barber JS bundles and initial load stays fast.
+const SalonsPage = lazy(() => import('./pages/SalonsPage').then((m) => ({ default: m.SalonsPage })));
+const SalonDetailPage = lazy(() =>
+  import('./pages/SalonDetailPage').then((m) => ({ default: m.SalonDetailPage }))
+);
+const BookingPage = lazy(() => import('./pages/BookingPage'));
+const StorePage = lazy(() => import('./pages/StorePage'));
+const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'));
+const VerifiedPage = lazy(() => import('./pages/VerifiedPage'));
+const ComplaintsPage = lazy(() => import('./pages/ComplaintsPage'));
+const PartnerRegisterPage = lazy(() => import('./pages/PartnerRegisterPage'));
+const AboutPage = lazy(() => import('./pages/AboutPage'));
+const ContactPage = lazy(() => import('./pages/ContactPage'));
+const LegalPage = lazy(() => import('./pages/LegalPage'));
+const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
+const AccountPage = lazy(() =>
+  import('./pages/AccountPage').then((m) => ({ default: m.AccountPage }))
+);
+const BarberPanelPage = lazy(() => import('./pages/BarberPanelPage'));
+const AdminPanelPage = lazy(() => import('./pages/AdminPanelPage'));
+const OwnerPanelPage = lazy(() => import('./pages/OwnerPanelPage'));
+
+function RouteLoadingFallback() {
+  return (
+    <div className="min-h-screen bg-surface flex flex-col items-center justify-center gap-3 p-6 text-pearl">
+      <span className="w-9 h-9 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+      <p className="font-body text-body-md text-on-surface-variant">در حال بارگذاری صفحه...</p>
+    </div>
+  );
+}
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -78,63 +95,69 @@ export function App() {
       <AppProvider>
         <BrowserRouter>
           <ScrollToTop />
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/salons" element={<SalonsPage />} />
-            <Route path="/salon/:id" element={<SalonDetailPage />} />
-            <Route path="/booking" element={<BookingPage />} />
-            <Route path="/booking/:salonId" element={<BookingPage />} />
-            <Route path="/store" element={<StorePage />} />
-            <Route path="/product/:id" element={<ProductDetailPage />} />
-            <Route path="/verified" element={<VerifiedPage />} />
-            <Route path="/complaints" element={<ComplaintsPage />} />
-            <Route path="/partner-register" element={<PartnerRegisterPage />} />
-            <Route path="/about" element={<AboutPage />} />
-            <Route path="/contact" element={<ContactPage />} />
-            <Route path="/login" element={<LoginPage />} />
-            <Route path="/account" element={<AccountPage />} />
-            <Route
-              path="/barber-panel"
-              element={
-                <ProtectedRoute roles={['barber', 'admin', 'owner']}>
-                  <BarberPanelPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin"
-              element={
-                <ProtectedRoute roles={['admin', 'owner']}>
-                  <AdminPanelPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin/:section"
-              element={
-                <ProtectedRoute roles={['admin', 'owner']}>
-                  <AdminPanelPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/owner"
-              element={
-                <ProtectedRoute roles={['owner']}>
-                  <OwnerPanelPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/owner/:section"
-              element={
-                <ProtectedRoute roles={['owner']}>
-                  <OwnerPanelPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
+          <Suspense fallback={<RouteLoadingFallback />}>
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/salons" element={<SalonsPage />} />
+              <Route path="/salon/:id" element={<SalonDetailPage />} />
+              <Route path="/booking" element={<BookingPage />} />
+              <Route path="/booking/:salonId" element={<BookingPage />} />
+              <Route path="/store" element={<StorePage />} />
+              <Route path="/product/:id" element={<ProductDetailPage />} />
+              <Route path="/verified" element={<VerifiedPage />} />
+              <Route path="/complaints" element={<ComplaintsPage />} />
+              <Route path="/partner-register" element={<PartnerRegisterPage />} />
+              <Route path="/about" element={<AboutPage />} />
+              <Route path="/contact" element={<ContactPage />} />
+              <Route path="/legal" element={<LegalPage />} />
+              <Route path="/legal/:tab" element={<LegalPage />} />
+              <Route path="/terms" element={<LegalPage defaultTab="terms" />} />
+              <Route path="/privacy" element={<LegalPage defaultTab="privacy" />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/account" element={<AccountPage />} />
+              <Route
+                path="/barber-panel"
+                element={
+                  <ProtectedRoute roles={['barber', 'admin', 'owner']}>
+                    <BarberPanelPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin"
+                element={
+                  <ProtectedRoute roles={['admin', 'owner']}>
+                    <AdminPanelPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin/:section"
+                element={
+                  <ProtectedRoute roles={['admin', 'owner']}>
+                    <AdminPanelPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/owner"
+                element={
+                  <ProtectedRoute roles={['owner']}>
+                    <OwnerPanelPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/owner/:section"
+                element={
+                  <ProtectedRoute roles={['owner']}>
+                    <OwnerPanelPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </Suspense>
         </BrowserRouter>
       </AppProvider>
     </AppErrorBoundary>

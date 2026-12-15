@@ -18,6 +18,8 @@ SMS_PROVIDER = "kavenegar"
 EMAIL_ENABLED = "false"
 PAYMENT_ENABLED = "false"
 TELEGRAM_ENABLED = "false"
+# Optional Cloudflare Turnstile public Site Key (pair with `npx wrangler secret put TURNSTILE_SECRET_KEY`)
+# TURNSTILE_SITE_KEY = "0x4AAAAAAA..."
 
 # Cloudflare D1 Database
 [[d1_databases]]
@@ -26,7 +28,7 @@ database_name = "arayeshgahyar-db"
 database_id = "72c45ef7-d3b6-44cf-966c-0fd87b746f0d"
 migrations_dir = "migrations"
 
-# Uncomment after creating R2 bucket: `npx wrangler r2 bucket create arayeshgahyar-private`
+# Optional R2 bucket (NOT required — private partner docs automatically use D1 chunked storage with zero billing card needed)
 # [[r2_buckets]]
 # binding = "R2"
 # bucket_name = "arayeshgahyar-private"

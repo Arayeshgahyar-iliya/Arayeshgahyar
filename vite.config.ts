@@ -44,11 +44,16 @@ export default defineConfig(() => {
             if (id.includes('node_modules/react-router')) {
               return 'router-vendor';
             }
+            if (id.includes('node_modules/leaflet')) {
+              return 'leaflet-vendor';
+            }
           },
         },
       },
     },
     server: {
+      // Allow AI Studio / Cloud Run preview domains in dev middleware mode
+      allowedHosts: ['.run.app', '.googleusercontent.com', '.google.com', 'localhost', '127.0.0.1'],
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

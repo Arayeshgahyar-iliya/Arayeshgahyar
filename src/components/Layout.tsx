@@ -3,6 +3,8 @@ import { Link, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { IMAGES, toFaDigits } from '../data/mockData';
 import { CartDrawer } from './CartDrawer';
+import { CookieConsentGate } from './CookieConsentGate';
+import { LegalPolicyModal } from './LegalPolicyModal';
 import { NavSheetModal } from './NavSheetModal';
 import { PlatformLogo } from './PlatformLogo';
 import { SafeImage } from './SafeImage';
@@ -11,6 +13,12 @@ interface LayoutProps {
   children: React.ReactNode;
   hideMobileBar?: boolean;
   withAmbientGlow?: boolean;
+}
+
+function safeExternalHref(raw: string | null | undefined, fallback: string): string {
+  const val = (raw || '').trim();
+  if (/^https?:\/\//i.test(val)) return val;
+  return fallback;
 }
 
 export function Layout({ children, hideMobileBar = false, withAmbientGlow = false }: LayoutProps) {
@@ -23,6 +31,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
     cart,
     openCartDrawer,
     unreadNotificationCount,
+    reopenConsentGate,
   } = useApp();
 
   const storeEnabled = featureFlags.store !== false;
@@ -150,17 +159,17 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             ) : (
               <Link
                 to="/login"
-                className="hidden sm:inline-flex items-center justify-center min-h-[44px] px-5 py-2 rounded-full bg-surface-container border border-outline text-on-surface font-label text-label-lg transition-colors duration-state-change hover:border-primary hover:bg-surface-container-high whitespace-nowrap shrink-0"
+                className="hidden sm:inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-md transition-colors duration-state-change hover:border-primary hover:bg-surface-container-high whitespace-nowrap shrink-0"
               >
-                ورود
+                ورود یا ثبت‌نام
               </Link>
             )}
 
             <Link
               to="/booking"
-              className="inline-flex items-center justify-center min-h-[44px] px-5 py-2 rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg transition-transform duration-state-change hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center min-h-[44px] px-4 sm:px-5 py-2 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md transition-transform duration-state-change hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
             >
-              نوبت بگیر
+              رزرو نوبت
             </Link>
             <button
               type="button"
@@ -331,7 +340,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               <h3 className="font-title text-title-md text-pearl">راه‌های ارتباطی</h3>
               <div className="flex flex-wrap gap-2">
                 <a
-                  href={siteSettings.supportTelegram || 'https://t.me/arayeshgahyar'}
+                  href={safeExternalHref(siteSettings.supportTelegram, 'https://t.me/arayeshgahyar')}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-2"
@@ -340,7 +349,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   <span>تلگرام</span>
                 </a>
                 <a
-                  href={siteSettings.storeBotHandle || 'https://t.me/ArayeshgahyarStoreBot'}
+                  href={safeExternalHref(siteSettings.storeBotHandle, 'https://t.me/ArayeshgahyarStoreBot')}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-2"
@@ -349,7 +358,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   <span>ربات فروشگاه</span>
                 </a>
                 <a
-                  href={siteSettings.instagramHandle || 'https://instagram.com/arayeshgahyar'}
+                  href={safeExternalHref(siteSettings.instagramHandle, 'https://instagram.com/arayeshgahyar')}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-2"
@@ -358,14 +367,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   <span>اینستاگرام</span>
                 </a>
                 <a
-                  href={`mailto:${siteSettings.supportEmail || 'arayeshgahyar@gmail.com'}`}
-                  className="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-2"
-                >
-                  <PlatformLogo platform="email" size="xs" />
-                  <span>ایمیل</span>
-                </a>
-                <a
-                  href={siteSettings.baleHandle || 'https://ble.ir/arayeshgahyar'}
+                  href={safeExternalHref(siteSettings.baleHandle, 'https://ble.ir/arayeshgahyar')}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-2"
@@ -374,7 +376,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   <span>بله</span>
                 </a>
                 <a
-                  href={siteSettings.eitaaHandle || 'https://eitaa.com/arayeshgahyar'}
+                  href={safeExternalHref(siteSettings.eitaaHandle, 'https://eitaa.com/arayeshgahyar')}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-2"
@@ -383,7 +385,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   <span>ایتا</span>
                 </a>
                 <a
-                  href={siteSettings.rubikaHandle || 'https://rubika.ir/arayeshgahyar'}
+                  href={safeExternalHref(siteSettings.rubikaHandle, 'https://rubika.ir/arayeshgahyar')}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-2"
@@ -395,11 +397,35 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             </div>
           </div>
 
-          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-gutter-sm text-on-surface-variant">
+          <div className="pt-6 flex flex-col md:flex-row items-center justify-between gap-gutter-sm text-on-surface-variant">
             <span className="font-label text-label-md">
               © ۱۴۰۵ تمامی حقوق برای پلتفرم آرایشگاه‌یار (ARAYESHGAHYAR) محفوظ است.
             </span>
-            <span className="font-label text-label-sm">شیراز • پیدا کن • مقایسه کن • نوبت بگیر</span>
+            <div className="flex flex-wrap items-center justify-center gap-3 font-label text-label-sm">
+              <Link to="/legal/terms" className="hover:text-primary transition-colors">
+                شرایط استفاده
+              </Link>
+              <span>•</span>
+              <Link to="/legal/privacy" className="hover:text-primary transition-colors">
+                حریم خصوصی
+              </Link>
+              <span>•</span>
+              <Link to="/legal/cookies" className="hover:text-primary transition-colors">
+                سیاست کوکی‌ها
+              </Link>
+              <span>•</span>
+              <Link to="/legal/payment" className="hover:text-primary transition-colors">
+                قوانین پرداخت
+              </Link>
+              <span>•</span>
+              <button
+                type="button"
+                onClick={reopenConsentGate}
+                className="text-primary hover:underline"
+              >
+                تنظیمات کوکی
+              </button>
+            </div>
           </div>
         </div>
       </footer>
@@ -465,6 +491,8 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
       <CartDrawer />
       <NavSheetModal />
+      <CookieConsentGate />
+      <LegalPolicyModal />
     </div>
   );
 }

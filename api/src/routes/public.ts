@@ -1,16 +1,27 @@
 import { Hono } from 'hono';
-import { sha256Hex } from '../auth';
+import { setCookie } from 'hono/cookie';
+import { hashWithPepper, sha256Hex, timingSafeEqualStr } from '../auth';
 import { bookTimeSlotAtomic } from '../db/bookingRepo';
 import { newUlid, nowUtcIso } from '../db/client';
 import {
+  CURRENT_POLICY_VERSION,
+  DEFAULT_MAINTENANCE_MESSAGE,
+  checkPublicPageAvailable,
   checkRateLimit,
   ensureOrReadGuestSession,
+  generateSecurityChallenge,
+  getBotProtectionConfig,
   getClientIp,
+  getCookiePolicy,
+  parsePageStatesJson,
   readJsonBody,
+  recordUserConsent,
   requireAuth,
-  verifyTurnstile,
+  sanitizeHttpUrl,
+  verifyBotProtection,
   writeAuditLog,
 } from '../security';
+import { storePrivateDocument, validateFileMagicBytes } from '../storage';
 import type { AppContext, AppVariables, DeliveryMethod, Env } from '../types';
 
 const PHONE_RE = /^09\d{9}$/;
@@ -244,29 +255,125 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     return c.json({ ok: row?.ok === 1, timestamp: nowUtcIso() });
   });
 
+  // Security challenge endpoint (returns Cloudflare Turnstile config or single-use signed SVG CAPTCHA)
+  router.get('/security/challenge', async (c: AppContext) => {
+    const allowed = await checkRateLimit(c, 'sec_challenge', getClientIp(c), 60, 600);
+    if (!allowed) {
+      return c.json({ error: 'rate_limited', message: 'تعداد درخواست کد امنیتی بیش از حد مجاز است.' }, 429);
+    }
+    const challenge = await generateSecurityChallenge(c);
+    return c.json(challenge);
+  });
+
+  // Record user cookie/legal policy consent on first entry or settings update
+  router.post('/legal/consent', async (c: AppContext) => {
+    const allowed = await checkRateLimit(c, 'legal_consent', getClientIp(c), 30, 600);
+    if (!allowed) {
+      return c.json({ error: 'rate_limited', message: 'درخواست‌های زیاد، کمی صبر کنید.' }, 429);
+    }
+    const body = await readJsonBody(c);
+    if (body?.acceptPolicies !== true) {
+      return c.json(
+        { error: 'policies_required', message: 'تأیید قوانین و سیاست کوکی‌ها الزامی است.' },
+        400
+      );
+    }
+
+    const user = c.get('authUser');
+    const cookiesPreferences = body?.cookiesPreferences === true;
+    const guestId = user ? null : await ensureOrReadGuestSession(c, true);
+    const consentId = await recordUserConsent(c, {
+      userId: user?.id ?? null,
+      guestSessionId: guestId,
+      policyVersion: CURRENT_POLICY_VERSION,
+      cookiesPreferences,
+      consentContext: 'site_entry',
+    });
+
+    if (user) {
+      const now = nowUtcIso();
+      await c.env.DB.prepare(
+        `UPDATE users SET accepted_terms_version = ?, accepted_terms_at = ?, updated_at = ? WHERE id = ?`
+      )
+        .bind(CURRENT_POLICY_VERSION, now, now, user.id)
+        .run();
+    }
+
+    const cookiePolicy = getCookiePolicy(c);
+    setCookie(c, 'ay_consent', `${CURRENT_POLICY_VERSION}:${cookiesPreferences ? 'all' : 'essential'}`, {
+      httpOnly: false,
+      secure: cookiePolicy.secure,
+      sameSite: cookiePolicy.sameSite,
+      path: '/',
+      maxAge: 180 * 86_400,
+    });
+
+    return c.json({
+      ok: true,
+      consentId,
+      policyVersion: CURRENT_POLICY_VERSION,
+      cookiesPreferences,
+      acceptedAt: nowUtcIso(),
+    });
+  });
+
   // Single bootstrap payload for frontend hydration
   router.get('/bootstrap', async (c: AppContext) => {
     const [settingsRow, flagsRes, integrationsRes, salonsRes, servicesRes, barbersRes, galleryRes, reviewsRes, whRes, productsRes, pGalleryRes] =
       await Promise.all([
-        c.env.DB.prepare(`SELECT * FROM site_settings WHERE id = 'default'`).first<Record<string, unknown>>(),
+        c.env.DB.prepare(
+          `SELECT platform_name, city_label, support_telegram, store_bot_handle, instagram_handle,
+                  bale_handle, eitaa_handle, rubika_handle, free_registration_active,
+                  women_section_notice, announcement_text, show_announcement, default_commission_rate,
+                  maintenance_mode, maintenance_message, page_states_json
+           FROM site_settings WHERE id = 'default'`
+        ).first<Record<string, unknown>>(),
         c.env.DB.prepare(`SELECT key, label_fa, description, is_enabled FROM feature_flags`).all<Record<string, unknown>>(),
         c.env.DB.prepare(`SELECT provider, display_name, status FROM integrations`).all<Record<string, unknown>>(),
-        c.env.DB.prepare(`SELECT * FROM salons WHERE status = 'active' AND deleted_at IS NULL ORDER BY is_verified DESC, rating DESC`).all<Record<string, unknown>>(),
-        c.env.DB.prepare(`SELECT * FROM salon_services WHERE is_active = 1 AND deleted_at IS NULL ORDER BY sort_order ASC`).all<Record<string, unknown>>(),
-        c.env.DB.prepare(`SELECT * FROM salon_barbers WHERE is_active = 1 AND deleted_at IS NULL`).all<Record<string, unknown>>(),
-        c.env.DB.prepare(`SELECT * FROM salon_gallery WHERE deleted_at IS NULL ORDER BY sort_order ASC`).all<Record<string, unknown>>(),
-        c.env.DB.prepare(`SELECT * FROM reviews WHERE moderation_status = 'approved' AND deleted_at IS NULL ORDER BY created_at DESC`).all<Record<string, unknown>>(),
-        c.env.DB.prepare(`SELECT * FROM salon_working_hours ORDER BY weekday ASC`).all<Record<string, unknown>>(),
-        c.env.DB.prepare(`SELECT * FROM products WHERE is_active = 1 AND deleted_at IS NULL ORDER BY popularity DESC`).all<Record<string, unknown>>(),
-        c.env.DB.prepare(`SELECT * FROM product_gallery WHERE deleted_at IS NULL ORDER BY sort_order ASC`).all<Record<string, unknown>>(),
+        c.env.DB.prepare(
+          `SELECT id, slug, name, short_label, neighborhood, address, lat, lng, gender_target, phone,
+                  description, instagram_handle, telegram_handle, rating, review_count, base_price,
+                  is_open, hours_label, eta_label, distance_km, cover_image_key, is_verified, status
+           FROM salons WHERE status = 'active' AND deleted_at IS NULL ORDER BY is_verified DESC, rating DESC`
+        ).all<Record<string, unknown>>(),
+        c.env.DB.prepare(
+          `SELECT id, salon_id, code, name, duration_mins, price
+           FROM salon_services WHERE is_active = 1 AND deleted_at IS NULL ORDER BY sort_order ASC`
+        ).all<Record<string, unknown>>(),
+        c.env.DB.prepare(
+          `SELECT id, salon_id, initial, name, experience_years, specialty
+           FROM salon_barbers WHERE is_active = 1 AND deleted_at IS NULL`
+        ).all<Record<string, unknown>>(),
+        c.env.DB.prepare(
+          `SELECT salon_id, image_key, alt_text
+           FROM salon_gallery WHERE deleted_at IS NULL ORDER BY sort_order ASC`
+        ).all<Record<string, unknown>>(),
+        c.env.DB.prepare(
+          `SELECT id, salon_id, author_name, rating, comment, salon_reply, created_at
+           FROM reviews WHERE moderation_status = 'approved' AND deleted_at IS NULL ORDER BY created_at DESC`
+        ).all<Record<string, unknown>>(),
+        c.env.DB.prepare(
+          `SELECT salon_id, weekday, open_time, close_time, is_closed
+           FROM salon_working_hours ORDER BY weekday ASC`
+        ).all<Record<string, unknown>>(),
+        c.env.DB.prepare(
+          `SELECT id, slug, name, category, price, supply_type, commission_rate, seller_salon_id,
+                  seller_name, description, specs_json, cover_image_key, stock_qty, popularity
+           FROM products WHERE is_active = 1 AND deleted_at IS NULL ORDER BY popularity DESC`
+        ).all<Record<string, unknown>>(),
+        c.env.DB.prepare(
+          `SELECT product_id, image_key, alt_text
+           FROM product_gallery WHERE deleted_at IS NULL ORDER BY sort_order ASC`
+        ).all<Record<string, unknown>>(),
       ]);
 
     const flagsMap = Object.fromEntries(
       flagsRes.results.map((f) => [String(f.key), Number(f.is_enabled) === 1])
     );
 
+    const womenSectionEnabled = flagsMap.women_section === true;
     const salons = salonsRes.results
-      .filter((s) => flagsMap.women_section !== false || s.gender_target !== 'women')
+      .filter((s) => womenSectionEnabled || s.gender_target !== 'women')
       .map((s) => {
         const sid = String(s.id);
         return mapSalonRow(
@@ -289,29 +396,40 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
             )
           );
 
+    const botCfg = getBotProtectionConfig(c.env);
     return c.json({
       siteSettings: settingsRow
         ? {
             platformName: String(settingsRow.platform_name),
             cityLabel: String(settingsRow.city_label),
-            supportTelegram: String(settingsRow.support_telegram),
-            storeBotHandle: String(settingsRow.store_bot_handle),
-            supportEmail: String(settingsRow.support_email),
-            instagramHandle: String(settingsRow.instagram_handle),
-            baleHandle: String(settingsRow.bale_handle),
-            eitaaHandle: String(settingsRow.eitaa_handle),
-            rubikaHandle: String(settingsRow.rubika_handle),
+            supportTelegram: sanitizeHttpUrl(settingsRow.support_telegram, 'https://t.me/arayeshgahyar'),
+            storeBotHandle: sanitizeHttpUrl(settingsRow.store_bot_handle, 'https://t.me/ArayeshgahyarStoreBot'),
+            supportEmail: '',
+            instagramHandle: sanitizeHttpUrl(settingsRow.instagram_handle, 'https://instagram.com/arayeshgahyar'),
+            baleHandle: sanitizeHttpUrl(settingsRow.bale_handle, 'https://ble.ir/arayeshgahyar'),
+            eitaaHandle: sanitizeHttpUrl(settingsRow.eitaa_handle, 'https://eitaa.com/arayeshgahyar'),
+            rubikaHandle: sanitizeHttpUrl(settingsRow.rubika_handle, 'https://rubika.ir/arayeshgahyar'),
             freeRegistrationActive: Number(settingsRow.free_registration_active) === 1,
             womenSectionNotice: String(settingsRow.women_section_notice),
             announcementText: String(settingsRow.announcement_text),
             showAnnouncement: Number(settingsRow.show_announcement) === 1,
             defaultCommissionRate: Number(settingsRow.default_commission_rate),
+            maintenanceMode: Number(settingsRow.maintenance_mode ?? 0) === 1,
+            maintenanceMessage:
+              String(settingsRow.maintenance_message || '').trim() || DEFAULT_MAINTENANCE_MESSAGE,
+            pageStates: parsePageStatesJson(settingsRow.page_states_json),
           }
         : null,
       featureFlags: flagsMap,
       integrations: integrationsRes.results,
       salons,
       products,
+      security: {
+        mode: botCfg.mode,
+        turnstileSiteKey: botCfg.turnstileSiteKey,
+        policyVersion: CURRENT_POLICY_VERSION,
+        onlinePaymentEnabled: c.env.PAYMENT_ENABLED === 'true',
+      },
     });
   });
 
@@ -330,8 +448,28 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const maxPrice = Number(c.req.query('max_price') ?? 0);
     const sort = c.req.query('sort') ?? 'rating';
 
+    const womenSectionEnabled = await isFlagEnabled(c, 'women_section');
+    if (!womenSectionEnabled && genderTarget === 'women') {
+      return c.json({
+        success: true,
+        data: [],
+        pagination: {
+          page,
+          limit,
+          total: 0,
+          totalPages: 0,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      });
+    }
+
     const conditions = ["status = 'active'", 'deleted_at IS NULL'];
     const params: (string | number)[] = [];
+
+    if (!womenSectionEnabled) {
+      conditions.push("gender_target != 'women'");
+    }
 
     if (search) {
       conditions.push('(name LIKE ? OR short_label LIKE ? OR neighborhood LIKE ? OR address LIKE ?)');
@@ -365,7 +503,11 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     const whereClause = conditions.join(' AND ');
     const salonsRes = await c.env.DB.prepare(
-      `SELECT * FROM salons WHERE ${whereClause} ORDER BY ${orderBy} LIMIT ? OFFSET ?`
+      `SELECT id, slug, name, short_label, neighborhood, address, lat, lng, gender_target,
+              phone, description, instagram_handle, telegram_handle, rating, review_count,
+              base_price, is_open, hours_label, eta_label, distance_km, cover_image_key,
+              is_verified, status
+       FROM salons WHERE ${whereClause} ORDER BY ${orderBy} LIMIT ? OFFSET ?`
     )
       .bind(...params, limit, offset)
       .all<Record<string, unknown>>();
@@ -393,12 +535,18 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
   router.get('/salons/:idOrSlug/slots', async (c: AppContext) => {
     const idOrSlug = c.req.param('idOrSlug') ?? '';
     const salon = await c.env.DB.prepare(
-      `SELECT id, slug, name FROM salons WHERE (id = ? OR slug = ?) AND deleted_at IS NULL`
+      `SELECT id, slug, name, gender_target FROM salons WHERE (id = ? OR slug = ?) AND deleted_at IS NULL`
     )
       .bind(idOrSlug, idOrSlug)
-      .first<{ id: string; slug: string; name: string }>();
+      .first<{ id: string; slug: string; name: string; gender_target: string }>();
 
     if (!salon) return c.json({ error: 'salon_not_found' }, 404);
+    if (salon.gender_target === 'women' && !(await isFlagEnabled(c, 'women_section'))) {
+      return c.json(
+        { error: 'feature_disabled', message: 'بخش آرایشگاه‌های زنانه در حال حاضر غیرفعال است.' },
+        403
+      );
+    }
 
     const now = nowUtcIso();
     const slotsRes = await c.env.DB.prepare(
@@ -426,10 +574,25 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
   // Atomic Booking (Authenticated or Guest if guest_checkout enabled)
   router.post('/bookings', async (c: AppContext) => {
+    const actor = c.get('authUser');
+    if (actor?.role !== 'owner' && actor?.role !== 'admin') {
+      const pageCheck = await checkPublicPageAvailable(c, 'booking');
+      if (!pageCheck.available) {
+        return c.json({ error: 'page_disabled', message: pageCheck.message }, 503);
+      }
+    }
     const allowed = await checkRateLimit(c, 'booking', getClientIp(c), 12, 600);
     if (!allowed) return c.json({ error: 'rate_limited', message: 'تعداد درخواست بیش از حد مجاز.' }, 429);
 
     const body = await readJsonBody(c);
+    const botOk = await verifyBotProtection(c, body);
+    if (!botOk) {
+      return c.json(
+        { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+        400
+      );
+    }
+
     const user = c.get('authUser');
     let guestId: string | null = null;
     if (!user) {
@@ -456,12 +619,18 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     }
 
     const salonRow = await c.env.DB.prepare(
-      `SELECT id, name, neighborhood FROM salons WHERE (id = ? OR slug = ?) AND status = 'active' AND deleted_at IS NULL`
+      `SELECT id, name, neighborhood, gender_target FROM salons WHERE (id = ? OR slug = ?) AND status = 'active' AND deleted_at IS NULL`
     )
       .bind(salonKey, salonKey)
-      .first<{ id: string; name: string; neighborhood: string }>();
+      .first<{ id: string; name: string; neighborhood: string; gender_target: string }>();
 
     if (!salonRow) return c.json({ error: 'salon_not_found' }, 404);
+    if (salonRow.gender_target === 'women' && !(await isFlagEnabled(c, 'women_section'))) {
+      return c.json(
+        { error: 'feature_disabled', message: 'رزرو در آرایشگاه‌های زنانه در حال حاضر غیرفعال است.' },
+        403
+      );
+    }
 
     const result = await bookTimeSlotAtomic(c.env.DB, {
       salonId: salonRow.id,
@@ -515,7 +684,9 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     const rows = user
       ? await c.env.DB.prepare(
-          `SELECT a.*, s.name AS salon_name, s.neighborhood AS salon_neighborhood
+          `SELECT a.id, a.booking_code, a.salon_id, s.name AS salon_name, s.neighborhood AS salon_neighborhood,
+                  a.barber_id, a.slot_id, a.customer_name, a.customer_phone, a.services_text,
+                  a.barber_name, a.start_at, a.duration_mins, a.price, a.status, a.reviewed, a.created_at
            FROM appointments a
            JOIN salons s ON s.id = a.salon_id
            WHERE a.customer_user_id = ? AND a.deleted_at IS NULL
@@ -524,7 +695,9 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
           .bind(user.id)
           .all()
       : await c.env.DB.prepare(
-          `SELECT a.*, s.name AS salon_name, s.neighborhood AS salon_neighborhood
+          `SELECT a.id, a.booking_code, a.salon_id, s.name AS salon_name, s.neighborhood AS salon_neighborhood,
+                  a.barber_id, a.slot_id, a.customer_name, a.customer_phone, a.services_text,
+                  a.barber_name, a.start_at, a.duration_mins, a.price, a.status, a.reviewed, a.created_at
            FROM appointments a
            JOIN salons s ON s.id = a.salon_id
            WHERE a.guest_session_id = ? AND a.deleted_at IS NULL
@@ -643,6 +816,13 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
   });
 
   router.post('/cart/items', async (c: AppContext) => {
+    const actor = c.get('authUser');
+    if (actor?.role !== 'owner' && actor?.role !== 'admin') {
+      const pageCheck = await checkPublicPageAvailable(c, 'store');
+      if (!pageCheck.available) {
+        return c.json({ error: 'page_disabled', message: pageCheck.message }, 503);
+      }
+    }
     if (!(await isFlagEnabled(c, 'store'))) {
       return c.json({ error: 'feature_disabled', message: 'فروشگاه موقتاً غیرفعال است.' }, 403);
     }
@@ -804,11 +984,27 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
   // Server-authoritative Checkout (supports Cart OR Direct Single Item)
   router.post('/orders/checkout', async (c: AppContext) => {
+    const actor = c.get('authUser');
+    if (actor?.role !== 'owner' && actor?.role !== 'admin') {
+      const pageCheck = await checkPublicPageAvailable(c, 'store');
+      if (!pageCheck.available) {
+        return c.json({ error: 'page_disabled', message: pageCheck.message }, 503);
+      }
+    }
     if (!(await isFlagEnabled(c, 'store'))) {
       return c.json({ error: 'feature_disabled', message: 'فروشگاه غیرفعال است.' }, 403);
     }
     const allowed = await checkRateLimit(c, 'checkout', getClientIp(c), 12, 600);
     if (!allowed) return c.json({ error: 'rate_limited', message: 'درخواست‌های زیاد، کمی صبر کنید.' }, 429);
+
+    const body = await readJsonBody(c);
+    const botOk = await verifyBotProtection(c, body);
+    if (!botOk) {
+      return c.json(
+        { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+        400
+      );
+    }
 
     const user = c.get('authUser');
     let guestId: string | null = null;
@@ -818,8 +1014,6 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       }
       guestId = await ensureOrReadGuestSession(c, true);
     }
-
-    const body = await readJsonBody(c);
     const customerName = String(body?.customerName ?? user?.full_name ?? '').trim();
     const customerPhone = String(body?.customerPhone ?? user?.phone ?? '').trim();
     const deliveryMethod = normalizeDeliveryMethod(body?.deliveryMethod);
@@ -1038,12 +1232,20 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     const rows = user
       ? await c.env.DB.prepare(
-          `SELECT * FROM store_orders WHERE customer_user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC`
+          `SELECT id, order_code, order_group_id, product_id, product_name, quantity, unit_price, total_price,
+                  supply_type, commission_rate, commission_amount, platform_net_share, seller_payout,
+                  seller_salon_id, seller_name, customer_name, customer_phone, delivery_address,
+                  delivery_method, channel, payment_status, status, tracking_note, created_at
+           FROM store_orders WHERE customer_user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC`
         )
           .bind(user.id)
           .all()
       : await c.env.DB.prepare(
-          `SELECT * FROM store_orders WHERE guest_session_id = ? AND deleted_at IS NULL ORDER BY created_at DESC`
+          `SELECT id, order_code, order_group_id, product_id, product_name, quantity, unit_price, total_price,
+                  supply_type, commission_rate, commission_amount, platform_net_share, seller_payout,
+                  seller_salon_id, seller_name, customer_name, customer_phone, delivery_address,
+                  delivery_method, channel, payment_status, status, tracking_note, created_at
+           FROM store_orders WHERE guest_session_id = ? AND deleted_at IS NULL ORDER BY created_at DESC`
         )
           .bind(guestId!)
           .all();
@@ -1053,12 +1255,24 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
   // Partner Registration + Real R2 Document Upload
   router.post('/partner-applications', async (c: AppContext) => {
+    const actor = c.get('authUser');
+    if (actor?.role !== 'owner' && actor?.role !== 'admin') {
+      const pageCheck = await checkPublicPageAvailable(c, 'partner_register');
+      if (!pageCheck.available) {
+        return c.json({ error: 'page_disabled', message: pageCheck.message }, 503);
+      }
+    }
     const allowed = await checkRateLimit(c, 'partner_app', getClientIp(c), 5, 3600);
     if (!allowed) return c.json({ error: 'rate_limited', message: 'تعداد درخواست بیش از حد مجاز است.' }, 429);
 
     const body = await readJsonBody(c);
-    const turnstileOk = await verifyTurnstile(c, String(body?.turnstile_token ?? ''));
-    if (!turnstileOk) return c.json({ error: 'turnstile_failed', message: 'تأیید امنیتی ناموفق بود.' }, 400);
+    const botOk = await verifyBotProtection(c, body);
+    if (!botOk) {
+      return c.json(
+        { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+        400
+      );
+    }
 
     const salonName = String(body?.salonName ?? '').trim();
     const ownerName = String(body?.ownerName ?? '').trim();
@@ -1067,7 +1281,18 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const address = String(body?.address ?? '').trim();
     const telegramId = String(body?.telegramId ?? '').trim();
     const instagramId = String(body?.instagramId ?? '').trim();
-    const docsSummary = String(body?.docsSummary ?? '').trim();
+    const genderTarget = body?.genderTarget === 'women' ? 'women' : 'men';
+    const rawDocsSummary = String(body?.docsSummary ?? '').trim();
+
+    if (genderTarget === 'women' && !(await isFlagEnabled(c, 'women_section'))) {
+      return c.json(
+        {
+          error: 'feature_disabled',
+          message: 'ثبت‌نام آرایشگاه‌های زنانه در نسخه اول غیرفعال است و به‌زودی فعال می‌شود.',
+        },
+        403
+      );
+    }
 
     if (salonName.length < 2 || ownerName.length < 2 || !PHONE_RE.test(phone) || !address) {
       return c.json({ error: 'invalid_input', message: 'لطفاً تمام فیلدهای الزامی را تکمیل کنید.' }, 400);
@@ -1076,6 +1301,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const user = c.get('authUser');
     const id = newUlid();
     const now = nowUtcIso();
+    const docsSummary = `[نوع سالن: ${genderTarget === 'women' ? 'زنانه' : 'مردانه'}] ${rawDocsSummary || 'در انتظار بارگذاری مدارک'}`;
 
     await c.env.DB.prepare(
       `INSERT INTO partner_applications (
@@ -1093,7 +1319,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         address,
         telegramId,
         instagramId,
-        docsSummary || 'در انتظار بارگذاری مدارک',
+        docsSummary,
         now,
         now
       )
@@ -1107,7 +1333,11 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       targetId: id,
     });
 
-    return c.json({ id, status: 'pending' }, 201);
+    const uploadExp = Math.floor(Date.now() / 1000) + 1800;
+    const uploadSig = await hashWithPepper(`partner-upload:${id}:${uploadExp}`, c.env.SESSION_PEPPER);
+    const uploadToken = `${uploadExp}.${uploadSig}`;
+
+    return c.json({ id, status: 'pending', uploadToken }, 201);
   });
 
   router.post('/partner-applications/:id/documents', async (c: AppContext) => {
@@ -1116,20 +1346,32 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     const appId = c.req.param('id') ?? '';
     const appRow = await c.env.DB.prepare(
-      `SELECT id FROM partner_applications WHERE id = ? AND deleted_at IS NULL`
+      `SELECT id, applicant_user_id FROM partner_applications WHERE id = ? AND deleted_at IS NULL`
     )
       .bind(appId)
-      .first<{ id: string }>();
+      .first<{ id: string; applicant_user_id: string | null }>();
 
     if (!appRow) return c.json({ error: 'application_not_found' }, 404);
-    if (!c.env.R2) {
-      return c.json(
-        { error: 'storage_unconfigured', message: 'فضای ذخیره‌سازی R2 متصل نیست.' },
-        503
-      );
-    }
 
     const formData = await c.req.formData();
+    const user = c.get('authUser');
+    const rawUploadToken = String(c.req.header('X-Upload-Token') || formData.get('uploadToken') || '').trim();
+
+    let authorizedUpload = Boolean(user && appRow.applicant_user_id && appRow.applicant_user_id === user.id);
+    if (!authorizedUpload && rawUploadToken) {
+      const [expStr, sig] = rawUploadToken.split('.');
+      const exp = Number.parseInt(expStr ?? '', 10);
+      if (expStr && sig && Number.isFinite(exp) && exp >= Math.floor(Date.now() / 1000)) {
+        const expected = await hashWithPepper(`partner-upload:${appId}:${expStr}`, c.env.SESSION_PEPPER);
+        if (timingSafeEqualStr(sig, expected)) {
+          authorizedUpload = true;
+        }
+      }
+    }
+    if (!authorizedUpload) {
+      return c.json({ error: 'forbidden_upload', message: 'مجوز بارگذاری مدارک برای این پرونده معتبر نیست.' }, 403);
+    }
+
     const docTypeRaw = String(formData.get('docType') ?? 'license');
     const docType = ['license', 'deed', 'national_id', 'salon_photo'].includes(docTypeRaw)
       ? docTypeRaw
@@ -1148,8 +1390,15 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       );
     }
 
-    const bytes = await file.arrayBuffer();
-    const digest = await sha256Hex(bytes);
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (!validateFileMagicBytes(bytes, file.type)) {
+      return c.json(
+        { error: 'invalid_file_signature', message: 'محتوای فایل با فرمت انتخاب‌شده مطابقت ندارد.' },
+        400
+      );
+    }
+
+    const digest = await sha256Hex(bytes.buffer as ArrayBuffer);
     const docId = newUlid();
     const safeExt =
       file.type === 'application/pdf'
@@ -1161,38 +1410,45 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
             : 'jpg';
     const storageKey = `partner-docs/${appId}/${docId}.${safeExt}`;
 
-    await c.env.R2.put(storageKey, bytes, { httpMetadata: { contentType: file.type } });
+    const provider = await storePrivateDocument(c.env, {
+      docId,
+      applicationId: appId,
+      docType,
+      storageKey,
+      originalFilename: file.name.slice(0, 120),
+      mimeType: file.type,
+      sizeBytes: file.size,
+      sha256: digest,
+      uploadedBy: user?.id ?? null,
+      bytes,
+    });
 
-    const user = c.get('authUser');
-    await c.env.DB.prepare(
-      `INSERT INTO partner_documents (
-        id, application_id, doc_type, storage_key, original_filename, mime_type, size_bytes, sha256, uploaded_by
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-      .bind(
-        docId,
-        appId,
-        docType,
-        storageKey,
-        file.name.slice(0, 120),
-        file.type,
-        file.size,
-        digest,
-        user?.id ?? null
-      )
-      .run();
-
-    return c.json({ id: docId, docType, originalFilename: file.name, sizeBytes: file.size }, 201);
+    return c.json(
+      { id: docId, docType, storageProvider: provider, originalFilename: file.name, sizeBytes: file.size },
+      201
+    );
   });
 
   // Complaints & Tracking
   router.post('/complaints', async (c: AppContext) => {
+    const actor = c.get('authUser');
+    if (actor?.role !== 'owner' && actor?.role !== 'admin') {
+      const pageCheck = await checkPublicPageAvailable(c, 'complaints');
+      if (!pageCheck.available) {
+        return c.json({ error: 'page_disabled', message: pageCheck.message }, 503);
+      }
+    }
     const allowed = await checkRateLimit(c, 'complaints', getClientIp(c), 8, 3600);
     if (!allowed) return c.json({ error: 'rate_limited', message: 'تعداد درخواست بیش از حد مجاز.' }, 429);
 
     const body = await readJsonBody(c);
-    const turnstileOk = await verifyTurnstile(c, String(body?.turnstile_token ?? ''));
-    if (!turnstileOk) return c.json({ error: 'turnstile_failed', message: 'تأیید امنیتی ناموفق بود.' }, 400);
+    const botOk = await verifyBotProtection(c, body);
+    if (!botOk) {
+      return c.json(
+        { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+        400
+      );
+    }
 
     const typeRaw = String(body?.type ?? 'complaint');
     const type = ['complaint', 'review', 'feedback'].includes(typeRaw) ? typeRaw : 'complaint';
@@ -1254,23 +1510,22 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const code = (c.req.query('code') ?? '').trim().toUpperCase();
     const phone = (c.req.query('phone') ?? '').trim();
     if (!code) return c.json({ error: 'missing_code', message: 'کد پیگیری را وارد کنید.' }, 400);
+    if (!PHONE_RE.test(phone)) {
+      return c.json(
+        { error: 'phone_required', message: 'برای حفظ حریم خصوصی، وارد کردن شماره تماس ۱۱ رقمی ثبت‌شده الزامی است.' },
+        400
+      );
+    }
 
-    const row = phone
-      ? await c.env.DB.prepare(
-          `SELECT id, tracking_code, type, salon_name, topic, status, admin_reply, created_at, updated_at
-           FROM complaints WHERE tracking_code = ? AND sender_phone = ? AND deleted_at IS NULL`
-        )
-          .bind(code, phone)
-          .first<Record<string, unknown>>()
-      : await c.env.DB.prepare(
-          `SELECT id, tracking_code, type, salon_name, topic, status, admin_reply, created_at, updated_at
-           FROM complaints WHERE tracking_code = ? AND deleted_at IS NULL`
-        )
-          .bind(code)
-          .first<Record<string, unknown>>();
+    const row = await c.env.DB.prepare(
+      `SELECT id, tracking_code, type, salon_name, topic, status, admin_reply, created_at, updated_at
+       FROM complaints WHERE tracking_code = ? AND sender_phone = ? AND deleted_at IS NULL`
+    )
+      .bind(code, phone)
+      .first<Record<string, unknown>>();
 
     if (!row) {
-      return c.json({ error: 'not_found', message: 'گزارشی با این مشخصات یافت نشد.' }, 404);
+      return c.json({ error: 'not_found', message: 'گزارشی با این کد و شماره تماس یافت نشد.' }, 404);
     }
 
     const events = await c.env.DB.prepare(
@@ -1285,12 +1540,24 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
   // Contact Messages
   router.post('/contact', async (c: AppContext) => {
+    const actor = c.get('authUser');
+    if (actor?.role !== 'owner' && actor?.role !== 'admin') {
+      const pageCheck = await checkPublicPageAvailable(c, 'contact');
+      if (!pageCheck.available) {
+        return c.json({ error: 'page_disabled', message: pageCheck.message }, 503);
+      }
+    }
     const allowed = await checkRateLimit(c, 'contact', getClientIp(c), 8, 3600);
     if (!allowed) return c.json({ error: 'rate_limited', message: 'تعداد پیام بیش از حد مجاز.' }, 429);
 
     const body = await readJsonBody(c);
-    const turnstileOk = await verifyTurnstile(c, String(body?.turnstile_token ?? ''));
-    if (!turnstileOk) return c.json({ error: 'turnstile_failed', message: 'تأیید امنیتی ناموفق بود.' }, 400);
+    const botOk = await verifyBotProtection(c, body);
+    if (!botOk) {
+      return c.json(
+        { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+        400
+      );
+    }
 
     const name = String(body?.name ?? '').trim();
     const phone = String(body?.phone ?? '').trim();

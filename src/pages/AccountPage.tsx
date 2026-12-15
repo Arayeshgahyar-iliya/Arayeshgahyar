@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
+import { PasswordInput } from '../components/PasswordInput';
 import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
 import {
@@ -13,6 +14,15 @@ import {
 
 type AccountTab = 'bookings' | 'orders' | 'notifications' | 'security';
 
+const ORDER_STATUS_FA: Record<string, string> = {
+  pending: 'در انتظار تأیید',
+  paid: 'پرداخت تأییدشده',
+  preparing: 'در حال آماده‌سازی',
+  shipped: 'ارسال‌شده با پیک',
+  delivered: 'تحویل‌داده‌شده',
+  cancelled: 'لغوشده',
+};
+
 export function AccountPage() {
   const {
     authUser,
@@ -24,6 +34,8 @@ export function AccountPage() {
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<AccountTab>('bookings');
+  const [bookingsPage, setBookingsPage] = useState(1);
+  const [ordersPage, setOrdersPage] = useState(1);
   const [bookings, setBookings] = useState<MyAppointmentRow[]>([]);
   const [orders, setOrders] = useState<StoreOrderRow[]>([]);
   const [sessions, setSessions] = useState<UserSessionItem[]>([]);
@@ -267,6 +279,9 @@ export function AccountPage() {
 
         {activeTab === 'bookings' && (
           <section className="flex flex-col gap-3">
+            <div className="p-3 rounded-lg bg-surface-container-low border border-outline-variant font-body text-body-md text-on-surface-variant">
+              راهنما: وضعیت نوبت‌های شما اینجا به‌صورت لحظه‌ای نمایش داده می‌شود. پس از انجام کار می‌توانید امتیاز و نظر خود را ثبت کنید.
+            </div>
             {loadingData ? (
               <div className="p-6 text-on-surface-variant">در حال بارگذاری نوبت‌ها...</div>
             ) : bookings.length === 0 ? (
@@ -274,13 +289,14 @@ export function AccountPage() {
                 <p className="font-title text-title-md text-pearl">هنوز نوبتی ثبت نکرده‌اید</p>
                 <Link
                   to="/booking"
-                  className="min-h-[42px] px-5 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center"
+                  className="min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center"
                 >
-                  رزرو اولین نوبت
+                  انتخاب آرایشگاه و رزرو نوبت
                 </Link>
               </div>
             ) : (
-              bookings.map((appt) => (
+              <>
+              {bookings.slice((bookingsPage - 1) * 4, bookingsPage * 4).map((appt) => (
                 <article
                   key={appt.id}
                   className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-3"
@@ -375,25 +391,53 @@ export function AccountPage() {
                     </form>
                   )}
                 </article>
-              ))
+              ))}
+              {bookings.length > 4 && (
+                <div className="flex items-center justify-between gap-2 pt-2">
+                  <button
+                    type="button"
+                    disabled={bookingsPage <= 1}
+                    onClick={() => setBookingsPage((p) => Math.max(1, p - 1))}
+                    className="min-h-[42px] px-4 rounded-lg bg-surface-container border border-outline text-pearl font-label text-label-md disabled:opacity-40"
+                  >
+                    صفحه قبل
+                  </button>
+                  <span className="font-label text-label-md text-on-surface-variant tabular-nums">
+                    صفحه {toFaDigits(bookingsPage)} از {toFaDigits(Math.ceil(bookings.length / 4))}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={bookingsPage >= Math.ceil(bookings.length / 4)}
+                    onClick={() => setBookingsPage((p) => Math.min(Math.ceil(bookings.length / 4), p + 1))}
+                    className="min-h-[42px] px-4 rounded-lg bg-surface-container border border-outline text-pearl font-label text-label-md disabled:opacity-40"
+                  >
+                    صفحه بعد
+                  </button>
+                </div>
+              )}
+              </>
             )}
           </section>
         )}
 
         {activeTab === 'orders' && (
           <section className="flex flex-col gap-3">
+            <div className="p-3 rounded-lg bg-surface-container-low border border-outline-variant font-body text-body-md text-on-surface-variant">
+              راهنما: وضعیت آماده‌سازی و ارسال سفارش‌های فروشگاه از اینجا قابل پیگیری است.
+            </div>
             {orders.length === 0 ? (
               <div className="bg-surface-container border border-outline-variant rounded-xl p-8 text-center flex flex-col items-center gap-3">
                 <p className="font-title text-title-md text-pearl">سفارشی ثبت نشده است</p>
                 <Link
                   to="/store"
-                  className="min-h-[42px] px-5 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center"
+                  className="min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center"
                 >
-                  مشاهده فروشگاه
+                  مشاهده و خرید از فروشگاه
                 </Link>
               </div>
             ) : (
-              orders.map((ord) => (
+              <>
+              {orders.slice((ordersPage - 1) * 4, ordersPage * 4).map((ord) => (
                 <article
                   key={ord.id}
                   className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-2"
@@ -412,14 +456,39 @@ export function AccountPage() {
                     </span>
                   </div>
                   <p className="font-body text-body-md text-on-surface-variant">
-                    تأمین‌کننده: {ord.seller_name} •{' '}
+                    تأمین‌کننده: {ord.seller_name} ·{' '}
                     {ord.delivery_method === 'salon_pickup' ? 'تحویل حضوری' : 'پیک شهری شیراز'}
                   </p>
                   <p className="font-label text-label-sm text-pearl">
-                    وضعیت: {ord.status} {ord.tracking_note ? `— ${ord.tracking_note}` : ''}
+                    وضعیت: {ORDER_STATUS_FA[ord.status] || ord.status}{' '}
+                    {ord.tracking_note ? `— ${ord.tracking_note}` : ''}
                   </p>
                 </article>
-              ))
+              ))}
+              {orders.length > 4 && (
+                <div className="flex items-center justify-between gap-2 pt-2">
+                  <button
+                    type="button"
+                    disabled={ordersPage <= 1}
+                    onClick={() => setOrdersPage((p) => Math.max(1, p - 1))}
+                    className="min-h-[42px] px-4 rounded-lg bg-surface-container border border-outline text-pearl font-label text-label-md disabled:opacity-40"
+                  >
+                    صفحه قبل
+                  </button>
+                  <span className="font-label text-label-md text-on-surface-variant tabular-nums">
+                    صفحه {toFaDigits(ordersPage)} از {toFaDigits(Math.ceil(orders.length / 4))}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={ordersPage >= Math.ceil(orders.length / 4)}
+                    onClick={() => setOrdersPage((p) => Math.min(Math.ceil(orders.length / 4), p + 1))}
+                    className="min-h-[42px] px-4 rounded-lg bg-surface-container border border-outline text-pearl font-label text-label-md disabled:opacity-40"
+                  >
+                    صفحه بعد
+                  </button>
+                </div>
+              )}
+              </>
             )}
           </section>
         )}
@@ -515,21 +584,20 @@ export function AccountPage() {
                   <p className="font-label text-label-md text-primary">
                     احراز هویت دو مرحله‌ای فعال است.
                   </p>
-                  <form onSubmit={handleDisable2FA} className="flex gap-2">
-                    <input
-                      type="password"
+                  <form onSubmit={handleDisable2FA} className="flex flex-col gap-2.5">
+                    <PasswordInput
                       required
-                      dir="ltr"
+                      autoComplete="current-password"
                       value={disablePassword}
                       onChange={(e) => setDisablePassword(e.target.value)}
-                      placeholder="رمز عبور فعلی برای غیرفعال‌سازی"
-                      className="flex-1 min-h-[40px] px-3 bg-surface-container-low border border-outline rounded-md text-on-surface"
+                      placeholder="رمز عبور فعلی برای غیرفعال‌سازی 2FA"
+                      inputClassName="min-h-[44px]"
                     />
                     <button
                       type="submit"
-                      className="min-h-[40px] px-4 rounded-full bg-error/15 border border-error/40 text-error font-label text-label-sm"
+                      className="self-start min-h-[42px] px-4 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-sm"
                     >
-                      غیرفعال کردن
+                      تأیید و غیرفعال کردن ورود دو مرحله‌ای
                     </button>
                   </form>
                 </>

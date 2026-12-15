@@ -1,30 +1,80 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import L from 'leaflet';
 import { Layout } from '../components/Layout';
+import { PaginationControls } from '../components/PaginationControls';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
 import { IMAGES, SHIRAZ_NEIGHBORHOODS, formatToman, toFaDigits } from '../data/mockData';
 
+const SALONS_PER_PAGE = 6;
 const USER_COORDS: [number, number] = [29.631, 52.505];
+const SHIRAZ_CENTER: [number, number] = [29.642, 52.495];
+
+function isValidCoords(lat: unknown, lng: unknown): boolean {
+  return (
+    typeof lat === 'number' &&
+    typeof lng === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180 &&
+    (lat !== 0 || lng !== 0)
+  );
+}
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 function buildPinHtml(shortLabel: string, isActive: boolean): string {
+  const safeLabel = escapeHtml(shortLabel || 'آرایشگاه');
   if (isActive) {
-    return `<div style="background:#19e6e6;color:#002020;border:2px solid #f4f6f8;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 4px 14px rgba(25,230,230,0.45);font-family:Vazir,Vazirmatn,sans-serif;">${shortLabel}</div>`;
+    return `<div style="background:#19e6e6;color:#002020;border:2px solid #f4f6f8;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 4px 14px rgba(25,230,230,0.45);font-family:Vazir,Vazirmatn,sans-serif;">${safeLabel}</div>`;
   }
-  return `<div style="background:#0a2530;color:#eaf6f8;border:1px solid #1f4552;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,0.4);font-family:Vazir,Vazirmatn,sans-serif;">${shortLabel}</div>`;
+  return `<div style="background:#0a2530;color:#eaf6f8;border:1px solid #1f4552;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,0.4);font-family:Vazir,Vazirmatn,sans-serif;">${safeLabel}</div>`;
 }
 
 export function SalonsPage() {
-  const { salons, bootstrapLoading, featureFlags, openNavigation } = useApp();
+  const [searchParams] = useSearchParams();
+  const {
+    salons,
+    siteSettings,
+    bootstrapLoading,
+    bootstrapError,
+    refreshBootstrap,
+    featureFlags,
+    openNavigation,
+  } = useApp();
+
+  const initialNeighborhood = searchParams.get('neighborhood') || 'all';
+  const initialService = searchParams.get('service') || 'all';
 
   const womenEnabled = featureFlags.women_section === true;
   const [genderTab, setGenderTab] = useState<'men' | 'women'>('men');
+
+  useEffect(() => {
+    if (!womenEnabled && genderTab === 'women') {
+      setGenderTab('men');
+    }
+  }, [womenEnabled, genderTab]);
   const [searchQuery, setSearchQuery] = useState('');
-  const [neighborhood, setNeighborhood] = useState('all');
-  const [serviceFilter, setServiceFilter] = useState('all');
+  const [neighborhood, setNeighborhood] = useState(initialNeighborhood);
+  const [serviceFilter, setServiceFilter] = useState(initialService);
   const [maxPrice, setMaxPrice] = useState(600000);
+
+  useEffect(() => {
+    setNeighborhood(searchParams.get('neighborhood') || 'all');
+    setServiceFilter(searchParams.get('service') || 'all');
+  }, [searchParams]);
   const [minRating, setMinRating] = useState(0);
   const [onlyVerified, setOnlyVerified] = useState(true);
   const [onlyOpen, setOnlyOpen] = useState(false);
@@ -33,11 +83,13 @@ export function SalonsPage() {
 
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [mobileShowMap, setMobileShowMap] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
 
-  const [mNeighborhood, setMNeighborhood] = useState('all');
+  const [mNeighborhood, setMNeighborhood] = useState(initialNeighborhood);
   const [mOnlyOpen, setMOnlyOpen] = useState(false);
 
   const [selectedPinId, setSelectedPinId] = useState<string>('aria');
+  const listTopRef = useRef<HTMLDivElement | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
   const markersRef = useRef<Record<string, L.Marker>>({});
@@ -47,20 +99,22 @@ export function SalonsPage() {
     const q = searchQuery.trim();
     const list = salons.filter((salon) => {
       const target = salon.genderTarget || 'men';
+      if (!womenEnabled && target === 'women') return false;
+      const effectiveTab = womenEnabled ? genderTab : 'men';
       const matchesGender =
-        genderTab === 'women'
+        effectiveTab === 'women'
           ? target === 'women' || target === 'both'
           : target === 'men' || target === 'both';
       const matchesQ =
         !q ||
-        salon.name.includes(q) ||
-        salon.neighborhood.includes(q) ||
-        salon.address.includes(q);
+        (salon.name || '').includes(q) ||
+        (salon.neighborhood || '').includes(q) ||
+        (salon.address || '').includes(q);
       const matchesNh = neighborhood === 'all' || salon.neighborhood === neighborhood;
       const matchesSvc =
-        serviceFilter === 'all' || salon.services.some((s) => s.name === serviceFilter);
-      const matchesPrice = salon.basePrice <= maxPrice;
-      const matchesRating = salon.rating >= minRating;
+        serviceFilter === 'all' || (salon.services || []).some((s) => s.name === serviceFilter);
+      const matchesPrice = (salon.basePrice ?? 0) <= maxPrice;
+      const matchesRating = (salon.rating ?? 0) >= minRating;
       const matchesOpen = !onlyOpen || salon.isOpen;
       const matchesVerified = !onlyVerified || salon.isVerified !== false;
       return (
@@ -77,13 +131,14 @@ export function SalonsPage() {
 
     const effectiveSort = sortNearestToggle ? 'nearest' : sortBy;
     return [...list].sort((a, b) => {
-      if (effectiveSort === 'rating') return b.rating - a.rating;
-      if (effectiveSort === 'price') return a.basePrice - b.basePrice;
-      if (effectiveSort === 'nearest') return a.distanceKm - b.distanceKm;
+      if (effectiveSort === 'rating') return (b.rating ?? 0) - (a.rating ?? 0);
+      if (effectiveSort === 'price') return (a.basePrice ?? 0) - (b.basePrice ?? 0);
+      if (effectiveSort === 'nearest') return (a.distanceKm ?? 0) - (b.distanceKm ?? 0);
       return 0;
     });
   }, [
     salons,
+    womenEnabled,
     genderTab,
     searchQuery,
     neighborhood,
@@ -96,100 +151,173 @@ export function SalonsPage() {
     sortNearestToggle,
   ]);
 
-  const selectedSalon = useMemo(
-    () => salons.find((s) => s.id === selectedPinId) || salons[0] || null,
-    [salons, selectedPinId]
+  const totalPages = Math.max(1, Math.ceil(filteredSalons.length / SALONS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const pagedSalons = useMemo(
+    () => filteredSalons.slice((safePage - 1) * SALONS_PER_PAGE, safePage * SALONS_PER_PAGE),
+    [filteredSalons, safePage]
   );
 
-  // Initialize Leaflet Map when salons are available
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [
+    genderTab,
+    searchQuery,
+    neighborhood,
+    serviceFilter,
+    maxPrice,
+    minRating,
+    onlyOpen,
+    onlyVerified,
+    sortBy,
+    sortNearestToggle,
+  ]);
+
+  const handlePageChange = (page: number) => {
+    setCurrentPage(page);
+    listTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  const selectedSalon = useMemo(
+    () => salons.find((s) => s.id === selectedPinId) || filteredSalons[0] || salons[0] || null,
+    [salons, filteredSalons, selectedPinId]
+  );
+
+  // Initialize Leaflet Map safely when salons are available
   useEffect(() => {
     if (!mapContainerRef.current || mapInstanceRef.current || salons.length === 0) return;
 
-    const map = L.map(mapContainerRef.current, {
-      center: [29.642, 52.495],
-      zoom: 13,
-      zoomControl: false,
-    });
+    let map: L.Map | null = null;
+    try {
+      const validSalons = salons.filter((s) => isValidCoords(s.lat, s.lng));
+      const initialTarget = validSalons[0];
+      const initialCoords: [number, number] = initialTarget
+        ? [initialTarget.lat, initialTarget.lng]
+        : SHIRAZ_CENTER;
 
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      attribution: '&copy; OpenStreetMap',
-      maxZoom: 19,
-    }).addTo(map);
-
-    L.circleMarker(USER_COORDS, {
-      radius: 7,
-      fillColor: '#19e6e6',
-      color: '#f4f6f8',
-      weight: 2,
-      opacity: 1,
-      fillOpacity: 1,
-    })
-      .addTo(map)
-      .bindTooltip('موقعیت شما (شیراز)', { direction: 'top' });
-
-    const initialTarget = salons[0];
-    routeRef.current = L.polyline([USER_COORDS, [initialTarget.lat, initialTarget.lng]], {
-      color: '#19e6e6',
-      weight: 3.5,
-      dashArray: '8, 6',
-      opacity: 0.9,
-    }).addTo(map);
-
-    salons.forEach((s) => {
-      const icon = L.divIcon({
-        className: 'custom-salon-pin',
-        html: buildPinHtml(s.shortLabel, s.id === initialTarget.id),
-        iconSize: [88, 28],
-        iconAnchor: [44, 14],
+      map = L.map(mapContainerRef.current, {
+        center: initialCoords,
+        zoom: 13,
+        zoomControl: false,
       });
-      const marker = L.marker([s.lat, s.lng], { icon }).addTo(map);
-      marker.on('click', () => {
-        setSelectedPinId(s.id);
+
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '&copy; OpenStreetMap',
+        maxZoom: 19,
+      }).addTo(map);
+
+      L.circleMarker(USER_COORDS, {
+        radius: 7,
+        fillColor: '#19e6e6',
+        color: '#f4f6f8',
+        weight: 2,
+        opacity: 1,
+        fillOpacity: 1,
+      })
+        .addTo(map)
+        .bindTooltip('موقعیت شما (شیراز)', { direction: 'top' });
+
+      if (initialTarget) {
+        routeRef.current = L.polyline([USER_COORDS, [initialTarget.lat, initialTarget.lng]], {
+          color: '#19e6e6',
+          weight: 3.5,
+          dashArray: '8, 6',
+          opacity: 0.9,
+        }).addTo(map);
+      }
+
+      validSalons.forEach((s) => {
+        const icon = L.divIcon({
+          className: 'custom-salon-pin',
+          html: buildPinHtml(s.shortLabel || s.name, s.id === initialTarget?.id),
+          iconSize: [88, 28],
+          iconAnchor: [44, 14],
+        });
+        const marker = L.marker([s.lat, s.lng], { icon }).addTo(map!);
+        marker.on('click', () => {
+          setSelectedPinId(s.id);
+        });
+        markersRef.current[s.id] = marker;
       });
-      markersRef.current[s.id] = marker;
-    });
 
-    mapInstanceRef.current = map;
-    const timer = setTimeout(() => map.invalidateSize(), 250);
+      mapInstanceRef.current = map;
+      const timer = setTimeout(() => {
+        try {
+          map?.invalidateSize();
+        } catch {
+          // Ignore resize errors when hidden
+        }
+      }, 250);
 
-    return () => {
-      clearTimeout(timer);
-      map.remove();
-      mapInstanceRef.current = null;
-      markersRef.current = {};
-      routeRef.current = null;
-    };
+      return () => {
+        clearTimeout(timer);
+        try {
+          map?.remove();
+        } catch {
+          // Ignore teardown errors
+        }
+        mapInstanceRef.current = null;
+        markersRef.current = {};
+        routeRef.current = null;
+      };
+    } catch (err) {
+      console.error('Map initialization warning:', err);
+      return undefined;
+    }
   }, [salons]);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
-    if (!map || !selectedSalon) return;
+    if (!map || !selectedSalon || !isValidCoords(selectedSalon.lat, selectedSalon.lng)) return;
 
-    map.flyTo([selectedSalon.lat, selectedSalon.lng], 15, { duration: 0.6 });
-    if (routeRef.current) {
-      routeRef.current.setLatLngs([USER_COORDS, [selectedSalon.lat, selectedSalon.lng]]);
-    }
-
-    salons.forEach((s) => {
-      const marker = markersRef.current[s.id];
-      if (marker) {
-        marker.setIcon(
-          L.divIcon({
-            className: 'custom-salon-pin',
-            html: buildPinHtml(s.shortLabel, s.id === selectedSalon.id),
-            iconSize: [88, 28],
-            iconAnchor: [44, 14],
-          })
-        );
+    try {
+      const size = map.getSize();
+      if (size && size.x > 0 && size.y > 0) {
+        map.flyTo([selectedSalon.lat, selectedSalon.lng], 15, { duration: 0.6 });
+      } else {
+        // Avoid Leaflet flyTo division-by-zero NaN crash when map container is hidden (mobile/narrow screens)
+        map.setView([selectedSalon.lat, selectedSalon.lng], 15, { animate: false });
       }
-    });
+      if (routeRef.current) {
+        routeRef.current.setLatLngs([USER_COORDS, [selectedSalon.lat, selectedSalon.lng]]);
+      }
+
+      salons.forEach((s) => {
+        const marker = markersRef.current[s.id];
+        if (marker) {
+          marker.setIcon(
+            L.divIcon({
+              className: 'custom-salon-pin',
+              html: buildPinHtml(s.shortLabel || s.name, s.id === selectedSalon.id),
+              iconSize: [88, 28],
+              iconAnchor: [44, 14],
+            })
+          );
+        }
+      });
+    } catch (err) {
+      console.error('Map update warning:', err);
+    }
   }, [selectedSalon, salons]);
 
   useEffect(() => {
     if (mobileShowMap && mapInstanceRef.current) {
-      setTimeout(() => mapInstanceRef.current?.invalidateSize(), 80);
+      const timer = setTimeout(() => {
+        try {
+          const map = mapInstanceRef.current;
+          if (!map) return;
+          map.invalidateSize();
+          if (selectedSalon && isValidCoords(selectedSalon.lat, selectedSalon.lng)) {
+            map.setView([selectedSalon.lat, selectedSalon.lng], 15, { animate: false });
+          }
+        } catch {
+          // Ignore resize errors
+        }
+      }, 100);
+      return () => clearTimeout(timer);
     }
-  }, [mobileShowMap]);
+    return undefined;
+  }, [mobileShowMap, selectedSalon]);
 
   const resetFilters = () => {
     setSearchQuery('');
@@ -201,6 +329,7 @@ export function SalonsPage() {
     setOnlyOpen(false);
     setSortNearestToggle(false);
     setGenderTab('men');
+    setCurrentPage(1);
   };
 
   return (
@@ -220,7 +349,7 @@ export function SalonsPage() {
                   آرایشگاه‌های شیراز
                 </h1>
                 <p className="font-body text-body-md text-on-surface-variant">
-                  انتخاب، مقایسه قیمت و رزرو آنلاین در مراکز تأییدشده
+                  جست‌وجو بر اساس محله، مقایسه تعرفه‌ها و رزرو مستقیم نوبت در سالن‌های تأییدشده
                 </p>
               </div>
             </div>
@@ -231,32 +360,52 @@ export function SalonsPage() {
                 type="button"
                 onClick={() => setGenderTab('men')}
                 className={`min-h-[40px] px-5 rounded-full font-label text-label-md transition-colors ${
-                  genderTab === 'men' ? 'bg-primary text-on-primary' : 'text-on-surface-variant hover:text-pearl'
+                  genderTab === 'men' || !womenEnabled
+                    ? 'bg-primary text-on-primary'
+                    : 'text-on-surface-variant hover:text-pearl'
                 }`}
               >
-                مردانه
+                مردانه (فعال)
               </button>
               <button
                 type="button"
                 disabled={!womenEnabled}
+                title={!womenEnabled ? siteSettings.womenSectionNotice || 'بخش آرایشگاه‌های زنانه به‌زودی فعال می‌شود.' : undefined}
                 onClick={() => womenEnabled && setGenderTab('women')}
                 className={`min-h-[40px] px-4 rounded-full font-label text-label-md inline-flex items-center gap-1.5 transition-colors ${
                   !womenEnabled
-                    ? 'text-on-surface-variant cursor-not-allowed'
+                    ? 'text-on-surface-variant/75 cursor-not-allowed'
                     : genderTab === 'women'
                       ? 'bg-primary text-on-primary'
                       : 'text-on-surface-variant hover:text-pearl'
                 }`}
               >
+                {!womenEnabled && (
+                  <span className="material-symbols-outlined text-label-md text-secondary" aria-hidden="true">
+                    lock
+                  </span>
+                )}
                 <span>زنانه</span>
                 {!womenEnabled && (
                   <span className="px-2 py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-label-sm text-secondary">
-                    به‌زودی
+                    غیرفعال • به‌زودی
                   </span>
                 )}
               </button>
             </div>
           </div>
+
+          {!womenEnabled && (
+            <div className="rounded-lg bg-surface-container-low border border-outline-variant px-4 py-2.5 flex items-center gap-2 text-on-surface-variant font-label text-label-sm">
+              <span className="material-symbols-outlined text-primary text-title-sm shrink-0" aria-hidden="true">
+                info
+              </span>
+              <span>
+                {siteSettings.womenSectionNotice ||
+                  'در نسخه اول، خدمات و نوبت‌دهی برای آرایشگاه‌های مردانه فعال است؛ بخش آرایشگاه‌های زنانه به‌زودی فعال می‌شود.'}
+              </span>
+            </div>
+          )}
 
           {/* Search & Mobile Filter Trigger */}
           <div className="bg-surface-container/75 backdrop-blur-md border border-outline rounded-lg p-3 flex flex-col md:flex-row items-stretch md:items-center gap-gutter-sm">
@@ -283,12 +432,12 @@ export function SalonsPage() {
                   setMOnlyOpen(onlyOpen);
                   setMobileFilterOpen(true);
                 }}
-                className="lg:hidden flex-1 min-h-[48px] px-4 rounded-md bg-surface-container-low border border-outline text-pearl font-label text-label-lg inline-flex items-center justify-center gap-2 hover:border-primary"
+                className="lg:hidden flex-1 min-h-[48px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md inline-flex items-center justify-center gap-2 hover:border-primary whitespace-nowrap"
               >
                 <span className="material-symbols-outlined text-primary" aria-hidden="true">
                   tune
                 </span>
-                <span>فیلترها</span>
+                <span>تنظیم فیلتر و محله</span>
               </button>
               <select
                 value={sortBy}
@@ -440,9 +589,21 @@ export function SalonsPage() {
         </section>
 
         {/* Main Split Layout */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+        <div ref={listTopRef} className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start scroll-mt-24">
           {/* Results List Column */}
           <section className={`${mobileShowMap ? 'hidden lg:flex' : 'flex'} lg:col-span-7 flex-col gap-gutter-md`}>
+            {!bootstrapLoading && filteredSalons.length > 0 && (
+              <div className="bg-surface-container-low border border-primary/25 rounded-xl px-4 py-3 flex items-start gap-2.5">
+                <span className="material-symbols-outlined text-primary text-title-md shrink-0 mt-0.5" aria-hidden="true">
+                  info
+                </span>
+                <p className="font-body text-body-sm text-on-surface-variant">
+                  <strong className="text-pearl font-label">راهنما: </strong>
+                  برای دیدن فهرست کامل خدمات، استادکاران و نظرات هر سالن روی «مشاهده خدمات و رزرو نوبت» بزنید یا با «مسیریابی تا مغازه» مسیر را روی نقشه باز کنید.
+                </p>
+              </div>
+            )}
+
             {bootstrapLoading ? (
               <div className="flex flex-col gap-gutter-md">
                 {[1, 2, 3].map((idx) => (
@@ -459,8 +620,27 @@ export function SalonsPage() {
                   </div>
                 ))}
               </div>
+            ) : bootstrapError && salons.length === 0 ? (
+              <div className="bg-surface-container border border-error/40 rounded-xl p-10 text-center flex flex-col items-center gap-gutter-md">
+                <div className="w-16 h-16 rounded-full bg-surface-container-low border border-error/40 flex items-center justify-center text-error">
+                  <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
+                    cloud_off
+                  </span>
+                </div>
+                <h2 className="font-title text-title-lg text-pearl">خطا در ارتباط با سرور</h2>
+                <p className="font-body text-body-md text-on-surface-variant max-w-md">
+                  {bootstrapError}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void refreshBootstrap()}
+                  className="min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-lg"
+                >
+                  تلاش مجدد برای دریافت سالن‌ها
+                </button>
+              </div>
             ) : filteredSalons.length === 0 ? (
-              <div className="bg-surface-container border border-outline-variant rounded-lg p-10 text-center flex flex-col items-center gap-gutter-md">
+              <div className="bg-surface-container border border-outline-variant rounded-xl p-10 text-center flex flex-col items-center gap-gutter-md">
                 <div className="w-16 h-16 rounded-full bg-surface-container-low border border-outline flex items-center justify-center text-primary">
                   <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
                     search_off
@@ -468,92 +648,107 @@ export function SalonsPage() {
                 </div>
                 <h2 className="font-title text-title-lg text-pearl">نتیجه‌ای پیدا نشد</h2>
                 <p className="font-body text-body-md text-on-surface-variant max-w-md">
-                  با فیلترهای انتخاب‌شده آرایشگاهی یافت نشد. می‌توانید محدوده قیمت یا محله را تغییر دهید.
+                  {salons.length === 0
+                    ? 'هنوز آرایشگاهی در این بخش ثبت یا فعال نشده است.'
+                    : 'با فیلترهای انتخاب‌شده آرایشگاهی یافت نشد. می‌توانید محدوده قیمت یا محله را تغییر دهید.'}
                 </p>
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-lg"
+                  className="min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-lg"
                 >
-                  پاک کردن فیلترها
+                  پاک کردن فیلترها و نمایش همه سالن‌ها
                 </button>
               </div>
             ) : (
-              <div className="flex flex-col gap-gutter-md">
-                {filteredSalons.map((salon) => (
-                  <article
-                    key={salon.id}
-                    className="bg-surface-container border border-outline-variant rounded-md overflow-hidden flex flex-col sm:flex-row transition-transform duration-card-hover hover:-translate-y-1 hover:border-primary/50"
-                  >
-                    <div className="sm:w-52 h-44 sm:h-auto relative shrink-0 bg-surface-container-low">
-                      <SafeImage
-                        src={salon.image}
-                        alt={salon.name}
-                        className="w-full h-full object-cover opacity-85"
-                      />
-                      <div className="absolute top-3 right-3">
-                        <VerifiedBadge />
+              <>
+                <div className="flex flex-col gap-gutter-md">
+                  {pagedSalons.map((salon) => (
+                    <article
+                      key={salon.id}
+                      className="bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-col sm:flex-row transition-transform duration-card-hover hover:-translate-y-0.5 hover:border-primary/50"
+                    >
+                      <div className="sm:w-52 h-44 sm:h-auto relative shrink-0 bg-surface-container-low">
+                        <SafeImage
+                          src={salon.image}
+                          alt={salon.name}
+                          className="w-full h-full object-cover opacity-90"
+                        />
+                        <div className="absolute top-3 right-3">
+                          <VerifiedBadge />
+                        </div>
                       </div>
-                    </div>
 
-                    <div className="flex-1 p-gutter-lg flex flex-col justify-between gap-gutter-md">
-                      <div>
-                        <div className="flex items-start justify-between gap-2 mb-1">
-                          <h2 className="font-title text-title-lg text-pearl">{salon.name}</h2>
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-surface-container-high border border-outline text-pearl font-label text-label-md tabular-nums">
-                            <span className="material-symbols-outlined text-label-md text-primary" aria-hidden="true">
-                              star
+                      <div className="flex-1 p-gutter-lg flex flex-col justify-between gap-gutter-md">
+                        <div>
+                          <div className="flex items-start justify-between gap-2 mb-1">
+                            <h2 className="font-title text-title-lg text-pearl">{salon.name}</h2>
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-surface-container-high border border-outline text-pearl font-label text-label-md tabular-nums shrink-0">
+                              <span className="material-symbols-outlined text-label-md text-primary" aria-hidden="true">
+                                star
+                              </span>
+                              {salon.ratingFa} ({toFaDigits(salon.reviewCount)} نظر)
                             </span>
-                            {salon.ratingFa} ({toFaDigits(salon.reviewCount)} نظر)
-                          </span>
+                          </div>
+                          <p className="font-body text-body-md text-on-surface-variant mb-3">
+                            شیراز، {salon.neighborhood}
+                          </p>
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-body-md">
+                            <span className="font-label text-label-lg text-pearl tabular-nums">
+                              شروع قیمت از {formatToman(salon.basePrice)}
+                            </span>
+                            <span
+                              className={`inline-flex items-center gap-1.5 font-label text-label-md tabular-nums ${
+                                salon.isOpen ? 'text-primary' : 'text-error'
+                              }`}
+                            >
+                              <span className={`w-2 h-2 rounded-full ${salon.isOpen ? 'bg-primary' : 'bg-error'}`} />
+                              {salon.isOpen ? 'اکنون باز است' : 'اکنون بسته است'} • {salon.hoursLabel}
+                            </span>
+                          </div>
                         </div>
-                        <p className="font-body text-body-md text-on-surface-variant mb-3">
-                          شیراز، {salon.neighborhood}
-                        </p>
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-body-md">
-                          <span className="font-label text-label-lg text-pearl tabular-nums">
-                            از {formatToman(salon.basePrice)}
-                          </span>
-                          <span
-                            className={`inline-flex items-center gap-1.5 font-label text-label-md tabular-nums ${
-                              salon.isOpen ? 'text-primary' : 'text-error'
-                            }`}
-                          >
-                            <span className={`w-2 h-2 rounded-full ${salon.isOpen ? 'bg-primary' : 'bg-error'}`} />
-                            {salon.isOpen ? 'باز است' : 'بسته است'} • {salon.hoursLabel}
-                          </span>
-                        </div>
-                      </div>
 
-                      <div className="flex items-center gap-gutter-sm pt-2 border-t border-outline-variant">
-                        <Link
-                          to={`/salon/${salon.id}`}
-                          className="flex-1 min-h-[44px] px-4 rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label flex items-center justify-center"
-                        >
-                          <span className="font-label text-label-lg">مشاهده و نوبت</span>
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            openNavigation({
-                              salon: salon.name,
-                              address: salon.address,
-                              lat: salon.lat,
-                              lng: salon.lng,
-                            })
-                          }
-                          className="min-h-[44px] px-4 rounded-full bg-surface-container-low border border-outline text-secondary hover:text-primary hover:border-primary inline-flex items-center gap-1 font-label text-label-md"
-                        >
-                          <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                            near_me
-                          </span>
-                          <span>مسیریابی</span>
-                        </button>
+                        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 pt-3 border-t border-outline-variant">
+                          <Link
+                            to={`/salon/${salon.id}`}
+                            className="flex-1 min-h-[44px] px-4 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md inline-flex items-center justify-center gap-1.5 whitespace-nowrap shadow-[0_6px_18px_rgba(25,230,230,0.2)]"
+                          >
+                            <span>مشاهده خدمات و رزرو نوبت</span>
+                            <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
+                              arrow_back
+                            </span>
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              openNavigation({
+                                salon: salon.name,
+                                address: salon.address,
+                                lat: salon.lat,
+                                lng: salon.lng,
+                              })
+                            }
+                            className="min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-secondary hover:text-primary hover:border-primary inline-flex items-center justify-center gap-1.5 font-label text-label-md whitespace-nowrap"
+                          >
+                            <span className="material-symbols-outlined text-title-md text-primary" aria-hidden="true">
+                              near_me
+                            </span>
+                            <span>مسیریابی</span>
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
+                    </article>
+                  ))}
+                </div>
+
+                <PaginationControls
+                  currentPage={safePage}
+                  totalPages={totalPages}
+                  totalItems={filteredSalons.length}
+                  itemLabel="آرایشگاه"
+                  onPageChange={handlePageChange}
+                />
+              </>
             )}
           </section>
 
@@ -629,7 +824,20 @@ export function SalonsPage() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => mapInstanceRef.current?.flyTo([29.642, 52.495], 13, { duration: 0.6 })}
+                        onClick={() => {
+                          try {
+                            const map = mapInstanceRef.current;
+                            if (!map) return;
+                            const size = map.getSize();
+                            if (size && size.x > 0 && size.y > 0) {
+                              map.flyTo(SHIRAZ_CENTER, 13, { duration: 0.6 });
+                            } else {
+                              map.setView(SHIRAZ_CENTER, 13, { animate: false });
+                            }
+                          } catch {
+                            // Ignore map recenter errors
+                          }
+                        }}
                         aria-label="بازگشت به نمای کامل شیراز"
                         className="w-9 h-9 rounded-md bg-surface-container/90 backdrop-blur-md border border-outline text-primary hover:border-primary flex items-center justify-center shadow-lg"
                       >
@@ -660,9 +868,9 @@ export function SalonsPage() {
                         </a>
                         <Link
                           to={`/salon/${selectedSalon.id}`}
-                          className="min-h-[40px] px-4 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center"
+                          className="min-h-[40px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center whitespace-nowrap"
                         >
-                          مشاهده
+                          صفحه سالن و نوبت
                         </Link>
                       </div>
                     </div>
@@ -677,12 +885,12 @@ export function SalonsPage() {
       <button
         type="button"
         onClick={() => setMobileShowMap((v) => !v)}
-        className="lg:hidden fixed bottom-20 left-4 z-30 min-h-[44px] px-5 rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label shadow-xl flex items-center gap-2"
+        className="lg:hidden fixed bottom-20 left-4 z-30 min-h-[44px] px-5 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label shadow-xl flex items-center gap-2 whitespace-nowrap"
       >
         <span className="material-symbols-outlined text-title-md" aria-hidden="true">
           {mobileShowMap ? 'view_list' : 'map'}
         </span>
-        <span className="font-label text-label-lg">{mobileShowMap ? 'فهرست' : 'نقشه'}</span>
+        <span className="font-label text-label-md">{mobileShowMap ? 'بازگشت به فهرست' : 'نمایش روی نقشه'}</span>
       </button>
 
       {mobileFilterOpen && (

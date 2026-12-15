@@ -36,16 +36,55 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     const [salon, services, barbers, workingHours, slots, appointments, products, orders, reviews, complaints] =
       await Promise.all([
-        c.env.DB.prepare(`SELECT * FROM salons WHERE id = ? AND deleted_at IS NULL`).bind(salonId).first(),
-        c.env.DB.prepare(`SELECT * FROM salon_services WHERE salon_id = ? AND deleted_at IS NULL ORDER BY sort_order ASC`).bind(salonId).all(),
-        c.env.DB.prepare(`SELECT * FROM salon_barbers WHERE salon_id = ? AND deleted_at IS NULL`).bind(salonId).all(),
-        c.env.DB.prepare(`SELECT * FROM salon_working_hours WHERE salon_id = ? ORDER BY weekday ASC`).bind(salonId).all(),
-        c.env.DB.prepare(`SELECT ts.*, sb.name AS barber_name FROM time_slots ts JOIN salon_barbers sb ON sb.id = ts.barber_id WHERE ts.salon_id = ? AND ts.deleted_at IS NULL ORDER BY ts.start_at ASC LIMIT 100`).bind(salonId).all(),
-        c.env.DB.prepare(`SELECT * FROM appointments WHERE salon_id = ? AND deleted_at IS NULL ORDER BY start_at DESC LIMIT 100`).bind(salonId).all(),
-        c.env.DB.prepare(`SELECT * FROM products WHERE seller_salon_id = ? AND deleted_at IS NULL ORDER BY created_at DESC`).bind(salonId).all(),
-        c.env.DB.prepare(`SELECT * FROM store_orders WHERE seller_salon_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 100`).bind(salonId).all(),
-        c.env.DB.prepare(`SELECT * FROM reviews WHERE salon_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 50`).bind(salonId).all(),
-        c.env.DB.prepare(`SELECT id, tracking_code, topic, description, status, admin_reply, created_at FROM complaints WHERE salon_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 30`).bind(salonId).all(),
+        c.env.DB.prepare(
+          `SELECT id, slug, name, short_label, neighborhood, address, phone, description,
+                  instagram_handle, telegram_handle, rating, review_count, base_price,
+                  is_open, hours_label, is_verified, status
+           FROM salons WHERE id = ? AND deleted_at IS NULL`
+        ).bind(salonId).first(),
+        c.env.DB.prepare(
+          `SELECT id, code, name, duration_mins, price
+           FROM salon_services WHERE salon_id = ? AND deleted_at IS NULL ORDER BY sort_order ASC`
+        ).bind(salonId).all(),
+        c.env.DB.prepare(
+          `SELECT id, initial, name, experience_years, specialty
+           FROM salon_barbers WHERE salon_id = ? AND deleted_at IS NULL`
+        ).bind(salonId).all(),
+        c.env.DB.prepare(
+          `SELECT id, weekday, open_time, close_time, is_closed
+           FROM salon_working_hours WHERE salon_id = ? ORDER BY weekday ASC`
+        ).bind(salonId).all(),
+        c.env.DB.prepare(
+          `SELECT ts.id, ts.barber_id, sb.name AS barber_name, ts.start_at, ts.end_at, ts.status
+           FROM time_slots ts
+           JOIN salon_barbers sb ON sb.id = ts.barber_id
+           WHERE ts.salon_id = ? AND ts.deleted_at IS NULL ORDER BY ts.start_at ASC LIMIT 100`
+        ).bind(salonId).all(),
+        c.env.DB.prepare(
+          `SELECT id, booking_code, salon_id, barber_id, slot_id, customer_name, customer_phone,
+                  services_text, barber_name, start_at, duration_mins, price, status, reviewed, created_at
+           FROM appointments WHERE salon_id = ? AND deleted_at IS NULL ORDER BY start_at DESC LIMIT 100`
+        ).bind(salonId).all(),
+        c.env.DB.prepare(
+          `SELECT id, slug, name, category, price, supply_type, commission_rate, seller_name, stock_qty, is_active
+           FROM products WHERE seller_salon_id = ? AND deleted_at IS NULL ORDER BY created_at DESC`
+        ).bind(salonId).all(),
+        c.env.DB.prepare(
+          `SELECT id, order_code, order_group_id, product_id, product_name, quantity,
+                  unit_price, total_price, supply_type, commission_rate, commission_amount,
+                  platform_net_share, seller_payout, seller_salon_id, seller_name,
+                  customer_name, customer_phone, delivery_address, delivery_method,
+                  channel, payment_status, status, tracking_note, created_at
+           FROM store_orders WHERE seller_salon_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 100`
+        ).bind(salonId).all(),
+        c.env.DB.prepare(
+          `SELECT id, author_name, rating, comment, salon_reply, moderation_status, created_at
+           FROM reviews WHERE salon_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 50`
+        ).bind(salonId).all(),
+        c.env.DB.prepare(
+          `SELECT id, tracking_code, topic, description, status, admin_reply, created_at
+           FROM complaints WHERE salon_id = ? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 30`
+        ).bind(salonId).all(),
       ]);
 
     return c.json({
@@ -294,6 +333,7 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
   });
 
   router.patch('/orders/:id/status', async (c: AppContext) => {
+    const user = c.get('authUser')!;
     const salonId = await resolveBarberSalonId(c);
     if (!salonId) return c.json({ error: 'no_salon_assigned' }, 403);
     const orderId = c.req.param('id') ?? '';
@@ -311,6 +351,16 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       .run();
 
     if (res.meta.changes === 0) return c.json({ error: 'not_found' }, 404);
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'BARBER_ORDER_STATUS',
+      targetType: 'store_orders',
+      targetId: orderId,
+      metadata: { salonId, status },
+    });
+
     return c.json({ ok: true });
   });
 

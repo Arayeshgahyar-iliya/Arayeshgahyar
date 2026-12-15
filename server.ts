@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { promisify } from 'node:util';
+import zlib from 'node:zlib';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { createServer as createViteServer } from 'vite';
 import apiApp from './api/src/index';
@@ -202,6 +204,8 @@ function createLocalKVAdapter(): KVNamespaceLike {
   };
 }
 
+const gzipAsync = promisify(zlib.gzip);
+
 const MIME_MAP: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
@@ -214,6 +218,106 @@ const MIME_MAP: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
 };
+
+const STATIC_HTML_CSP_STRICT =
+  "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: blob: https://lh3.googleusercontent.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
+
+const STATIC_HTML_CSP_PREVIEW =
+  "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: blob: https://lh3.googleusercontent.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'self' https://aistudio.google.com https://*.google.com https://*.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'";
+
+function isPreviewOrLocalHost(hostHeader: string | undefined): boolean {
+  const host = (hostHeader || '').toLowerCase();
+  if (!host) return true;
+  return (
+    host.includes('localhost') ||
+    host.includes('127.0.0.1') ||
+    host.includes('0.0.0.0') ||
+    host.includes('.run.app') ||
+    host.includes('.aistudio') ||
+    host.includes('.googleusercontent.com')
+  );
+}
+
+function applySecurityHeaders(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  includeHtmlCsp: boolean
+): void {
+  const allowPreviewIframe =
+    process.env.STRICT_FRAME_PROTECTION !== 'true' && isPreviewOrLocalHost(req.headers.host);
+
+  if (!res.hasHeader('X-Content-Type-Options')) {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+  }
+  if (!res.hasHeader('Referrer-Policy')) {
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  }
+  if (!allowPreviewIframe && !res.hasHeader('X-Frame-Options')) {
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  }
+  if (!res.hasHeader('Cross-Origin-Opener-Policy')) {
+    res.setHeader(
+      'Cross-Origin-Opener-Policy',
+      allowPreviewIframe ? 'same-origin-allow-popups' : 'same-origin'
+    );
+  }
+  if (!res.hasHeader('Cross-Origin-Resource-Policy')) {
+    res.setHeader(
+      'Cross-Origin-Resource-Policy',
+      allowPreviewIframe ? 'cross-origin' : 'same-origin'
+    );
+  }
+  if (!res.hasHeader('Permissions-Policy')) {
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+  }
+  if (includeHtmlCsp && !res.hasHeader('Content-Security-Policy')) {
+    res.setHeader(
+      'Content-Security-Policy',
+      allowPreviewIframe ? STATIC_HTML_CSP_PREVIEW : STATIC_HTML_CSP_STRICT
+    );
+  }
+}
+
+function isCompressibleContentType(ct: string | undefined): boolean {
+  if (!ct) return false;
+  const lower = ct.toLowerCase();
+  return (
+    lower.startsWith('text/') ||
+    lower.includes('application/javascript') ||
+    lower.includes('application/json') ||
+    lower.includes('image/svg+xml')
+  );
+}
+
+async function sendMaybeCompressed(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  body: Buffer,
+  contentType: string | undefined
+): Promise<void> {
+  const acceptEncoding = String(req.headers['accept-encoding'] || '');
+  const supportsGzip = /\bgzip\b/i.test(acceptEncoding);
+  if (
+    supportsGzip &&
+    body.byteLength >= 512 &&
+    isCompressibleContentType(contentType) &&
+    !res.hasHeader('Content-Encoding')
+  ) {
+    const gz = await gzipAsync(body, { level: zlib.constants.Z_DEFAULT_COMPRESSION });
+    if (gz.byteLength < body.byteLength) {
+      res.removeHeader('Content-Length');
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.setHeader('Content-Length', String(gz.byteLength));
+      res.end(gz);
+      return;
+    }
+  }
+  if (isCompressibleContentType(contentType)) {
+    res.setHeader('Vary', 'Accept-Encoding');
+  }
+  res.end(body);
+}
 
 async function toWebRequest(req: http.IncomingMessage): Promise<Request> {
   const host = req.headers.host || `localhost:${PORT}`;
@@ -250,7 +354,7 @@ async function toWebRequest(req: http.IncomingMessage): Promise<Request> {
 async function main() {
   const sqlite = initSqliteDatabase();
   const db = createD1Adapter(sqlite);
-  const r2 = createLocalR2Adapter();
+  const r2 = process.env.USE_LOCAL_R2 === 'true' ? createLocalR2Adapter() : undefined;
   const kv = createLocalKVAdapter();
 
   const vite = !IS_PROD
@@ -280,6 +384,7 @@ async function main() {
           OTP_PEPPER: process.env.OTP_PEPPER || DEV_FALLBACK_PEPPER,
           TOTP_ENCRYPTION_KEY: process.env.TOTP_ENCRYPTION_KEY || DEV_FALLBACK_PEPPER,
           R2_SIGNED_URL_SECRET: process.env.R2_SIGNED_URL_SECRET || DEV_FALLBACK_PEPPER,
+          TURNSTILE_SITE_KEY: process.env.TURNSTILE_SITE_KEY,
           TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY,
           SMS_ENABLED: process.env.SMS_ENABLED || 'false',
           EMAIL_ENABLED: process.env.EMAIL_ENABLED || 'false',
@@ -300,7 +405,9 @@ async function main() {
           }
         });
         const arrBuf = await webRes.arrayBuffer();
-        res.end(Buffer.from(arrBuf));
+        applySecurityHeaders(req, res, false);
+        const rawBuf = Buffer.from(arrBuf);
+        await sendMaybeCompressed(req, res, rawBuf, webRes.headers.get('content-type') || undefined);
       } catch (err) {
         console.error('API bridge error:', err);
         res.statusCode = 500;
@@ -311,6 +418,7 @@ async function main() {
     }
 
     if (vite) {
+      applySecurityHeaders(req, res, false);
       vite.middlewares(req, res, () => {
         res.statusCode = 404;
         res.end('Not found');
@@ -327,8 +435,17 @@ async function main() {
         : path.join(distDir, 'index.html');
 
     const ext = path.extname(fileToServe);
-    res.setHeader('Content-Type', MIME_MAP[ext] || 'application/octet-stream');
-    fs.createReadStream(fileToServe).pipe(res);
+    const contentType = MIME_MAP[ext] || 'application/octet-stream';
+    const isHtml = ext === '.html';
+    applySecurityHeaders(req, res, isHtml);
+    res.setHeader('Content-Type', contentType);
+    if (reqPath.startsWith('/assets/')) {
+      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    } else if (isHtml) {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+    const rawFile = fs.readFileSync(fileToServe);
+    await sendMaybeCompressed(req, res, rawFile, contentType);
   });
 
   server.listen(PORT, '0.0.0.0', () => {

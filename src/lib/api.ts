@@ -15,20 +15,24 @@ export class ApiError extends Error {
 const ERROR_MESSAGES_FA: Record<string, string> = {
   rate_limited: 'تعداد درخواست‌ها بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید.',
   turnstile_failed: 'تأیید امنیتی انجام نشد.',
+  bot_check_failed: 'کد امنیتی یا تأیید ضدربات نادرست یا منقضی است. لطفاً دوباره بررسی کنید.',
+  policies_required: 'مطالعه و پذیرش قوانین، شرایط استفاده و سیاست کوکی‌ها الزامی است.',
   invalid_credentials: 'ایمیل یا رمز عبور نادرست است.',
   account_locked: 'حساب شما به دلیل تلاش‌های ناموفق موقتاً قفل شده است.',
   account_exists: 'حسابی با این ایمیل یا شماره تماس قبلاً ثبت شده است.',
   owner_already_exists: 'مالک پلتفرم قبلاً راه‌اندازی شده است.',
-  unauthorized: 'برای دسترسی به این بخش ابتدا وارد حساب کاربری شوید.',
+  unauthorized: 'برای دسترسی به این بخش ابتدا وارد حساب کاربری خود شوید.',
   auth_required: 'برای ادامه وارد حساب کاربری شوید.',
   forbidden: 'شما مجوز دسترسی به این بخش را ندارید.',
   slot_unavailable: 'این بازه زمانی دیگر آزاد نیست. لطفاً ساعت دیگری انتخاب کنید.',
   insufficient_stock: 'موجودی این کالا برای تعداد انتخابی کافی نیست.',
   out_of_stock: 'موجودی این کالا به پایان رسیده است.',
   feature_disabled: 'این بخش در حال حاضر توسط مدیریت غیرفعال است.',
+  page_disabled: 'این صفحه موقتاً در حال به‌روزرسانی است و به‌زودی در دسترس قرار می‌گیرد.',
   invalid_totp: 'کد تأیید دو مرحله‌ای نادرست یا منقضی است.',
   invalid_challenge: 'نشست تأیید دو مرحله‌ای منقضی شده است. دوباره وارد شوید.',
-  storage_unconfigured: 'فضای ذخیره‌سازی فایل (R2) روی سرور پیکربندی نشده است.',
+  invalid_file_signature: 'محتوای فایل معتبر نیست یا با فرمت انتخاب‌شده هم‌خوانی ندارد.',
+  storage_unconfigured: 'فضای ذخیره‌سازی فایل روی سرور پیکربندی نشده است.',
 };
 
 export async function apiFetch<T>(
@@ -148,6 +152,29 @@ export function getJalaliDayKey(iso: string): string {
   }
 }
 
+export interface SecurityConfig {
+  mode: 'turnstile' | 'captcha';
+  turnstileSiteKey: string | null;
+  policyVersion: string;
+  onlinePaymentEnabled: boolean;
+}
+
+export interface BotProtectionPayload {
+  turnstile_token?: string;
+  captcha_token?: string;
+  captcha_answer?: string;
+  pow_nonce?: string;
+  hp_website?: string;
+}
+
+export interface CookieConsentState {
+  accepted: boolean;
+  policyVersion: string;
+  cookiesEssential: boolean;
+  cookiesPreferences: boolean;
+  acceptedAt: string;
+}
+
 export interface AuthUser {
   id: string;
   email: string | null;
@@ -158,6 +185,25 @@ export interface AuthUser {
   email_verified_at: string | null;
   totp_enabled: boolean;
   permissions: string[];
+}
+
+export type SitePageKey =
+  | 'home'
+  | 'salons'
+  | 'booking'
+  | 'store'
+  | 'partner_register'
+  | 'verified'
+  | 'complaints'
+  | 'contact'
+  | 'about'
+  | 'legal'
+  | 'account'
+  | 'barber_panel';
+
+export interface PageControlEntry {
+  enabled: boolean;
+  message?: string;
 }
 
 export interface SiteSettings {
@@ -175,6 +221,9 @@ export interface SiteSettings {
   announcementText: string;
   showAnnouncement: boolean;
   defaultCommissionRate: number;
+  maintenanceMode?: boolean;
+  maintenanceMessage?: string;
+  pageStates?: Partial<Record<SitePageKey, PageControlEntry>>;
 }
 
 export interface IntegrationItem {
@@ -405,8 +454,13 @@ export interface OwnerDashboardPayload {
   health: {
     dbOk: boolean;
     r2Bound: boolean;
+    storageProvider?: 'd1' | 'r2';
+    storageReady?: boolean;
     kvBound: boolean;
     environment: string;
+    botProtectionMode?: 'turnstile' | 'captcha';
+    turnstileConfigured?: boolean;
+    policyVersion?: string;
     availablePermissions: string[];
   };
   stats: {

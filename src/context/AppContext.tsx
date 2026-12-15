@@ -1,12 +1,16 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { CURRENT_POLICY_VERSION, type LegalTabId } from '../data/legalPolicies';
 import type { Product, Salon } from '../data/mockData';
 import {
   apiFetch,
   type AuthUser,
+  type BotProtectionPayload,
   type CartState,
+  type CookieConsentState,
   type DeliveryMethod,
   type IntegrationItem,
   type NotificationItem,
+  type SecurityConfig,
   type SiteSettings,
 } from '../lib/api';
 
@@ -22,16 +26,19 @@ const DEFAULT_SITE_SETTINGS: SiteSettings = {
   cityLabel: 'شروع فعالیت از شهر شیراز',
   supportTelegram: 'https://t.me/arayeshgahyar',
   storeBotHandle: 'https://t.me/ArayeshgahyarStoreBot',
-  supportEmail: 'arayeshgahyar@gmail.com',
+  supportEmail: '',
   instagramHandle: 'https://instagram.com/arayeshgahyar',
   baleHandle: 'https://ble.ir/arayeshgahyar',
   eitaaHandle: 'https://eitaa.com/arayeshgahyar',
   rubikaHandle: 'https://rubika.ir/arayeshgahyar',
   freeRegistrationActive: true,
-  womenSectionNotice: 'بخش آرایشگاه‌های زنانه به‌زودی فعال می‌شود.',
+  womenSectionNotice: 'نسخه اول آرایشگاه‌یار ویژه آرایشگاه‌های مردانه فعال است؛ بخش آرایشگاه‌های زنانه به‌زودی فعال می‌شود.',
   announcementText: 'ثبت آرایشگاه در دوره راه‌اندازی شیراز کاملاً رایگان است.',
   showAnnouncement: false,
   defaultCommissionRate: 12,
+  maintenanceMode: false,
+  maintenanceMessage: 'این بخش موقتاً در حال به‌روزرسانی است؛ لطفاً دقایقی دیگر دوباره مراجعه کنید.',
+  pageStates: {},
 };
 
 const EMPTY_CART: CartState = {
@@ -44,17 +51,52 @@ const EMPTY_CART: CartState = {
   deliveryAddress: '',
 };
 
+const DEFAULT_SECURITY_CONFIG: SecurityConfig = {
+  mode: 'captcha',
+  turnstileSiteKey: null,
+  policyVersion: CURRENT_POLICY_VERSION,
+  onlinePaymentEnabled: false,
+};
+
+const CONSENT_STORAGE_KEY = 'ay_cookie_consent_v1';
+
+function loadStoredConsent(): CookieConsentState | null {
+  try {
+    const raw = window.localStorage.getItem(CONSENT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<CookieConsentState>;
+    if (
+      parsed.accepted === true &&
+      parsed.policyVersion === CURRENT_POLICY_VERSION
+    ) {
+      return {
+        accepted: true,
+        policyVersion: parsed.policyVersion,
+        cookiesEssential: true,
+        cookiesPreferences: parsed.cookiesPreferences !== false,
+        acceptedAt: String(parsed.acceptedAt || ''),
+      };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
 interface BootstrapResponse {
   siteSettings: SiteSettings | null;
   featureFlags: Record<string, boolean>;
   integrations: IntegrationItem[];
   salons: Salon[];
   products: Product[];
+  security?: SecurityConfig;
 }
 
 interface MeResponse {
   user: AuthUser | null;
+  needsOwnerSetup?: boolean;
   featureFlags?: Record<string, boolean>;
+  security?: SecurityConfig;
 }
 
 interface AppContextValue {
@@ -82,14 +124,16 @@ interface AppContextValue {
   addToCart: (productId: string, quantity?: number) => Promise<void>;
   updateCartQty: (productId: string, quantity: number) => Promise<void>;
   removeFromCart: (productId: string) => Promise<void>;
-  checkoutCart: (payload: {
-    customerName: string;
-    customerPhone: string;
-    deliveryMethod: DeliveryMethod;
-    deliveryAddress: string;
-    productId?: string;
-    quantity?: number;
-  }) => Promise<{
+  checkoutCart: (
+    payload: {
+      customerName: string;
+      customerPhone: string;
+      deliveryMethod: DeliveryMethod;
+      deliveryAddress: string;
+      productId?: string;
+      quantity?: number;
+    } & BotProtectionPayload
+  ) => Promise<{
     orderCode: string;
     orderCodes: string[];
     groupCode: string;
@@ -105,6 +149,15 @@ interface AppContextValue {
   navTarget: NavigationTarget | null;
   openNavigation: (target: NavigationTarget) => void;
   closeNavigation: () => void;
+
+  securityConfig: SecurityConfig;
+  cookieConsent: CookieConsentState | null;
+  consentGateOpen: boolean;
+  reopenConsentGate: () => void;
+  saveCookieConsent: (options: { cookiesPreferences: boolean; syncServer?: boolean }) => Promise<void>;
+  legalModalTab: LegalTabId | null;
+  openLegalModal: (tab?: LegalTabId) => void;
+  closeLegalModal: () => void;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -133,6 +186,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [navTarget, setNavTarget] = useState<NavigationTarget | null>(null);
 
+  const [securityConfig, setSecurityConfig] = useState<SecurityConfig>(DEFAULT_SECURITY_CONFIG);
+  const [cookieConsent, setCookieConsent] = useState<CookieConsentState | null>(() => loadStoredConsent());
+  const [consentGateOpen, setConsentGateOpen] = useState<boolean>(() => !loadStoredConsent());
+  const [legalModalTab, setLegalModalTab] = useState<LegalTabId | null>(null);
+
   const refreshBootstrap = useCallback(async () => {
     try {
       setBootstrapError(null);
@@ -144,6 +202,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
       if (data.featureFlags) {
         setFeatureFlags(data.featureFlags);
+      }
+      if (data.security) {
+        setSecurityConfig(data.security);
       }
       setIntegrations(Array.isArray(data.integrations) ? data.integrations : []);
     } catch (err) {
@@ -179,15 +240,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       if (me.featureFlags) {
         setFeatureFlags(me.featureFlags);
       }
+      if (me.security) {
+        setSecurityConfig(me.security);
+      }
       if (!me.user) {
-        const status = await apiFetch<{ needsOwnerSetup: boolean }>('/api/v1/auth/bootstrap-status');
-        setNeedsOwnerSetup(Boolean(status.needsOwnerSetup));
+        if (typeof me.needsOwnerSetup === 'boolean') {
+          setNeedsOwnerSetup(me.needsOwnerSetup);
+        } else {
+          const status = await apiFetch<{ needsOwnerSetup: boolean }>('/api/v1/auth/bootstrap-status');
+          setNeedsOwnerSetup(Boolean(status.needsOwnerSetup));
+        }
         setNotifications([]);
+        await refreshCart();
       } else {
         setNeedsOwnerSetup(false);
-        await refreshNotifications();
+        await Promise.all([refreshNotifications(), refreshCart()]);
       }
-      await refreshCart();
     } catch {
       setAuthUser(null);
     } finally {
@@ -247,14 +315,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const checkoutCart = useCallback(
-    async (payload: {
-      customerName: string;
-      customerPhone: string;
-      deliveryMethod: DeliveryMethod;
-      deliveryAddress: string;
-      productId?: string;
-      quantity?: number;
-    }) => {
+    async (
+      payload: {
+        customerName: string;
+        customerPhone: string;
+        deliveryMethod: DeliveryMethod;
+        deliveryAddress: string;
+        productId?: string;
+        quantity?: number;
+      } & BotProtectionPayload
+    ) => {
       const result = await apiFetch<{
         orderCode: string;
         orderCodes: string[];
@@ -284,6 +354,44 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const openNavigation = useCallback((target: NavigationTarget) => setNavTarget(target), []);
   const closeNavigation = useCallback(() => setNavTarget(null), []);
+
+  const reopenConsentGate = useCallback(() => setConsentGateOpen(true), []);
+  const openLegalModal = useCallback((tab: LegalTabId = 'terms') => setLegalModalTab(tab), []);
+  const closeLegalModal = useCallback(() => setLegalModalTab(null), []);
+
+  const saveCookieConsent = useCallback(
+    async (options: { cookiesPreferences: boolean; syncServer?: boolean }) => {
+      const nextState: CookieConsentState = {
+        accepted: true,
+        policyVersion: securityConfig.policyVersion || CURRENT_POLICY_VERSION,
+        cookiesEssential: true,
+        cookiesPreferences: options.cookiesPreferences,
+        acceptedAt: new Date().toISOString(),
+      };
+      try {
+        window.localStorage.setItem(CONSENT_STORAGE_KEY, JSON.stringify(nextState));
+      } catch {
+        // Ignore storage quota errors
+      }
+      setCookieConsent(nextState);
+      setConsentGateOpen(false);
+
+      if (options.syncServer !== false) {
+        try {
+          await apiFetch('/api/v1/legal/consent', {
+            method: 'POST',
+            body: JSON.stringify({
+              acceptPolicies: true,
+              cookiesPreferences: options.cookiesPreferences,
+            }),
+          });
+        } catch {
+          // Non-fatal if offline; login/register still enforces server-side consent
+        }
+      }
+    },
+    [securityConfig.policyVersion]
+  );
 
   return (
     <AppContext.Provider
@@ -318,6 +426,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         navTarget,
         openNavigation,
         closeNavigation,
+        securityConfig,
+        cookieConsent,
+        consentGateOpen,
+        reopenConsentGate,
+        saveCookieConsent,
+        legalModalTab,
+        openLegalModal,
+        closeLegalModal,
       }}
     >
       {children}
