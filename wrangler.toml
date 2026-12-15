@@ -41,3 +41,7 @@ migrations_dir = "migrations"
 # Optional cron trigger for 20-minute appointment reminders (every 5 minutes)
 # [triggers]
 # crons = ["*/5 * * * *"]
+
+
+
+
