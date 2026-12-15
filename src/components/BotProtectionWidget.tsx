@@ -97,7 +97,6 @@ function normalizeCaptchaInput(val: string): string {
     .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
     .replace(/[^a-zA-Z0-9]/g, '')
-    .toUpperCase()
     .slice(0, 6);
 }
 
@@ -105,7 +104,7 @@ export function BotProtectionWidget({
   onChange,
   resetKey = 0,
   compact = false,
-  label = 'سپر امنیتی ضدربات',
+  label = 'کد امنیتی',
 }: BotProtectionWidgetProps) {
   const { securityConfig } = useApp();
   const [challengeToken, setChallengeToken] = useState('');
@@ -185,14 +184,14 @@ export function BotProtectionWidget({
           },
           'error-callback': () => {
             onChangeRef.current({});
-            setLoadError('بارگذاری ویجت Cloudflare Turnstile ناموفق بود.');
+            setLoadError('تأیید امنیتی بارگذاری نشد؛ لطفاً صفحه را تازه کنید.');
           },
         });
         setTurnstileReady(true);
       })
       .catch(() => {
         if (!cancelled) {
-          setLoadError('اتصال به سرویس Cloudflare Turnstile برقرار نشد.');
+          setLoadError('دریافت تأیید امنیتی ممکن نشد.');
         }
       });
 
@@ -255,26 +254,18 @@ export function BotProtectionWidget({
       />
 
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <span className="inline-flex items-center gap-1.5 font-label text-label-sm text-primary">
-          <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-            shield_lock
+        <span className="inline-flex items-center gap-1.5 font-label text-label-md text-pearl">
+          <span className="material-symbols-outlined text-body-md text-primary" aria-hidden="true">
+            verified_user
           </span>
           {label}
         </span>
-        <span className="font-label text-label-sm text-on-surface-variant inline-flex items-center gap-1">
-          {isTurnstile ? (
-            'Cloudflare Turnstile'
-          ) : (
-            <>
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  powReady ? 'bg-primary' : 'bg-secondary animate-pulse'
-                }`}
-              />
-              <span>{powReady ? 'تصویر یک‌بارمصرف + اثبات مرورگر' : 'در حال تولید سپر امنیتی...'}</span>
-            </>
-          )}
-        </span>
+        {!isTurnstile && !powReady && (
+          <span className="font-label text-label-sm text-on-surface-variant inline-flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+            <span>در حال آماده‌سازی...</span>
+          </span>
+        )}
       </div>
 
       {isTurnstile ? (
@@ -282,11 +273,11 @@ export function BotProtectionWidget({
           <div ref={containerRef} className="min-h-[65px] flex items-center justify-center" />
           {!turnstileReady && !loadError && (
             <span className="font-body text-body-sm text-on-surface-variant text-center">
-              در حال آماده‌سازی سپر امنیتی کلودفلر...
+              در حال بارگذاری تأیید امنیتی...
             </span>
           )}
           {loadError && (
-            <span className="font-label text-label-sm text-danger text-center">{loadError}</span>
+            <span className="font-label text-label-sm text-error text-center">{loadError}</span>
           )}
         </div>
       ) : (
@@ -294,16 +285,16 @@ export function BotProtectionWidget({
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
             <div className="relative h-[54px] min-w-[196px] rounded-lg border border-outline bg-surface flex items-center justify-center overflow-hidden shrink-0">
               {loading ? (
-                <span className="font-label text-label-sm text-on-surface-variant">در حال تولید کد...</span>
+                <span className="font-label text-label-sm text-on-surface-variant">در حال دریافت تصویر...</span>
               ) : imageDataUrl ? (
                 <img
                   src={imageDataUrl}
-                  alt="کد امنیتی تصویری حروف و اعداد"
+                  alt="تصویر کد امنیتی"
                   className="h-[52px] w-auto select-none"
                   draggable={false}
                 />
               ) : (
-                <span className="font-label text-label-sm text-danger">خطا در تصویر</span>
+                <span className="font-label text-label-sm text-error">خطا در نمایش تصویر</span>
               )}
             </div>
 
@@ -311,8 +302,8 @@ export function BotProtectionWidget({
               type="button"
               onClick={() => void loadCaptchaChallenge()}
               disabled={loading}
-              title="تولید کد امنیتی جدید"
-              aria-label="تولید کد امنیتی جدید"
+              title="تغییر کد امنیتی"
+              aria-label="تغییر کد امنیتی"
               className="w-11 h-[54px] rounded-lg bg-surface border border-outline text-pearl hover:border-primary hover:text-primary flex items-center justify-center shrink-0 transition-colors"
             >
               <span className="material-symbols-outlined text-title-md" aria-hidden="true">
@@ -324,24 +315,25 @@ export function BotProtectionWidget({
               type="text"
               dir="ltr"
               inputMode="text"
-              autoCapitalize="characters"
+              autoCapitalize="none"
+              autoCorrect="off"
               autoComplete="off"
               spellCheck={false}
               maxLength={6}
               value={answer}
               onChange={(e) => handleAnswerChange(e.target.value)}
-              placeholder="کد ۶ کاراکتری"
-              aria-label="پاسخ کد امنیتی ۶ کاراکتری"
-              className="flex-1 min-w-[130px] min-h-[54px] px-3 rounded-lg bg-surface border border-outline text-pearl text-center tracking-[0.22em] font-title text-title-md uppercase focus:outline-none focus:border-primary"
+              placeholder="کد امنیتی"
+              aria-label="کد امنیتی"
+              className="flex-1 min-w-[130px] min-h-[54px] px-3 rounded-lg bg-surface border border-outline text-pearl text-center tracking-[0.16em] font-body text-title-md font-medium focus:outline-none focus:border-primary"
             />
           </div>
 
           <span className="font-label text-label-sm text-on-surface-variant">
-            ترکیب تصادفی ۶ کاراکتری حروف انگلیسی و اعداد داخل تصویر را وارد کنید (هر کد فقط یک بار معتبر است).
+            کد بالا را در کادر «کد امنیتی» وارد کنید.
           </span>
 
           {loadError && (
-            <span className="font-label text-label-sm text-danger">{loadError}</span>
+            <span className="font-label text-label-sm text-error">{loadError}</span>
           )}
         </div>
       )}

@@ -5,6 +5,7 @@ import { SafeImage } from './SafeImage';
 import { useApp } from '../context/AppContext';
 import { IMAGES } from '../data/mockData';
 import type { SitePageKey } from '../lib/api';
+import { PORTAL_ROUTES } from '../lib/routes';
 import { SITE_PAGES_META } from '../lib/sitePages';
 
 interface PageGateProps {
@@ -53,7 +54,7 @@ export function PageGate({ pageKey, children }: PageGateProps) {
               </span>
             </span>
             <Link
-              to={authUser?.role === 'owner' ? '/owner/pages' : '/admin/pages'}
+              to={authUser?.role === 'owner' ? `${PORTAL_ROUTES.owner}/pages` : `${PORTAL_ROUTES.admin}/pages`}
               className="px-3 py-1 rounded-full bg-surface-container border border-outline text-primary hover:border-primary"
             >
               مدیریت وضعیت صفحات

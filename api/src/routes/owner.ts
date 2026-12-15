@@ -189,6 +189,45 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     return c.json({ ok: true, permissions });
   });
 
+  router.delete('/admins/:userId', async (c: AppContext) => {
+    const owner = c.get('authUser')!;
+    const targetId = c.req.param('userId') ?? '';
+    if (!targetId || targetId === owner.id) {
+      return c.json({ error: 'invalid_target', message: 'امکان حذف این حساب وجود ندارد.' }, 400);
+    }
+
+    const target = await c.env.DB.prepare(
+      `SELECT id, email, role FROM users WHERE id = ? AND deleted_at IS NULL`
+    )
+      .bind(targetId)
+      .first<{ id: string; email: string | null; role: string }>();
+
+    if (!target) return c.json({ error: 'not_found' }, 404);
+    if (target.role !== 'admin') {
+      return c.json({ error: 'not_an_admin', message: 'فقط حساب‌های مدیر از این بخش قابل حذف هستند.' }, 400);
+    }
+
+    const now = nowUtcIso();
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `UPDATE users SET deleted_at = ?, is_active = 0, updated_at = ? WHERE id = ?`
+      ).bind(now, now, targetId),
+      c.env.DB.prepare(`DELETE FROM admin_permissions WHERE user_id = ?`).bind(targetId),
+      c.env.DB.prepare(`DELETE FROM user_sessions WHERE user_id = ?`).bind(targetId),
+    ]);
+
+    await writeAuditLog(c, {
+      actorUserId: owner.id,
+      actorRole: 'owner',
+      action: 'OWNER_REMOVED_ADMIN',
+      targetType: 'users',
+      targetId,
+      metadata: { email: target.email },
+    });
+
+    return c.json({ ok: true });
+  });
+
   router.patch('/feature-flags/:key', async (c: AppContext) => {
     const owner = c.get('authUser')!;
     const key = c.req.param('key') ?? '';

@@ -8,6 +8,7 @@ import { LegalPolicyModal } from './LegalPolicyModal';
 import { NavSheetModal } from './NavSheetModal';
 import { PlatformLogo } from './PlatformLogo';
 import { SafeImage } from './SafeImage';
+import { PORTAL_ROUTES } from '../lib/routes';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -37,24 +38,48 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
   const storeEnabled = featureFlags.store !== false;
   const cartCount = cart.items.reduce((sum, item) => sum + item.quantity, 0);
 
-  const navItems = [
-    { to: '/', label: 'خانه', match: (p: string) => p === '/' },
-    { to: '/salons', label: 'آرایشگاه‌ها', match: (p: string) => p.startsWith('/salons') || p.startsWith('/salon') },
+  const navItems: {
+    to: string;
+    label: string;
+    icon: string;
+    featured?: boolean;
+    match: (p: string) => boolean;
+  }[] = [
+    { to: '/', label: 'خانه', icon: 'home', match: (p: string) => p === '/' },
+    {
+      to: '/salons',
+      label: 'آرایشگاه‌ها',
+      icon: 'storefront',
+      match: (p: string) => p.startsWith('/salons') || p.startsWith('/salon'),
+    },
     ...(storeEnabled
-      ? [{ to: '/store', label: 'فروشگاه', match: (p: string) => p.startsWith('/store') || p.startsWith('/product') }]
+      ? [
+          {
+            to: '/store',
+            label: 'فروشگاه',
+            icon: 'shopping_bag',
+            featured: true,
+            match: (p: string) => p.startsWith('/store') || p.startsWith('/product'),
+          },
+        ]
       : []),
-    { to: '/verified', label: 'آرایشگاه تأییدشده', match: (p: string) => p.startsWith('/verified') },
-    { to: '/about', label: 'درباره ما', match: (p: string) => p.startsWith('/about') },
-    { to: '/contact', label: 'تماس با ما', match: (p: string) => p.startsWith('/contact') },
+    {
+      to: '/verified',
+      label: 'نشان اعتماد',
+      icon: 'verified',
+      match: (p: string) => p.startsWith('/verified'),
+    },
+    { to: '/about', label: 'درباره ما', icon: 'info', match: (p: string) => p.startsWith('/about') },
+    { to: '/contact', label: 'تماس با ما', icon: 'support_agent', match: (p: string) => p.startsWith('/contact') },
   ];
 
   const panelShortcut = authUser
     ? authUser.role === 'owner'
-      ? { to: '/owner', label: 'پنل مالک' }
+      ? { to: PORTAL_ROUTES.owner, label: 'پنل مالک' }
       : authUser.role === 'admin'
-        ? { to: '/admin', label: 'پنل مدیریت' }
+        ? { to: PORTAL_ROUTES.admin, label: 'پنل مدیریت' }
         : authUser.role === 'barber'
-          ? { to: '/barber-panel', label: 'پنل سالن' }
+          ? { to: PORTAL_ROUTES.barber, label: 'پنل سالن' }
           : null
     : null;
 
@@ -74,8 +99,8 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       )}
 
       {/* Sticky Glassmorphic Navbar */}
-      <header className="sticky top-0 z-40 w-full bg-surface/75 backdrop-blur-md border-b border-outline-variant">
-        <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-[72px] flex items-center justify-between gap-gutter-md">
+      <header className="sticky top-0 z-40 w-full bg-surface/80 backdrop-blur-md border-b border-outline-variant">
+        <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-[74px] flex items-center justify-between gap-3 xl:gap-5">
           <Link
             to="/"
             className="flex items-center gap-3 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-md"
@@ -95,36 +120,46 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             </div>
           </Link>
 
-          <nav aria-label="منوی اصلی" className="hidden lg:flex items-center gap-gutter-lg">
+          <nav
+            aria-label="منوی اصلی"
+            className="hidden lg:flex items-center gap-1 p-1 rounded-2xl bg-surface-container/75 border border-outline-variant/80 shadow-[0_4px_18px_rgba(0,0,0,0.22)]"
+          >
             {navItems.map((item) => {
               const active = item.match(pathname);
               return (
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`font-label text-label-lg whitespace-nowrap shrink-0 transition-colors duration-state-change ${
-                    active ? 'text-primary' : 'text-on-surface-variant hover:text-pearl'
+                  className={`min-h-[40px] px-2.5 xl:px-3.5 rounded-xl font-label text-label-sm xl:text-label-md inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 border transition-all duration-150 ${
+                    active
+                      ? 'bg-primary text-on-primary border-primary shadow-[0_4px_14px_rgba(25,230,230,0.24)]'
+                      : item.featured
+                        ? 'bg-primary/10 border-primary/35 text-primary hover:bg-primary/20 hover:border-primary/60'
+                        : 'border-transparent text-on-surface-variant hover:text-pearl hover:bg-surface-container-high/85'
                   }`}
                 >
-                  {item.label}
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    {item.icon}
+                  </span>
+                  <span>{item.label}</span>
                 </Link>
               );
             })}
           </nav>
 
-          <div className="flex items-center gap-gutter-sm shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             {storeEnabled && (
               <button
                 type="button"
                 onClick={openCartDrawer}
                 aria-label="باز کردن سبد خرید"
-                className="relative inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface-container border border-outline text-pearl hover:border-primary transition-colors"
+                className="relative inline-flex items-center justify-center w-11 h-11 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary hover:bg-surface-container-high transition-colors"
               >
                 <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  shopping_bag
+                  shopping_cart
                 </span>
                 {cartCount > 0 && (
-                  <span className="absolute -top-1 -left-1 min-w-[20px] h-5 px-1 rounded-full bg-primary text-on-primary font-label text-label-sm flex items-center justify-center tabular-nums">
+                  <span className="absolute -top-1.5 -left-1.5 min-w-[20px] h-5 px-1 rounded-full bg-primary text-on-primary font-label text-label-sm flex items-center justify-center tabular-nums">
                     {toFaDigits(cartCount)}
                   </span>
                 )}
@@ -136,19 +171,22 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 {panelShortcut && (
                   <Link
                     to={panelShortcut.to}
-                    className="inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-md whitespace-nowrap"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm xl:text-label-md hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap shrink-0"
                   >
-                    {panelShortcut.label}
+                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                      dashboard
+                    </span>
+                    <span>{panelShortcut.label}</span>
                   </Link>
                 )}
                 <Link
                   to="/account"
-                  className="relative inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-full bg-surface-container border border-outline text-on-surface font-label text-label-md hover:border-primary whitespace-nowrap"
+                  className="relative inline-flex items-center justify-center gap-2 min-h-[42px] px-3.5 py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md hover:border-primary hover:bg-surface-container-high transition-colors whitespace-nowrap shrink-0"
                 >
                   <span className="material-symbols-outlined text-title-md text-primary" aria-hidden="true">
                     person
                   </span>
-                  <span className="max-w-[110px] truncate">{authUser.full_name}</span>
+                  <span className="max-w-[100px] truncate">{authUser.full_name}</span>
                   {unreadNotificationCount > 0 && (
                     <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-on-primary text-label-sm flex items-center justify-center tabular-nums">
                       {toFaDigits(unreadNotificationCount)}
@@ -159,23 +197,29 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             ) : (
               <Link
                 to="/login"
-                className="hidden sm:inline-flex items-center justify-center min-h-[44px] px-4 py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-md transition-colors duration-state-change hover:border-primary hover:bg-surface-container-high whitespace-nowrap shrink-0"
+                className="hidden sm:inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md transition-colors duration-state-change hover:border-primary hover:bg-surface-container-high whitespace-nowrap shrink-0"
               >
-                ورود یا ثبت‌نام
+                <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
+                  login
+                </span>
+                <span>ورود یا ثبت‌نام</span>
               </Link>
             )}
 
             <Link
               to="/booking"
-              className="inline-flex items-center justify-center min-h-[44px] px-4 sm:px-5 py-2 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md transition-transform duration-state-change hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 sm:px-5 py-2 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-sm xl:text-label-md shadow-[0_6px_18px_rgba(25,230,230,0.2)] transition-transform duration-state-change hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
             >
-              رزرو نوبت
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                calendar_month
+              </span>
+              <span>رزرو نوبت</span>
             </Link>
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="باز کردن منوی موبایل"
-              className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface-container border border-outline-variant text-pearl hover:border-primary transition-colors"
+              className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-xl bg-surface-container border border-outline-variant text-pearl hover:border-primary transition-colors"
             >
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 menu
@@ -222,13 +266,16 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                       key={item.to}
                       to={item.to}
                       onClick={() => setDrawerOpen(false)}
-                      className={`min-h-[44px] px-3 rounded-md flex items-center font-label text-label-lg ${
+                      className={`min-h-[44px] px-3 rounded-xl flex items-center gap-2 font-label text-label-lg ${
                         active
-                          ? 'text-primary bg-primary/10'
+                          ? 'text-primary bg-primary/15 border border-primary/30'
                           : 'text-on-surface hover:bg-surface-container'
                       }`}
                     >
-                      {item.label}
+                      <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
+                        {item.icon}
+                      </span>
+                      <span>{item.label}</span>
                     </Link>
                   );
                 })}

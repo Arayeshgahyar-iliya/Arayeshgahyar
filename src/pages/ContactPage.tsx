@@ -217,7 +217,7 @@ export default function ContactPage() {
             <div>
               <h2 className="font-headline text-headline-md text-pearl">ارسال پیام به تیم پشتیبانی</h2>
               <p className="font-label text-label-sm text-on-surface-variant mt-1">
-                راهنما: پیام شما با کد پیگیری داخلی ثبت می‌شود؛ برای شکایات رسمی درباره یک نوبت یا سالن از دکمه زیر وارد صفحه شکایات شوید.
+                پیام شما ثبت و بررسی می‌شود؛ اگر درباره نوبت یا آرایشگاهی شکایت دارید، از دکمه زیر وارد صفحه شکایات شوید.
               </p>
             </div>
             {errorMsg && (
@@ -235,6 +235,7 @@ export default function ContactPage() {
                     id="c-name"
                     type="text"
                     required
+                    placeholder="مثلاً محمد کریمی"
                     value={name}
                     onChange={(e) => {
                       setName(e.target.value);
@@ -245,7 +246,7 @@ export default function ContactPage() {
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="c-phone" className="font-label text-label-md text-on-surface">
-                    شماره تماس (۱۱ رقمی)
+                    شماره موبایل
                   </label>
                   <input
                     id="c-phone"
@@ -260,6 +261,9 @@ export default function ContactPage() {
                     }}
                     className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
                   />
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    ۱۱ رقم با ۰۹ (برای اطلاع‌رسانی پاسخ پیام)
+                  </span>
                 </div>
               </div>
               <div className="flex flex-col gap-1.5">
@@ -271,6 +275,7 @@ export default function ContactPage() {
                   rows={4}
                   required
                   minLength={5}
+                  placeholder="سؤال یا پیام خود را اینجا بنویسید..."
                   value={message}
                   onChange={(e) => {
                     setMessage(e.target.value);
@@ -278,6 +283,9 @@ export default function ContactPage() {
                   }}
                   className="p-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                 />
+                <span className="font-label text-label-sm text-on-surface-variant">
+                  حداقل ۵ حرف بنویسید تا پیام به‌درستی ثبت شود.
+                </span>
               </div>
               <BotProtectionWidget compact onChange={setBotPayload} resetKey={botResetKey} />
               <button

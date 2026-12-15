@@ -111,7 +111,7 @@ export default function ComplaintsPage() {
               }
             : {
                 type: 'feedback',
-                salonName: 'پیشنهاد کلی پلتفرم',
+                salonName: 'پیشنهاد درباره سایت',
                 topic: fbSubject.trim(),
                 description: fbBody.trim(),
                 senderName: fbName.trim() || 'کاربر سایت',
@@ -253,7 +253,7 @@ export default function ComplaintsPage() {
             </button>
           </div>
           <p className="font-label text-label-sm text-on-surface-variant">
-            راهنما: اگر هنوز پیامی ثبت نکرده‌اید در همین بخش نوع گزارش را انتخاب کنید؛ در صورت داشتن کد پیگیری وارد تب «پیگیری وضعیت پرونده» شوید.
+            برای ثبت پیام جدید نوع درخواست را در همین صفحه انتخاب کنید؛ اگر قبلاً پیامی فرستاده‌اید و کد پیگیری دارید، وارد بخش «پیگیری وضعیت پرونده» شوید.
           </p>
         </section>
 
@@ -326,7 +326,7 @@ export default function ComplaintsPage() {
                 </span>
                 <div>
                   <h2 className="font-title text-title-md text-pearl">انتقاد یا پیشنهاد درباره سایت</h2>
-                  <p className="font-body text-body-sm text-on-surface-variant">بهبود امکانات و خدمات پلتفرم</p>
+                  <p className="font-body text-body-sm text-on-surface-variant">پیشنهاد برای بهتر شدن امکانات سایت</p>
                 </div>
               </button>
             </section>
@@ -377,6 +377,9 @@ export default function ComplaintsPage() {
                       onChange={(e) => setCmpApptCode(e.target.value)}
                       className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                     />
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      اگر کد نوبت یا سفارش را دارید بنویسید تا بررسی سریع‌تر انجام شود.
+                    </span>
                   </div>
                   <div className="flex flex-col gap-1.5 sm:col-span-2">
                     <label htmlFor="cmp-topic" className="font-label text-label-md text-on-surface">
@@ -407,38 +410,66 @@ export default function ComplaintsPage() {
                     rows={3}
                     required
                     minLength={4}
+                    placeholder="جزئیات اتفاق یا مشکل را به‌طور خلاصه و واضح بنویسید..."
                     value={cmpDesc}
                     onChange={(e) => setCmpDesc(e.target.value)}
                     className="p-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                   />
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    زمان مراجعه یا جزئیات سفارش را ذکر کنید تا دقیق‌تر بررسی شود.
+                  </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
-                  <input
-                    type="text"
-                    required
-                    placeholder="نام شما"
-                    value={cmpName}
-                    onChange={(e) => setCmpName(e.target.value)}
-                    className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                  />
-                  <input
-                    type="tel"
-                    required
-                    placeholder="09170000000"
-                    dir="ltr"
-                    value={cmpPhone}
-                    onChange={(e) => setCmpPhone(e.target.value)}
-                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
-                  />
-                  <input
-                    type="text"
-                    placeholder="آیدی تلگرام (اختیاری)"
-                    dir="ltr"
-                    value={cmpTelegram}
-                    onChange={(e) => setCmpTelegram(e.target.value)}
-                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                  />
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="cmp-name" className="font-label text-label-md text-on-surface">
+                      نام شما
+                    </label>
+                    <input
+                      id="cmp-name"
+                      type="text"
+                      required
+                      placeholder="نام و نام خانوادگی"
+                      value={cmpName}
+                      onChange={(e) => setCmpName(e.target.value)}
+                      className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="cmp-phone" className="font-label text-label-md text-on-surface">
+                      شماره موبایل
+                    </label>
+                    <input
+                      id="cmp-phone"
+                      type="tel"
+                      required
+                      placeholder="09170000000"
+                      dir="ltr"
+                      value={cmpPhone}
+                      onChange={(e) => setCmpPhone(e.target.value)}
+                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                    />
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      برای پیگیری نتیجه پرونده با ۱۱ رقم و شروع با ۰۹ وارد کنید.
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="cmp-telegram" className="font-label text-label-md text-on-surface">
+                      آیدی تلگرام (اختیاری)
+                    </label>
+                    <input
+                      id="cmp-telegram"
+                      type="text"
+                      placeholder="@username"
+                      dir="ltr"
+                      value={cmpTelegram}
+                      onChange={(e) => setCmpTelegram(e.target.value)}
+                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                    />
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      در صورت تمایل به پاسخ‌گویی در تلگرام بنویسید.
+                    </span>
+                  </div>
                 </div>
 
                 <div className="flex flex-col gap-2">
@@ -495,43 +526,73 @@ export default function ComplaintsPage() {
                   </Link>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
-                  <select
-                    value={revSalon}
-                    onChange={(e) => setRevSalon(e.target.value)}
-                    className="min-h-[48px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                  >
-                    {salons.map((s) => (
-                      <option key={s.id} value={s.name}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="text"
-                    required
-                    placeholder="کد پیگیری نوبت (اجباری)"
-                    dir="ltr"
-                    value={revCode}
-                    onChange={(e) => setRevCode(e.target.value)}
-                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                  />
-                  <input
-                    type="text"
-                    required
-                    placeholder="نام شما"
-                    value={revName}
-                    onChange={(e) => setRevName(e.target.value)}
-                    className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                  />
-                  <input
-                    type="tel"
-                    required
-                    dir="ltr"
-                    placeholder="09170000000"
-                    value={revPhone}
-                    onChange={(e) => setRevPhone(e.target.value)}
-                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
-                  />
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="rev-salon" className="font-label text-label-md text-on-surface">
+                      نام آرایشگاه
+                    </label>
+                    <select
+                      id="rev-salon"
+                      value={revSalon}
+                      onChange={(e) => setRevSalon(e.target.value)}
+                      className="min-h-[48px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                    >
+                      {salons.map((s) => (
+                        <option key={s.id} value={s.name}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="rev-code" className="font-label text-label-md text-on-surface">
+                      کد پیگیری نوبت
+                    </label>
+                    <input
+                      id="rev-code"
+                      type="text"
+                      required
+                      placeholder="مثلاً AY-1042"
+                      dir="ltr"
+                      value={revCode}
+                      onChange={(e) => setRevCode(e.target.value)}
+                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                    />
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      کد نوبت را از بخش «حساب من» یا پیامک رزرو وارد کنید.
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="rev-name" className="font-label text-label-md text-on-surface">
+                      نام شما
+                    </label>
+                    <input
+                      id="rev-name"
+                      type="text"
+                      required
+                      placeholder="نام و نام خانوادگی"
+                      value={revName}
+                      onChange={(e) => setRevName(e.target.value)}
+                      className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="rev-phone" className="font-label text-label-md text-on-surface">
+                      شماره موبایل
+                    </label>
+                    <input
+                      id="rev-phone"
+                      type="tel"
+                      required
+                      dir="ltr"
+                      placeholder="09170000000"
+                      value={revPhone}
+                      onChange={(e) => setRevPhone(e.target.value)}
+                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                    />
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      شماره‌ای که هنگام رزرو ثبت کرده‌اید (۱۱ رقم با ۰۹).
+                    </span>
+                  </div>
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="font-label text-label-md text-on-surface">امتیاز شما:</span>
@@ -556,15 +617,21 @@ export default function ComplaintsPage() {
                     ({toFaDigits(revStars)} از ۵)
                   </span>
                 </div>
-                <textarea
-                  rows={3}
-                  required
-                  minLength={4}
-                  placeholder="متن نظر شما..."
-                  value={revText}
-                  onChange={(e) => setRevText(e.target.value)}
-                  className="p-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                />
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="rev-text" className="font-label text-label-md text-on-surface">
+                    متن نظر
+                  </label>
+                  <textarea
+                    id="rev-text"
+                    rows={3}
+                    required
+                    minLength={4}
+                    placeholder="تجربه خود از برخورد، بهداشت و کیفیت کار را بنویسید..."
+                    value={revText}
+                    onChange={(e) => setRevText(e.target.value)}
+                    className="p-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                  />
+                </div>
                 <p className="font-label text-label-sm text-primary">
                   فقط مشتریانی که از طریق آرایشگاه‌یار نوبت گرفته‌اند می‌توانند نظر تأییدشده ثبت کنند.
                 </p>
@@ -582,41 +649,68 @@ export default function ComplaintsPage() {
             {msgType === 'feedback' && (
               <form onSubmit={handleFormSubmit} className="flex flex-col gap-gutter-md">
                 <h3 className="font-title text-title-lg text-pearl">انتقاد یا پیشنهاد درباره سایت</h3>
-                <input
-                  type="text"
-                  required
-                  placeholder="موضوع"
-                  value={fbSubject}
-                  onChange={(e) => setFbSubject(e.target.value)}
-                  className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                />
-                <textarea
-                  rows={3}
-                  required
-                  minLength={4}
-                  placeholder="متن پیام..."
-                  value={fbBody}
-                  onChange={(e) => setFbBody(e.target.value)}
-                  className="p-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                />
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="fb-subject" className="font-label text-label-md text-on-surface">
+                    موضوع پیام
+                  </label>
                   <input
+                    id="fb-subject"
                     type="text"
                     required
-                    placeholder="نام شما"
-                    value={fbName}
-                    onChange={(e) => setFbName(e.target.value)}
+                    placeholder="مثلاً پیشنهاد برای بخش جست‌وجوی سالن‌ها"
+                    value={fbSubject}
+                    onChange={(e) => setFbSubject(e.target.value)}
                     className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                   />
-                  <input
-                    type="tel"
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="fb-body" className="font-label text-label-md text-on-surface">
+                    متن پیام
+                  </label>
+                  <textarea
+                    id="fb-body"
+                    rows={3}
                     required
-                    dir="ltr"
-                    placeholder="شماره تماس برای پیگیری (0917...)"
-                    value={fbPhone}
-                    onChange={(e) => setFbPhone(e.target.value)}
-                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                    minLength={4}
+                    placeholder="نظر یا پیشنهاد خود را بنویسید..."
+                    value={fbBody}
+                    onChange={(e) => setFbBody(e.target.value)}
+                    className="p-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                   />
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="fb-name" className="font-label text-label-md text-on-surface">
+                      نام شما
+                    </label>
+                    <input
+                      id="fb-name"
+                      type="text"
+                      required
+                      placeholder="نام و نام خانوادگی"
+                      value={fbName}
+                      onChange={(e) => setFbName(e.target.value)}
+                      className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="fb-phone" className="font-label text-label-md text-on-surface">
+                      شماره موبایل
+                    </label>
+                    <input
+                      id="fb-phone"
+                      type="tel"
+                      required
+                      dir="ltr"
+                      placeholder="09170000000"
+                      value={fbPhone}
+                      onChange={(e) => setFbPhone(e.target.value)}
+                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                    />
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      برای پیگیری یا پاسخ به پیشنهاد شما (۱۱ رقم با ۰۹).
+                    </span>
+                  </div>
                 </div>
                 <BotProtectionWidget compact onChange={setBotPayload} resetKey={botResetKey} />
                 <button
@@ -683,7 +777,7 @@ export default function ComplaintsPage() {
             <div>
               <h2 className="font-title text-title-lg text-pearl">پیگیری وضعیت پرونده با کد پیگیری</h2>
               <p className="font-label text-label-sm text-on-surface-variant mt-0.5">
-                راهنما: برای حفظ محرمانگی، کد پرونده را همراه با شماره تماس ثبت‌شده وارد کنید.
+                برای حفظ محرمانگی، کد پرونده را همراه با شماره تماس ثبت‌شده وارد کنید.
               </p>
             </div>
             {trackResult && (
@@ -692,28 +786,46 @@ export default function ComplaintsPage() {
               </span>
             )}
           </div>
-          <form onSubmit={handleLookup} className="grid grid-cols-1 sm:grid-cols-12 gap-3">
-            <input
-              type="text"
-              value={lookupInput}
-              onChange={(e) => setLookupInput(e.target.value)}
-              dir="ltr"
-              placeholder="کد پیگیری (مثلاً AY-4829)"
-              className="sm:col-span-5 min-h-[48px] px-3.5 text-right bg-surface-container border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-            />
-            <input
-              type="tel"
-              required
-              value={lookupPhone}
-              onChange={(e) => setLookupPhone(e.target.value)}
-              dir="ltr"
-              placeholder="شماره تماس ثبت‌شده (09...)"
-              className="sm:col-span-4 min-h-[48px] px-3.5 text-right bg-surface-container border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none tabular-nums"
-            />
+          <form onSubmit={handleLookup} className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
+            <div className="sm:col-span-5 flex flex-col gap-1">
+              <label htmlFor="track-code" className="font-label text-label-sm text-on-surface">
+                کد پیگیری پرونده
+              </label>
+              <input
+                id="track-code"
+                type="text"
+                value={lookupInput}
+                onChange={(e) => setLookupInput(e.target.value)}
+                dir="ltr"
+                placeholder="مثلاً AY-4829"
+                className="min-h-[48px] px-3.5 text-right bg-surface-container border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+              />
+              <span className="font-label text-label-sm text-on-surface-variant">
+                کدی که پس از ثبت شکایت دریافت کردید.
+              </span>
+            </div>
+            <div className="sm:col-span-4 flex flex-col gap-1">
+              <label htmlFor="track-phone" className="font-label text-label-sm text-on-surface">
+                شماره موبایل ثبت‌شده
+              </label>
+              <input
+                id="track-phone"
+                type="tel"
+                required
+                value={lookupPhone}
+                onChange={(e) => setLookupPhone(e.target.value)}
+                dir="ltr"
+                placeholder="09170000000"
+                className="min-h-[48px] px-3.5 text-right bg-surface-container border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none tabular-nums"
+              />
+              <span className="font-label text-label-sm text-on-surface-variant">
+                همان شماره ۱۱ رقمی ثبت‌شده در فرم (با ۰۹).
+              </span>
+            </div>
             <button
               type="submit"
               disabled={lookupLoading}
-              className="sm:col-span-3 min-h-[48px] px-6 rounded-full bg-primary text-on-primary font-label text-label-lg disabled:opacity-50"
+              className="sm:col-span-3 sm:mt-6 min-h-[48px] px-6 rounded-full bg-primary text-on-primary font-label text-label-lg disabled:opacity-50"
             >
               {lookupLoading ? 'در حال جست‌وجو...' : 'مشاهده وضعیت'}
             </button>

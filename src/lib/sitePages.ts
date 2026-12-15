@@ -89,7 +89,7 @@ export const SITE_PAGES_META: SitePageMeta[] = [
   {
     key: 'barber_panel',
     label: 'پنل آرایشگاه‌ها و فروشندگان',
-    routeLabel: '/barber-panel',
+    routeLabel: 'مسیر اختصاصی همکاران',
     icon: 'content_cut',
     description: 'مدیریت نوبت‌های دریافتی، زمان‌های آزاد و سفارش‌های همکار',
   },

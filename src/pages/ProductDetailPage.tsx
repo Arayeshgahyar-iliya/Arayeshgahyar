@@ -523,65 +523,107 @@ export default function ProductDetailPage() {
                     </div>
                   )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <input
-                      type="text"
-                      required
-                      value={ordName}
-                      onChange={(e) => setOrdName(e.target.value)}
-                      placeholder="نام و نام خانوادگی"
-                      className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                    />
-                    <input
-                      type="tel"
-                      required
-                      dir="ltr"
-                      value={ordPhone}
-                      onChange={(e) => setOrdPhone(e.target.value)}
-                      placeholder="09171234567"
-                      className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
-                    />
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="ord-name" className="font-label text-label-sm text-on-surface">
+                        نام و نام خانوادگی
+                      </label>
+                      <input
+                        id="ord-name"
+                        type="text"
+                        required
+                        value={ordName}
+                        onChange={(e) => setOrdName(e.target.value)}
+                        placeholder="مثلاً علی رضایی"
+                        className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="ord-phone" className="font-label text-label-sm text-on-surface">
+                        شماره موبایل
+                      </label>
+                      <input
+                        id="ord-phone"
+                        type="tel"
+                        required
+                        dir="ltr"
+                        value={ordPhone}
+                        onChange={(e) => setOrdPhone(e.target.value)}
+                        placeholder="09171234567"
+                        className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                      />
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        ۱۱ رقم با شروع ۰۹ برای هماهنگی ارسال.
+                      </span>
+                    </div>
                   </div>
                   <div className="grid grid-cols-2 gap-2.5">
-                    <input
-                      type="number"
-                      min={1}
-                      max={Math.max(1, product.stockQty || 1)}
-                      dir="ltr"
-                      value={ordQty}
-                      onChange={(e) =>
-                        setOrdQty(
-                          Math.max(1, Math.min(product.stockQty || 50, Number(e.target.value) || 1))
-                        )
-                      }
-                      aria-label="تعداد"
-                      className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
-                    />
-                    <select
-                      value={ordMethod}
-                      onChange={(e) => setOrdMethod(e.target.value as DeliveryMethod)}
-                      className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                    >
-                      <option value="city_courier">پیک شهری شیراز</option>
-                      <option value="salon_pickup">
-                        {product.supplyType === 'warehouse'
-                          ? 'تحویل حضوری دفتر مرکزی'
-                          : 'تحویل حضوری در سالن'}
-                      </option>
-                    </select>
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="ord-qty" className="font-label text-label-sm text-on-surface">
+                        تعداد
+                      </label>
+                      <input
+                        id="ord-qty"
+                        type="number"
+                        min={1}
+                        max={Math.max(1, product.stockQty || 1)}
+                        dir="ltr"
+                        value={ordQty}
+                        onChange={(e) =>
+                          setOrdQty(
+                            Math.max(1, Math.min(product.stockQty || 50, Number(e.target.value) || 1))
+                          )
+                        }
+                        aria-label="تعداد"
+                        className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="ord-method" className="font-label text-label-sm text-on-surface">
+                        روش تحویل
+                      </label>
+                      <select
+                        id="ord-method"
+                        value={ordMethod}
+                        onChange={(e) => setOrdMethod(e.target.value as DeliveryMethod)}
+                        className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                      >
+                        <option value="city_courier">پیک شهری شیراز</option>
+                        <option value="salon_pickup">
+                          {product.supplyType === 'warehouse'
+                            ? 'تحویل حضوری دفتر مرکزی'
+                            : 'تحویل حضوری در سالن'}
+                        </option>
+                      </select>
+                    </div>
                   </div>
-                  <input
-                    type="text"
-                    required={ordMethod === 'city_courier'}
-                    value={ordAddr}
-                    onChange={(e) => setOrdAddr(e.target.value)}
-                    placeholder="آدرس کامل تحویل در شیراز"
-                    className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                  />
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="ord-addr" className="font-label text-label-sm text-on-surface">
+                      {ordMethod === 'city_courier' ? 'آدرس تحویل در شیراز' : 'توضیحات تحویل حضوری (اختیاری)'}
+                    </label>
+                    <input
+                      id="ord-addr"
+                      type="text"
+                      required={ordMethod === 'city_courier'}
+                      value={ordAddr}
+                      onChange={(e) => setOrdAddr(e.target.value)}
+                      placeholder={
+                        ordMethod === 'city_courier'
+                          ? 'خیابان، کوچه، پلاک و واحد'
+                          : 'در صورت نیاز، ساعت مراجعه را بنویسید'
+                      }
+                      className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                    />
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      {ordMethod === 'city_courier'
+                        ? 'آدرس دقیق را وارد کنید تا ارسال بدون تأخیر انجام شود.'
+                        : 'برای تحویل حضوری وارد کردن آدرس اجباری نیست.'}
+                    </span>
+                  </div>
                   <div className="p-2.5 rounded-xl bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface-variant flex items-center justify-between gap-2">
                     <span>
                       {securityConfig.onlinePaymentEnabled
-                        ? 'پرداخت آنلاین رسمی'
-                        : 'ثبت سفارش بدون کسر آنلاین'}
+                        ? 'پرداخت آنلاین از درگاه رسمی'
+                        : 'تسویه پس از هماهنگی و بدون پرداخت آنلاین'}
                     </span>
                     <button
                       type="button"
@@ -613,7 +655,7 @@ export default function ProductDetailPage() {
                     سفارش شما با کد {orderCode} ثبت شد
                   </span>
                   <p className="font-label text-label-sm text-on-surface-variant">
-                    سفارش شما با محاسبه قیمت رسمی سرور ثبت شد و در پنل {product.sellerName} قابل پیگیری است.
+                    سفارش شما با موفقیت ثبت شد و از طریق {product.sellerName} قابل پیگیری است.
                   </p>
                   <div className="flex items-center gap-2 w-full pt-1">
                     <Link

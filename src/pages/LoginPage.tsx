@@ -6,6 +6,7 @@ import { PasswordInput } from '../components/PasswordInput';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
 import { IMAGES } from '../data/mockData';
+import { PORTAL_ROUTES } from '../lib/routes';
 import { apiFetch, type AuthUser, type BotProtectionPayload } from '../lib/api';
 
 type AuthTab = 'login' | 'register' | 'guest';
@@ -63,11 +64,11 @@ export function LoginPage() {
       return;
     }
     if (user.role === 'owner') {
-      navigate('/owner', { replace: true });
+      navigate(PORTAL_ROUTES.owner, { replace: true });
     } else if (user.role === 'admin') {
-      navigate('/admin', { replace: true });
+      navigate(PORTAL_ROUTES.admin, { replace: true });
     } else if (user.role === 'barber') {
-      navigate('/barber-panel', { replace: true });
+      navigate(PORTAL_ROUTES.barber, { replace: true });
     } else {
       navigate('/account', { replace: true });
     }
@@ -210,7 +211,7 @@ export function LoginPage() {
       });
       await refreshAuth();
       if (res.devVerificationHint) {
-        setInfoMsg(`حساب کاربری ساخته شد. کد آزمایشی تأیید ایمیل: ${res.devVerificationHint}`);
+        setInfoMsg(`حساب کاربری ساخته شد. کد تأیید ایمیل: ${res.devVerificationHint}`);
       }
       navigateAfterAuth(res.user);
     } catch (err) {
@@ -318,7 +319,7 @@ export function LoginPage() {
             <div className="flex flex-wrap items-center justify-center gap-3 w-full">
               {authUser.role === 'owner' && (
                 <Link
-                  to="/owner"
+                  to={PORTAL_ROUTES.owner}
                   className="min-h-[46px] px-6 rounded-full bg-primary text-on-primary font-label text-label-lg inline-flex items-center"
                 >
                   ورود به پنل مالک
@@ -326,7 +327,7 @@ export function LoginPage() {
               )}
               {(authUser.role === 'admin' || authUser.role === 'owner') && (
                 <Link
-                  to="/admin"
+                  to={PORTAL_ROUTES.admin}
                   className="min-h-[46px] px-6 rounded-full bg-primary/15 border border-primary text-primary font-label text-label-lg inline-flex items-center"
                 >
                   پنل مدیریت
@@ -334,7 +335,7 @@ export function LoginPage() {
               )}
               {authUser.role === 'barber' && (
                 <Link
-                  to="/barber-panel"
+                  to={PORTAL_ROUTES.barber}
                   className="min-h-[46px] px-6 rounded-full bg-primary text-on-primary font-label text-label-lg inline-flex items-center"
                 >
                   پنل آرایشگر
@@ -365,15 +366,15 @@ export function LoginPage() {
               />
               <div>
                 <span className="inline-block px-2.5 py-0.5 rounded-full bg-primary/15 text-primary font-label text-label-sm mb-1">
-                  راه‌اندازی یک‌باره مالک پلتفرم
+                  راه‌اندازی اولیه
                 </span>
                 <h1 className="font-headline text-headline-md text-pearl">
-                  ایجاد حساب مالک (Owner)
+                  ساخت حساب مالک سایت
                 </h1>
               </div>
             </div>
             <p className="font-body text-body-md text-on-surface-variant">
-              هنوز هیچ مالکی برای سامانه ثبت نشده است. این فرم فقط یک‌بار برای صاحب اصلی پلتفرم قابل استفاده است و پس از ثبت به‌صورت دائمی قفل می‌شود.
+              این بخش فقط یک بار برای ثبت حساب مالک اصلی سایت باز است و بعد از ثبت کامل، برای همیشه بسته می‌شود.
             </p>
             {errorMsg && (
               <div className="p-3 rounded-lg bg-error/15 border border-error/40 text-error font-body text-body-md">
@@ -381,35 +382,62 @@ export function LoginPage() {
               </div>
             )}
             <form onSubmit={handleBootstrapOwner} className="flex flex-col gap-4">
-              <input
-                type="text"
-                required
-                value={ownerName}
-                onChange={(e) => setOwnerName(e.target.value)}
-                placeholder="نام و نام خانوادگی مالک"
-                className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline rounded-md text-on-surface"
-              />
-              <input
-                type="email"
-                required
-                dir="ltr"
-                value={ownerEmail}
-                onChange={(e) => setOwnerEmail(e.target.value)}
-                placeholder="owner@arayeshgahyar.ir"
-                className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface"
-              />
-              <input
-                type="tel"
-                required
-                dir="ltr"
-                value={ownerPhone}
-                onChange={(e) => setOwnerPhone(e.target.value)}
-                placeholder="09170000001"
-                className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface tabular-nums"
-              />
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="owner-name" className="font-label text-label-md text-on-surface">
+                  نام و نام خانوادگی مالک
+                </label>
+                <input
+                  id="owner-name"
+                  type="text"
+                  required
+                  value={ownerName}
+                  onChange={(e) => setOwnerName(e.target.value)}
+                  placeholder="مثلاً علیرضا رضایی"
+                  className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                />
+                <span className="font-label text-label-sm text-on-surface-variant">
+                  نامی که در پنل مدیریت نمایش داده می‌شود.
+                </span>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="owner-email" className="font-label text-label-md text-on-surface">
+                  ایمیل ورود مالک
+                </label>
+                <input
+                  id="owner-email"
+                  type="email"
+                  required
+                  dir="ltr"
+                  value={ownerEmail}
+                  onChange={(e) => setOwnerEmail(e.target.value)}
+                  placeholder="name@example.com"
+                  className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                />
+                <span className="font-label text-label-sm text-on-surface-variant">
+                  ایمیل خود را با حروف انگلیسی و بدون فاصله وارد کنید؛ برای ورود به پنل مالک از همین ایمیل استفاده می‌شود.
+                </span>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="owner-phone" className="font-label text-label-md text-on-surface">
+                  شماره موبایل
+                </label>
+                <input
+                  id="owner-phone"
+                  type="tel"
+                  required
+                  dir="ltr"
+                  value={ownerPhone}
+                  onChange={(e) => setOwnerPhone(e.target.value)}
+                  placeholder="09170000001"
+                  className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                />
+                <span className="font-label text-label-sm text-on-surface-variant">
+                  ۱۱ رقم با ۰۹ شروع شود (فقط عدد و بدون خط تیره).
+                </span>
+              </div>
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="owner-password" className="font-label text-label-md text-on-surface">
-                  رمز عبور امن مالک (حداقل ۱۰ کاراکتر)
+                  رمز عبور (حداقل ۱۰ کاراکتر)
                 </label>
                 <PasswordInput
                   id="owner-password"
@@ -418,7 +446,7 @@ export function LoginPage() {
                   autoComplete="new-password"
                   value={ownerPassword}
                   onChange={(e) => setOwnerPassword(e.target.value)}
-                  placeholder="حداقل ۱۰ کاراکتر ترکیبی از حروف و عدد"
+                  placeholder="ترکیب حروف انگلیسی و عدد"
                   showStrengthHint
                 />
               </div>
@@ -432,7 +460,7 @@ export function LoginPage() {
                 <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                   verified_user
                 </span>
-                <span>{loading ? 'در حال ثبت نهایی مالک...' : 'تأیید، ثبت حساب مالک و ورود به پنل'}</span>
+                <span>{loading ? 'در حال ثبت نهایی مالک...' : 'ساخت حساب مالک و ورود به پنل'}</span>
               </button>
             </form>
           </section>
@@ -484,10 +512,10 @@ export function LoginPage() {
                 </div>
                 <p className="font-body text-body-md text-on-surface-variant px-1">
                   {tab === 'login'
-                    ? 'راهنما: اگر پیش‌تر حساب ساخته‌اید، با ایمیل و رمز عبور وارد شوید تا به نوبت‌ها و سبد خرید خود دسترسی داشته باشید.'
+                    ? 'اگر قبلاً ثبت‌نام کرده‌اید، با ایمیل و رمز عبور وارد شوید.'
                     : tab === 'register'
-                      ? 'راهنما: با ساخت حساب دائمی، سابقه نوبت‌ها، سفارش‌ها و امکان ثبت نظر پس از مراجعه برای شما فعال می‌شود.'
-                      : 'راهنما: برای رزرو سریع یا خرید بدون ساخت حساب دائمی از ورود مهمان استفاده کنید.'}
+                      ? 'با ساخت حساب کاربری می‌توانید نوبت‌ها و سفارش‌های خود را دنبال کنید و پس از مراجعه نظر بدهید.'
+                      : 'بدون ثبت‌نام هم می‌توانید سریع نوبت بگیرید یا خرید انجام دهید.'}
                 </p>
               </div>
             )}
@@ -505,9 +533,9 @@ export function LoginPage() {
 
             {challengeToken ? (
               <form onSubmit={handleVerify2FA} className="flex flex-col gap-4">
-                <h2 className="font-title text-title-md text-pearl">تأیید دو مرحله‌ای (2FA)</h2>
+                <h2 className="font-title text-title-md text-pearl">تأیید دو مرحله‌ای</h2>
                 <p className="font-body text-body-md text-on-surface-variant">
-                  کد ۶ رقمی برنامه Authenticator یا یکی از کدهای بازیابی حساب خود را وارد کنید.
+                  کد ۶ رقمی برنامه تأیید هویت (یا یکی از کدهای پشتیبان حساب) را وارد کنید.
                 </p>
                 <input
                   type="text"
@@ -515,8 +543,8 @@ export function LoginPage() {
                   dir="ltr"
                   value={totpCode}
                   onChange={(e) => setTotpCode(e.target.value)}
-                  placeholder="123456 یا کد بازیابی"
-                  className="min-h-[48px] px-4 text-center bg-surface-container-low border border-outline rounded-md text-on-surface tracking-widest tabular-nums"
+                  placeholder="کد ۶ رقمی"
+                  className="min-h-[48px] px-4 text-center bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
                 />
                 <div className="flex items-center gap-3">
                   <button
@@ -542,7 +570,7 @@ export function LoginPage() {
               <form onSubmit={handleLogin} className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="login-email" className="font-label text-label-md text-on-surface">
-                    ایمیل ثبت‌شده
+                    ایمیل
                   </label>
                   <input
                     id="login-email"
@@ -553,8 +581,11 @@ export function LoginPage() {
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
                     placeholder="name@example.com"
-                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface focus:border-primary focus:outline-none"
+                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                   />
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    آدرس ایمیل را با حروف انگلیسی و بدون فاصله بنویسید (مثلاً name@example.com).
+                  </span>
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="login-password" className="font-label text-label-md text-on-surface">
@@ -566,7 +597,7 @@ export function LoginPage() {
                     autoComplete="current-password"
                     value={loginPassword}
                     onChange={(e) => setLoginPassword(e.target.value)}
-                    placeholder="••••••••"
+                    placeholder="رمز عبور خود را وارد کنید"
                     showStrengthHint
                   />
                 </div>
@@ -580,7 +611,7 @@ export function LoginPage() {
                   <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                     login
                   </span>
-                  <span>{loading ? 'در حال بررسی اطلاعات...' : 'تأیید و ورود به حساب کاربری'}</span>
+                  <span>{loading ? 'در حال بررسی...' : 'ورود به حساب کاربری'}</span>
                 </button>
               </form>
             ) : tab === 'register' ? (
@@ -597,13 +628,16 @@ export function LoginPage() {
                     value={regName}
                     onChange={(e) => setRegName(e.target.value)}
                     placeholder="مثلاً رضا کریمی"
-                    className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline rounded-md text-on-surface focus:border-primary focus:outline-none"
+                    className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                   />
+                  <span className="font-label text-label-sm text-on-surface-variant">
+                    این نام روی برگه نوبت و فاکتور سفارش شما ثبت می‌شود.
+                  </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="reg-phone" className="font-label text-label-md text-on-surface">
-                      شماره موبایل (۱۱ رقمی)
+                      شماره موبایل
                     </label>
                     <input
                       id="reg-phone"
@@ -614,12 +648,15 @@ export function LoginPage() {
                       value={regPhone}
                       onChange={(e) => setRegPhone(e.target.value)}
                       placeholder="09171234567"
-                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
+                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
                     />
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      ۱۱ رقم و شروع با ۰۹ (بدون فاصله)
+                    </span>
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="reg-email" className="font-label text-label-md text-on-surface">
-                      ایمیل معتبر
+                      ایمیل
                     </label>
                     <input
                       id="reg-email"
@@ -629,9 +666,12 @@ export function LoginPage() {
                       autoComplete="email"
                       value={regEmail}
                       onChange={(e) => setRegEmail(e.target.value)}
-                      placeholder="reza@example.com"
-                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface focus:border-primary focus:outline-none"
+                      placeholder="name@example.com"
+                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                     />
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      با حروف انگلیسی و علامت @ وارد کنید
+                    </span>
                   </div>
                 </div>
                 <div className="flex flex-col gap-1.5">
@@ -645,7 +685,7 @@ export function LoginPage() {
                     autoComplete="new-password"
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
-                    placeholder="حداقل ۸ کاراکتر ترکیبی"
+                    placeholder="ترکیب حروف انگلیسی و عدد"
                     showStrengthHint
                   />
                 </div>
@@ -665,24 +705,39 @@ export function LoginPage() {
             ) : (
               <form onSubmit={handleGuestContinue} className="flex flex-col gap-4">
                 <p className="font-body text-body-md text-on-surface-variant">
-                  در حالت مهمان، نشست شما در همین مرورگر ثبت می‌شود تا بدون ساخت حساب کاربری بتوانید نوبت رزرو کنید یا خرید انجام دهید.
+                  در حالت مهمان، اطلاعات شما موقتاً در همین مرورگر نگهداری می‌شود تا سریع‌تر نوبت بگیرید یا خرید کنید.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    value={guestName}
-                    onChange={(e) => setGuestName(e.target.value)}
-                    placeholder="نام نمایشی شما (اختیاری)"
-                    className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline rounded-md text-on-surface focus:border-primary focus:outline-none"
-                  />
-                  <input
-                    type="tel"
-                    dir="ltr"
-                    value={guestPhone}
-                    onChange={(e) => setGuestPhone(e.target.value)}
-                    placeholder="شماره تماس برای هماهنگی (اختیاری)"
-                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
-                  />
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="guest-name" className="font-label text-label-md text-on-surface">
+                      نام شما (اختیاری)
+                    </label>
+                    <input
+                      id="guest-name"
+                      type="text"
+                      value={guestName}
+                      onChange={(e) => setGuestName(e.target.value)}
+                      placeholder="مثلاً علی رضایی"
+                      className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="guest-phone" className="font-label text-label-md text-on-surface">
+                      شماره موبایل (اختیاری)
+                    </label>
+                    <input
+                      id="guest-phone"
+                      type="tel"
+                      dir="ltr"
+                      value={guestPhone}
+                      onChange={(e) => setGuestPhone(e.target.value)}
+                      placeholder="09171234567"
+                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                    />
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      برای هماهنگی نوبت یا پیگیری سفارش (۱۱ رقم با ۰۹)
+                    </span>
+                  </div>
                 </div>
                 {policyConsentBlock}
                 <BotProtectionWidget onChange={setBotPayload} resetKey={botResetKey} />
@@ -694,7 +749,7 @@ export function LoginPage() {
                   <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                     arrow_back
                   </span>
-                  <span>{loading ? 'در حال آماده‌سازی...' : 'ورود سریع به‌عنوان مهمان'}</span>
+                  <span>{loading ? 'در حال آماده‌سازی...' : 'ادامه به‌عنوان مهمان'}</span>
                 </button>
               </form>
             )}

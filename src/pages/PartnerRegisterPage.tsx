@@ -214,7 +214,7 @@ export default function PartnerRegisterPage() {
                   <div>
                     <h2 className="font-title text-title-lg text-pearl">۱. اطلاعات پایه آرایشگاه</h2>
                     <p className="font-label text-label-sm text-primary mt-1">
-                      راهنما: نام دقیق سالن و نشانی کامل در شیراز را وارد کنید تا مشتریان راحت‌تر پیدایتان کنند.
+                      نام دقیق سالن و نشانی کامل در شیراز را بنویسید تا مشتریان راحت‌تر پیدایتان کنند.
                     </p>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
@@ -226,7 +226,7 @@ export default function PartnerRegisterPage() {
                         id="p-salon"
                         type="text"
                         required
-                        placeholder="مثلاً باربرشاپ آریا"
+                        placeholder="مثلاً پیرایش آریا"
                         value={salonName}
                         onChange={(e) => setSalonName(e.target.value)}
                         className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
@@ -248,7 +248,7 @@ export default function PartnerRegisterPage() {
                     </div>
                     <div className="flex flex-col gap-1.5">
                       <label htmlFor="p-phone" className="font-label text-label-md text-on-surface">
-                        شماره تماس (۱۱ رقمی)
+                        شماره تماس
                       </label>
                       <input
                         id="p-phone"
@@ -260,6 +260,9 @@ export default function PartnerRegisterPage() {
                         onChange={(e) => setPhone(e.target.value)}
                         className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
                       />
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        ۱۱ رقم با ۰۹، مثلاً 09170000000
+                      </span>
                     </div>
                     <div className="flex flex-col gap-1.5">
                       <label htmlFor="p-city" className="font-label text-label-md text-on-surface">
@@ -339,6 +342,9 @@ export default function PartnerRegisterPage() {
                       onChange={(e) => setAddress(e.target.value)}
                       className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                     />
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      نام خیابان، کوچه و پلاک را دقیق بنویسید تا روی نقشه به‌درستی ثبت شود.
+                    </span>
                   </div>
                   <div className="flex justify-end">
                     <button
@@ -363,28 +369,31 @@ export default function PartnerRegisterPage() {
                       ۲. راه‌های ارتباطی و دریافت نوبت
                     </h2>
                     <p className="font-label text-label-sm text-primary mt-1">
-                      راهنما: شناسه تلگرام برای اطلاع‌رسانی سریع درخواست‌های نوبت و ارتباط با مشتریان استفاده می‌شود.
+                      آیدی تلگرام برای هماهنگی سریع‌تر درخواست‌های نوبت و ارتباط با مشتریان استفاده می‌شود.
                     </p>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
                     <div className="flex flex-col gap-1.5">
                       <label htmlFor="p-tg" className="font-label text-label-md text-on-surface">
-                        آیدی تلگرام برای دریافت درخواست نوبت
+                        آیدی تلگرام
                       </label>
                       <input
                         id="p-tg"
                         type="text"
                         required
                         dir="ltr"
-                        placeholder="@AriaBarbershopShiraz"
+                        placeholder="@AriaBarberShiraz"
                         value={telegramId}
                         onChange={(e) => setTelegramId(e.target.value)}
                         className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                       />
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        با @ و با حروف انگلیسی بنویسید
+                      </span>
                     </div>
                     <div className="flex flex-col gap-1.5">
                       <label htmlFor="p-ig" className="font-label text-label-md text-on-surface">
-                        آیدی اینستاگرام
+                        آیدی اینستاگرام (اختیاری)
                       </label>
                       <input
                         id="p-ig"
@@ -395,6 +404,9 @@ export default function PartnerRegisterPage() {
                         onChange={(e) => setInstagramId(e.target.value)}
                         className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                       />
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        با @ و حروف انگلیسی وارد کنید
+                      </span>
                     </div>
                   </div>
                   <div className="flex items-center justify-between pt-2 gap-2">
@@ -419,7 +431,7 @@ export default function PartnerRegisterPage() {
                 </div>
               )}
 
-              {/* Step 3: Real Private R2 Document Upload */}
+              {/* Step 3: Real Private Document Upload */}
               {step === 3 && (
                 <div className="flex flex-col gap-gutter-md">
                   <div>
@@ -427,7 +439,7 @@ export default function PartnerRegisterPage() {
                       بارگذاری مدارک اعتبارسنجی
                     </h2>
                     <p className="font-label text-label-sm text-on-surface-variant mt-1">
-                      فایل‌ها در فضای امن خصوصی ذخیره می‌شوند و فقط توسط مدیر ارزیابی با لینک موقت قابل مشاهده هستند (حداکثر ۵ مگابایت، فرمت‌های JPG/PNG/WebP/PDF).
+                      تصویر مدارک به‌صورت محرمانه نگهداری می‌شود و فقط برای بررسی و تأیید حساب آرایشگاه استفاده خواهد شد (حداکثر ۵ مگابایت، فرمت JPG، PNG، WebP یا PDF).
                     </p>
                   </div>
 
@@ -547,7 +559,7 @@ export default function PartnerRegisterPage() {
               <span dir="ltr" className="text-primary font-label">
                 {submittedAppId}
               </span>{' '}
-              است ({toFaDigits(uploadedCount)} فایل مدرک در فضای امن بارگذاری شد). پس از بررسی مدارک و تأیید مدیر پلتفرم، حساب پنل آرایشگاه شما فعال خواهد شد.
+              است ({toFaDigits(uploadedCount)} فایل مدرک پیوست شد). پس از بررسی مدارک و تأیید مدیر سایت، پنل آرایشگاه شما فعال خواهد شد.
             </p>
             <div className="flex flex-wrap justify-center gap-3 pt-2">
               <Link

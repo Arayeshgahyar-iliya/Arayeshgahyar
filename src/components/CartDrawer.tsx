@@ -126,7 +126,7 @@ export function CartDrawer() {
                 کدهای پیگیری: <span dir="ltr">{successInfo.orderCodes.join(' , ')}</span>
               </p>
               <p className="font-label text-label-md text-primary tabular-nums">
-                مبلغ کل: {formatToman(successInfo.totalAmount)} (پرداخت آزمایشی غیرفعال)
+                مبلغ کل: {formatToman(successInfo.totalAmount)} (تسویه هنگام تحویل یا هماهنگی ارسال)
               </p>
               <div className="flex flex-wrap gap-2 pt-2">
                 <Link
@@ -254,23 +254,38 @@ export function CartDrawer() {
                       {errorMsg}
                     </div>
                   )}
-                  <input
-                    type="text"
-                    required
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="نام و نام خانوادگی"
-                    className="min-h-[42px] px-3 bg-surface-container border border-outline rounded-md text-on-surface"
-                  />
-                  <input
-                    type="tel"
-                    required
-                    dir="ltr"
-                    value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    placeholder="09171234567"
-                    className="min-h-[42px] px-3 text-right bg-surface-container border border-outline rounded-md text-on-surface tabular-nums"
-                  />
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="cart-name" className="font-label text-label-sm text-on-surface">
+                      نام و نام خانوادگی تحویل‌گیرنده
+                    </label>
+                    <input
+                      id="cart-name"
+                      type="text"
+                      required
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder="مثلاً علی رضایی"
+                      className="min-h-[42px] px-3 bg-surface-container border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="cart-phone" className="font-label text-label-sm text-on-surface">
+                      شماره موبایل
+                    </label>
+                    <input
+                      id="cart-phone"
+                      type="tel"
+                      required
+                      dir="ltr"
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      placeholder="09171234567"
+                      className="min-h-[42px] px-3 text-right bg-surface-container border border-outline rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                    />
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      برای هماهنگی ارسال با ۱۱ رقم و شروع با ۰۹ وارد کنید.
+                    </span>
+                  </div>
                   <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
@@ -295,23 +310,36 @@ export function CartDrawer() {
                       تحویل حضوری
                     </button>
                   </div>
-                  <textarea
-                    rows={2}
-                    required={deliveryMethod === 'city_courier'}
-                    value={deliveryAddress}
-                    onChange={(e) => setDeliveryAddress(e.target.value)}
-                    placeholder={
-                      deliveryMethod === 'salon_pickup'
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="cart-address" className="font-label text-label-sm text-on-surface">
+                      {deliveryMethod === 'salon_pickup'
                         ? 'توضیحات تحویل حضوری (اختیاری)'
-                        : 'آدرس دقیق در شیراز (خیابان، کوچه، پلاک، واحد)'
-                    }
-                    className="p-3 bg-surface-container border border-outline rounded-md text-on-surface"
-                  />
+                        : 'آدرس تحویل در شیراز'}
+                    </label>
+                    <textarea
+                      id="cart-address"
+                      rows={2}
+                      required={deliveryMethod === 'city_courier'}
+                      value={deliveryAddress}
+                      onChange={(e) => setDeliveryAddress(e.target.value)}
+                      placeholder={
+                        deliveryMethod === 'salon_pickup'
+                          ? 'مثلاً ساعت مراجعه یا نام تحویل‌گیرنده'
+                          : 'خیابان، کوچه، پلاک و واحد'
+                      }
+                      className="p-3 bg-surface-container border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                    />
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      {deliveryMethod === 'salon_pickup'
+                        ? 'اگر نکته خاصی برای زمان مراجعه دارید بنویسید.'
+                        : 'نشانی دقیق در محدوده شیراز را بنویسید تا پیک راحت‌تر برسد.'}
+                    </span>
+                  </div>
                   <div className="p-2.5 rounded-lg bg-surface-container border border-outline-variant font-label text-label-sm text-on-surface-variant flex items-center justify-between gap-2">
                     <span>
                       {securityConfig.onlinePaymentEnabled
                         ? 'پرداخت آنلاین از درگاه رسمی'
-                        : 'پرداخت آنلاین غیرفعال (تسویه هماهنگ‌شده)'}
+                        : 'تسویه هنگام تحویل یا پس از هماهنگی ارسال'}
                     </span>
                     <button
                       type="button"

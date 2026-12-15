@@ -67,12 +67,12 @@ export function CookieConsentGate() {
             </div>
           </div>
           <span className="px-2.5 py-1 rounded-md bg-primary/10 border border-primary/30 text-primary font-label text-label-sm shrink-0">
-            {securityConfig.mode === 'turnstile' ? 'محافظت کلودفلر' : 'حفاظت ضدربات'}
+            حفاظت امنیتی
           </span>
         </div>
 
         <p className="font-body text-body-md text-on-surface leading-relaxed">
-          برای حفاظت از حساب‌های کاربری، جلوگیری از فعالیت ربات‌های مخرب، نگهداری سبد خرید و رعایت شفافیت در رزرو نوبت و پرداخت، لطفاً موارد زیر را مطالعه و تأیید کنید.
+          برای امنیت حساب کاربری، نگهداری سبد خرید و شفافیت در نوبت‌دهی و سفارش‌ها، لطفاً قوانین و تنظیمات کوکی زیر را بررسی و تأیید کنید.
         </p>
 
         {/* Cookie Breakdown */}
@@ -80,10 +80,10 @@ export function CookieConsentGate() {
           <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant flex items-center justify-between gap-3">
             <div className="flex flex-col gap-0.5">
               <span className="font-label text-label-md text-pearl">
-                کوکی‌های ضروری و امنیت ضدربات
+                کوکی‌های ضروری و امنیت ورود
               </span>
               <span className="font-body text-body-sm text-on-surface-variant">
-                احراز هویت امن، نشست مهمان، سبد خرید و محافظت از فرم‌ها در برابر ربات‌ها
+                برای ورود امن به حساب، حفظ سبد خرید و محافظت از فرم‌ها لازم است
               </span>
             </div>
             <span className="px-3 py-1 rounded-md bg-success/15 text-success border border-success/30 font-label text-label-sm shrink-0">
@@ -97,7 +97,7 @@ export function CookieConsentGate() {
                 کوکی‌ها و حافظه ترجیحات کاربری
               </span>
               <span className="font-body text-body-sm text-on-surface-variant">
-                ذخیره تنظیمات نمایشی، فیلتر محله‌های شیراز و بهبود تجربه کاربری
+                ذخیره انتخاب محله‌ها و تنظیمات نمایشی سایت
               </span>
             </div>
             <button
@@ -144,7 +144,7 @@ export function CookieConsentGate() {
             <span className="material-symbols-outlined text-body-sm text-primary" aria-hidden="true">
               cookie
             </span>
-            <span>سیاست کوکی و ضدربات</span>
+            <span>سیاست کوکی‌ها</span>
           </button>
           <button
             type="button"
@@ -181,7 +181,7 @@ export function CookieConsentGate() {
         </label>
 
         {error && (
-          <div className="p-2.5 rounded-lg bg-danger/15 border border-danger/40 text-danger font-label text-label-sm">
+          <div className="p-2.5 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-sm">
             {error}
           </div>
         )}

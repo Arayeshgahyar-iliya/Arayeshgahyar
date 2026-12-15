@@ -751,9 +751,18 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     }
 
     const nextActive = target.is_active === 1 ? 0 : 1;
-    await c.env.DB.prepare(`UPDATE users SET is_active = ?, updated_at = ? WHERE id = ?`)
-      .bind(nextActive, nowUtcIso(), targetId)
-      .run();
+    const now = nowUtcIso();
+    const stmts = [
+      c.env.DB.prepare(`UPDATE users SET is_active = ?, updated_at = ? WHERE id = ?`).bind(
+        nextActive,
+        now,
+        targetId
+      ),
+    ];
+    if (nextActive === 0) {
+      stmts.push(c.env.DB.prepare(`DELETE FROM user_sessions WHERE user_id = ?`).bind(targetId));
+    }
+    await c.env.DB.batch(stmts);
 
     await writeAuditLog(c, {
       actorUserId: actor.id,

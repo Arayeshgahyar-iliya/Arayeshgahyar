@@ -565,7 +565,7 @@ export default function BookingPage() {
                     <div>
                       <h2 className="font-title text-title-lg text-pearl">۴. تکمیل مشخصات و تأیید نوبت</h2>
                       <p className="font-label text-label-sm text-primary mt-1">
-                        راهنما: شماره تماس باید ۱۱ رقمی باشد تا کد پیگیری نوبت در حساب کاربری شما ثبت و قابل پیگیری شود.
+                        شماره تماس خود را دقیق وارد کنید تا کد پیگیری نوبت در حساب شما ثبت شود.
                       </p>
                     </div>
                     <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
@@ -586,7 +586,7 @@ export default function BookingPage() {
                         </div>
                         <div className="flex flex-col gap-1.5">
                           <label htmlFor="cust-phone" className="font-label text-label-md text-on-surface">
-                            شماره تماس (۱۱ رقمی)
+                            شماره موبایل
                           </label>
                           <input
                             id="cust-phone"
@@ -598,10 +598,13 @@ export default function BookingPage() {
                             placeholder="09171234567"
                             className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
                           />
+                          <span className="font-label text-label-sm text-on-surface-variant">
+                            ۱۱ رقم با ۰۹، بدون فاصله
+                          </span>
                         </div>
                       </div>
 
-                      <div className="flex flex-col gap-2">
+                      <div className="flex flex-col gap-1.5">
                         <label htmlFor="cust-telegram" className="font-label text-label-md text-on-surface">
                           آیدی تلگرام (اختیاری)
                         </label>
@@ -614,6 +617,9 @@ export default function BookingPage() {
                           onChange={(e) => setCustTelegram(e.target.value)}
                           className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                         />
+                        <span className="font-label text-label-sm text-on-surface-variant">
+                          با @ و حروف انگلیسی بنویسید
+                        </span>
                         <label className="inline-flex items-center gap-2 cursor-pointer pt-1">
                           <input
                             type="checkbox"

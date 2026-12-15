@@ -23,6 +23,7 @@ import {
   type AdminDashboardPayload,
   type StoreOrderRow,
 } from '../lib/api';
+import { PORTAL_ROUTES } from '../lib/routes';
 
 export type AdminSectionId =
   | 'overview'
@@ -66,7 +67,7 @@ const PUBLIC_SITE_PAGES = [
   { to: '/complaints', label: 'ثبت و پیگیری شکایت', icon: 'report_problem' },
   { to: '/partner-register', label: 'ثبت آرایشگاه جدید', icon: 'add_business' },
   { to: '/account', label: 'حساب کاربری من', icon: 'person' },
-  { to: '/barber-panel', label: 'پنل اختصاصی آرایشگر', icon: 'content_cut' },
+  { to: PORTAL_ROUTES.barber, label: 'پنل اختصاصی آرایشگر', icon: 'content_cut' },
 ];
 
 export default function AdminPanelPage() {
@@ -591,14 +592,14 @@ export default function AdminPanelPage() {
           <div className="flex items-center gap-2">
             {authUser?.role === 'owner' && (
               <Link
-                to="/owner"
+                to={PORTAL_ROUTES.owner}
                 className="min-h-[38px] px-4 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center"
               >
                 کنسول مالک
               </Link>
             )}
             <Link
-              to="/barber-panel"
+              to={PORTAL_ROUTES.barber}
               className="hidden sm:inline-flex min-h-[38px] px-4 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-sm items-center hover:border-primary"
             >
               پنل آرایشگر
@@ -639,7 +640,13 @@ export default function AdminPanelPage() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => navigate(item.id === 'overview' ? '/admin' : `/admin/${item.id}`)}
+                onClick={() =>
+                  navigate(
+                    item.id === 'overview'
+                      ? PORTAL_ROUTES.admin
+                      : `${PORTAL_ROUTES.admin}/${item.id}`
+                  )
+                }
                 className={`min-h-[42px] px-3.5 rounded-md font-label text-label-md flex items-center justify-between gap-2 text-right transition-colors ${
                   active
                     ? 'bg-primary/15 text-primary'
@@ -2104,7 +2111,13 @@ export default function AdminPanelPage() {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => navigate(item.id === 'overview' ? '/admin' : `/admin/${item.id}`)}
+                onClick={() =>
+                  navigate(
+                    item.id === 'overview'
+                      ? PORTAL_ROUTES.admin
+                      : `${PORTAL_ROUTES.admin}/${item.id}`
+                  )
+                }
                 className={`px-3 py-1.5 rounded-full font-label text-label-sm ${
                   active ? 'text-primary bg-primary/15' : 'text-on-surface-variant'
                 }`}

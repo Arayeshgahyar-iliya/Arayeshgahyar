@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { PageGate } from './components/PageGate';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppProvider } from './context/AppContext';
+import { PORTAL_ROUTES } from './lib/routes';
 import { HomePage } from './pages/HomePage';
 
 // Code-split secondary & privileged management bundles so unauthorized visitors
@@ -236,7 +237,7 @@ export function App() {
                 }
               />
               <Route
-                path="/barber-panel"
+                path={PORTAL_ROUTES.barber}
                 element={
                   <ProtectedRoute roles={['barber', 'admin', 'owner']}>
                     <PageGate pageKey="barber_panel">
@@ -246,7 +247,7 @@ export function App() {
                 }
               />
               <Route
-                path="/admin"
+                path={PORTAL_ROUTES.admin}
                 element={
                   <ProtectedRoute roles={['admin', 'owner']}>
                     <AdminPanelPage />
@@ -254,7 +255,7 @@ export function App() {
                 }
               />
               <Route
-                path="/admin/:section"
+                path={`${PORTAL_ROUTES.admin}/:section`}
                 element={
                   <ProtectedRoute roles={['admin', 'owner']}>
                     <AdminPanelPage />
@@ -262,7 +263,7 @@ export function App() {
                 }
               />
               <Route
-                path="/owner"
+                path={PORTAL_ROUTES.owner}
                 element={
                   <ProtectedRoute roles={['owner']}>
                     <OwnerPanelPage />
@@ -270,7 +271,7 @@ export function App() {
                 }
               />
               <Route
-                path="/owner/:section"
+                path={`${PORTAL_ROUTES.owner}/:section`}
                 element={
                   <ProtectedRoute roles={['owner']}>
                     <OwnerPanelPage />

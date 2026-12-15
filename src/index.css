@@ -37,12 +37,12 @@
   --spacing-section: 64px;
   --spacing-page-margin: 24px;
 
-  --font-display: "Vazir", "Vazirmatn", sans-serif;
-  --font-headline: "Vazir", "Vazirmatn", sans-serif;
-  --font-title: "Vazir", "Vazirmatn", sans-serif;
-  --font-body: "Vazir", "Vazirmatn", sans-serif;
-  --font-label: "Vazir", "Vazirmatn", sans-serif;
-  --font-sans: "Vazir", "Vazirmatn", sans-serif;
+  --font-display: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-headline: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-title: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-label: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --text-display-lg: 48px;
   --text-display-lg--line-height: 60px;
@@ -102,7 +102,15 @@
 }
 
 html, body, input, button, select, textarea {
-  font-family: "Vazir", "Vazirmatn", sans-serif;
+  font-family: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-synthesis-weight: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+input, select, textarea {
+  font-weight: 400;
+  font-size: 14px;
+  line-height: 24px;
 }
 
 .material-symbols-outlined {
@@ -119,7 +127,7 @@ html, body, input, button, select, textarea {
 
 .leaflet-container {
   background: #030b10 !important;
-  font-family: "Vazir", "Vazirmatn", sans-serif !important;
+  font-family: "Vazirmatn", system-ui, sans-serif !important;
 }
 
 .leaflet-tile-pane {

@@ -280,7 +280,7 @@ export function AccountPage() {
         {activeTab === 'bookings' && (
           <section className="flex flex-col gap-3">
             <div className="p-3 rounded-lg bg-surface-container-low border border-outline-variant font-body text-body-md text-on-surface-variant">
-              راهنما: وضعیت نوبت‌های شما اینجا به‌صورت لحظه‌ای نمایش داده می‌شود. پس از انجام کار می‌توانید امتیاز و نظر خود را ثبت کنید.
+              وضعیت نوبت‌های شما اینجا نمایش داده می‌شود. پس از انجام کار می‌توانید به سالن امتیاز دهید و نظر بنویسید.
             </div>
             {loadingData ? (
               <div className="p-6 text-on-surface-variant">در حال بارگذاری نوبت‌ها...</div>
@@ -364,15 +364,24 @@ export function AccountPage() {
                           ))}
                         </select>
                       </div>
-                      <textarea
-                        rows={2}
-                        required
-                        minLength={4}
-                        value={reviewComment}
-                        onChange={(e) => setReviewComment(e.target.value)}
-                        placeholder="تجربه خود از کیفیت خدمات و زمان‌بندی سالن را بنویسید..."
-                        className="p-3 bg-surface-container border border-outline rounded-md text-on-surface"
-                      />
+                      <div className="flex flex-col gap-1">
+                        <label htmlFor={`review-text-${appt.id}`} className="font-label text-label-sm text-pearl">
+                          نظر شما
+                        </label>
+                        <textarea
+                          id={`review-text-${appt.id}`}
+                          rows={2}
+                          required
+                          minLength={4}
+                          value={reviewComment}
+                          onChange={(e) => setReviewComment(e.target.value)}
+                          placeholder="تجربه خود از کیفیت کار و زمان‌بندی سالن را بنویسید..."
+                          className="p-3 bg-surface-container border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                        />
+                        <span className="font-label text-label-sm text-on-surface-variant">
+                          نظر شما پس از بررسی به دیگر کاربران کمک می‌کند بهتر انتخاب کنند.
+                        </span>
+                      </div>
                       <div className="flex gap-2 justify-end">
                         <button
                           type="button"
@@ -423,7 +432,7 @@ export function AccountPage() {
         {activeTab === 'orders' && (
           <section className="flex flex-col gap-3">
             <div className="p-3 rounded-lg bg-surface-container-low border border-outline-variant font-body text-body-md text-on-surface-variant">
-              راهنما: وضعیت آماده‌سازی و ارسال سفارش‌های فروشگاه از اینجا قابل پیگیری است.
+              وضعیت آماده‌سازی و ارسال سفارش‌های فروشگاه شما در این بخش دیده می‌شود.
             </div>
             {orders.length === 0 ? (
               <div className="bg-surface-container border border-outline-variant rounded-xl p-8 text-center flex flex-col items-center gap-3">
@@ -552,37 +561,46 @@ export function AccountPage() {
                   </button>
                   {devEmailHint && (
                     <p className="text-label-md text-primary tabular-nums">
-                      کد آزمایشی: <strong dir="ltr">{devEmailHint}</strong>
+                      کد تأیید: <strong dir="ltr">{devEmailHint}</strong>
                     </p>
                   )}
-                  <form onSubmit={handleVerifyEmail} className="flex gap-2">
-                    <input
-                      type="text"
-                      required
-                      dir="ltr"
-                      value={emailCode}
-                      onChange={(e) => setEmailCode(e.target.value)}
-                      placeholder="کد ۶ رقمی"
-                      className="flex-1 min-h-[40px] px-3 bg-surface-container-low border border-outline rounded-md text-on-surface tabular-nums"
-                    />
-                    <button
-                      type="submit"
-                      className="min-h-[40px] px-4 rounded-full bg-primary text-on-primary font-label text-label-sm"
-                    >
-                      تأیید
-                    </button>
+                  <form onSubmit={handleVerifyEmail} className="flex flex-col gap-1.5">
+                    <label htmlFor="verify-email-code" className="font-label text-label-sm text-on-surface">
+                      کد ۶ رقمی تأیید ایمیل
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="verify-email-code"
+                        type="text"
+                        required
+                        dir="ltr"
+                        value={emailCode}
+                        onChange={(e) => setEmailCode(e.target.value)}
+                        placeholder="123456"
+                        className="flex-1 min-h-[40px] px-3 text-right bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="min-h-[40px] px-4 rounded-full bg-primary text-on-primary font-label text-label-sm"
+                      >
+                        تأیید
+                      </button>
+                    </div>
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      کد ارسال‌شده به ایمیلتان را بدون فاصله وارد کنید.
+                    </span>
                   </form>
                 </>
               )}
             </div>
 
-            {/* TOTP 2FA */}
+            {/* Two-Factor Authentication */}
             <div className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-3">
-              <h2 className="font-title text-title-md text-pearl">ورود دو مرحله‌ای (TOTP 2FA)</h2>
+              <h2 className="font-title text-title-md text-pearl">ورود دو مرحله‌ای</h2>
               {authUser.totp_enabled ? (
                 <>
                   <p className="font-label text-label-md text-primary">
-                    احراز هویت دو مرحله‌ای فعال است.
+                    ورود دو مرحله‌ای برای حساب شما فعال است.
                   </p>
                   <form onSubmit={handleDisable2FA} className="flex flex-col gap-2.5">
                     <PasswordInput
@@ -590,54 +608,63 @@ export function AccountPage() {
                       autoComplete="current-password"
                       value={disablePassword}
                       onChange={(e) => setDisablePassword(e.target.value)}
-                      placeholder="رمز عبور فعلی برای غیرفعال‌سازی 2FA"
+                      placeholder="رمز عبور فعلی خود را وارد کنید"
                       inputClassName="min-h-[44px]"
                     />
                     <button
                       type="submit"
                       className="self-start min-h-[42px] px-4 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-sm"
                     >
-                      تأیید و غیرفعال کردن ورود دو مرحله‌ای
+                      غیرفعال کردن ورود دو مرحله‌ای
                     </button>
                   </form>
                 </>
               ) : totpSetupData ? (
                 <form onSubmit={handleEnable2FA} className="flex flex-col gap-3">
                   <p className="font-body text-body-md text-on-surface-variant">
-                    کلید زیر را در Google Authenticator یا Aegis وارد کنید:
+                    کلید زیر را در برنامه تأیید هویت (مثل Google Authenticator) وارد کنید:
                   </p>
                   <code dir="ltr" className="p-2.5 rounded bg-surface-container-low border border-outline text-primary text-label-md break-all select-all">
                     {totpSetupData.secret}
                   </code>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      required
-                      dir="ltr"
-                      value={totpConfirmCode}
-                      onChange={(e) => setTotpConfirmCode(e.target.value)}
-                      placeholder="کد ۶ رقمی برنامه"
-                      className="flex-1 min-h-[40px] px-3 bg-surface-container-low border border-outline rounded-md text-on-surface tabular-nums"
-                    />
-                    <button
-                      type="submit"
-                      className="min-h-[40px] px-4 rounded-full bg-primary text-on-primary font-label text-label-sm"
-                    >
-                      فعال‌سازی
-                    </button>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="totp-confirm-code" className="font-label text-label-sm text-on-surface">
+                      کد ۶ رقمی برنامه
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="totp-confirm-code"
+                        type="text"
+                        required
+                        dir="ltr"
+                        value={totpConfirmCode}
+                        onChange={(e) => setTotpConfirmCode(e.target.value)}
+                        placeholder="123456"
+                        className="flex-1 min-h-[40px] px-3 text-right bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="min-h-[40px] px-4 rounded-full bg-primary text-on-primary font-label text-label-sm"
+                      >
+                        فعال‌سازی
+                      </button>
+                    </div>
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      کد ۶ رقمی نمایش‌داده‌شده در برنامه را وارد کنید.
+                    </span>
                   </div>
                 </form>
               ) : (
                 <>
                   <p className="font-body text-body-md text-on-surface-variant">
-                    برای امنیت بیشتر به‌ویژه در حساب‌های مدیریتی و مالک، تأیید دو مرحله‌ای را فعال کنید.
+                    برای امنیت بیشتر حساب کاربری، به‌ویژه در پنل‌های مدیریتی، ورود دو مرحله‌ای را فعال کنید.
                   </p>
                   <button
                     type="button"
                     onClick={() => void handleStart2FA()}
                     className="self-start min-h-[42px] px-5 rounded-full bg-primary text-on-primary font-label text-label-md"
                   >
-                    راه‌اندازی 2FA
+                    فعال‌سازی ورود دو مرحله‌ای
                   </button>
                 </>
               )}
