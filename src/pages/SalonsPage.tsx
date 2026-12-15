@@ -249,8 +249,21 @@ export function SalonsPage() {
         }
       }, 250);
 
+      let ro: ResizeObserver | null = null;
+      if (typeof ResizeObserver !== 'undefined' && mapContainerRef.current) {
+        ro = new ResizeObserver(() => {
+          try {
+            map?.invalidateSize();
+          } catch {
+            // Ignore resize errors
+          }
+        });
+        ro.observe(mapContainerRef.current);
+      }
+
       return () => {
         clearTimeout(timer);
+        ro?.disconnect();
         try {
           map?.remove();
         } catch {
@@ -854,18 +867,24 @@ export function SalonsPage() {
                           {selectedSalon.neighborhood} • از {formatToman(selectedSalon.basePrice)}
                         </p>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <a
-                          href={`https://www.google.com/maps/dir/?api=1&destination=${selectedSalon.lat},${selectedSalon.lng}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                      <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            openNavigation({
+                              salon: selectedSalon.name,
+                              address: selectedSalon.address,
+                              lat: selectedSalon.lat,
+                              lng: selectedSalon.lng,
+                            })
+                          }
                           className="min-h-[40px] px-3.5 rounded-full bg-surface-container-low border border-primary/50 text-primary font-label text-label-md inline-flex items-center gap-1 hover:bg-primary/15"
                         >
                           <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                            directions
+                            near_me
                           </span>
-                          <span>گوگل مپ</span>
-                        </a>
+                          <span>مسیریابی (نشان / بلد)</span>
+                        </button>
                         <Link
                           to={`/salon/${selectedSalon.id}`}
                           className="min-h-[40px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center whitespace-nowrap"

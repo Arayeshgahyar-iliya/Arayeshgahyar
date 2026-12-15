@@ -13,10 +13,12 @@ export function NavSheetModal() {
   if (!navTarget) return null;
 
   const { salon, address, lat, lng } = navTarget;
-  const googleHref = `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`;
-  const wazeHref = `https://waze.com/ul?ll=${lat},${lng}&navigate=yes`;
-  const neshanHref = `https://neshan.org/maps/@${lat},${lng},16z`;
-  const baladHref = `https://balad.ir/location?latitude=${lat}&longitude=${lng}&zoom=16`;
+  const safeLat = typeof lat === 'number' && Number.isFinite(lat) ? lat : 29.625;
+  const safeLng = typeof lng === 'number' && Number.isFinite(lng) ? lng : 52.515;
+  const neshanHref = `https://neshan.org/maps/@${safeLat},${safeLng},16z`;
+  const baladHref = `https://balad.ir/location?latitude=${safeLat}&longitude=${safeLng}&zoom=16`;
+  const googleHref = `https://www.google.com/maps/dir/?api=1&destination=${safeLat},${safeLng}`;
+  const wazeHref = `https://waze.com/ul?ll=${safeLat},${safeLng}&navigate=yes`;
 
   const handleCopy = () => {
     if (navigator.clipboard && address) {
@@ -69,7 +71,7 @@ export function NavSheetModal() {
           </svg>
           <div className="relative z-10 flex items-center justify-between gap-2">
             <span className="px-2.5 py-1 rounded-full bg-surface-container/90 border border-outline text-label-sm text-pearl font-label tabular-nums">
-              {toFaDigits(lat)}° N • {toFaDigits(lng)}° E
+              {toFaDigits(safeLat.toFixed(4))}° N • {toFaDigits(safeLng.toFixed(4))}° E
             </span>
             <span className="px-2.5 py-1 rounded-full bg-primary/15 border border-primary/40 text-label-sm text-primary font-label">
               مسیر پیشنهادی
@@ -89,37 +91,37 @@ export function NavSheetModal() {
 
         <div className="grid grid-cols-2 gap-gutter-sm mb-4">
           <a
-            href={googleHref}
+            href={neshanHref}
             target="_blank"
             rel="noopener noreferrer"
             className="min-h-[48px] px-4 py-3 rounded-md bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary flex items-center justify-center gap-2 font-label"
           >
             <span className="material-symbols-outlined" aria-hidden="true">
-              pin_drop
-            </span>
-            <span className="font-label text-label-lg">گوگل مپ</span>
-          </a>
-          <a
-            href={neshanHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="min-h-[48px] px-4 py-3 rounded-md bg-surface-container-low border border-outline hover:border-primary flex items-center justify-center gap-2 text-pearl transition-colors"
-          >
-            <span className="material-symbols-outlined text-primary" aria-hidden="true">
               navigation
             </span>
-            <span className="font-label text-label-lg">نشان</span>
+            <span className="font-label text-label-lg">مسیریابی با نشان</span>
           </a>
           <a
             href={baladHref}
             target="_blank"
             rel="noopener noreferrer"
+            className="min-h-[48px] px-4 py-3 rounded-md bg-primary/15 border border-primary/50 hover:bg-primary/25 flex items-center justify-center gap-2 text-primary transition-colors font-label"
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">
+              map
+            </span>
+            <span className="font-label text-label-lg">مسیریابی با بلد</span>
+          </a>
+          <a
+            href={googleHref}
+            target="_blank"
+            rel="noopener noreferrer"
             className="min-h-[48px] px-4 py-3 rounded-md bg-surface-container-low border border-outline hover:border-primary flex items-center justify-center gap-2 text-pearl transition-colors"
           >
             <span className="material-symbols-outlined text-primary" aria-hidden="true">
-              map
+              pin_drop
             </span>
-            <span className="font-label text-label-lg">بلد</span>
+            <span className="font-label text-label-lg">گوگل مپ</span>
           </a>
           <a
             href={wazeHref}

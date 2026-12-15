@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { PageControlsManager } from '../components/PageControlsManager';
 import { PasswordInput } from '../components/PasswordInput';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
@@ -12,11 +13,12 @@ import {
   type OwnerDashboardPayload,
 } from '../lib/api';
 
-type OwnerSectionId = 'overview' | 'admins' | 'flags' | 'integrations' | 'ledger' | 'audit';
+type OwnerSectionId = 'overview' | 'admins' | 'pages' | 'flags' | 'integrations' | 'ledger' | 'audit';
 
 const OWNER_NAV: { id: OwnerSectionId; label: string; icon: string }[] = [
   { id: 'overview', label: 'سلامت سیستم و داشبورد مالک', icon: 'shield_person' },
   { id: 'admins', label: 'مدیران و ماتریس مجوزها', icon: 'admin_panel_settings' },
+  { id: 'pages', label: 'مدیریت صفحات سایت', icon: 'web_asset' },
   { id: 'flags', label: 'کلیدهای امکانات سایت', icon: 'toggle_on' },
   { id: 'integrations', label: 'درگاه‌ها و سرویس‌های خارجی', icon: 'hub' },
   { id: 'ledger', label: 'دفتر کل مالی و کمیسیون', icon: 'account_balance' },
@@ -422,6 +424,22 @@ export default function OwnerPanelPage() {
                       >
                         همه کلیدهای سایت
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => navigate('/owner/pages')}
+                        className="min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary whitespace-nowrap"
+                      >
+                        مدیریت وضعیت صفحات
+                      </button>
+                      <Link
+                        to="/admin/salons"
+                        className="min-h-[44px] px-4 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center gap-1.5 hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap"
+                      >
+                        <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
+                          add_location_alt
+                        </span>
+                        <span>افزودن آرایشگاه روی نقشه</span>
+                      </Link>
                     </div>
                   </div>
 
@@ -548,6 +566,11 @@ export default function OwnerPanelPage() {
                     </div>
                   )}
                 </section>
+              )}
+
+              {/* 2.5 SITE PAGES ENABLE / DISABLE & MAINTENANCE */}
+              {activeSection === 'pages' && (
+                <PageControlsManager endpoint="/api/v1/owner/page-controls" onSaved={showToast} />
               )}
 
               {/* 3. FEATURE FLAGS */}

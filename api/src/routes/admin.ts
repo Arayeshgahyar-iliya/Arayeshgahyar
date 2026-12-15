@@ -220,12 +220,27 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     const basePrice = Math.max(0, Math.floor(Number(body?.basePrice ?? 180000)));
     const hoursLabel = String(body?.hoursLabel ?? '۱۰:۰۰ تا ۲۲:۰۰').trim();
     const telegramHandle = String(body?.telegramHandle ?? 'arayeshgahyar').replace(/^@/, '').trim();
+    const phone = String(body?.phone ?? '').trim().slice(0, 30);
+    const description = String(body?.description ?? '').trim().slice(0, 500);
+    const isVerified = body?.isVerified === false ? 0 : 1;
     const genderTarget = ['men', 'women', 'both'].includes(String(body?.genderTarget ?? 'men'))
       ? String(body?.genderTarget)
       : 'men';
 
+    const rawLat = Number(body?.lat);
+    const rawLng = Number(body?.lng);
+    const hasCoords =
+      Number.isFinite(rawLat) &&
+      Number.isFinite(rawLng) &&
+      rawLat >= 24 &&
+      rawLat <= 40 &&
+      rawLng >= 44 &&
+      rawLng <= 64;
+    const lat = hasCoords ? Number(rawLat.toFixed(6)) : 29.625;
+    const lng = hasCoords ? Number(rawLng.toFixed(6)) : 52.515;
+
     if (name.length < 2 || !neighborhood || !address) {
-      return c.json({ error: 'invalid_input' }, 400);
+      return c.json({ error: 'invalid_input', message: 'نام، محله و آدرس سالن الزامی است.' }, 400);
     }
 
     const id = newUlid();
@@ -235,11 +250,29 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     await c.env.DB.prepare(
       `INSERT INTO salons (
         id, slug, name, short_label, neighborhood, address, lat, lng, gender_target,
-        telegram_handle, rating, review_count, base_price, is_open, hours_label, eta_label,
+        phone, description, telegram_handle, rating, review_count, base_price, is_open, hours_label, eta_label,
         distance_km, is_verified, status, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, 29.63, 52.50, ?, ?, 4.8, 0, ?, 1, ?, '۱۰ دقیقه • شیراز', 2.0, 1, 'active', ?, ?)`
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 4.8, 0, ?, 1, ?, '۱۰ دقیقه • شیراز', 2.0, ?, 'active', ?, ?)`
     )
-      .bind(id, slug, name, `${name} ۴٫۸`, neighborhood, address, genderTarget, telegramHandle, basePrice, hoursLabel, now, now)
+      .bind(
+        id,
+        slug,
+        name,
+        `${name} ۴٫۸`,
+        neighborhood,
+        address,
+        lat,
+        lng,
+        genderTarget,
+        phone,
+        description,
+        telegramHandle,
+        basePrice,
+        hoursLabel,
+        isVerified,
+        now,
+        now
+      )
       .run();
 
     await writeAuditLog(c, {
@@ -248,17 +281,52 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       action: 'ADMIN_SALON_CREATED',
       targetType: 'salons',
       targetId: id,
+      metadata: { lat, lng, neighborhood, genderTarget },
     });
 
-    return c.json({ id, slug }, 201);
+    return c.json({ id, slug, lat, lng }, 201);
   });
 
   router.patch('/salons/:id', requirePermission('salons.manage'), async (c: AppContext) => {
+    const user = c.get('authUser')!;
     const id = c.req.param('id') ?? '';
     const body = await readJsonBody(c);
+
+    const rawLat = typeof body?.lat === 'number' ? body.lat : Number.NaN;
+    const rawLng = typeof body?.lng === 'number' ? body.lng : Number.NaN;
+    const validLat =
+      Number.isFinite(rawLat) && rawLat >= 24 && rawLat <= 40 ? Number(rawLat.toFixed(6)) : null;
+    const validLng =
+      Number.isFinite(rawLng) && rawLng >= 44 && rawLng <= 64 ? Number(rawLng.toFixed(6)) : null;
+
+    const nextName =
+      typeof body?.name === 'string' && body.name.trim().length >= 2 ? body.name.trim() : null;
+    const nextNeighborhood =
+      typeof body?.neighborhood === 'string' && body.neighborhood.trim()
+        ? body.neighborhood.trim()
+        : null;
+    const nextAddress =
+      typeof body?.address === 'string' && body.address.trim() ? body.address.trim() : null;
+    const nextGenderTarget = ['men', 'women', 'both'].includes(String(body?.genderTarget ?? ''))
+      ? String(body?.genderTarget)
+      : null;
+    const nextPhone = typeof body?.phone === 'string' ? body.phone.trim().slice(0, 30) : null;
+    const nextTelegram =
+      typeof body?.telegramHandle === 'string'
+        ? body.telegramHandle.replace(/^@/, '').trim().slice(0, 60)
+        : null;
+
     await c.env.DB.prepare(
       `UPDATE salons
-       SET is_open = COALESCE(?, is_open),
+       SET name = COALESCE(?, name),
+           neighborhood = COALESCE(?, neighborhood),
+           address = COALESCE(?, address),
+           lat = COALESCE(?, lat),
+           lng = COALESCE(?, lng),
+           gender_target = COALESCE(?, gender_target),
+           phone = COALESCE(?, phone),
+           telegram_handle = COALESCE(?, telegram_handle),
+           is_open = COALESCE(?, is_open),
            is_verified = COALESCE(?, is_verified),
            base_price = COALESCE(?, base_price),
            hours_label = COALESCE(?, hours_label),
@@ -267,6 +335,14 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
        WHERE id = ? OR slug = ?`
     )
       .bind(
+        nextName,
+        nextNeighborhood,
+        nextAddress,
+        validLat,
+        validLng,
+        nextGenderTarget,
+        nextPhone,
+        nextTelegram,
         typeof body?.isOpen === 'boolean' ? (body.isOpen ? 1 : 0) : null,
         typeof body?.isVerified === 'boolean' ? (body.isVerified ? 1 : 0) : null,
         typeof body?.basePrice === 'number' ? Math.max(0, Math.floor(body.basePrice)) : null,
@@ -277,6 +353,14 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
         id
       )
       .run();
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'ADMIN_SALON_UPDATED',
+      targetType: 'salons',
+      targetId: id,
+    });
 
     return c.json({ ok: true });
   });

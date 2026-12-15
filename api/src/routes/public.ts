@@ -435,6 +435,14 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
   // Search/Filter Salons
   router.get('/salons', async (c: AppContext) => {
+    const actor = c.get('authUser');
+    if (actor?.role !== 'owner' && actor?.role !== 'admin') {
+      const pageCheck = await checkPublicPageAvailable(c, 'salons');
+      if (!pageCheck.available) {
+        return c.json({ error: 'page_disabled', message: pageCheck.message }, 503);
+      }
+    }
+
     const pageInput = Number(c.req.query('page') ?? 1);
     const limitInput = Number(c.req.query('limit') ?? 20);
     const page = Number.isFinite(pageInput) ? Math.max(1, Math.floor(pageInput)) : 1;

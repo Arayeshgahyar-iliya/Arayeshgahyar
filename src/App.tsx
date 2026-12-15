@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { PageGate } from './components/PageGate';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppProvider } from './context/AppContext';
 import { HomePage } from './pages/HomePage';
@@ -97,29 +98,150 @@ export function App() {
           <ScrollToTop />
           <Suspense fallback={<RouteLoadingFallback />}>
             <Routes>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/salons" element={<SalonsPage />} />
-              <Route path="/salon/:id" element={<SalonDetailPage />} />
-              <Route path="/booking" element={<BookingPage />} />
-              <Route path="/booking/:salonId" element={<BookingPage />} />
-              <Route path="/store" element={<StorePage />} />
-              <Route path="/product/:id" element={<ProductDetailPage />} />
-              <Route path="/verified" element={<VerifiedPage />} />
-              <Route path="/complaints" element={<ComplaintsPage />} />
-              <Route path="/partner-register" element={<PartnerRegisterPage />} />
-              <Route path="/about" element={<AboutPage />} />
-              <Route path="/contact" element={<ContactPage />} />
-              <Route path="/legal" element={<LegalPage />} />
-              <Route path="/legal/:tab" element={<LegalPage />} />
-              <Route path="/terms" element={<LegalPage defaultTab="terms" />} />
-              <Route path="/privacy" element={<LegalPage defaultTab="privacy" />} />
+              <Route
+                path="/"
+                element={
+                  <PageGate pageKey="home">
+                    <HomePage />
+                  </PageGate>
+                }
+              />
+              <Route
+                path="/salons"
+                element={
+                  <PageGate pageKey="salons">
+                    <SalonsPage />
+                  </PageGate>
+                }
+              />
+              <Route
+                path="/salon/:id"
+                element={
+                  <PageGate pageKey="salons">
+                    <SalonDetailPage />
+                  </PageGate>
+                }
+              />
+              <Route
+                path="/booking"
+                element={
+                  <PageGate pageKey="booking">
+                    <BookingPage />
+                  </PageGate>
+                }
+              />
+              <Route
+                path="/booking/:salonId"
+                element={
+                  <PageGate pageKey="booking">
+                    <BookingPage />
+                  </PageGate>
+                }
+              />
+              <Route
+                path="/store"
+                element={
+                  <PageGate pageKey="store">
+                    <StorePage />
+                  </PageGate>
+                }
+              />
+              <Route
+                path="/product/:id"
+                element={
+                  <PageGate pageKey="store">
+                    <ProductDetailPage />
+                  </PageGate>
+                }
+              />
+              <Route
+                path="/verified"
+                element={
+                  <PageGate pageKey="verified">
+                    <VerifiedPage />
+                  </PageGate>
+                }
+              />
+              <Route
+                path="/complaints"
+                element={
+                  <PageGate pageKey="complaints">
+                    <ComplaintsPage />
+                  </PageGate>
+                }
+              />
+              <Route
+                path="/partner-register"
+                element={
+                  <PageGate pageKey="partner_register">
+                    <PartnerRegisterPage />
+                  </PageGate>
+                }
+              />
+              <Route
+                path="/about"
+                element={
+                  <PageGate pageKey="about">
+                    <AboutPage />
+                  </PageGate>
+                }
+              />
+              <Route
+                path="/contact"
+                element={
+                  <PageGate pageKey="contact">
+                    <ContactPage />
+                  </PageGate>
+                }
+              />
+              <Route
+                path="/legal"
+                element={
+                  <PageGate pageKey="legal">
+                    <LegalPage />
+                  </PageGate>
+                }
+              />
+              <Route
+                path="/legal/:tab"
+                element={
+                  <PageGate pageKey="legal">
+                    <LegalPage />
+                  </PageGate>
+                }
+              />
+              <Route
+                path="/terms"
+                element={
+                  <PageGate pageKey="legal">
+                    <LegalPage defaultTab="terms" />
+                  </PageGate>
+                }
+              />
+              <Route
+                path="/privacy"
+                element={
+                  <PageGate pageKey="legal">
+                    <LegalPage defaultTab="privacy" />
+                  </PageGate>
+                }
+              />
               <Route path="/login" element={<LoginPage />} />
-              <Route path="/account" element={<AccountPage />} />
+              <Route
+                path="/account"
+                element={
+                  <PageGate pageKey="account">
+                    <AccountPage />
+                  </PageGate>
+                }
+              />
               <Route
                 path="/barber-panel"
                 element={
                   <ProtectedRoute roles={['barber', 'admin', 'owner']}>
-                    <BarberPanelPage />
+                    <PageGate pageKey="barber_panel">
+                      <BarberPanelPage />
+                    </PageGate>
                   </ProtectedRoute>
                 }
               />
