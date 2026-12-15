@@ -10,3 +10,4 @@ coverage/
 !.dev.vars.example
 .wrangler/
 .local-dev/
+.aistudio/
