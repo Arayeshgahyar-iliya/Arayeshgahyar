@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
@@ -10,6 +10,7 @@ import { PORTAL_ROUTES } from '../lib/routes';
 import { apiFetch, type AuthUser, type BotProtectionPayload } from '../lib/api';
 
 type AuthTab = 'login' | 'register' | 'guest';
+type LoginMethod = 'password' | 'otp';
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -22,11 +23,13 @@ export function LoginPage() {
     openLegalModal,
     cookieConsent,
     saveCookieConsent,
+    securityConfig,
   } = useApp();
 
   const returnTo = (location.state as { from?: string } | null)?.from;
 
   const [tab, setTab] = useState<AuthTab>('login');
+  const [loginMethod, setLoginMethod] = useState<LoginMethod>('password');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
@@ -40,6 +43,9 @@ export function LoginPage() {
   // Login state
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [emailOtpCode, setEmailOtpCode] = useState('');
+  const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
   const [totpCode, setTotpCode] = useState('');
 
@@ -54,9 +60,15 @@ export function LoginPage() {
   const [guestPhone, setGuestPhone] = useState('');
 
   // Security & Mandatory Policy Acceptance state
-  const [acceptedPolicies, setAcceptedPolicies] = useState(false);
+  const [acceptedPolicies, setAcceptedPolicies] = useState(() => Boolean(cookieConsent?.accepted));
   const [botPayload, setBotPayload] = useState<BotProtectionPayload>({});
   const [botResetKey, setBotResetKey] = useState(0);
+
+  useEffect(() => {
+    if (cookieConsent?.accepted) {
+      setAcceptedPolicies(true);
+    }
+  }, [cookieConsent?.accepted]);
 
   const navigateAfterAuth = (user: AuthUser) => {
     if (returnTo && returnTo !== '/login') {
@@ -152,6 +164,79 @@ export function LoginPage() {
     } catch (err) {
       setBotResetKey((k) => k + 1);
       setErrorMsg(err instanceof Error ? err.message : 'ورود با خطا مواجه شد.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRequestEmailOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setInfoMsg(null);
+    if (!ensurePolicyChecked()) return;
+    setLoading(true);
+    try {
+      const res = await apiFetch<{
+        ok: boolean;
+        message?: string;
+        devOtpHint?: string;
+      }>('/api/v1/auth/email-otp/request', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: loginEmail.trim(),
+          accept_policies: true,
+          cookies_preferences: cookieConsent?.cookiesPreferences ?? true,
+          ...botPayload,
+        }),
+      });
+      setOtpSent(true);
+      setEmailOtpCode('');
+      setDevOtpHint(res.devOtpHint || null);
+      setInfoMsg(res.message || 'کد یکبار مصرف ۶ رقمی به ایمیل شما ارسال شد.');
+    } catch (err) {
+      setBotResetKey((k) => k + 1);
+      setErrorMsg(err instanceof Error ? err.message : 'ارسال کد یکبار مصرف انجام نشد.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyEmailOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setInfoMsg(null);
+    if (!ensurePolicyChecked()) return;
+    setLoading(true);
+    try {
+      const res = await apiFetch<{
+        requires2FA?: boolean;
+        challengeToken?: string;
+        user?: AuthUser;
+      }>('/api/v1/auth/email-otp/verify', {
+        method: 'POST',
+        body: JSON.stringify({
+          email: loginEmail.trim(),
+          code: emailOtpCode.trim(),
+          accept_policies: true,
+          cookies_preferences: cookieConsent?.cookiesPreferences ?? true,
+        }),
+      });
+
+      if (res.requires2FA && res.challengeToken) {
+        setChallengeToken(res.challengeToken);
+        return;
+      }
+
+      if (res.user) {
+        await saveCookieConsent({
+          cookiesPreferences: cookieConsent?.cookiesPreferences ?? true,
+          syncServer: false,
+        });
+        await refreshAuth();
+        navigateAfterAuth(res.user);
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'کد یکبار مصرف نادرست یا منقضی شده است.');
     } finally {
       setLoading(false);
     }
@@ -455,11 +540,8 @@ export function LoginPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-2 transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
+                className="min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
               >
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  verified_user
-                </span>
                 <span>{loading ? 'در حال ثبت نهایی مالک...' : 'ساخت حساب مالک و ورود به پنل'}</span>
               </button>
             </form>
@@ -498,6 +580,9 @@ export function LoginPage() {
                       onClick={() => {
                         setTab(item.id);
                         setErrorMsg(null);
+                        setInfoMsg(null);
+                        setOtpSent(false);
+                        setDevOtpHint(null);
                         setBotResetKey((k) => k + 1);
                       }}
                       className={`min-h-[44px] px-2 rounded-lg font-label text-label-md whitespace-nowrap transition-colors ${
@@ -512,7 +597,9 @@ export function LoginPage() {
                 </div>
                 <p className="font-body text-body-md text-on-surface-variant px-1">
                   {tab === 'login'
-                    ? 'اگر قبلاً ثبت‌نام کرده‌اید، با ایمیل و رمز عبور وارد شوید.'
+                    ? loginMethod === 'otp'
+                      ? 'بدون نیاز به رمز عبور، با کد ۶ رقمی ارسال‌شده به ایمیل وارد شوید.'
+                      : 'اگر قبلاً ثبت‌نام کرده‌اید، با ایمیل و رمز عبور یا کد یکبار مصرف ایمیل وارد شوید.'
                     : tab === 'register'
                       ? 'با ساخت حساب کاربری می‌توانید نوبت‌ها و سفارش‌های خود را دنبال کنید و پس از مراجعه نظر بدهید.'
                       : 'بدون ثبت‌نام هم می‌توانید سریع نوبت بگیرید یا خرید انجام دهید.'}
@@ -567,53 +654,185 @@ export function LoginPage() {
                 </div>
               </form>
             ) : tab === 'login' ? (
-              <form onSubmit={handleLogin} className="flex flex-col gap-4">
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="login-email" className="font-label text-label-md text-on-surface">
-                    ایمیل
-                  </label>
-                  <input
-                    id="login-email"
-                    type="email"
-                    required
-                    dir="ltr"
-                    autoComplete="email"
-                    value={loginEmail}
-                    onChange={(e) => setLoginEmail(e.target.value)}
-                    placeholder="name@example.com"
-                    className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                  />
-                  <span className="font-label text-label-sm text-on-surface-variant">
-                    آدرس ایمیل را با حروف انگلیسی و بدون فاصله بنویسید (مثلاً name@example.com).
-                  </span>
+              <div className="flex flex-col gap-4">
+                <div className="grid grid-cols-2 gap-1.5 p-1 rounded-lg bg-surface-container-low border border-outline-variant">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoginMethod('password');
+                      setErrorMsg(null);
+                      setInfoMsg(null);
+                      setOtpSent(false);
+                      setDevOtpHint(null);
+                      setBotResetKey((k) => k + 1);
+                    }}
+                    className={`min-h-[38px] px-3 rounded-md font-label text-label-sm transition-colors ${
+                      loginMethod === 'password'
+                        ? 'bg-surface-container border border-primary/50 text-primary'
+                        : 'text-on-surface-variant hover:text-pearl'
+                    }`}
+                  >
+                    ورود با رمز عبور
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setLoginMethod('otp');
+                      setErrorMsg(null);
+                      setInfoMsg(null);
+                      setOtpSent(false);
+                      setDevOtpHint(null);
+                      setBotResetKey((k) => k + 1);
+                    }}
+                    className={`min-h-[38px] px-3 rounded-md font-label text-label-sm transition-colors ${
+                      loginMethod === 'otp'
+                        ? 'bg-surface-container border border-primary/50 text-primary'
+                        : 'text-on-surface-variant hover:text-pearl'
+                    }`}
+                  >
+                    کد یکبار مصرف ایمیل
+                  </button>
                 </div>
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="login-password" className="font-label text-label-md text-on-surface">
-                    رمز عبور
-                  </label>
-                  <PasswordInput
-                    id="login-password"
-                    required
-                    autoComplete="current-password"
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
-                    placeholder="رمز عبور خود را وارد کنید"
-                    showStrengthHint
-                  />
-                </div>
-                {policyConsentBlock}
-                <BotProtectionWidget onChange={setBotPayload} resetKey={botResetKey} />
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-2 transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
-                >
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    login
-                  </span>
-                  <span>{loading ? 'در حال بررسی...' : 'ورود به حساب کاربری'}</span>
-                </button>
-              </form>
+
+                {loginMethod === 'password' ? (
+                  <form onSubmit={handleLogin} className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="login-email" className="font-label text-label-md text-on-surface">
+                        ایمیل
+                      </label>
+                      <input
+                        id="login-email"
+                        type="email"
+                        required
+                        dir="ltr"
+                        autoComplete="email"
+                        value={loginEmail}
+                        onChange={(e) => setLoginEmail(e.target.value)}
+                        placeholder="name@example.com"
+                        className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                      />
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        آدرس ایمیل را با حروف انگلیسی و بدون فاصله بنویسید (مثلاً name@example.com).
+                      </span>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="login-password" className="font-label text-label-md text-on-surface">
+                        رمز عبور
+                      </label>
+                      <PasswordInput
+                        id="login-password"
+                        required
+                        autoComplete="current-password"
+                        value={loginPassword}
+                        onChange={(e) => setLoginPassword(e.target.value)}
+                        placeholder="رمز عبور خود را وارد کنید"
+                        showStrengthHint
+                      />
+                    </div>
+                    {policyConsentBlock}
+                    <BotProtectionWidget onChange={setBotPayload} resetKey={botResetKey} />
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
+                    >
+                      <span>{loading ? 'در حال بررسی...' : 'ورود به حساب کاربری'}</span>
+                    </button>
+                  </form>
+                ) : !otpSent ? (
+                  <form onSubmit={handleRequestEmailOtp} className="flex flex-col gap-4">
+                    {securityConfig?.emailOtpReady === false && (
+                      <div className="p-3 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface-variant font-label text-label-sm">
+                        توجه: ارسال کد ایمیل در سرور اصلی نیازمند تنظیم کلید رایگان ارسال ایمیل در پنل کلودفلر است.
+                      </div>
+                    )}
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="otp-login-email" className="font-label text-label-md text-on-surface">
+                        ایمیل ثبت‌شده حساب
+                      </label>
+                      <input
+                        id="otp-login-email"
+                        type="email"
+                        required
+                        dir="ltr"
+                        autoComplete="email"
+                        value={loginEmail}
+                        onChange={(e) => setLoginEmail(e.target.value)}
+                        placeholder="name@example.com"
+                        className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                      />
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        کد ورود ۶ رقمی به این ایمیل فرستاده می‌شود و تا ۱۰ دقیقه معتبر است.
+                      </span>
+                    </div>
+                    {policyConsentBlock}
+                    <BotProtectionWidget onChange={setBotPayload} resetKey={botResetKey} />
+                    <button
+                      type="submit"
+                      disabled={loading}
+                      className="min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
+                    >
+                      <span>{loading ? 'در حال ارسال کد...' : 'ارسال کد یکبار مصرف به ایمیل'}</span>
+                    </button>
+                  </form>
+                ) : (
+                  <form onSubmit={handleVerifyEmailOtp} className="flex flex-col gap-4">
+                    <div className="p-3 rounded-lg bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface-variant">
+                      کد ۶ رقمی برای <strong dir="ltr" className="text-pearl">{loginEmail}</strong> ارسال شد. پوشه اسپم یا هرزنامه را نیز بررسی کنید.
+                    </div>
+                    {devOtpHint && (
+                      <div className="p-2.5 rounded-lg bg-primary/10 border border-primary/40 text-primary font-label text-label-md tabular-nums">
+                        کد آزمایشی محیط لوکال: <strong dir="ltr">{devOtpHint}</strong>
+                      </div>
+                    )}
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="otp-login-code" className="font-label text-label-md text-on-surface">
+                        کد یکبار مصرف ۶ رقمی
+                      </label>
+                      <input
+                        id="otp-login-code"
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]{6}"
+                        maxLength={6}
+                        required
+                        dir="ltr"
+                        autoComplete="one-time-code"
+                        value={emailOtpCode}
+                        onChange={(e) => setEmailOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        placeholder="123456"
+                        className="min-h-[48px] px-4 text-center bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-lg tracking-widest tabular-nums focus:border-primary focus:outline-none"
+                      />
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        کد ۶ رقمی ارسال‌شده به ایمیل را بدون فاصله وارد کنید.
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOtpSent(false);
+                          setEmailOtpCode('');
+                          setDevOtpHint(null);
+                          setErrorMsg(null);
+                          setInfoMsg(null);
+                          setBotResetKey((k) => k + 1);
+                        }}
+                        className="min-h-[46px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md"
+                      >
+                        تغییر ایمیل / ارسال مجدد
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={loading || emailOtpCode.length !== 6}
+                        className="flex-1 min-h-[46px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg disabled:opacity-60"
+                      >
+                        {loading ? 'در حال تأیید...' : 'تأیید کد و ورود'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
             ) : tab === 'register' ? (
               <form onSubmit={handleRegister} className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
@@ -694,11 +913,8 @@ export function LoginPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-2 transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
+                  className="min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
                 >
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    person_add
-                  </span>
                   <span>{loading ? 'در حال ساخت حساب...' : 'ثبت‌نام و ورود به حساب'}</span>
                 </button>
               </form>
@@ -744,11 +960,8 @@ export function LoginPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center gap-2 transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
+                  className="min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center transition-transform hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
                 >
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    arrow_back
-                  </span>
                   <span>{loading ? 'در حال آماده‌سازی...' : 'ادامه به‌عنوان مهمان'}</span>
                 </button>
               </form>

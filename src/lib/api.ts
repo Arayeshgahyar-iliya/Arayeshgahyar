@@ -157,6 +157,7 @@ export interface SecurityConfig {
   turnstileSiteKey: string | null;
   policyVersion: string;
   onlinePaymentEnabled: boolean;
+  emailOtpReady?: boolean;
 }
 
 export interface BotProtectionPayload {

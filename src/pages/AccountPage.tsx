@@ -116,13 +116,25 @@ export function AccountPage() {
     setErrorMsg(null);
     setFeedback(null);
     try {
-      const res = await apiFetch<{ ok: boolean; devVerificationHint?: string }>('/api/v1/auth/email/send-code', {
+      const res = await apiFetch<{
+        ok: boolean;
+        emailSent?: boolean;
+        emailIntegrationEnabled?: boolean;
+        emailError?: string;
+        devVerificationHint?: string;
+      }>('/api/v1/auth/email/send-code', {
         method: 'POST',
       });
       if (res.devVerificationHint) {
         setDevEmailHint(res.devVerificationHint);
       }
-      setFeedback('کد تأیید ایمیل صادر شد.');
+      if (res.emailSent) {
+        setFeedback('کد ۶ رقمی تأیید به ایمیل شما ارسال شد. پوشه صندوق ورودی یا اسپم را بررسی کنید.');
+      } else if (res.devVerificationHint) {
+        setFeedback('کد تأیید ایمیل در محیط آزمایشی صادر شد.');
+      } else {
+        setErrorMsg(res.emailError || 'ارسال ایمیل با خطا مواجه شد.');
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'ارسال کد انجام نشد.');
     }
