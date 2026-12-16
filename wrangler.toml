@@ -15,10 +15,10 @@ ENVIRONMENT = "production"
 APP_ORIGIN = "https://arayeshgahyar.ir"
 SMS_ENABLED = "false"
 SMS_PROVIDER = "kavenegar"
-EMAIL_ENABLED = "false"
+EMAIL_ENABLED = "true"
 EMAIL_PROVIDER = "apps_script"
 PAYMENT_ENABLED = "false"
-TELEGRAM_ENABLED = "false"
+TELEGRAM_ENABLED = "true"
 # Optional Cloudflare Turnstile public Site Key (pair with `npx wrangler secret put TURNSTILE_SECRET_KEY`)
 TURNSTILE_SITE_KEY = "0x4AAAAAAGyij5MlJMhNwZa6"
 
