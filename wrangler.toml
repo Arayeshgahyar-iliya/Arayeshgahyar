@@ -20,7 +20,7 @@ EMAIL_PROVIDER = "apps_script"
 PAYMENT_ENABLED = "false"
 TELEGRAM_ENABLED = "false"
 # Optional Cloudflare Turnstile public Site Key (pair with `npx wrangler secret put TURNSTILE_SECRET_KEY`)
-# TURNSTILE_SITE_KEY = "0x4AAAAAAA..."
+TURNSTILE_SITE_KEY = "0x4AAAAAAGyij5MlJMhNwZa6"
 
 # Cloudflare D1 Database
 [[d1_databases]]
