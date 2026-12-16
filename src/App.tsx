@@ -1,33 +1,62 @@
-import React, { Suspense, lazy, useEffect } from 'react';
+import React, { Suspense, lazy, useEffect, type ComponentType } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { PageGate } from './components/PageGate';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppProvider } from './context/AppContext';
 import { PORTAL_ROUTES } from './lib/routes';
+import AboutPage from './pages/AboutPage';
+import { AccountPage } from './pages/AccountPage';
+import BookingPage from './pages/BookingPage';
+import ComplaintsPage from './pages/ComplaintsPage';
+import ContactPage from './pages/ContactPage';
 import { HomePage } from './pages/HomePage';
+import LegalPage from './pages/LegalPage';
+import { LoginPage } from './pages/LoginPage';
+import PartnerRegisterPage from './pages/PartnerRegisterPage';
+import ProductDetailPage from './pages/ProductDetailPage';
+import { SalonDetailPage } from './pages/SalonDetailPage';
+import { SalonsPage } from './pages/SalonsPage';
+import StorePage from './pages/StorePage';
+import VerifiedPage from './pages/VerifiedPage';
 
-// Code-split secondary & privileged management bundles so unauthorized visitors
-// never download Admin/Owner/Barber JS bundles and initial load stays fast.
-const SalonsPage = lazy(() => import('./pages/SalonsPage').then((m) => ({ default: m.SalonsPage })));
-const SalonDetailPage = lazy(() =>
-  import('./pages/SalonDetailPage').then((m) => ({ default: m.SalonDetailPage }))
-);
-const BookingPage = lazy(() => import('./pages/BookingPage'));
-const StorePage = lazy(() => import('./pages/StorePage'));
-const ProductDetailPage = lazy(() => import('./pages/ProductDetailPage'));
-const VerifiedPage = lazy(() => import('./pages/VerifiedPage'));
-const ComplaintsPage = lazy(() => import('./pages/ComplaintsPage'));
-const PartnerRegisterPage = lazy(() => import('./pages/PartnerRegisterPage'));
-const AboutPage = lazy(() => import('./pages/AboutPage'));
-const ContactPage = lazy(() => import('./pages/ContactPage'));
-const LegalPage = lazy(() => import('./pages/LegalPage'));
-const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
-const AccountPage = lazy(() =>
-  import('./pages/AccountPage').then((m) => ({ default: m.AccountPage }))
-);
-const BarberPanelPage = lazy(() => import('./pages/BarberPanelPage'));
-const AdminPanelPage = lazy(() => import('./pages/AdminPanelPage'));
-const OwnerPanelPage = lazy(() => import('./pages/OwnerPanelPage'));
+const CHUNK_RELOAD_KEY = 'ay_chunk_reload_v1';
+
+function lazyWithRetry<T extends ComponentType<Record<string, never>>>(
+  importer: () => Promise<{ default: T }>
+) {
+  return lazy(async () => {
+    try {
+      const mod = await importer();
+      try {
+        window.sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+      } catch {
+        // Ignore storage error
+      }
+      return mod;
+    } catch (err) {
+      let alreadyReloaded = false;
+      try {
+        alreadyReloaded = window.sessionStorage.getItem(CHUNK_RELOAD_KEY) === '1';
+        if (!alreadyReloaded) {
+          window.sessionStorage.setItem(CHUNK_RELOAD_KEY, '1');
+        }
+      } catch {
+        alreadyReloaded = true;
+      }
+      if (!alreadyReloaded && typeof window !== 'undefined') {
+        window.location.reload();
+        return new Promise<{ default: T }>(() => undefined);
+      }
+      throw err;
+    }
+  });
+}
+
+// Keep privileged management bundles code-split so unauthenticated visitors
+// never download Barber/Admin/Owner JS code.
+const BarberPanelPage = lazyWithRetry(() => import('./pages/BarberPanelPage'));
+const AdminPanelPage = lazyWithRetry(() => import('./pages/AdminPanelPage'));
+const OwnerPanelPage = lazyWithRetry(() => import('./pages/OwnerPanelPage'));
 
 function RouteLoadingFallback() {
   return (
@@ -78,12 +107,21 @@ class AppErrorBoundary extends React.Component<
           <p className="font-body text-body-md text-on-surface-variant">
             لطفاً صفحه را بازآوری کنید یا به صفحه اصلی بازگردید.
           </p>
-          <a
-            href="/"
-            className="min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-lg inline-flex items-center"
-          >
-            بازگشت به خانه
-          </a>
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="min-h-[44px] px-6 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-lg inline-flex items-center hover:border-primary"
+            >
+              بارگذاری مجدد صفحه
+            </button>
+            <a
+              href="/"
+              className="min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-lg inline-flex items-center"
+            >
+              بازگشت به خانه
+            </a>
+          </div>
         </div>
       );
     }
@@ -107,6 +145,7 @@ export function App() {
                   </PageGate>
                 }
               />
+              <Route path="/index.html" element={<Navigate to="/" replace />} />
               <Route
                 path="/salons"
                 element={
@@ -188,7 +227,31 @@ export function App() {
                 }
               />
               <Route
+                path="/about-us"
+                element={
+                  <PageGate pageKey="about">
+                    <AboutPage />
+                  </PageGate>
+                }
+              />
+              <Route
                 path="/contact"
+                element={
+                  <PageGate pageKey="contact">
+                    <ContactPage />
+                  </PageGate>
+                }
+              />
+              <Route
+                path="/contact-us"
+                element={
+                  <PageGate pageKey="contact">
+                    <ContactPage />
+                  </PageGate>
+                }
+              />
+              <Route
+                path="/support"
                 element={
                   <PageGate pageKey="contact">
                     <ContactPage />
@@ -227,7 +290,13 @@ export function App() {
                   </PageGate>
                 }
               />
-              <Route path="/login" element={<LoginPage />} />
+              <Route path="/login" element={<LoginPage initialView="signin" />} />
+              <Route path="/signin" element={<LoginPage initialView="signin" />} />
+              <Route path="/auth" element={<LoginPage initialView="signin" />} />
+              <Route path="/register" element={<LoginPage initialView="register" />} />
+              <Route path="/signup" element={<LoginPage initialView="register" />} />
+              <Route path="/forgot-password" element={<LoginPage initialView="forgot" />} />
+              <Route path="/reset-password" element={<LoginPage initialView="forgot" />} />
               <Route
                 path="/account"
                 element={

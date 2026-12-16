@@ -15,7 +15,7 @@ export class ApiError extends Error {
 const ERROR_MESSAGES_FA: Record<string, string> = {
   rate_limited: 'تعداد درخواست‌ها بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید.',
   turnstile_failed: 'تأیید امنیتی انجام نشد.',
-  bot_check_failed: 'کد امنیتی یا تأیید ضدربات نادرست یا منقضی است. لطفاً دوباره بررسی کنید.',
+  bot_check_failed: 'تأیید ضدربات ناموفق یا منقضی است؛ لطفاً دوباره تیک بررسی امنیتی را بزنید.',
   policies_required: 'مطالعه و پذیرش قوانین، شرایط استفاده و سیاست کوکی‌ها الزامی است.',
   invalid_credentials: 'ایمیل یا رمز عبور نادرست است.',
   account_locked: 'حساب شما به دلیل تلاش‌های ناموفق موقتاً قفل شده است.',
@@ -33,6 +33,8 @@ const ERROR_MESSAGES_FA: Record<string, string> = {
   invalid_challenge: 'نشست تأیید دو مرحله‌ای منقضی شده است. دوباره وارد شوید.',
   invalid_file_signature: 'محتوای فایل معتبر نیست یا با فرمت انتخاب‌شده هم‌خوانی ندارد.',
   storage_unconfigured: 'فضای ذخیره‌سازی فایل روی سرور پیکربندی نشده است.',
+  duplicate_neighborhood: 'محله‌ای با این نام قبلاً ثبت شده است.',
+  neighborhood_in_use: 'این محله به یک یا چند آرایشگاه متصل است؛ ابتدا آن را غیرفعال کنید یا محله سالن‌ها را تغییر دهید.',
 };
 
 export async function apiFetch<T>(
@@ -153,7 +155,7 @@ export function getJalaliDayKey(iso: string): string {
 }
 
 export interface SecurityConfig {
-  mode: 'turnstile' | 'captcha';
+  mode: 'turnstile' | 'click_verify';
   turnstileSiteKey: string | null;
   policyVersion: string;
   onlinePaymentEnabled: boolean;
@@ -163,7 +165,6 @@ export interface SecurityConfig {
 export interface BotProtectionPayload {
   turnstile_token?: string;
   captcha_token?: string;
-  captcha_answer?: string;
   pow_nonce?: string;
   hp_website?: string;
 }
@@ -183,9 +184,14 @@ export interface AuthUser {
   full_name: string;
   role: UserRole;
   salon_id: string | null;
+  salon_name?: string | null;
   email_verified_at: string | null;
   totp_enabled: boolean;
   permissions: string[];
+  created_at?: string | null;
+  last_login_at?: string | null;
+  password_changed_at?: string | null;
+  accepted_terms_at?: string | null;
 }
 
 export type SitePageKey =
@@ -232,6 +238,15 @@ export interface IntegrationItem {
   display_name: string;
   status: 'disabled' | 'pending_approval' | 'active';
   updated_at?: string;
+}
+
+export interface NeighborhoodItem {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  sortOrder?: number;
+  isActive: boolean;
 }
 
 export interface CartItem {
@@ -402,6 +417,7 @@ export interface AdminDashboardPayload {
     note: string;
     created_at: string;
   }[];
+  neighborhoods?: NeighborhoodItem[];
 }
 
 export interface BarberDashboardPayload {
@@ -459,7 +475,7 @@ export interface OwnerDashboardPayload {
     storageReady?: boolean;
     kvBound: boolean;
     environment: string;
-    botProtectionMode?: 'turnstile' | 'captcha';
+    botProtectionMode?: 'turnstile' | 'click_verify';
     turnstileConfigured?: boolean;
     policyVersion?: string;
     availablePermissions: string[];

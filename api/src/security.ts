@@ -1,7 +1,6 @@
 import type { MiddlewareHandler } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
 import { hashSessionToken, hashWithPepper, newSessionToken, timingSafeEqualStr } from './auth';
-import { generateHardCaptchaCode, renderCaptchaPngDataUrl } from './captcha';
 import { newUlid, nowUtcIso } from './db/client';
 import type { AppContext, AppVariables, AuthUser, Env, UserRole } from './types';
 
@@ -122,7 +121,7 @@ export function maskEmailForLog(email: string): string {
 }
 
 export function getBotProtectionConfig(env: Env): {
-  mode: 'turnstile' | 'captcha';
+  mode: 'turnstile' | 'click_verify';
   turnstileSiteKey: string | null;
 } {
   const siteKey = (env.TURNSTILE_SITE_KEY || '').trim();
@@ -140,7 +139,7 @@ export function getBotProtectionConfig(env: Env): {
     };
   }
   return {
-    mode: 'captcha',
+    mode: 'click_verify',
     turnstileSiteKey: null,
   };
 }
@@ -153,13 +152,11 @@ async function sha256HexStr(value: string): Promise<string> {
 }
 
 export async function generateSecurityChallenge(c: AppContext): Promise<{
-  mode: 'turnstile' | 'captcha';
+  mode: 'turnstile' | 'click_verify';
   turnstileSiteKey: string | null;
   challengeToken?: string;
-  imageDataUrl?: string;
   powSalt?: string;
   powPrefix?: string;
-  codeLength?: number;
   expiresInSeconds?: number;
   policyVersion: string;
 }> {
@@ -172,26 +169,21 @@ export async function generateSecurityChallenge(c: AppContext): Promise<{
     };
   }
 
-  const code = generateHardCaptchaCode(6);
   const challengeId = newUlid();
   const issuedAtMs = Date.now();
   const expiresMs = issuedAtMs + 4 * 60_000;
   const powSalt = Array.from(crypto.getRandomValues(new Uint8Array(8)))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
-  const answerHash = await hashWithPepper(`${challengeId}:${code.toUpperCase()}`, c.env.SESSION_PEPPER);
-  const payload = `${challengeId}.${issuedAtMs}.${expiresMs}.${powSalt}.${answerHash}`;
+  const payload = `${challengeId}.${issuedAtMs}.${expiresMs}.${powSalt}`;
   const sig = await hashWithPepper(payload, c.env.SESSION_PEPPER);
-  const imageDataUrl = await renderCaptchaPngDataUrl(code);
 
   return {
-    mode: 'captcha',
+    mode: 'click_verify',
     turnstileSiteKey: null,
     challengeToken: `${payload}.${sig}`,
-    imageDataUrl,
     powSalt,
     powPrefix: '000',
-    codeLength: 6,
     expiresInSeconds: 240,
     policyVersion: CURRENT_POLICY_VERSION,
   };
@@ -200,7 +192,6 @@ export async function generateSecurityChallenge(c: AppContext): Promise<{
 export async function verifySecurityChallenge(
   c: AppContext,
   token: string | undefined,
-  answerRaw: string | undefined,
   powNonceRaw?: string,
   honeypotRaw?: string
 ): Promise<boolean> {
@@ -209,12 +200,10 @@ export async function verifySecurityChallenge(
     return false;
   }
 
-  const answer = normalizeDigits(String(answerRaw ?? '')).replace(/\s+/g, '').toUpperCase();
-  if (!token || !/^[A-Z2-9]{6}$/.test(answer)) return false;
-
+  if (!token) return false;
   const parts = token.split('.');
-  if (parts.length !== 6) return false;
-  const [challengeId, issuedStr, expiresStr, powSalt, answerHash, sig] = parts;
+  if (parts.length !== 5) return false;
+  const [challengeId, issuedStr, expiresStr, powSalt, sig] = parts;
   const issuedMs = Number.parseInt(issuedStr, 10);
   const expiresMs = Number.parseInt(expiresStr, 10);
   const nowMs = Date.now();
@@ -225,12 +214,12 @@ export async function verifySecurityChallenge(
     !Number.isFinite(issuedMs) ||
     !Number.isFinite(expiresMs) ||
     expiresMs < nowMs ||
-    nowMs - issuedMs < 1100
+    nowMs - issuedMs < 450
   ) {
     return false;
   }
 
-  const payload = `${challengeId}.${issuedStr}.${expiresStr}.${powSalt}.${answerHash}`;
+  const payload = `${challengeId}.${issuedStr}.${expiresStr}.${powSalt}`;
   const expectedSig = await hashWithPepper(payload, c.env.SESSION_PEPPER);
   if (!timingSafeEqualStr(sig, expectedSig)) return false;
 
@@ -240,7 +229,7 @@ export async function verifySecurityChallenge(
   const powHash = await sha256HexStr(`${powSalt}:${powNonce}`);
   if (!powHash.startsWith('000')) return false;
 
-  // Strictly single-use burn: consume challengeId BEFORE comparing answer so wrong guesses cannot brute-force one image
+  // Single-use burn: prevent challenge replay
   const nowIso = nowUtcIso();
   const expiresIso = new Date(expiresMs).toISOString();
   try {
@@ -257,8 +246,7 @@ export async function verifySecurityChallenge(
     return false;
   }
 
-  const expectedAnswerHash = await hashWithPepper(`${challengeId}:${answer}`, c.env.SESSION_PEPPER);
-  return timingSafeEqualStr(answerHash, expectedAnswerHash);
+  return true;
 }
 
 export function isSecureRequest(c: AppContext): boolean {
@@ -378,10 +366,9 @@ export async function verifyBotProtection(
     return verifyTurnstile(c, token);
   }
   const challengeToken = body?.captcha_token ? String(body.captcha_token) : undefined;
-  const captchaAnswer = body?.captcha_answer ? String(body.captcha_answer) : undefined;
   const powNonce = body?.pow_nonce ? String(body.pow_nonce) : undefined;
   const honeypot = body?.hp_website ? String(body.hp_website) : undefined;
-  return verifySecurityChallenge(c, challengeToken, captchaAnswer, powNonce, honeypot);
+  return verifySecurityChallenge(c, challengeToken, powNonce, honeypot);
 }
 
 export async function recordUserConsent(
@@ -493,7 +480,11 @@ export async function resolveAuthSession(c: AppContext): Promise<AuthUser | null
        u.role,
        u.salon_id,
        u.email_verified_at,
-       u.totp_enabled
+       u.totp_enabled,
+       u.created_at,
+       u.last_login_at,
+       u.password_changed_at,
+       u.accepted_terms_at
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ?
@@ -515,6 +506,10 @@ export async function resolveAuthSession(c: AppContext): Promise<AuthUser | null
       salon_id: string | null;
       email_verified_at: string | null;
       totp_enabled: number;
+      created_at: string;
+      last_login_at: string | null;
+      password_changed_at: string | null;
+      accepted_terms_at: string | null;
     }>();
 
   if (!row) return null;
@@ -538,6 +533,10 @@ export async function resolveAuthSession(c: AppContext): Promise<AuthUser | null
     salon_id: row.salon_id,
     email_verified_at: row.email_verified_at,
     totp_enabled: row.totp_enabled === 1,
+    created_at: row.created_at,
+    last_login_at: row.last_login_at,
+    password_changed_at: row.password_changed_at,
+    accepted_terms_at: row.accepted_terms_at,
     session_id: row.session_id,
     totp_verified: row.totp_verified === 1,
     permissions,

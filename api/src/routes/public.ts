@@ -23,6 +23,7 @@ import {
 } from '../security';
 import { storePrivateDocument, validateFileMagicBytes } from '../storage';
 import { isEmailOtpReady } from '../email';
+import { listNeighborhoods } from '../neighborhoods';
 import type { AppContext, AppVariables, DeliveryMethod, Env } from '../types';
 
 const PHONE_RE = /^09\d{9}$/;
@@ -260,7 +261,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
   router.get('/security/challenge', async (c: AppContext) => {
     const allowed = await checkRateLimit(c, 'sec_challenge', getClientIp(c), 60, 600);
     if (!allowed) {
-      return c.json({ error: 'rate_limited', message: 'تعداد درخواست کد امنیتی بیش از حد مجاز است.' }, 429);
+      return c.json({ error: 'rate_limited', message: 'تعداد درخواست بررسی امنیتی بیش از حد مجاز است.' }, 429);
     }
     const challenge = await generateSecurityChallenge(c);
     return c.json(challenge);
@@ -320,7 +321,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
   // Single bootstrap payload for frontend hydration
   router.get('/bootstrap', async (c: AppContext) => {
-    const [settingsRow, flagsRes, integrationsRes, salonsRes, servicesRes, barbersRes, galleryRes, reviewsRes, whRes, productsRes, pGalleryRes] =
+    const [settingsRow, flagsRes, integrationsRes, salonsRes, servicesRes, barbersRes, galleryRes, reviewsRes, whRes, productsRes, pGalleryRes, neighborhoods] =
       await Promise.all([
         c.env.DB.prepare(
           `SELECT platform_name, city_label, support_telegram, store_bot_handle, instagram_handle,
@@ -366,6 +367,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
           `SELECT product_id, image_key, alt_text
            FROM product_gallery WHERE deleted_at IS NULL ORDER BY sort_order ASC`
         ).all<Record<string, unknown>>(),
+        listNeighborhoods(c.env.DB, true),
       ]);
 
     const flagsMap = Object.fromEntries(
@@ -425,6 +427,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       integrations: integrationsRes.results,
       salons,
       products,
+      neighborhoods,
       security: {
         mode: botCfg.mode,
         turnstileSiteKey: botCfg.turnstileSiteKey,
@@ -433,6 +436,12 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         emailOtpReady: isEmailOtpReady(c.env),
       },
     });
+  });
+
+  // Active Shiraz neighborhoods list
+  router.get('/neighborhoods', async (c: AppContext) => {
+    const neighborhoods = await listNeighborhoods(c.env.DB, true);
+    return c.json({ neighborhoods });
   });
 
   // Search/Filter Salons
@@ -598,7 +607,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const botOk = await verifyBotProtection(c, body);
     if (!botOk) {
       return c.json(
-        { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+        { error: 'bot_check_failed', message: 'تأیید ضدربات ناموفق یا منقضی است؛ لطفاً دوباره تیک بررسی امنیتی را بزنید.' },
         400
       );
     }
@@ -1011,7 +1020,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const botOk = await verifyBotProtection(c, body);
     if (!botOk) {
       return c.json(
-        { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+        { error: 'bot_check_failed', message: 'تأیید ضدربات ناموفق یا منقضی است؛ لطفاً دوباره تیک بررسی امنیتی را بزنید.' },
         400
       );
     }
@@ -1279,7 +1288,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const botOk = await verifyBotProtection(c, body);
     if (!botOk) {
       return c.json(
-        { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+        { error: 'bot_check_failed', message: 'تأیید ضدربات ناموفق یا منقضی است؛ لطفاً دوباره تیک بررسی امنیتی را بزنید.' },
         400
       );
     }
@@ -1455,7 +1464,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const botOk = await verifyBotProtection(c, body);
     if (!botOk) {
       return c.json(
-        { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+        { error: 'bot_check_failed', message: 'تأیید ضدربات ناموفق یا منقضی است؛ لطفاً دوباره تیک بررسی امنیتی را بزنید.' },
         400
       );
     }
@@ -1564,7 +1573,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const botOk = await verifyBotProtection(c, body);
     if (!botOk) {
       return c.json(
-        { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+        { error: 'bot_check_failed', message: 'تأیید ضدربات ناموفق یا منقضی است؛ لطفاً دوباره تیک بررسی امنیتی را بزنید.' },
         400
       );
     }

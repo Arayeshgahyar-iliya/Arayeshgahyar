@@ -4,7 +4,7 @@ import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
-import { IMAGES, SHIRAZ_NEIGHBORHOODS, toFaDigits } from '../data/mockData';
+import { IMAGES, toFaDigits } from '../data/mockData';
 import { apiFetch, apiUploadFormData, type BotProtectionPayload } from '../lib/api';
 
 type DocKey = 'license' | 'deed' | 'national_id' | 'salon_photo';
@@ -13,7 +13,7 @@ const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'applica
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export default function PartnerRegisterPage() {
-  const { authUser, featureFlags } = useApp();
+  const { authUser, featureFlags, neighborhoodOptions } = useApp();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [submittedAppId, setSubmittedAppId] = useState<string | null>(null);
   const [uploadedCount, setUploadedCount] = useState(0);
@@ -27,9 +27,16 @@ export default function PartnerRegisterPage() {
   const [salonName, setSalonName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [phone, setPhone] = useState('');
-  const [neighborhood, setNeighborhood] = useState(SHIRAZ_NEIGHBORHOODS[0]);
+  const [neighborhood, setNeighborhood] = useState(neighborhoodOptions[0] || 'معالی‌آباد');
+  const [customNeighborhood, setCustomNeighborhood] = useState('');
   const [genderTarget, setGenderTarget] = useState<'men' | 'women'>('men');
   const [address, setAddress] = useState('');
+
+  useEffect(() => {
+    if (neighborhoodOptions.length > 0 && neighborhood !== '__custom__' && !neighborhoodOptions.includes(neighborhood)) {
+      setNeighborhood(neighborhoodOptions[0]);
+    }
+  }, [neighborhoodOptions, neighborhood]);
 
   useEffect(() => {
     if (!featureFlags.women_section && genderTarget === 'women') {
@@ -78,8 +85,16 @@ export default function PartnerRegisterPage() {
     e.preventDefault();
     setErrorMsg(null);
 
-    if (salonName.trim().length < 2 || ownerName.trim().length < 2 || !address.trim()) {
-      setErrorMsg('لطفاً مشخصات پایه آرایشگاه را به‌درستی تکمیل کنید.');
+    const resolvedNeighborhood =
+      neighborhood === '__custom__' ? customNeighborhood.trim() : neighborhood.trim();
+
+    if (
+      salonName.trim().length < 2 ||
+      ownerName.trim().length < 2 ||
+      !address.trim() ||
+      resolvedNeighborhood.length < 2
+    ) {
+      setErrorMsg('لطفاً مشخصات پایه، نام محله و نشانی آرایشگاه را به‌درستی تکمیل کنید.');
       setStep(1);
       return;
     }
@@ -100,7 +115,7 @@ export default function PartnerRegisterPage() {
           salonName: salonName.trim(),
           ownerName: ownerName.trim(),
           phone: phone.trim(),
-          neighborhood,
+          neighborhood: resolvedNeighborhood,
           genderTarget: featureFlags.women_section ? genderTarget : 'men',
           address: address.trim(),
           telegramId: telegramId.trim(),
@@ -286,12 +301,23 @@ export default function PartnerRegisterPage() {
                         onChange={(e) => setNeighborhood(e.target.value)}
                         className="min-h-[48px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                       >
-                        {SHIRAZ_NEIGHBORHOODS.map((nh) => (
+                        {neighborhoodOptions.map((nh) => (
                           <option key={nh} value={nh}>
                             {nh}
                           </option>
                         ))}
+                        <option value="__custom__">سایر محله‌های شیراز (وارد کردن نام)</option>
                       </select>
+                      {neighborhood === '__custom__' && (
+                        <input
+                          type="text"
+                          required
+                          placeholder="نام محله خود در شیراز را بنویسید..."
+                          value={customNeighborhood}
+                          onChange={(e) => setCustomNeighborhood(e.target.value)}
+                          className="min-h-[44px] px-3.5 mt-1 bg-surface-container-low border border-primary/50 rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                        />
+                      )}
                     </div>
                     <div className="flex flex-col gap-1.5">
                       <span className="font-label text-label-md text-on-surface">نوع مرکز</span>

@@ -186,9 +186,10 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             ) : (
               <Link
                 to="/login"
-                className="hidden sm:inline-flex items-center justify-center min-h-[42px] px-3.5 py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md transition-colors duration-state-change hover:border-primary hover:bg-surface-container-high whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center min-h-[42px] px-3 sm:px-3.5 py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md transition-colors duration-state-change hover:border-primary hover:bg-surface-container-high whitespace-nowrap shrink-0"
               >
-                ورود یا ثبت‌نام
+                <span className="sm:hidden">ورود</span>
+                <span className="hidden sm:inline">ورود یا ثبت‌نام</span>
               </Link>
             )}
 
@@ -274,13 +275,22 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   شکایات و نظرات
                 </Link>
                 {!authUser && (
-                  <Link
-                    to="/login"
-                    onClick={() => setDrawerOpen(false)}
-                    className="min-h-[44px] px-3 rounded-xl flex items-center text-primary bg-primary/10 border border-primary/30 font-label text-label-lg"
-                  >
-                    ورود یا ثبت‌نام
-                  </Link>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Link
+                      to="/login"
+                      onClick={() => setDrawerOpen(false)}
+                      className="min-h-[44px] px-3 rounded-xl flex items-center justify-center text-primary bg-primary/10 border border-primary/30 font-label text-label-md"
+                    >
+                      ورود
+                    </Link>
+                    <Link
+                      to="/register"
+                      onClick={() => setDrawerOpen(false)}
+                      className="min-h-[44px] px-3 rounded-xl flex items-center justify-center text-pearl bg-surface-container border border-outline font-label text-label-md hover:border-primary"
+                    >
+                      ثبت‌نام
+                    </Link>
+                  </div>
                 )}
                 <Link
                   to="/account"
@@ -357,15 +367,40 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   </Link>
                 </li>
                 <li>
+                  <Link to="/about" className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                    درباره آرایشگاه‌یار
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/contact" className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                    تماس با ما و پشتیبانی
+                  </Link>
+                </li>
+                <li>
                   <Link to="/partner-register" className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
                     ثبت آرایشگاه و همکاری
                   </Link>
                 </li>
-                <li>
-                  <Link to={authUser ? '/account' : '/login'} className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
-                    {authUser ? 'حساب کاربری و پیگیری سفارش' : 'ورود / ثبت‌نام'}
-                  </Link>
-                </li>
+                {authUser ? (
+                  <li>
+                    <Link to="/account" className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                      حساب کاربری و پیگیری سفارش
+                    </Link>
+                  </li>
+                ) : (
+                  <>
+                    <li>
+                      <Link to="/login" className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                        ورود به حساب کاربری
+                      </Link>
+                    </li>
+                    <li>
+                      <Link to="/register" className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                        ثبت‌نام کاربر جدید
+                      </Link>
+                    </li>
+                  </>
+                )}
               </ul>
             </div>
 
@@ -508,7 +543,11 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             <Link
               to={authUser ? '/account' : '/login'}
               className={`flex flex-col items-center justify-center gap-1 ${
-                pathname.startsWith('/login') || pathname.startsWith('/account')
+                pathname.startsWith('/login') ||
+                pathname.startsWith('/register') ||
+                pathname.startsWith('/signup') ||
+                pathname.startsWith('/signin') ||
+                pathname.startsWith('/account')
                   ? 'text-primary'
                   : 'text-on-surface-variant hover:text-pearl'
               }`}

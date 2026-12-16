@@ -21,7 +21,7 @@ export const CURRENT_POLICY_VERSION = '2026-12-v1';
 export function buildLegalDocuments(options: {
   onlinePaymentEnabled: boolean;
   defaultCommissionRate?: number;
-  botMode?: 'turnstile' | 'captcha';
+  botMode?: 'turnstile' | 'click_verify';
 }): LegalDocument[] {
   const commissionPct = options.defaultCommissionRate ?? 12;
   const gatewayStatusText = options.onlinePaymentEnabled
@@ -30,8 +30,8 @@ export function buildLegalDocuments(options: {
 
   const botProtectionText =
     options.botMode === 'turnstile'
-      ? 'سرویس بررسی امنیتی و محدودسازی درخواست‌های مشکوک'
-      : 'کد امنیتی یک‌بارمصرف و محدودسازی درخواست‌های تکراری';
+      ? 'سرویس بررسی امنیتی ضدربات کلودفلر و محدودسازی درخواست‌های مشکوک'
+      : 'سرویس بررسی امنیتی تک‌کلیک ضدربات و محدودسازی درخواست‌های تکراری';
 
   return [
     {
@@ -112,7 +112,7 @@ export function buildLegalDocuments(options: {
       shortTitle: 'کوکی‌ها و امنیت',
       icon: 'cookie',
       summary:
-        'توضیح روشن درباره کوکی‌های ضروری ورود و سبد خرید، کوکی‌های ترجیحات و کد امنیتی فرم‌ها.',
+        'توضیح روشن درباره کوکی‌های ضروری ورود و سبد خرید، کوکی‌های ترجیحات و بررسی امنیتی ضدربات فرم‌ها.',
       updatedAtFa: 'آذر ۱۴۰۵ • نسخه ' + CURRENT_POLICY_VERSION,
       sections: [
         {
@@ -133,10 +133,10 @@ export function buildLegalDocuments(options: {
           ],
         },
         {
-          heading: '۳. کد امنیتی و جلوگیری از ارسال خودکار',
+          heading: '۳. بررسی امنیتی و جلوگیری از ارسال خودکار',
           paragraphs: [
             `برای محافظت از ظرفیت نوبت آرایشگران، موجودی فروشگاه و جلوگیری از پیام‌های اسپم، فرم‌های اصلی سایت به ${botProtectionText} مجهز هستند.`,
-            'هر کد امنیتی فقط یک‌بار مصرف است و پس از مدت کوتاهی منقضی می‌شود تا امکان ارسال تکراری یا خودکار وجود نداشته باشد.',
+            'هر تأیید امنیتی فقط یک‌بار مصرف است و پس از مدت کوتاهی منقضی می‌شود تا امکان ارسال تکراری یا خودکار وجود نداشته باشد.',
           ],
         },
       ],

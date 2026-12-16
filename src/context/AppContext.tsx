@@ -1,6 +1,7 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { SHIRAZ_NEIGHBORHOOD_COORDS, DEFAULT_SHIRAZ_COORDS } from '../components/SalonMapPicker';
 import { CURRENT_POLICY_VERSION, type LegalTabId } from '../data/legalPolicies';
-import type { Product, Salon } from '../data/mockData';
+import { SHIRAZ_NEIGHBORHOODS, type Product, type Salon } from '../data/mockData';
 import {
   apiFetch,
   type AuthUser,
@@ -9,6 +10,7 @@ import {
   type CookieConsentState,
   type DeliveryMethod,
   type IntegrationItem,
+  type NeighborhoodItem,
   type NotificationItem,
   type SecurityConfig,
   type SiteSettings,
@@ -52,11 +54,23 @@ const EMPTY_CART: CartState = {
 };
 
 const DEFAULT_SECURITY_CONFIG: SecurityConfig = {
-  mode: 'captcha',
+  mode: 'click_verify',
   turnstileSiteKey: null,
   policyVersion: CURRENT_POLICY_VERSION,
   onlinePaymentEnabled: false,
 };
+
+const DEFAULT_NEIGHBORHOODS: NeighborhoodItem[] = SHIRAZ_NEIGHBORHOODS.map((name, idx) => {
+  const coords = SHIRAZ_NEIGHBORHOOD_COORDS[name] || DEFAULT_SHIRAZ_COORDS;
+  return {
+    id: `default-nh-${idx + 1}`,
+    name,
+    lat: coords[0],
+    lng: coords[1],
+    sortOrder: (idx + 1) * 10,
+    isActive: true,
+  };
+});
 
 const CONSENT_STORAGE_KEY = 'ay_cookie_consent_v1';
 
@@ -89,6 +103,7 @@ interface BootstrapResponse {
   integrations: IntegrationItem[];
   salons: Salon[];
   products: Product[];
+  neighborhoods?: NeighborhoodItem[];
   security?: SecurityConfig;
 }
 
@@ -102,6 +117,9 @@ interface MeResponse {
 interface AppContextValue {
   salons: Salon[];
   products: Product[];
+  neighborhoods: NeighborhoodItem[];
+  neighborhoodOptions: string[];
+  neighborhoodCoords: Record<string, [number, number]>;
   siteSettings: SiteSettings;
   featureFlags: Record<string, boolean>;
   integrations: IntegrationItem[];
@@ -165,6 +183,7 @@ const AppContext = createContext<AppContextValue | undefined>(undefined);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [salons, setSalons] = useState<Salon[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [neighborhoods, setNeighborhoods] = useState<NeighborhoodItem[]>(DEFAULT_NEIGHBORHOODS);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [featureFlags, setFeatureFlags] = useState<Record<string, boolean>>({
     store: true,
@@ -197,6 +216,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const data = await apiFetch<BootstrapResponse>('/api/v1/bootstrap');
       setSalons(Array.isArray(data.salons) ? data.salons : []);
       setProducts(Array.isArray(data.products) ? data.products : []);
+      if (Array.isArray(data.neighborhoods) && data.neighborhoods.length > 0) {
+        setNeighborhoods(data.neighborhoods);
+      }
       if (data.siteSettings) {
         setSiteSettings(data.siteSettings);
       }
@@ -393,11 +415,43 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [securityConfig.policyVersion]
   );
 
+  const neighborhoodOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const nh of neighborhoods) {
+      if (nh.isActive !== false && nh.name && !seen.has(nh.name)) {
+        seen.add(nh.name);
+        list.push(nh.name);
+      }
+    }
+    for (const s of salons) {
+      const name = String(s.neighborhood || '').trim();
+      if (name && !seen.has(name)) {
+        seen.add(name);
+        list.push(name);
+      }
+    }
+    return list.length > 0 ? list : [...SHIRAZ_NEIGHBORHOODS];
+  }, [neighborhoods, salons]);
+
+  const neighborhoodCoords = useMemo(() => {
+    const map: Record<string, [number, number]> = { ...SHIRAZ_NEIGHBORHOOD_COORDS };
+    for (const nh of neighborhoods) {
+      if (nh.name && Number.isFinite(nh.lat) && Number.isFinite(nh.lng)) {
+        map[nh.name] = [nh.lat, nh.lng];
+      }
+    }
+    return map;
+  }, [neighborhoods]);
+
   return (
     <AppContext.Provider
       value={{
         salons,
         products,
+        neighborhoods,
+        neighborhoodOptions,
+        neighborhoodCoords,
         siteSettings,
         featureFlags,
         integrations,

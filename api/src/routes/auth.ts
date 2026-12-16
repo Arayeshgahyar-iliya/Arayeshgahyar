@@ -192,7 +192,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const botOk = await verifyBotProtection(c, body);
     if (!botOk) {
       return c.json(
-        { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+        { error: 'bot_check_failed', message: 'تأیید ضدربات ناموفق یا منقضی است؛ لطفاً دوباره تیک بررسی امنیتی را بزنید.' },
         400
       );
     }
@@ -302,7 +302,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const botOk = await verifyBotProtection(c, body);
     if (!botOk) {
       return c.json(
-        { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+        { error: 'bot_check_failed', message: 'تأیید ضدربات ناموفق یا منقضی است؛ لطفاً دوباره تیک بررسی امنیتی را بزنید.' },
         400
       );
     }
@@ -428,7 +428,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const botOk = await verifyBotProtection(c, body);
     if (!botOk) {
       return c.json(
-        { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+        { error: 'bot_check_failed', message: 'تأیید ضدربات ناموفق یا منقضی است؛ لطفاً دوباره تیک بررسی امنیتی را بزنید.' },
         400
       );
     }
@@ -767,7 +767,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const botOk = await verifyBotProtection(c, body);
     if (!botOk) {
       return c.json(
-        { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+        { error: 'bot_check_failed', message: 'تأیید ضدربات ناموفق یا منقضی است؛ لطفاً دوباره تیک بررسی امنیتی را بزنید.' },
         400
       );
     }
@@ -1112,9 +1112,475 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     return c.json({ ok: true, email_verified_at: now });
   });
 
+  router.post('/password/forgot', async (c: AppContext) => {
+    const ip = getClientIp(c);
+    const ipAllowed = await checkRateLimit(c, 'pw_forgot_ip', ip, 8, 600);
+    if (!ipAllowed) {
+      return c.json({ error: 'rate_limited', message: 'تعداد درخواست‌های بازیابی رمز بیش از حد مجاز است.' }, 429);
+    }
+
+    const body = await readJsonBody(c);
+    const botOk = await verifyBotProtection(c, body);
+    if (!botOk) {
+      return c.json(
+        { error: 'bot_check_failed', message: 'تأیید ضدربات ناموفق یا منقضی است؛ لطفاً دوباره تیک بررسی امنیتی را بزنید.' },
+        400
+      );
+    }
+
+    const email = String(body?.email ?? '').trim().toLowerCase();
+    if (!EMAIL_RE.test(email) || email.length > 254) {
+      return c.json({ error: 'invalid_email', message: 'لطفاً یک نشانی ایمیل معتبر وارد کنید.' }, 400);
+    }
+
+    const emailAllowed = await checkRateLimit(c, 'pw_forgot_addr', email, 3, 600);
+    if (!emailAllowed) {
+      return c.json({ error: 'rate_limited', message: 'کد بازیابی به‌تازگی ارسال شده است؛ دقایقی بعد دوباره تلاش کنید.' }, 429);
+    }
+
+    const emailReady = isEmailOtpReady(c.env);
+    if (!emailReady && c.env.ENVIRONMENT === 'production') {
+      return c.json(
+        {
+          error: 'email_unconfigured',
+          message: 'سرویس ارسال ایمیل هنوز در سرور فعال نشده است؛ لطفاً با پشتیبانی تماس بگیرید.',
+        },
+        503
+      );
+    }
+
+    const user = await c.env.DB.prepare(
+      `SELECT id, email, full_name, role, locked_until
+       FROM users
+       WHERE email = ? AND is_active = 1 AND deleted_at IS NULL`
+    )
+      .bind(email)
+      .first<{
+        id: string;
+        email: string;
+        full_name: string;
+        role: UserRole;
+        locked_until: string | null;
+      }>();
+
+    const genericMsg = 'اگر حسابی با این نشانی ایمیل ثبت شده باشد، کد ۶ رقمی بازیابی ارسال شد.';
+    if (!user) {
+      return c.json({ ok: true, message: genericMsg });
+    }
+
+    const now = nowUtcIso();
+    if (user.locked_until && user.locked_until > now) {
+      return c.json(
+        { error: 'account_locked', message: 'حساب شما به دلیل تلاش‌های ناموفق موقتاً قفل شده است.' },
+        423
+      );
+    }
+
+    const code = generateNumericOtp(6);
+    const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
+    const tokenHash = await hashWithPepper(`password_reset:${user.id}:${code}`, otpPepper);
+
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `UPDATE auth_tokens SET used_at = ? WHERE user_id = ? AND purpose = 'password_reset' AND used_at IS NULL`
+      ).bind(now, user.id),
+      c.env.DB.prepare(
+        `INSERT INTO auth_tokens (id, user_id, purpose, token_hash, target, expires_at)
+         VALUES (?, ?, 'password_reset', ?, ?, ?)`
+      ).bind(newUlid(), user.id, tokenHash, email, new Date(Date.now() + 10 * 60_000).toISOString()),
+    ]);
+
+    if (emailReady) {
+      const sendRes = await sendOtpEmail(c.env, {
+        to: email,
+        recipientName: user.full_name,
+        code,
+        purpose: 'reset',
+      });
+      if (!sendRes.sent) {
+        return c.json(
+          {
+            error: 'email_send_failed',
+            message: sendRes.messageFa || 'ارسال ایمیل بازیابی با خطا مواجه شد.',
+          },
+          502
+        );
+      }
+    }
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'PASSWORD_RESET_REQUESTED',
+      targetType: 'users',
+      targetId: user.id,
+      metadata: { emailMasked: maskEmailForLog(email) },
+    });
+
+    return c.json({
+      ok: true,
+      message: genericMsg,
+      devResetHint: !emailReady && c.env.ENVIRONMENT !== 'production' ? code : undefined,
+    });
+  });
+
+  router.post('/password/reset', async (c: AppContext) => {
+    const ip = getClientIp(c);
+    const ipAllowed = await checkRateLimit(c, 'pw_reset_ip', ip, 10, 600);
+    if (!ipAllowed) {
+      return c.json({ error: 'rate_limited', message: 'تعداد تلاش‌های بازیابی بیش از حد مجاز است.' }, 429);
+    }
+
+    const body = await readJsonBody(c);
+    const email = String(body?.email ?? '').trim().toLowerCase();
+    const code = normalizeDigits(String(body?.code ?? '')).replace(/\s+/g, '');
+    const newPassword = String(body?.new_password ?? '');
+
+    if (!EMAIL_RE.test(email) || !/^\d{6}$/.test(code)) {
+      return c.json({ error: 'invalid_code', message: 'ایمیل یا کد ۶ رقمی معتبر نیست.' }, 400);
+    }
+
+    const addrAllowed = await checkRateLimit(c, 'pw_reset_addr', email, 5, 600);
+    if (!addrAllowed) {
+      return c.json({ error: 'rate_limited', message: 'تلاش بیش از حد مجاز؛ لطفاً دوباره کد بازیابی دریافت کنید.' }, 429);
+    }
+
+    const user = await c.env.DB.prepare(
+      `SELECT id, role, email_verified_at, failed_login_count, locked_until
+       FROM users
+       WHERE email = ? AND is_active = 1 AND deleted_at IS NULL`
+    )
+      .bind(email)
+      .first<{
+        id: string;
+        role: UserRole;
+        email_verified_at: string | null;
+        failed_login_count: number;
+        locked_until: string | null;
+      }>();
+
+    if (!user) {
+      return c.json({ error: 'invalid_or_expired', message: 'کد بازیابی نادرست یا منقضی شده است.' }, 401);
+    }
+
+    const now = nowUtcIso();
+    if (user.locked_until && user.locked_until > now) {
+      return c.json(
+        { error: 'account_locked', message: 'حساب شما موقتاً قفل شده است.' },
+        423
+      );
+    }
+
+    const minLen = user.role === 'owner' || user.role === 'admin' ? 10 : 8;
+    if (newPassword.length < minLen || newPassword.length > 128) {
+      return c.json(
+        { error: 'invalid_password', message: `رمز عبور جدید باید حداقل ${minLen === 10 ? '۱۰' : '۸'} کاراکتر باشد.` },
+        400
+      );
+    }
+
+    const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
+    const tokenHash = await hashWithPepper(`password_reset:${user.id}:${code}`, otpPepper);
+
+    const tokenRow = await c.env.DB.prepare(
+      `SELECT id FROM auth_tokens
+       WHERE user_id = ? AND purpose = 'password_reset' AND token_hash = ? AND used_at IS NULL AND expires_at > ?`
+    )
+      .bind(user.id, tokenHash, now)
+      .first<{ id: string }>();
+
+    let consumed = false;
+    if (tokenRow) {
+      const upd = await c.env.DB.prepare(
+        `UPDATE auth_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL`
+      )
+        .bind(now, tokenRow.id)
+        .run();
+      consumed = (upd.meta?.changes ?? 0) === 1;
+    }
+
+    if (!consumed) {
+      const nextFails = (user.failed_login_count || 0) + 1;
+      const lockUntil = nextFails >= 5 ? new Date(Date.now() + 15 * 60_000).toISOString() : null;
+      await c.env.DB.prepare(
+        `UPDATE users SET failed_login_count = ?, locked_until = ?, updated_at = ? WHERE id = ?`
+      )
+        .bind(nextFails, lockUntil, now, user.id)
+        .run();
+      return c.json({ error: 'invalid_or_expired', message: 'کد بازیابی نادرست یا منقضی شده است.' }, 401);
+    }
+
+    const passwordHash = await hashPassword(newPassword);
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `UPDATE users
+         SET password_hash = ?, password_changed_at = ?, failed_login_count = 0, locked_until = NULL,
+             email_verified_at = COALESCE(email_verified_at, ?), updated_at = ?
+         WHERE id = ?`
+      ).bind(passwordHash, now, now, now, user.id),
+      c.env.DB.prepare(
+        `UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`
+      ).bind(now, user.id),
+    ]);
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'PASSWORD_RESET_COMPLETED',
+      targetType: 'users',
+      targetId: user.id,
+    });
+
+    return c.json({
+      ok: true,
+      message: 'رمز عبور شما با موفقیت تغییر یافت. اکنون با رمز جدید وارد شوید.',
+    });
+  });
+
+  router.patch('/profile', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const allowed = await checkRateLimit(c, 'profile_update', user.id, 10, 600);
+    if (!allowed) {
+      return c.json({ error: 'rate_limited', message: 'تعداد تغییرات بیش از حد مجاز است.' }, 429);
+    }
+
+    const body = await readJsonBody(c);
+    const fullName = String(body?.full_name ?? '').trim();
+    const phoneRaw = normalizeDigits(String(body?.phone ?? '')).replace(/\s+/g, '');
+
+    if (fullName.length < 2 || fullName.length > 80) {
+      return c.json({ error: 'invalid_name', message: 'نام و نام خانوادگی باید بین ۲ تا ۸۰ کاراکتر باشد.' }, 400);
+    }
+    if (!PHONE_RE.test(phoneRaw)) {
+      return c.json({ error: 'invalid_phone', message: 'شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود.' }, 400);
+    }
+
+    const phoneOwner = await c.env.DB.prepare(
+      `SELECT id FROM users WHERE phone = ? AND id != ? AND deleted_at IS NULL LIMIT 1`
+    )
+      .bind(phoneRaw, user.id)
+      .first<{ id: string }>();
+
+    if (phoneOwner) {
+      return c.json({ error: 'phone_taken', message: 'این شماره موبایل برای حساب دیگری ثبت شده است.' }, 409);
+    }
+
+    const now = nowUtcIso();
+    await c.env.DB.prepare(
+      `UPDATE users SET full_name = ?, phone = ?, updated_at = ? WHERE id = ?`
+    )
+      .bind(fullName, phoneRaw, now, user.id)
+      .run();
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'PROFILE_UPDATED',
+      targetType: 'users',
+      targetId: user.id,
+    });
+
+    return c.json({ ok: true, full_name: fullName, phone: phoneRaw });
+  });
+
+  router.post('/password/change', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const allowed = await checkRateLimit(c, 'pw_change', user.id, 5, 900);
+    if (!allowed) {
+      return c.json({ error: 'rate_limited', message: 'تعداد تلاش بیش از حد مجاز است.' }, 429);
+    }
+
+    const body = await readJsonBody(c);
+    const currentPassword = String(body?.current_password ?? '');
+    const newPassword = String(body?.new_password ?? '');
+
+    const row = await c.env.DB.prepare(`SELECT password_hash FROM users WHERE id = ?`)
+      .bind(user.id)
+      .first<{ password_hash: string | null }>();
+
+    if (!row?.password_hash || !(await verifyPassword(currentPassword, row.password_hash))) {
+      return c.json({ error: 'invalid_password', message: 'رمز عبور فعلی نادرست است.' }, 401);
+    }
+
+    const minLen = user.role === 'owner' || user.role === 'admin' ? 10 : 8;
+    if (newPassword.length < minLen || newPassword.length > 128) {
+      return c.json(
+        { error: 'invalid_password', message: `رمز عبور جدید باید حداقل ${minLen === 10 ? '۱۰' : '۸'} کاراکتر باشد.` },
+        400
+      );
+    }
+
+    const now = nowUtcIso();
+    const newHash = await hashPassword(newPassword);
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `UPDATE users SET password_hash = ?, password_changed_at = ?, updated_at = ? WHERE id = ?`
+      ).bind(newHash, now, now, user.id),
+      c.env.DB.prepare(
+        `UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id != ? AND revoked_at IS NULL`
+      ).bind(now, user.id, user.session_id),
+    ]);
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'PASSWORD_CHANGED',
+      targetType: 'users',
+      targetId: user.id,
+    });
+
+    return c.json({ ok: true, password_changed_at: now });
+  });
+
+  router.post('/email/change-request', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const allowed = await checkRateLimit(c, 'email_change_req', user.id, 3, 600);
+    if (!allowed) {
+      return c.json({ error: 'rate_limited', message: 'درخواست تغییر ایمیل به‌تازگی ثبت شده است؛ کمی بعد تلاش کنید.' }, 429);
+    }
+
+    const body = await readJsonBody(c);
+    const newEmail = String(body?.new_email ?? '').trim().toLowerCase();
+    const currentPassword = String(body?.current_password ?? '');
+
+    if (!EMAIL_RE.test(newEmail) || newEmail.length > 254) {
+      return c.json({ error: 'invalid_email', message: 'لطفاً یک ایمیل معتبر وارد کنید.' }, 400);
+    }
+    if (user.email && newEmail === user.email.toLowerCase()) {
+      return c.json({ error: 'same_email', message: 'ایمیل جدید نمی‌تواند با ایمیل فعلی یکسان باشد.' }, 400);
+    }
+
+    const row = await c.env.DB.prepare(`SELECT password_hash FROM users WHERE id = ?`)
+      .bind(user.id)
+      .first<{ password_hash: string | null }>();
+    if (!row?.password_hash || !(await verifyPassword(currentPassword, row.password_hash))) {
+      return c.json({ error: 'invalid_password', message: 'برای تغییر ایمیل، رمز عبور فعلی را صحیح وارد کنید.' }, 401);
+    }
+
+    const existing = await c.env.DB.prepare(
+      `SELECT id FROM users WHERE email = ? AND id != ? AND deleted_at IS NULL LIMIT 1`
+    )
+      .bind(newEmail, user.id)
+      .first<{ id: string }>();
+    if (existing) {
+      return c.json({ error: 'email_taken', message: 'این نشانی ایمیل قبلاً در حساب دیگری ثبت شده است.' }, 409);
+    }
+
+    const emailReady = isEmailOtpReady(c.env);
+    if (!emailReady && c.env.ENVIRONMENT === 'production') {
+      return c.json(
+        { error: 'email_unconfigured', message: 'سرویس ارسال ایمیل هنوز در سرور فعال نشده است.' },
+        503
+      );
+    }
+
+    const now = nowUtcIso();
+    const code = generateNumericOtp(6);
+    const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
+    const tokenHash = await hashWithPepper(`email_change:${user.id}:${newEmail}:${code}`, otpPepper);
+
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `UPDATE auth_tokens SET used_at = ? WHERE user_id = ? AND purpose = 'email_change' AND used_at IS NULL`
+      ).bind(now, user.id),
+      c.env.DB.prepare(
+        `INSERT INTO auth_tokens (id, user_id, purpose, token_hash, target, expires_at)
+         VALUES (?, ?, 'email_change', ?, ?, ?)`
+      ).bind(newUlid(), user.id, tokenHash, newEmail, new Date(Date.now() + 15 * 60_000).toISOString()),
+    ]);
+
+    if (emailReady) {
+      const sendRes = await sendOtpEmail(c.env, {
+        to: newEmail,
+        recipientName: user.full_name,
+        code,
+        purpose: 'email_change',
+      });
+      if (!sendRes.sent) {
+        return c.json(
+          { error: 'email_send_failed', message: sendRes.messageFa || 'ارسال ایمیل تأیید ناموفق بود.' },
+          502
+        );
+      }
+    }
+
+    return c.json({
+      ok: true,
+      emailSent: emailReady,
+      devVerificationHint: !emailReady && c.env.ENVIRONMENT !== 'production' ? code : undefined,
+    });
+  });
+
+  router.post('/email/change-confirm', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const allowed = await checkRateLimit(c, 'email_change_confirm', user.id, 6, 600);
+    if (!allowed) {
+      return c.json({ error: 'rate_limited', message: 'تعداد تلاش‌های تأیید بیش از حد مجاز است.' }, 429);
+    }
+
+    const body = await readJsonBody(c);
+    const newEmail = String(body?.new_email ?? '').trim().toLowerCase();
+    const code = normalizeDigits(String(body?.code ?? '')).replace(/\s+/g, '');
+
+    if (!EMAIL_RE.test(newEmail) || !/^\d{6}$/.test(code)) {
+      return c.json({ error: 'invalid_code', message: 'ایمیل یا کد ۶ رقمی معتبر نیست.' }, 400);
+    }
+
+    const now = nowUtcIso();
+    const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
+    const tokenHash = await hashWithPepper(`email_change:${user.id}:${newEmail}:${code}`, otpPepper);
+
+    const tokenRow = await c.env.DB.prepare(
+      `SELECT id FROM auth_tokens
+       WHERE user_id = ? AND purpose = 'email_change' AND target = ? AND token_hash = ? AND used_at IS NULL AND expires_at > ?`
+    )
+      .bind(user.id, newEmail, tokenHash, now)
+      .first<{ id: string }>();
+
+    let consumed = false;
+    if (tokenRow) {
+      const upd = await c.env.DB.prepare(
+        `UPDATE auth_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL`
+      )
+        .bind(now, tokenRow.id)
+        .run();
+      consumed = (upd.meta?.changes ?? 0) === 1;
+    }
+
+    if (!consumed) {
+      return c.json({ error: 'invalid_or_expired', message: 'کد تأیید نادرست یا منقضی شده است.' }, 400);
+    }
+
+    const conflict = await c.env.DB.prepare(
+      `SELECT id FROM users WHERE email = ? AND id != ? AND deleted_at IS NULL LIMIT 1`
+    )
+      .bind(newEmail, user.id)
+      .first<{ id: string }>();
+    if (conflict) {
+      return c.json({ error: 'email_taken', message: 'این ایمیل در حساب دیگری ثبت شده است.' }, 409);
+    }
+
+    await c.env.DB.prepare(
+      `UPDATE users SET email = ?, email_verified_at = ?, updated_at = ? WHERE id = ?`
+    )
+      .bind(newEmail, now, now, user.id)
+      .run();
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'EMAIL_CHANGED',
+      targetType: 'users',
+      targetId: user.id,
+      metadata: { newEmailMasked: maskEmailForLog(newEmail) },
+    });
+
+    return c.json({ ok: true, email: newEmail, email_verified_at: now });
+  });
+
   router.get('/me', async (c: AppContext) => {
     const user = c.get('authUser');
-    const [flagsRes, ownerRow] = await Promise.all([
+    const [flagsRes, ownerRow, salonRow] = await Promise.all([
       c.env.DB.prepare(`SELECT key, label_fa, is_enabled FROM feature_flags`).all<{
         key: string;
         label_fa: string;
@@ -1125,6 +1591,11 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         : c.env.DB.prepare(`SELECT id FROM users WHERE role = 'owner' AND deleted_at IS NULL LIMIT 1`).first<{
             id: string;
           }>(),
+      user?.salon_id
+        ? c.env.DB.prepare(`SELECT name FROM salons WHERE id = ? AND deleted_at IS NULL`).bind(user.salon_id).first<{
+            name: string;
+          }>()
+        : Promise.resolve(null),
     ]);
 
     const featureFlags = Object.fromEntries(
@@ -1141,8 +1612,13 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
             full_name: user.full_name,
             role: user.role,
             salon_id: user.salon_id,
+            salon_name: salonRow?.name ?? null,
             email_verified_at: user.email_verified_at,
             totp_enabled: user.totp_enabled,
+            created_at: user.created_at ?? null,
+            last_login_at: user.last_login_at ?? null,
+            password_changed_at: user.password_changed_at ?? null,
+            accepted_terms_at: user.accepted_terms_at ?? null,
             permissions: user.permissions,
           }
         : null,
@@ -1260,7 +1736,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       const botOk = await verifyBotProtection(c, body);
       if (!botOk) {
         return c.json(
-          { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+          { error: 'bot_check_failed', message: 'تأیید ضدربات ناموفق یا منقضی است؛ لطفاً دوباره تیک بررسی امنیتی را بزنید.' },
           400
         );
       }

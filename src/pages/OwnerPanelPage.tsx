@@ -734,6 +734,12 @@ export default function OwnerPanelPage() {
                       >
                         افزودن آرایشگاه روی نقشه
                       </Link>
+                      <Link
+                        to={`${PORTAL_ROUTES.admin}/salons?open=neighborhoods`}
+                        className="min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm inline-flex items-center hover:border-primary transition-colors whitespace-nowrap"
+                      >
+                        مدیریت محله‌های شیراز
+                      </Link>
                     </div>
                   </div>
 

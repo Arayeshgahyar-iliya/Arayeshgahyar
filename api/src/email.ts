@@ -16,7 +16,7 @@ export interface SendOtpEmailParams {
   to: string;
   recipientName?: string;
   code: string;
-  purpose: 'login' | 'verify';
+  purpose: 'login' | 'verify' | 'reset' | 'email_change';
 }
 
 export interface SendOtpEmailResult {
@@ -73,8 +73,15 @@ function buildOtpEmailContent(params: SendOtpEmailParams): {
   html: string;
 } {
   const safeName = params.recipientName?.trim() || 'کاربر گرامی';
-  const actionLabel = params.purpose === 'login' ? 'ورود به حساب کاربری' : 'تأیید آدرس ایمیل';
-  const subject = `کد یکبار مصرف ${actionLabel} در آرایشگاه‌یار`;
+  const actionLabel =
+    params.purpose === 'login'
+      ? 'ورود به حساب کاربری'
+      : params.purpose === 'reset'
+        ? 'بازیابی رمز عبور'
+        : params.purpose === 'email_change'
+          ? 'تغییر ایمیل حساب کاربری'
+          : 'تأیید آدرس ایمیل';
+  const subject = `کد ${actionLabel} در آرایشگاه‌یار`;
   const text = [
     `${safeName} سلام،`,
     `کد یکبار مصرف ۶ رقمی شما برای ${actionLabel} در آرایشگاه‌یار:`,

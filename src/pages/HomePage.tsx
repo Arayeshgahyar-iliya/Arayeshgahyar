@@ -6,7 +6,7 @@ import { PlatformLogo } from '../components/PlatformLogo';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
-import { IMAGES, SHIRAZ_NEIGHBORHOODS, formatToman, toFaDigits } from '../data/mockData';
+import { formatToman, toFaDigits } from '../data/mockData';
 
 type HomeShowcaseTab = 'salons' | 'store' | 'trust';
 
@@ -41,6 +41,7 @@ export function HomePage() {
   const {
     salons,
     products,
+    neighborhoodOptions,
     siteSettings,
     featureFlags,
     openNavigation,
@@ -156,7 +157,7 @@ export function HomePage() {
                     className="w-full min-h-[48px] px-4 bg-surface-container-low border border-outline-variant rounded-lg text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                   >
                     <option value="all">همه محله‌های شیراز</option>
-                    {SHIRAZ_NEIGHBORHOODS.map((nh) => (
+                    {neighborhoodOptions.map((nh) => (
                       <option key={nh} value={nh}>
                         {nh}
                       </option>

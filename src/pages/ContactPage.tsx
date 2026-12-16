@@ -8,8 +8,8 @@ import { useApp } from '../context/AppContext';
 import { IMAGES } from '../data/mockData';
 import { apiFetch, type BotProtectionPayload } from '../lib/api';
 
-function cleanHandle(url: string): string {
-  return url.replace(/^https?:\/\//, '');
+function cleanHandle(url: string | null | undefined): string {
+  return (url || '').replace(/^https?:\/\//, '');
 }
 
 function safeExternalUrl(raw: string | undefined, fallback: string): string {

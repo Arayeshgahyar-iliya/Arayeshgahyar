@@ -20,8 +20,8 @@ export default defineConfig(() => {
           if (error) {
             return;
           }
-          const distDir = path.resolve(__dirname, 'dist');
-          const srcAssets = path.resolve(__dirname, 'src/assets');
+          const distDir = path.resolve(import.meta.dirname, 'dist');
+          const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
@@ -29,41 +29,16 @@ export default defineConfig(() => {
 
           const indexHtml = path.join(distDir, 'index.html');
           if (fs.existsSync(indexHtml)) {
-            // GitHub Pages SPA fallback for dynamic routes (/salon/:id, /product/:id, etc.)
+            // GitHub Pages SPA fallback for dynamic routes (/salon/:id, /contact, /login, /register, etc.)
+            // Cloudflare Pages relies on public/_redirects (`/* /index.html 200`) without trailing-slash 308 redirects.
             fs.copyFileSync(indexHtml, path.join(distDir, '404.html'));
-
-            // Direct HTTP 200 entrypoints for static public routes (never expose hidden console paths)
-            const staticPublicRoutes = [
-              'login',
-              'salons',
-              'booking',
-              'store',
-              'verified',
-              'complaints',
-              'partner-register',
-              'about',
-              'contact',
-              'legal',
-              'legal/terms',
-              'legal/privacy',
-              'legal/cookies',
-              'legal/payment',
-              'terms',
-              'privacy',
-              'account',
-            ];
-            for (const route of staticPublicRoutes) {
-              const targetDir = path.join(distDir, route);
-              fs.mkdirSync(targetDir, {recursive: true});
-              fs.copyFileSync(indexHtml, path.join(targetDir, 'index.html'));
-            }
           }
         },
       },
     ],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     build: {

@@ -61,6 +61,10 @@ export interface AuthUser {
   salon_id: string | null;
   email_verified_at: string | null;
   totp_enabled: boolean;
+  created_at?: string;
+  last_login_at?: string | null;
+  password_changed_at?: string | null;
+  accepted_terms_at?: string | null;
   session_id: string;
   totp_verified: boolean;
   permissions: string[];

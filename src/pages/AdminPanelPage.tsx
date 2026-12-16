@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { PageControlsManager } from '../components/PageControlsManager';
 import { SafeImage } from '../components/SafeImage';
 import {
@@ -21,6 +21,7 @@ import {
   apiFetch,
   formatJalaliDateTime,
   type AdminDashboardPayload,
+  type NeighborhoodItem,
   type StoreOrderRow,
 } from '../lib/api';
 import { PORTAL_ROUTES } from '../lib/routes';
@@ -72,8 +73,18 @@ const PUBLIC_SITE_PAGES = [
 
 export default function AdminPanelPage() {
   const { section } = useParams<{ section?: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { authUser, hasPermission, siteSettings, refreshBootstrap, logout } = useApp();
+  const {
+    authUser,
+    hasPermission,
+    siteSettings,
+    neighborhoods: appNeighborhoods,
+    neighborhoodOptions,
+    neighborhoodCoords,
+    refreshBootstrap,
+    logout,
+  } = useApp();
 
   const visibleNav = useMemo(
     () =>
@@ -127,7 +138,7 @@ export default function AdminPanelPage() {
 
   const [addSalonOpen, setAddSalonOpen] = useState(false);
   const [newSalonName, setNewSalonName] = useState('');
-  const [newSalonNh, setNewSalonNh] = useState(SHIRAZ_NEIGHBORHOODS[0]);
+  const [newSalonNh, setNewSalonNh] = useState(neighborhoodOptions[0] || SHIRAZ_NEIGHBORHOODS[0]);
   const [newSalonAddr, setNewSalonAddr] = useState('');
   const [newSalonPrice, setNewSalonPrice] = useState('180000');
   const [newSalonHours, setNewSalonHours] = useState('۱۰:۰۰ تا ۲۲:۰۰');
@@ -137,6 +148,21 @@ export default function AdminPanelPage() {
   const [newSalonVerified, setNewSalonVerified] = useState(true);
   const [newSalonLat, setNewSalonLat] = useState<number>(SHIRAZ_NEIGHBORHOOD_COORDS[SHIRAZ_NEIGHBORHOODS[0]][0]);
   const [newSalonLng, setNewSalonLng] = useState<number>(SHIRAZ_NEIGHBORHOOD_COORDS[SHIRAZ_NEIGHBORHOODS[0]][1]);
+
+  // Neighborhoods manager state
+  const [neighborhoodsOpen, setNeighborhoodsOpen] = useState(false);
+  const [nhSaving, setNhSaving] = useState(false);
+  const [nhModalError, setNhModalError] = useState<string | null>(null);
+  const [newNhName, setNewNhName] = useState('');
+  const [newNhSortOrder, setNewNhSortOrder] = useState('70');
+  const [newNhLat, setNewNhLat] = useState<number>(DEFAULT_SHIRAZ_COORDS[0]);
+  const [newNhLng, setNewNhLng] = useState<number>(DEFAULT_SHIRAZ_COORDS[1]);
+  const [editingNhId, setEditingNhId] = useState<string | null>(null);
+  const [editNhName, setEditNhName] = useState('');
+  const [editNhSortOrder, setEditNhSortOrder] = useState('100');
+  const [editNhLat, setEditNhLat] = useState<number>(DEFAULT_SHIRAZ_COORDS[0]);
+  const [editNhLng, setEditNhLng] = useState<number>(DEFAULT_SHIRAZ_COORDS[1]);
+  const [confirmDeleteNhId, setConfirmDeleteNhId] = useState<string | null>(null);
 
   // Store state
   const [productQuery, setProductQuery] = useState('');
@@ -210,6 +236,16 @@ export default function AdminPanelPage() {
     void loadDashboard();
   }, [loadDashboard]);
 
+  useEffect(() => {
+    if (searchParams.get('open') === 'neighborhoods' && activeSection === 'salons') {
+      setNhModalError(null);
+      setNeighborhoodsOpen(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete('open');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams, activeSection]);
+
   const salons = data?.salons ?? [];
   const partners = data?.partnerApplications ?? [];
   const partnerDocs = data?.partnerDocuments ?? [];
@@ -221,6 +257,26 @@ export default function AdminPanelPage() {
   const contactMessages = data?.contactMessages ?? [];
   const users = data?.users ?? [];
   const ledger = data?.ledger ?? [];
+  const adminNeighborhoods = data?.neighborhoods && data.neighborhoods.length > 0 ? data.neighborhoods : appNeighborhoods;
+
+  const adminNeighborhoodNames = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const nh of adminNeighborhoods) {
+      if (nh.isActive && nh.name && !seen.has(nh.name)) {
+        seen.add(nh.name);
+        list.push(nh.name);
+      }
+    }
+    for (const s of salons) {
+      const n = String(s.neighborhood || '').trim();
+      if (n && !seen.has(n)) {
+        seen.add(n);
+        list.push(n);
+      }
+    }
+    return list.length > 0 ? list : [...neighborhoodOptions];
+  }, [adminNeighborhoods, salons, neighborhoodOptions]);
 
   const pendingPartnersCount = partners.filter((p) => p.status === 'pending').length;
   const pendingOrdersCount = orders.filter((o) => o.status === 'pending').length;
@@ -312,12 +368,15 @@ export default function AdminPanelPage() {
 
   const neighborhoodStats = useMemo(() => {
     const counts = new Map<string, number>();
+    for (const nh of adminNeighborhoods) {
+      counts.set(nh.name, 0);
+    }
     for (const s of salons) {
       const nh = String(s.neighborhood || 'سایر');
       counts.set(nh, (counts.get(nh) || 0) + 1);
     }
     return Array.from(counts.entries()).sort((a, b) => b[1] - a[1]);
-  }, [salons]);
+  }, [salons, adminNeighborhoods]);
 
   // Action Handlers
   const handleToggleSalonOpen = async (id: string, currentlyOpen: boolean) => {
@@ -389,6 +448,104 @@ export default function AdminPanelPage() {
       showToast('آرایشگاه جدید با موقعیت دقیق روی نقشه شیراز ثبت و منتشر شد.');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'ثبت آرایشگاه ناموفق بود.');
+    }
+  };
+
+  const handleCreateNeighborhood = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNhModalError(null);
+    const trimmed = newNhName.trim();
+    if (trimmed.length < 2) {
+      setNhModalError('نام محله باید حداقل ۲ کاراکتر باشد.');
+      return;
+    }
+    setNhSaving(true);
+    try {
+      await apiFetch('/api/v1/admin/neighborhoods', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: trimmed,
+          lat: newNhLat,
+          lng: newNhLng,
+          sortOrder: parseInt(newNhSortOrder, 10) || 100,
+        }),
+      });
+      setNewNhName('');
+      setNewNhSortOrder(String((adminNeighborhoods.length + 1) * 10));
+      setNewNhLat(DEFAULT_SHIRAZ_COORDS[0]);
+      setNewNhLng(DEFAULT_SHIRAZ_COORDS[1]);
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      showToast(`محله «${trimmed}» به فهرست محله‌های شیراز اضافه شد.`);
+    } catch (err) {
+      setNhModalError(err instanceof Error ? err.message : 'ثبت محله جدید ناموفق بود.');
+    } finally {
+      setNhSaving(false);
+    }
+  };
+
+  const handleSaveNeighborhoodEdit = async (id: string) => {
+    setNhModalError(null);
+    const trimmed = editNhName.trim();
+    if (trimmed.length < 2) {
+      setNhModalError('نام محله باید حداقل ۲ کاراکتر باشد.');
+      return;
+    }
+    setNhSaving(true);
+    try {
+      await apiFetch(`/api/v1/admin/neighborhoods/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: trimmed,
+          lat: editNhLat,
+          lng: editNhLng,
+          sortOrder: parseInt(editNhSortOrder, 10) || 100,
+        }),
+      });
+      setEditingNhId(null);
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      showToast('اطلاعات محله و موقعیت مرکزی آن به‌روزرسانی شد.');
+    } catch (err) {
+      setNhModalError(err instanceof Error ? err.message : 'ویرایش محله ناموفق بود.');
+    } finally {
+      setNhSaving(false);
+    }
+  };
+
+  const handleToggleNeighborhoodActive = async (nh: NeighborhoodItem) => {
+    setNhModalError(null);
+    setNhSaving(true);
+    try {
+      await apiFetch(`/api/v1/admin/neighborhoods/${encodeURIComponent(nh.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isActive: !nh.isActive }),
+      });
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      showToast(
+        nh.isActive
+          ? `محله «${nh.name}» از فهرست انتخاب جدید غیرفعال شد.`
+          : `محله «${nh.name}» دوباره فعال شد.`
+      );
+    } catch (err) {
+      setNhModalError(err instanceof Error ? err.message : 'تغییر وضعیت محله ناموفق بود.');
+    } finally {
+      setNhSaving(false);
+    }
+  };
+
+  const handleDeleteNeighborhood = async (id: string) => {
+    setNhModalError(null);
+    setNhSaving(true);
+    try {
+      await apiFetch(`/api/v1/admin/neighborhoods/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      setConfirmDeleteNhId(null);
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      showToast('محله از فهرست حذف شد.');
+    } catch (err) {
+      setNhModalError(err instanceof Error ? err.message : 'حذف محله ناموفق بود.');
+    } finally {
+      setNhSaving(false);
     }
   };
 
@@ -772,8 +929,26 @@ export default function AdminPanelPage() {
                       <button
                         type="button"
                         onClick={() => {
+                          setNhModalError(null);
+                          setNeighborhoodsOpen(true);
+                        }}
+                        className="min-h-[42px] px-4 rounded-full bg-surface-container border border-primary/45 text-primary font-label text-label-sm inline-flex items-center gap-1.5 hover:bg-primary/15"
+                      >
+                        <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
+                          location_city
+                        </span>
+                        <span>مدیریت محله‌های شیراز ({toFaDigits(adminNeighborhoods.length)})</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const firstNh = adminNeighborhoodNames[0] || SHIRAZ_NEIGHBORHOODS[0];
+                          const activeNh = newSalonNh || firstNh;
+                          setNewSalonNh(activeNh);
                           const defaultCoords =
-                            SHIRAZ_NEIGHBORHOOD_COORDS[newSalonNh] || DEFAULT_SHIRAZ_COORDS;
+                            neighborhoodCoords[activeNh] ||
+                            SHIRAZ_NEIGHBORHOOD_COORDS[activeNh] ||
+                            DEFAULT_SHIRAZ_COORDS;
                           setNewSalonLat(defaultCoords[0]);
                           setNewSalonLng(defaultCoords[1]);
                           setAddSalonOpen(true);
@@ -889,7 +1064,7 @@ export default function AdminPanelPage() {
                                   onChange={(e) => setEditNh(e.target.value)}
                                   className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
                                 >
-                                  {SHIRAZ_NEIGHBORHOODS.map((nh) => (
+                                  {adminNeighborhoodNames.map((nh) => (
                                     <option key={nh} value={nh}>
                                       {nh}
                                     </option>
@@ -1678,7 +1853,24 @@ export default function AdminPanelPage() {
               {/* 10. REPORTS & NEIGHBORHOODS */}
               {activeSection === 'reports' && (
                 <section className="flex flex-col gap-gutter-md">
-                  <h1 className="font-headline text-headline-md text-pearl">آمار محله‌ها و دفتر کل</h1>
+                  <div className="flex items-center justify-between flex-wrap gap-3">
+                    <h1 className="font-headline text-headline-md text-pearl">آمار محله‌ها و دفتر کل</h1>
+                    {hasPermission('salons.manage') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNhModalError(null);
+                          setNeighborhoodsOpen(true);
+                        }}
+                        className="min-h-[40px] px-4 rounded-full bg-primary/15 border border-primary/45 text-primary font-label text-label-sm inline-flex items-center gap-1.5 hover:bg-primary hover:text-on-primary transition-colors"
+                      >
+                        <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
+                          location_city
+                        </span>
+                        <span>افزودن یا ویرایش محله‌های شیراز</span>
+                      </button>
+                    )}
+                  </div>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
                     <div className="bg-surface-container border border-outline-variant rounded-lg p-4 flex flex-col gap-2">
                       <h2 className="font-title text-title-md text-pearl">توزیع سالن‌ها در محله‌های شیراز</h2>
@@ -1898,7 +2090,7 @@ export default function AdminPanelPage() {
                 onChange={(e) => {
                   const nh = e.target.value;
                   setNewSalonNh(nh);
-                  const coords = SHIRAZ_NEIGHBORHOOD_COORDS[nh];
+                  const coords = neighborhoodCoords[nh] || SHIRAZ_NEIGHBORHOOD_COORDS[nh];
                   if (coords) {
                     setNewSalonLat(coords[0]);
                     setNewSalonLng(coords[1]);
@@ -1906,7 +2098,7 @@ export default function AdminPanelPage() {
                 }}
                 className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
               >
-                {SHIRAZ_NEIGHBORHOODS.map((nh) => (
+                {adminNeighborhoodNames.map((nh) => (
                   <option key={nh} value={nh}>
                     {nh}
                   </option>
@@ -2002,6 +2194,241 @@ export default function AdminPanelPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Shiraz Neighborhoods Manager Modal */}
+      {neighborhoodsOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-sm p-4 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label="مدیریت محله‌های شیراز"
+        >
+          <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-surface-container border border-outline rounded-xl p-gutter-lg flex flex-col gap-4 my-auto">
+            <div className="flex items-center justify-between gap-2 pb-2 border-b border-outline-variant">
+              <div>
+                <h2 className="font-title text-title-lg text-pearl">مدیریت محله‌های شیراز</h2>
+                <p className="font-body text-body-sm text-on-surface-variant">
+                  محله‌های جدید را با مختصات روی نقشه اضافه کنید تا در صفحه اصلی، جست‌وجو، فرم ثبت سالن و پنل‌ها نمایش داده شوند.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNeighborhoodsOpen(false)}
+                aria-label="بستن پنجره"
+                className="w-9 h-9 rounded-full bg-surface-container-low border border-outline text-secondary hover:text-primary flex items-center justify-center shrink-0"
+              >
+                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                  close
+                </span>
+              </button>
+            </div>
+
+            {nhModalError && (
+              <div className="p-3 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-sm">
+                {nhModalError}
+              </div>
+            )}
+
+            {/* Add New Neighborhood Form */}
+            <form
+              onSubmit={handleCreateNeighborhood}
+              className="bg-surface-container-low border border-primary/35 rounded-xl p-4 flex flex-col gap-3"
+            >
+              <h3 className="font-title text-title-md text-pearl">افزودن محله جدید</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  required
+                  placeholder="نام محله (مثلاً قدوسی غربی، صدرا، عفیف‌آباد)"
+                  value={newNhName}
+                  onChange={(e) => setNewNhName(e.target.value)}
+                  className="sm:col-span-2 min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  max={9999}
+                  placeholder="ترتیب نمایش (مثلاً ۷۰)"
+                  value={newNhSortOrder}
+                  onChange={(e) => setNewNhSortOrder(e.target.value)}
+                  className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                />
+              </div>
+
+              <SalonMapPicker
+                lat={newNhLat}
+                lng={newNhLng}
+                heightClass="h-48"
+                onChange={({ lat, lng }) => {
+                  setNewNhLat(lat);
+                  setNewNhLng(lng);
+                }}
+              />
+
+              <div className="flex justify-end">
+                <button
+                  type="submit"
+                  disabled={nhSaving}
+                  className="min-h-[42px] px-5 rounded-full bg-primary text-on-primary font-label text-label-sm disabled:opacity-50"
+                >
+                  {nhSaving ? 'در حال ثبت...' : 'افزودن محله به شیراز'}
+                </button>
+              </div>
+            </form>
+
+            {/* Existing Neighborhoods List */}
+            <div className="flex flex-col gap-2.5">
+              <h3 className="font-title text-title-md text-pearl">
+                محله‌های ثبت‌شده ({toFaDigits(adminNeighborhoods.length)})
+              </h3>
+              {adminNeighborhoods.map((nh) => {
+                const isEditing = editingNhId === nh.id;
+                const isConfirmDelete = confirmDeleteNhId === nh.id;
+                const salonCount = salons.filter((s) => String(s.neighborhood) === nh.name).length;
+
+                return (
+                  <article
+                    key={nh.id}
+                    className="bg-surface-container-low border border-outline-variant rounded-lg p-3.5 flex flex-col gap-3"
+                  >
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div className="flex flex-col gap-0.5">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-title text-title-md text-pearl">{nh.name}</span>
+                          <span className="font-label text-label-sm text-primary tabular-nums">
+                            · {toFaDigits(salonCount)} سالن
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-label text-label-sm ${
+                              nh.isActive
+                                ? 'bg-primary/15 text-primary'
+                                : 'bg-surface-container text-on-surface-variant'
+                            }`}
+                          >
+                            {nh.isActive ? 'فعال' : 'غیرفعال'}
+                          </span>
+                        </div>
+                        <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
+                          مرکز محله: {toFaDigits(Number(nh.lat).toFixed(4))}°, {toFaDigits(Number(nh.lng).toFixed(4))}°
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <button
+                          type="button"
+                          disabled={nhSaving}
+                          onClick={() => void handleToggleNeighborhoodActive(nh)}
+                          className="min-h-[34px] px-3 rounded-full bg-surface-container border border-outline-variant text-pearl font-label text-label-sm hover:border-primary"
+                        >
+                          {nh.isActive ? 'غیرفعال کردن' : 'فعال کردن'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isEditing) {
+                              setEditingNhId(null);
+                            } else {
+                              setEditingNhId(nh.id);
+                              setEditNhName(nh.name);
+                              setEditNhSortOrder(String(nh.sortOrder ?? 100));
+                              setEditNhLat(nh.lat);
+                              setEditNhLng(nh.lng);
+                            }
+                          }}
+                          className="min-h-[34px] px-3 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary"
+                        >
+                          {isEditing ? 'بستن' : 'ویرایش'}
+                        </button>
+
+                        {isConfirmDelete ? (
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={nhSaving}
+                              onClick={() => void handleDeleteNeighborhood(nh.id)}
+                              className="min-h-[34px] px-3 rounded-full bg-error text-on-primary font-label text-label-sm"
+                            >
+                              تأیید حذف
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteNhId(null)}
+                              className="min-h-[34px] px-3 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-sm"
+                            >
+                              لغو
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={nhSaving || salonCount > 0}
+                            title={
+                              salonCount > 0
+                                ? 'ابتدا محله آرایشگاه‌های متصل را تغییر دهید'
+                                : 'حذف محله'
+                            }
+                            onClick={() => setConfirmDeleteNhId(nh.id)}
+                            className="min-h-[34px] px-3 rounded-full bg-surface-container border border-error/40 text-error font-label text-label-sm disabled:opacity-40"
+                          >
+                            حذف
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {isEditing && (
+                      <div className="flex flex-col gap-2.5 pt-2.5 border-t border-outline-variant">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <input
+                            type="text"
+                            value={editNhName}
+                            onChange={(e) => setEditNhName(e.target.value)}
+                            placeholder="نام محله"
+                            className="sm:col-span-2 min-h-[40px] px-3 bg-surface-container border border-outline-variant rounded-md text-on-surface"
+                          />
+                          <input
+                            type="number"
+                            value={editNhSortOrder}
+                            onChange={(e) => setEditNhSortOrder(e.target.value)}
+                            placeholder="ترتیب نمایش"
+                            className="min-h-[40px] px-3 bg-surface-container border border-outline-variant rounded-md text-on-surface tabular-nums"
+                          />
+                        </div>
+                        <SalonMapPicker
+                          lat={editNhLat}
+                          lng={editNhLng}
+                          heightClass="h-44"
+                          onChange={({ lat, lng }) => {
+                            setEditNhLat(lat);
+                            setEditNhLng(lng);
+                          }}
+                        />
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingNhId(null)}
+                            className="min-h-[38px] px-4 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-sm"
+                          >
+                            انصراف
+                          </button>
+                          <button
+                            type="button"
+                            disabled={nhSaving}
+                            onClick={() => void handleSaveNeighborhoodEdit(nh.id)}
+                            className="min-h-[38px] px-4 rounded-full bg-primary text-on-primary font-label text-label-sm"
+                          >
+                            ذخیره تغییرات محله
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          </div>
         </div>
       )}
 

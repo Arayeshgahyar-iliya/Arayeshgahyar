@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
+import { useApp } from '../context/AppContext';
 import { toFaDigits } from '../data/mockData';
 
 export const SHIRAZ_NEIGHBORHOOD_COORDS: Record<string, [number, number]> = {
@@ -39,6 +40,7 @@ export function SalonMapPicker({
   heightClass = 'h-60',
   onChange,
 }: SalonMapPickerProps) {
+  const { neighborhoodCoords } = useApp();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
@@ -151,9 +153,13 @@ export function SalonMapPicker({
   }, [lat, lng]);
 
   const jumpToNeighborhood = (nh: string) => {
-    const target = SHIRAZ_NEIGHBORHOOD_COORDS[nh] || DEFAULT_SHIRAZ_COORDS;
+    const target = neighborhoodCoords[nh] || SHIRAZ_NEIGHBORHOOD_COORDS[nh] || DEFAULT_SHIRAZ_COORDS;
     onChange({ lat: target[0], lng: target[1] });
   };
+
+  const hasNeighborhoodCoords = Boolean(
+    neighborhood && (neighborhoodCoords[neighborhood] || SHIRAZ_NEIGHBORHOOD_COORDS[neighborhood])
+  );
 
   return (
     <div className="flex flex-col gap-2 rounded-lg bg-surface-container-low border border-outline-variant p-3">
@@ -164,7 +170,7 @@ export function SalonMapPicker({
           </span>
           <span>انتخاب موقعیت دقیق روی نقشه شیراز (کلیک یا جابه‌جایی نشانگر)</span>
         </span>
-        {neighborhood && SHIRAZ_NEIGHBORHOOD_COORDS[neighborhood] && (
+        {neighborhood && hasNeighborhoodCoords && (
           <button
             type="button"
             onClick={() => jumpToNeighborhood(neighborhood)}

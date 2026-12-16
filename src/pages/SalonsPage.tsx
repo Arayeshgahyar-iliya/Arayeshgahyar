@@ -6,7 +6,7 @@ import { PaginationControls } from '../components/PaginationControls';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
-import { IMAGES, SHIRAZ_NEIGHBORHOODS, formatToman, toFaDigits } from '../data/mockData';
+import { IMAGES, formatToman, toFaDigits } from '../data/mockData';
 
 const SALONS_PER_PAGE = 6;
 const USER_COORDS: [number, number] = [29.631, 52.505];
@@ -47,6 +47,7 @@ export function SalonsPage() {
   const [searchParams] = useSearchParams();
   const {
     salons,
+    neighborhoodOptions,
     siteSettings,
     bootstrapLoading,
     bootstrapError,
@@ -491,7 +492,7 @@ export function SalonsPage() {
               className="min-h-[44px] bg-surface-container border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary"
             >
               <option value="all">همه محله‌ها</option>
-              {SHIRAZ_NEIGHBORHOODS.map((nh) => (
+              {neighborhoodOptions.map((nh) => (
                 <option key={nh} value={nh}>
                   {nh}
                 </option>
@@ -894,7 +895,7 @@ export function SalonsPage() {
                 className="min-h-[44px] bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md"
               >
                 <option value="all">همه محله‌ها</option>
-                {SHIRAZ_NEIGHBORHOODS.map((nh) => (
+                {neighborhoodOptions.map((nh) => (
                   <option key={nh} value={nh}>
                     {nh}
                   </option>
