@@ -14,6 +14,7 @@ import {
   verifyTotpCode,
 } from '../auth';
 import { newUlid, nowUtcIso } from '../db/client';
+import { isEmailOtpReady, sendOtpEmail } from '../email';
 import {
   CURRENT_POLICY_VERSION,
   checkRateLimit,
@@ -25,6 +26,7 @@ import {
   getUserPermissions,
   guestCookieName,
   maskEmailForLog,
+  normalizeDigits,
   readJsonBody,
   recordUserConsent,
   requireAuth,
@@ -370,6 +372,15 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     await mergeGuestDataToUser(c, guestId, id);
     await createUserSession(c, { id, role: 'customer' });
 
+    if (isEmailOtpReady(c.env)) {
+      await sendOtpEmail(c.env, {
+        to: email,
+        recipientName: fullName,
+        code: verifyCode,
+        purpose: 'verify',
+      });
+    }
+
     await writeAuditLog(c, {
       actorUserId: id,
       actorRole: 'customer',
@@ -393,7 +404,8 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
           permissions: [],
         },
         emailVerificationPending: true,
-        devVerificationHint: c.env.ENVIRONMENT !== 'production' ? verifyCode : undefined,
+        devVerificationHint:
+          c.env.ENVIRONMENT !== 'production' && !isEmailOtpReady(c.env) ? verifyCode : undefined,
       },
       201
     );
@@ -738,11 +750,300 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     return c.json({ ok: true });
   });
 
+  router.post('/email-otp/request', async (c: AppContext) => {
+    const ip = getClientIp(c);
+    const ipAllowed = await checkRateLimit(c, 'email_otp_req_ip', ip, 8, 600);
+    if (!ipAllowed) {
+      return c.json({ error: 'rate_limited', message: 'تعداد درخواست‌های کد یکبار مصرف بیش از حد مجاز است.' }, 429);
+    }
+
+    const body = await readJsonBody(c);
+    if (body?.accept_policies !== true) {
+      return c.json(
+        { error: 'policies_required', message: 'مطالعه و پذیرش قوانین، شرایط استفاده و سیاست کوکی‌ها الزامی است.' },
+        400
+      );
+    }
+    const botOk = await verifyBotProtection(c, body);
+    if (!botOk) {
+      return c.json(
+        { error: 'bot_check_failed', message: 'کد امنیتی یا تأیید ضدربات ناموفق یا منقضی است.' },
+        400
+      );
+    }
+
+    const email = String(body?.email ?? '').trim().toLowerCase();
+    if (!EMAIL_RE.test(email) || email.length > 254) {
+      return c.json({ error: 'invalid_email', message: 'لطفاً یک آدرس ایمیل معتبر وارد کنید.' }, 400);
+    }
+
+    const emailAllowed = await checkRateLimit(c, 'email_otp_req_addr', email, 3, 600);
+    if (!emailAllowed) {
+      return c.json({ error: 'rate_limited', message: 'کد یکبار مصرف به‌تازگی ارسال شده است؛ کمی بعد دوباره تلاش کنید.' }, 429);
+    }
+
+    const emailReady = isEmailOtpReady(c.env);
+    if (!emailReady && c.env.ENVIRONMENT === 'production') {
+      return c.json(
+        {
+          error: 'email_unconfigured',
+          message: 'سرویس ارسال ایمیل هنوز در سرور فعال نشده است؛ لطفاً با رمز عبور وارد شوید.',
+        },
+        503
+      );
+    }
+
+    const user = await c.env.DB.prepare(
+      `SELECT id, email, full_name, role, locked_until
+       FROM users
+       WHERE email = ? AND is_active = 1 AND deleted_at IS NULL`
+    )
+      .bind(email)
+      .first<{
+        id: string;
+        email: string;
+        full_name: string;
+        role: UserRole;
+        locked_until: string | null;
+      }>();
+
+    if (!user) {
+      return c.json(
+        { error: 'account_not_found', message: 'حسابی با این ایمیل ثبت نشده است. لطفاً ابتدا ثبت‌نام کنید.' },
+        404
+      );
+    }
+
+    const now = nowUtcIso();
+    if (user.locked_until && user.locked_until > now) {
+      return c.json(
+        { error: 'account_locked', message: 'حساب شما به دلیل تلاش‌های ناموفق موقتاً قفل شده است.' },
+        423
+      );
+    }
+
+    const code = generateNumericOtp(6);
+    const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
+    const tokenHash = await hashWithPepper(`email_login_otp:${user.id}:${code}`, otpPepper);
+
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `UPDATE auth_tokens SET used_at = ? WHERE user_id = ? AND purpose = 'email_verify' AND used_at IS NULL`
+      ).bind(now, user.id),
+      c.env.DB.prepare(
+        `INSERT INTO auth_tokens (id, user_id, purpose, token_hash, target, expires_at)
+         VALUES (?, ?, 'email_verify', ?, ?, ?)`
+      ).bind(newUlid(), user.id, tokenHash, email, new Date(Date.now() + 10 * 60_000).toISOString()),
+    ]);
+
+    if (emailReady) {
+      const sendRes = await sendOtpEmail(c.env, {
+        to: email,
+        recipientName: user.full_name,
+        code,
+        purpose: 'login',
+      });
+      if (!sendRes.sent) {
+        return c.json(
+          {
+            error: 'email_send_failed',
+            message: sendRes.messageFa || 'ارسال ایمیل انجام نشد. لطفاً با رمز عبور وارد شوید.',
+          },
+          502
+        );
+      }
+    }
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'EMAIL_OTP_REQUESTED',
+      targetType: 'users',
+      targetId: user.id,
+      metadata: { emailMasked: maskEmailForLog(email) },
+    });
+
+    return c.json({
+      ok: true,
+      message: emailReady
+        ? 'کد یکبار مصرف ۶ رقمی به ایمیل شما ارسال شد.'
+        : 'کد یکبار مصرف در محیط آزمایشی صادر شد.',
+      devOtpHint: !emailReady && c.env.ENVIRONMENT !== 'production' ? code : undefined,
+    });
+  });
+
+  router.post('/email-otp/verify', async (c: AppContext) => {
+    const ip = getClientIp(c);
+    const ipAllowed = await checkRateLimit(c, 'email_otp_verify_ip', ip, 12, 600);
+    if (!ipAllowed) {
+      return c.json({ error: 'rate_limited', message: 'تعداد تلاش‌های تأیید بیش از حد مجاز است.' }, 429);
+    }
+
+    const body = await readJsonBody(c);
+    if (body?.accept_policies !== true) {
+      return c.json(
+        { error: 'policies_required', message: 'مطالعه و پذیرش قوانین و سیاست کوکی‌ها الزامی است.' },
+        400
+      );
+    }
+
+    const email = String(body?.email ?? '').trim().toLowerCase();
+    const code = normalizeDigits(String(body?.code ?? '')).replace(/\s+/g, '');
+    if (!EMAIL_RE.test(email) || !/^\d{6}$/.test(code)) {
+      return c.json({ error: 'invalid_code', message: 'ایمیل یا کد ۶ رقمی معتبر نیست.' }, 400);
+    }
+
+    const addrAllowed = await checkRateLimit(c, 'email_otp_verify_addr', email, 6, 600);
+    if (!addrAllowed) {
+      return c.json({ error: 'rate_limited', message: 'تعداد تلاش‌های اشتباه بیش از حد مجاز است؛ کمی بعد دوباره کد بگیرید.' }, 429);
+    }
+
+    const user = await c.env.DB.prepare(
+      `SELECT id, email, phone, full_name, role, salon_id, email_verified_at,
+              totp_enabled, failed_login_count, locked_until
+       FROM users
+       WHERE email = ? AND is_active = 1 AND deleted_at IS NULL`
+    )
+      .bind(email)
+      .first<{
+        id: string;
+        email: string;
+        phone: string | null;
+        full_name: string;
+        role: UserRole;
+        salon_id: string | null;
+        email_verified_at: string | null;
+        totp_enabled: number;
+        failed_login_count: number;
+        locked_until: string | null;
+      }>();
+
+    if (!user) {
+      return c.json({ error: 'invalid_or_expired', message: 'کد یکبار مصرف نادرست یا منقضی شده است.' }, 401);
+    }
+
+    const now = nowUtcIso();
+    if (user.locked_until && user.locked_until > now) {
+      return c.json(
+        { error: 'account_locked', message: 'حساب شما به دلیل تلاش‌های ناموفق موقتاً قفل شده است.' },
+        423
+      );
+    }
+
+    const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
+    const tokenHash = await hashWithPepper(`email_login_otp:${user.id}:${code}`, otpPepper);
+
+    const tokenRow = await c.env.DB.prepare(
+      `SELECT id FROM auth_tokens
+       WHERE user_id = ? AND purpose = 'email_verify' AND token_hash = ? AND used_at IS NULL AND expires_at > ?`
+    )
+      .bind(user.id, tokenHash, now)
+      .first<{ id: string }>();
+
+    let consumed = false;
+    if (tokenRow) {
+      const upd = await c.env.DB.prepare(
+        `UPDATE auth_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL`
+      )
+        .bind(now, tokenRow.id)
+        .run();
+      consumed = (upd.meta?.changes ?? 0) === 1;
+    }
+
+    if (!consumed) {
+      const nextFails = (user.failed_login_count || 0) + 1;
+      const lockUntil = nextFails >= 5 ? new Date(Date.now() + 15 * 60_000).toISOString() : null;
+      await c.env.DB.prepare(
+        `UPDATE users SET failed_login_count = ?, locked_until = ?, updated_at = ? WHERE id = ?`
+      )
+        .bind(nextFails, lockUntil, now, user.id)
+        .run();
+
+      await writeAuditLog(c, {
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: 'LOGIN_OTP_FAILED',
+        targetType: 'users',
+        targetId: user.id,
+        metadata: { emailMasked: maskEmailForLog(email) },
+      });
+      return c.json({ error: 'invalid_or_expired', message: 'کد یکبار مصرف نادرست یا منقضی شده است.' }, 401);
+    }
+
+    const verifiedAt = user.email_verified_at || now;
+    await c.env.DB.prepare(
+      `UPDATE users
+       SET failed_login_count = 0, locked_until = NULL, last_login_at = ?,
+           email_verified_at = COALESCE(email_verified_at, ?),
+           accepted_terms_version = ?, accepted_terms_at = ?, updated_at = ?
+       WHERE id = ?`
+    )
+      .bind(now, verifiedAt, CURRENT_POLICY_VERSION, now, now, user.id)
+      .run();
+
+    const guestId = c.get('guestSessionId') ?? getCookie(c, guestCookieName(c)) ?? null;
+    await recordUserConsent(c, {
+      userId: user.id,
+      guestSessionId: guestId,
+      policyVersion: CURRENT_POLICY_VERSION,
+      cookiesPreferences: body?.cookies_preferences !== false,
+      consentContext: 'login',
+    });
+
+    if (user.totp_enabled === 1) {
+      const challengeToken = await createSignedChallenge(user.id, c.env.SESSION_PEPPER);
+      return c.json({
+        requires2FA: true,
+        challengeToken,
+      });
+    }
+
+    await mergeGuestDataToUser(c, guestId, user.id);
+    await createUserSession(c, { id: user.id, role: user.role }, { totpVerified: false });
+    const permissions = await getUserPermissions(c, user.id, user.role);
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'USER_LOGGED_IN_EMAIL_OTP',
+      targetType: 'users',
+      targetId: user.id,
+      metadata: { emailMasked: maskEmailForLog(email) },
+    });
+
+    return c.json({
+      user: {
+        id: user.id,
+        email: user.email,
+        phone: user.phone,
+        full_name: user.full_name,
+        role: user.role,
+        salon_id: user.salon_id,
+        totp_enabled: false,
+        email_verified_at: verifiedAt,
+        permissions,
+      },
+    });
+  });
+
   router.post('/email/send-code', requireAuth(), async (c: AppContext) => {
     const user = c.get('authUser')!;
     if (!user.email) return c.json({ error: 'no_email', message: 'ایمیلی ثبت نشده است.' }, 400);
     const allowed = await checkRateLimit(c, 'email_otp', user.id, 3, 600);
     if (!allowed) return c.json({ error: 'rate_limited', message: 'لطفاً چند دقیقه بعد مجدداً تلاش کنید.' }, 429);
+
+    const emailReady = isEmailOtpReady(c.env);
+    if (!emailReady && c.env.ENVIRONMENT === 'production') {
+      return c.json(
+        {
+          ok: false,
+          emailSent: false,
+          emailIntegrationEnabled: false,
+          emailError: 'سرویس ارسال ایمیل هنوز در تنظیمات سرور فعال نشده است.',
+        },
+        503
+      );
+    }
 
     const code = generateNumericOtp(6);
     const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
@@ -755,10 +1056,25 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       .bind(newUlid(), user.id, tokenHash, user.email, new Date(Date.now() + 15 * 60_000).toISOString())
       .run();
 
+    let emailSent = false;
+    let emailError: string | undefined;
+    if (emailReady) {
+      const res = await sendOtpEmail(c.env, {
+        to: user.email,
+        recipientName: user.full_name,
+        code,
+        purpose: 'verify',
+      });
+      emailSent = res.sent;
+      emailError = res.sent ? undefined : res.messageFa;
+    }
+
     return c.json({
       ok: true,
-      emailIntegrationEnabled: c.env.EMAIL_ENABLED === 'true',
-      devVerificationHint: c.env.ENVIRONMENT !== 'production' ? code : undefined,
+      emailSent,
+      emailIntegrationEnabled: emailReady,
+      emailError,
+      devVerificationHint: !emailReady && c.env.ENVIRONMENT !== 'production' ? code : undefined,
     });
   });
 
@@ -837,6 +1153,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         turnstileSiteKey: botCfg.turnstileSiteKey,
         policyVersion: CURRENT_POLICY_VERSION,
         onlinePaymentEnabled: c.env.PAYMENT_ENABLED === 'true',
+        emailOtpReady: isEmailOtpReady(c.env),
       },
     });
   });

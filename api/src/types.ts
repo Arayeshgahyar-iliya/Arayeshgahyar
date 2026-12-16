@@ -40,8 +40,11 @@ export type Env = {
   SMS_PROVIDER?: string;
   SMS_API_KEY?: string;
   EMAIL_ENABLED?: string;
+  EMAIL_PROVIDER?: string;
   EMAIL_API_KEY?: string;
   EMAIL_FROM?: string;
+  EMAIL_WEBHOOK_URL?: string;
+  EMAIL_WEBHOOK_SECRET?: string;
   PAYMENT_ENABLED?: string;
   ZARINPAL_MERCHANT_ID?: string;
   ZARINPAL_SANDBOX?: string;

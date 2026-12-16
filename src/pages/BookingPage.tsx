@@ -261,12 +261,9 @@ export default function BookingPage() {
                   <div className="mb-2">
                     <Link
                       to={`/salon/${salon.id}`}
-                      className="inline-flex items-center gap-1.5 text-label-md font-label text-primary hover:underline"
+                      className="inline-flex items-center text-label-md font-label text-primary hover:underline"
                     >
-                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                        arrow_forward
-                      </span>
-                      <span>بازگشت به {salon.name}</span>
+                      بازگشت به {salon.name}
                     </Link>
                   </div>
                   <div className="flex items-center gap-3">
@@ -367,12 +364,9 @@ export default function BookingPage() {
                         type="button"
                         disabled={selectedServices.length === 0}
                         onClick={() => setStep(2)}
-                        className="min-h-[48px] px-7 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center gap-2 disabled:opacity-50 whitespace-nowrap"
+                        className="min-h-[48px] px-7 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center disabled:opacity-50 whitespace-nowrap"
                       >
-                        <span>مرحله بعد: انتخاب آرایشگر</span>
-                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                          arrow_back
-                        </span>
+                        مرحله بعد: انتخاب آرایشگر
                       </button>
                     </div>
                   </section>
@@ -397,10 +391,8 @@ export default function BookingPage() {
                             : 'border-outline-variant hover:border-outline'
                         }`}
                       >
-                        <div className="w-11 h-11 rounded-full bg-primary/15 text-primary flex items-center justify-center shrink-0">
-                          <span className="material-symbols-outlined" aria-hidden="true">
-                            groups
-                          </span>
+                        <div className="w-11 h-11 rounded-full bg-primary/15 text-primary flex items-center justify-center font-label text-label-sm shrink-0">
+                          همه
                         </div>
                         <div>
                           <p className="font-title text-title-md text-pearl">هر آرایشگر</p>
@@ -447,12 +439,9 @@ export default function BookingPage() {
                       <button
                         type="button"
                         onClick={() => setStep(3)}
-                        className="min-h-[48px] px-7 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center gap-2 whitespace-nowrap"
+                        className="min-h-[48px] px-7 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center whitespace-nowrap"
                       >
-                        <span>مرحله بعد: روز و ساعت آزاد</span>
-                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                          arrow_back
-                        </span>
+                        مرحله بعد: روز و ساعت آزاد
                       </button>
                     </div>
                   </section>
@@ -548,12 +537,9 @@ export default function BookingPage() {
                         type="button"
                         disabled={!selectedSlot}
                         onClick={() => setStep(4)}
-                        className="min-h-[48px] px-7 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center gap-2 disabled:opacity-50 whitespace-nowrap"
+                        className="min-h-[48px] px-7 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center disabled:opacity-50 whitespace-nowrap"
                       >
-                        <span>مرحله بعد: ثبت مشخصات شما</span>
-                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                          arrow_back
-                        </span>
+                        مرحله بعد: ثبت مشخصات شما
                       </button>
                     </div>
                   </section>
@@ -671,12 +657,9 @@ export default function BookingPage() {
                         <button
                           type="submit"
                           disabled={submitting}
-                          className="min-h-[48px] px-7 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md inline-flex items-center gap-2 disabled:opacity-60 whitespace-nowrap"
+                          className="min-h-[48px] px-7 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md inline-flex items-center disabled:opacity-60 whitespace-nowrap"
                         >
-                          <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                            check_circle
-                          </span>
-                          <span>{submitting ? 'در حال ثبت قطعی...' : 'تأیید و ثبت نهایی نوبت'}</span>
+                          {submitting ? 'در حال ثبت قطعی...' : 'تأیید و ثبت نهایی نوبت'}
                         </button>
                       </div>
                     </form>
@@ -789,12 +772,9 @@ export default function BookingPage() {
                       lng: salon.lng,
                     })
                   }
-                  className="w-full min-h-[48px] px-6 rounded-full bg-surface-container-low border border-outline-variant text-secondary font-label text-label-lg flex items-center justify-center gap-2 hover:border-primary hover:text-primary"
+                  className="w-full min-h-[48px] px-6 rounded-full bg-surface-container-low border border-outline-variant text-secondary font-label text-label-lg flex items-center justify-center hover:border-primary hover:text-primary"
                 >
-                  <span className="material-symbols-outlined text-title-md text-primary" aria-hidden="true">
-                    near_me
-                  </span>
-                  <span>مسیریابی تا مغازه</span>
+                  مسیریابی تا مغازه
                 </button>
               </div>
             </div>

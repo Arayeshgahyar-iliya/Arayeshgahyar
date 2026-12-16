@@ -165,7 +165,7 @@ export function AccountPage() {
       });
       setTotpSetupData(data);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'شروع راه‌اندازی 2FA ناموفق بود.');
+      setErrorMsg(err instanceof Error ? err.message : 'شروع راه‌اندازی ورود دو مرحله‌ای ناموفق بود.');
     }
   };
 
@@ -199,7 +199,7 @@ export function AccountPage() {
       setFeedback('ورود دو مرحله‌ای غیرفعال شد.');
       await refreshAuth();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'غیرفعال‌سازی 2FA انجام نشد.');
+      setErrorMsg(err instanceof Error ? err.message : 'غیرفعال‌سازی ورود دو مرحله‌ای انجام نشد.');
     }
   };
 
@@ -634,7 +634,7 @@ export function AccountPage() {
               ) : totpSetupData ? (
                 <form onSubmit={handleEnable2FA} className="flex flex-col gap-3">
                   <p className="font-body text-body-md text-on-surface-variant">
-                    کلید زیر را در برنامه تأیید هویت (مثل Google Authenticator) وارد کنید:
+                    کلید زیر را در نرم‌افزار کدساز دو مرحله‌ای گوشی خود وارد کنید:
                   </p>
                   <code dir="ltr" className="p-2.5 rounded bg-surface-container-low border border-outline text-primary text-label-md break-all select-all">
                     {totpSetupData.secret}
@@ -711,10 +711,11 @@ export function AccountPage() {
                   <div key={s.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
                       <p className="font-label text-label-md text-pearl">
-                        {s.isCurrent ? 'دستگاه فعلی' : 'نشست دیگر'} • IP: <span dir="ltr">{s.ip_address || '—'}</span>
+                        {s.isCurrent ? 'دستگاه فعلی' : 'نشست دیگر'} • نشانی شبکه:{' '}
+                        <span dir="ltr">{s.ip_address || '—'}</span>
                       </p>
                       <p className="font-body text-body-md text-on-surface-variant text-xs truncate max-w-xl">
-                        {s.user_agent || 'Browser'}
+                        {s.user_agent || 'مرورگر وب'}
                       </p>
                     </div>
                     {!s.isCurrent && (

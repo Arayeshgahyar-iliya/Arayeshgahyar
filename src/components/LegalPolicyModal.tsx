@@ -37,16 +37,11 @@ export function LegalPolicyModal() {
       <div className="relative w-full max-w-3xl max-h-[88vh] rounded-xl bg-surface-container-low border border-outline shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-outline-variant flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="material-symbols-outlined text-primary text-headline-sm" aria-hidden="true">
-              {currentDoc.icon}
+          <div>
+            <h2 className="font-title text-title-md text-pearl">{currentDoc.title}</h2>
+            <span className="font-label text-label-sm text-on-surface-variant">
+              {currentDoc.updatedAtFa}
             </span>
-            <div>
-              <h2 className="font-title text-title-md text-pearl">{currentDoc.title}</h2>
-              <span className="font-label text-label-sm text-on-surface-variant">
-                {currentDoc.updatedAtFa}
-              </span>
-            </div>
           </div>
           <button
             type="button"
@@ -70,16 +65,13 @@ export function LegalPolicyModal() {
                   setActiveTab(doc.id);
                   openLegalModal(doc.id);
                 }}
-                className={`min-h-[40px] px-3.5 py-2 rounded-t-lg font-label text-label-md border-b-2 transition-colors inline-flex items-center gap-1.5 ${
+                className={`min-h-[40px] px-3.5 py-2 rounded-t-lg font-label text-label-md border-b-2 transition-colors inline-flex items-center ${
                   active
                     ? 'border-primary text-primary bg-primary/10'
                     : 'border-transparent text-on-surface-variant hover:text-pearl'
                 }`}
               >
-                <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                  {doc.icon}
-                </span>
-                <span>{doc.shortTitle}</span>
+                {doc.shortTitle}
               </button>
             );
           })}
@@ -95,15 +87,12 @@ export function LegalPolicyModal() {
 
           {currentDoc.id === 'payment' && (
             <div
-              className={`p-3.5 rounded-lg border flex items-center gap-3 ${
+              className={`p-3.5 rounded-lg border ${
                 securityConfig.onlinePaymentEnabled
                   ? 'bg-success/10 border-success/40 text-success'
                   : 'bg-warning/10 border-warning/40 text-warning'
               }`}
             >
-              <span className="material-symbols-outlined shrink-0" aria-hidden="true">
-                {securityConfig.onlinePaymentEnabled ? 'verified' : 'info'}
-              </span>
               <span className="font-label text-label-md">
                 {securityConfig.onlinePaymentEnabled
                   ? 'وضعیت فعلی درگاه: درگاه پرداخت آنلاین زرین‌پال فعال است.'
@@ -138,12 +127,9 @@ export function LegalPolicyModal() {
           <Link
             to={`/legal/${currentDoc.id}`}
             onClick={closeLegalModal}
-            className="font-label text-label-md text-primary hover:underline inline-flex items-center gap-1"
+            className="font-label text-label-md text-primary hover:underline inline-flex items-center"
           >
-            <span>مشاهده در صفحه اختصاصی</span>
-            <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-              open_in_new
-            </span>
+            مشاهده در صفحه اختصاصی
           </Link>
           <button
             type="button"

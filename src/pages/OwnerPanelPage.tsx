@@ -128,20 +128,12 @@ function PermissionMatrixEditor({
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 font-label text-label-md text-pearl">
-                    <span
-                      className={`material-symbols-outlined text-[18px] ${
-                        isSelected ? 'text-primary' : 'text-on-surface-variant'
-                      }`}
-                      aria-hidden="true"
-                    >
-                      {preset.icon}
-                    </span>
-                    <span>{preset.shortLabel}</span>
+                  <span className="font-label text-label-md text-pearl">
+                    {preset.shortLabel}
                   </span>
                   {isSelected && (
-                    <span className="material-symbols-outlined text-primary text-[18px]" aria-hidden="true">
-                      check_circle
+                    <span className="font-label text-label-sm text-primary">
+                      انتخاب‌شده
                     </span>
                   )}
                 </div>
@@ -190,11 +182,8 @@ function PermissionMatrixEditor({
                 className="p-3 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-2"
               >
                 <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-outline-variant/70">
-                  <span className="inline-flex items-center gap-1.5 font-label text-label-md text-pearl">
-                    <span className="material-symbols-outlined text-primary text-[18px]" aria-hidden="true">
-                      {group.icon}
-                    </span>
-                    <span>{group.title}</span>
+                  <span className="font-label text-label-md text-pearl">
+                    {group.title}
                   </span>
                   <button
                     type="button"
@@ -489,31 +478,22 @@ export default function OwnerPanelPage() {
           <div className="flex items-center gap-2 shrink-0">
             <Link
               to={PORTAL_ROUTES.admin}
-              className="min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center gap-1.5 hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap"
+              className="min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap"
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                dashboard
-              </span>
-              <span>پنل مدیریت کل</span>
+              پنل مدیریت کل
             </Link>
             <Link
               to="/"
-              className="min-h-[38px] px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hidden sm:inline-flex items-center gap-1.5 hover:border-primary whitespace-nowrap"
+              className="min-h-[38px] px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hidden sm:inline-flex items-center hover:border-primary whitespace-nowrap"
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                public
-              </span>
-              <span>مشاهده سایت</span>
+              مشاهده سایت
             </Link>
             <button
               type="button"
               onClick={() => void logout().then(() => navigate('/login'))}
-              className="min-h-[38px] px-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error inline-flex items-center gap-1 whitespace-nowrap"
+              className="min-h-[38px] px-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error inline-flex items-center whitespace-nowrap"
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                logout
-              </span>
-              <span>خروج</span>
+              خروج
             </button>
           </div>
         </div>
@@ -521,16 +501,9 @@ export default function OwnerPanelPage() {
 
       <div className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-6 grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
         <aside className="hidden lg:flex lg:col-span-3 flex-col gap-1.5 bg-surface-container-low border border-outline-variant rounded-2xl p-3 sticky top-24">
-          <div className="px-3 py-2.5 border-b border-outline-variant mb-1 flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-primary/15 border border-primary/35 flex items-center justify-center text-primary shrink-0">
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                verified_user
-              </span>
-            </div>
-            <div className="min-w-0">
-              <p className="font-title text-title-md text-pearl truncate">مالک اصلی سیستم</p>
-              <p className="font-label text-label-sm text-primary truncate">کنترل کامل بخش‌ها و مدیران</p>
-            </div>
+          <div className="px-3 py-2.5 border-b border-outline-variant mb-1">
+            <p className="font-title text-title-md text-pearl truncate">مالک اصلی سیستم</p>
+            <p className="font-label text-label-sm text-primary truncate">کنترل کامل بخش‌ها و مدیران</p>
           </div>
           {OWNER_NAV.map((item) => {
             const active = activeSection === item.id;
@@ -576,19 +549,13 @@ export default function OwnerPanelPage() {
 
         <main className="lg:col-span-9 min-w-0 flex flex-col gap-gutter-lg">
           {notice && (
-            <div className="p-3.5 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-md flex items-center gap-2">
-              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                check_circle
-              </span>
-              <span>{notice}</span>
+            <div className="p-3.5 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-md">
+              {notice}
             </div>
           )}
           {errorMsg && (
-            <div className="p-3.5 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-md flex items-center gap-2">
-              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                error
-              </span>
-              <span>{errorMsg}</span>
+            <div className="p-3.5 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-md">
+              {errorMsg}
             </div>
           )}
 
@@ -612,22 +579,16 @@ export default function OwnerPanelPage() {
                       <button
                         type="button"
                         onClick={() => openCreateModalWithPreset('store_manager')}
-                        className="min-h-[40px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm inline-flex items-center gap-1.5"
+                        className="min-h-[40px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm inline-flex items-center"
                       >
-                        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                          person_add
-                        </span>
-                        <span>افزودن مدیر جدید</span>
+                        افزودن مدیر جدید
                       </button>
                       <button
                         type="button"
                         onClick={() => void loadDashboard()}
-                        className="min-h-[40px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary inline-flex items-center gap-1.5"
+                        className="min-h-[40px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary inline-flex items-center"
                       >
-                        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                          refresh
-                        </span>
-                        <span>به‌روزرسانی</span>
+                        به‌روزرسانی
                       </button>
                     </div>
                   </div>
@@ -635,38 +596,24 @@ export default function OwnerPanelPage() {
                   {/* Health Status Strip */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {[
-                      { label: 'دیتابیس اصلی', ok: data.health.dbOk, icon: 'database' },
+                      { label: 'دیتابیس اصلی', ok: data.health.dbOk },
                       {
                         label: `ذخیره مدارک (${data.health.storageProvider === 'r2' ? 'ابری' : 'داخلی'})`,
                         ok: data.health.storageReady ?? (data.health.dbOk || data.health.r2Bound),
-                        icon: 'folder_managed',
                       },
-                      { label: 'حافظه سریع', ok: data.health.kvBound, icon: 'bolt' },
+                      { label: 'حافظه سریع', ok: data.health.kvBound },
                       {
                         label: `محیط: ${data.health.environment === 'production' ? 'اصلی' : data.health.environment}`,
                         ok: true,
-                        icon: 'dns',
                       },
                     ].map((h) => (
                       <div
                         key={h.label}
                         className="bg-surface-container border border-outline-variant rounded-xl p-3.5 flex items-center justify-between gap-2"
                       >
-                        <span className="inline-flex items-center gap-1.5 font-label text-label-sm text-pearl">
-                          <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
-                            {h.icon}
-                          </span>
-                          <span>{h.label}</span>
-                        </span>
-                        <span
-                          className={`font-label text-label-sm inline-flex items-center gap-1 ${
-                            h.ok ? 'text-primary' : 'text-error'
-                          }`}
-                        >
-                          <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                            {h.ok ? 'check_circle' : 'cancel'}
-                          </span>
-                          <span>{h.ok ? 'متصل' : 'غیرمتصل'}</span>
+                        <span className="font-label text-label-sm text-pearl">{h.label}</span>
+                        <span className={`font-label text-label-sm ${h.ok ? 'text-primary' : 'text-error'}`}>
+                          {h.ok ? 'متصل' : 'غیرمتصل'}
                         </span>
                       </div>
                     ))}
@@ -729,15 +676,10 @@ export default function OwnerPanelPage() {
                             className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant hover:border-primary text-right flex flex-col gap-1.5 transition-colors"
                           >
                             <div className="flex items-center justify-between gap-2">
-                              <span className="inline-flex items-center gap-1.5 font-label text-label-md text-pearl">
-                                <span className="material-symbols-outlined text-primary text-[19px]" aria-hidden="true">
-                                  {preset.icon}
-                                </span>
-                                <span>{preset.shortLabel}</span>
+                              <span className="font-label text-label-md text-pearl">
+                                {preset.shortLabel}
                               </span>
-                              <span className="material-symbols-outlined text-primary text-[18px]" aria-hidden="true">
-                                add
-                              </span>
+                              <span className="font-label text-label-sm text-primary">+ ایجاد</span>
                             </div>
                             <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
                               {toFaDigits(preset.permissions.length)} مجوز پیش‌فرض
@@ -752,9 +694,6 @@ export default function OwnerPanelPage() {
                   <div className="bg-surface-container border border-primary/35 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="flex flex-col gap-1.5">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="material-symbols-outlined text-primary text-title-lg" aria-hidden="true">
-                          tune
-                        </span>
                         <h2 className="font-title text-title-md text-pearl">
                           کنترل نمایش بخش آرایشگاه‌های زنانه
                         </h2>
@@ -772,20 +711,15 @@ export default function OwnerPanelPage() {
                       <button
                         type="button"
                         onClick={() => void handleToggleFlag('women_section', womenSectionEnabled)}
-                        className={`min-h-[44px] px-5 rounded-xl font-label text-label-md inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                        className={`min-h-[44px] px-5 rounded-xl font-label text-label-md inline-flex items-center whitespace-nowrap transition-colors ${
                           womenSectionEnabled
                             ? 'bg-surface-container-low border border-error/50 text-error hover:bg-error/10'
                             : 'bg-primary text-on-primary shadow-[0_6px_18px_rgba(25,230,230,0.2)]'
                         }`}
                       >
-                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                          {womenSectionEnabled ? 'toggle_off' : 'toggle_on'}
-                        </span>
-                        <span>
-                          {womenSectionEnabled
-                            ? 'غیرفعال‌سازی بخش زنانه'
-                            : 'فعال‌سازی بخش زنانه'}
-                        </span>
+                        {womenSectionEnabled
+                          ? 'غیرفعال‌سازی بخش زنانه'
+                          : 'فعال‌سازی بخش زنانه'}
                       </button>
                       <button
                         type="button"
@@ -796,12 +730,9 @@ export default function OwnerPanelPage() {
                       </button>
                       <Link
                         to={`${PORTAL_ROUTES.admin}/salons`}
-                        className="min-h-[44px] px-4 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center gap-1.5 hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap"
+                        className="min-h-[44px] px-4 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap"
                       >
-                        <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
-                          add_location_alt
-                        </span>
-                        <span>افزودن آرایشگاه روی نقشه</span>
+                        افزودن آرایشگاه روی نقشه
                       </Link>
                     </div>
                   </div>
@@ -860,12 +791,9 @@ export default function OwnerPanelPage() {
                     <button
                       type="button"
                       onClick={() => openCreateModalWithPreset('store_manager')}
-                      className="min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center gap-1.5 shadow-[0_6px_18px_rgba(25,230,230,0.18)]"
+                      className="min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center shadow-[0_6px_18px_rgba(25,230,230,0.18)]"
                     >
-                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                        person_add
-                      </span>
-                      <span>افزودن مدیر جدید</span>
+                      افزودن مدیر جدید
                     </button>
                   </div>
 
@@ -880,12 +808,9 @@ export default function OwnerPanelPage() {
                           key={preset.id}
                           type="button"
                           onClick={() => openCreateModalWithPreset(preset.id)}
-                          className="min-h-[40px] px-3.5 rounded-xl bg-surface-container-low border border-outline-variant hover:border-primary text-pearl font-label text-label-sm inline-flex items-center gap-1.5 transition-colors"
+                          className="min-h-[40px] px-3.5 rounded-xl bg-surface-container-low border border-outline-variant hover:border-primary text-pearl font-label text-label-sm inline-flex items-center transition-colors"
                         >
-                          <span className="material-symbols-outlined text-primary text-[18px]" aria-hidden="true">
-                            {preset.icon}
-                          </span>
-                          <span>+ {preset.shortLabel}</span>
+                          + {preset.shortLabel}
                         </button>
                       ))}
                     </div>
@@ -926,9 +851,6 @@ export default function OwnerPanelPage() {
 
                   {filteredAdmins.length === 0 ? (
                     <div className="bg-surface-container border border-outline-variant rounded-xl p-8 text-center flex flex-col items-center gap-3">
-                      <span className="material-symbols-outlined text-4xl text-on-surface-variant" aria-hidden="true">
-                        group_off
-                      </span>
                       <p className="font-title text-title-md text-pearl">
                         {data.admins.length === 0
                           ? 'هنوز مدیری غیر از مالک اصلی ایجاد نشده است'
@@ -964,11 +886,8 @@ export default function OwnerPanelPage() {
                               <div className="flex flex-col gap-1">
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <h2 className="font-title text-title-md text-pearl">{adm.full_name}</h2>
-                                  <span className="font-label text-label-sm text-primary inline-flex items-center gap-1">
-                                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                                      {detectedPreset.icon}
-                                    </span>
-                                    <span>{detectedPreset.label}</span>
+                                  <span className="font-label text-label-sm text-primary">
+                                    · {detectedPreset.label}
                                   </span>
                                 </div>
                                 <div className="flex items-center gap-2 flex-wrap font-label text-label-sm text-on-surface-variant">
@@ -1003,12 +922,9 @@ export default function OwnerPanelPage() {
                                     setEditingAdminId(adm.id);
                                     setEditPerms(adm.permissions);
                                   }}
-                                  className="min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center gap-1 hover:bg-primary hover:text-on-primary transition-colors"
+                                  className="min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center hover:bg-primary hover:text-on-primary transition-colors"
                                 >
-                                  <span className="material-symbols-outlined text-[17px]" aria-hidden="true">
-                                    edit
-                                  </span>
-                                  <span>تغییر بخش و مجوزها ({toFaDigits(adm.permissions.length)})</span>
+                                  تغییر بخش و مجوزها ({toFaDigits(adm.permissions.length)})
                                 </button>
                                 <button
                                   type="button"

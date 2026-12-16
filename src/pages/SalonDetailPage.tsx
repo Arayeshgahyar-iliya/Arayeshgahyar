@@ -9,12 +9,12 @@ import { IMAGES, formatToman, toFaDigits } from '../data/mockData';
 const WEEKDAY_LABELS = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
 
 const AMENITIES = [
-  { icon: 'local_parking', label: 'پارکینگ' },
-  { icon: 'credit_card', label: 'کارت‌خوان' },
-  { icon: 'ac_unit', label: 'سرمایش مطبوع' },
-  { icon: 'wifi', label: 'اینترنت رایگان' },
-  { icon: 'sanitizer', label: 'ابزار استریل' },
-  { icon: 'local_cafe', label: 'پذیرایی' },
+  { label: 'پارکینگ' },
+  { label: 'کارت‌خوان' },
+  { label: 'سرمایش مطبوع' },
+  { label: 'اینترنت رایگان' },
+  { label: 'ابزار استریل' },
+  { label: 'پذیرایی' },
 ];
 
 export function SalonDetailPage() {
@@ -89,15 +89,11 @@ export function SalonDetailPage() {
           <Link to="/" className="hover:text-primary">
             خانه
           </Link>
-          <span className="material-symbols-outlined text-label-md" aria-hidden="true">
-            chevron_left
-          </span>
+          <span aria-hidden="true">/</span>
           <Link to="/salons" className="hover:text-primary">
             آرایشگاه‌های شیراز
           </Link>
-          <span className="material-symbols-outlined text-label-md" aria-hidden="true">
-            chevron_left
-          </span>
+          <span aria-hidden="true">/</span>
           <span className="text-pearl">{salon.name}</span>
         </nav>
 
@@ -142,10 +138,7 @@ export function SalonDetailPage() {
                 </span>
                 {salon.ratingFa} <span className="text-on-surface-variant font-body text-body-md">({toFaDigits(salon.reviewCount)} نظر)</span>
               </span>
-              <span className="inline-flex items-center gap-1 font-body text-body-md">
-                <span className="material-symbols-outlined text-title-md text-primary" aria-hidden="true">
-                  location_on
-                </span>
+              <span className="font-body text-body-md">
                 شیراز، {salon.neighborhood}
               </span>
               <span className={`inline-flex items-center gap-1.5 font-label text-label-md tabular-nums ${salon.isOpen ? 'text-primary' : 'text-error'}`}>
@@ -166,20 +159,14 @@ export function SalonDetailPage() {
                   lng: salon.lng,
                 })
               }
-              className="min-h-[48px] px-6 rounded-full bg-surface-container-low border border-outline text-pearl font-label inline-flex items-center gap-2 hover:border-primary hover:text-primary transition-colors"
+              className="min-h-[48px] px-6 rounded-full bg-surface-container-low border border-outline text-pearl font-label inline-flex items-center hover:border-primary hover:text-primary transition-colors"
             >
-              <span className="material-symbols-outlined text-title-md text-primary" aria-hidden="true">
-                near_me
-              </span>
               <span className="font-label text-label-lg">مسیریابی تا مغازه</span>
             </button>
             <Link
               to={`/booking/${salon.id}`}
-              className="min-h-[48px] px-7 rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label inline-flex items-center gap-2 transition-transform hover:scale-[1.02]"
+              className="min-h-[48px] px-7 rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label inline-flex items-center transition-transform hover:scale-[1.02]"
             >
-              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                calendar_month
-              </span>
               <span className="font-label text-label-lg">نوبت بگیر</span>
             </Link>
           </div>
@@ -192,27 +179,24 @@ export function SalonDetailPage() {
         >
           <div className="flex items-center gap-2 sm:gap-4 min-w-max py-1.5">
             {[
-              { id: 'services', label: `خدمات و تعرفه (${toFaDigits((salon.services || []).length)})`, icon: 'content_cut' },
-              { id: 'barbers', label: `استادکاران (${toFaDigits((salon.barbers || []).length)})`, icon: 'groups' },
-              { id: 'portfolio', label: 'نمونه‌کار و فضا', icon: 'photo_library' },
-              { id: 'reviews', label: `نظرات (${toFaDigits((salon.reviews || []).length)})`, icon: 'reviews' },
-              ...(featureFlags.store !== false ? [{ id: 'products', label: 'کالاهای سالن', icon: 'shopping_bag' }] : []),
-              { id: 'info', label: 'ساعت کاری و آدرس', icon: 'schedule' },
+              { id: 'services', label: `خدمات و تعرفه (${toFaDigits((salon.services || []).length)})` },
+              { id: 'barbers', label: `استادکاران (${toFaDigits((salon.barbers || []).length)})` },
+              { id: 'portfolio', label: 'نمونه‌کار و فضا' },
+              { id: 'reviews', label: `نظرات (${toFaDigits((salon.reviews || []).length)})` },
+              ...(featureFlags.store !== false ? [{ id: 'products', label: 'کالاهای سالن' }] : []),
+              { id: 'info', label: 'ساعت کاری و آدرس' },
             ].map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`min-h-[42px] px-3.5 rounded-xl font-label text-label-md inline-flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+                className={`min-h-[42px] px-3.5 rounded-xl font-label text-label-md inline-flex items-center whitespace-nowrap transition-colors ${
                   activeTab === tab.id
                     ? 'bg-primary text-on-primary shadow-[0_4px_14px_rgba(25,230,230,0.2)]'
                     : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-pearl hover:border-primary'
                 }`}
               >
-                <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
-                  {tab.icon}
-                </span>
-                <span>{tab.label}</span>
+                {tab.label}
               </button>
             ))}
           </div>
@@ -250,12 +234,9 @@ export function SalonDetailPage() {
                           </span>
                           <Link
                             to={`/booking/${salon.id}?service=${encodeURIComponent(svc.id)}`}
-                            className="min-h-[42px] px-4 rounded-xl bg-primary/15 border border-primary/50 text-primary font-label text-label-md inline-flex items-center gap-1 hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap"
+                            className="min-h-[42px] px-4 rounded-xl bg-primary/15 border border-primary/50 text-primary font-label text-label-md inline-flex items-center hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap"
                           >
-                            <span>رزرو این خدمت</span>
-                            <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
-                              arrow_back
-                            </span>
+                            رزرو این خدمت
                           </Link>
                         </div>
                       </div>
@@ -496,9 +477,7 @@ export function SalonDetailPage() {
                     <div className="grid grid-cols-2 gap-3 text-body-md text-on-surface">
                       {AMENITIES.map((am) => (
                         <div key={am.label} className="flex items-center gap-2">
-                          <span className="material-symbols-outlined text-primary text-title-md" aria-hidden="true">
-                            {am.icon}
-                          </span>
+                          <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" aria-hidden="true" />
                           <span>{am.label}</span>
                         </div>
                       ))}
@@ -511,10 +490,7 @@ export function SalonDetailPage() {
 
           {/* Compact Side Summary Column */}
           <aside className="lg:col-span-4 flex flex-col gap-gutter-md lg:sticky lg:top-36">
-            <div className="bg-surface-container-low border border-primary/40 rounded-xl p-gutter-lg flex items-start gap-3">
-              <span className="material-symbols-outlined text-headline-md text-primary shrink-0" aria-hidden="true">
-                verified_user
-              </span>
+            <div className="bg-surface-container-low border border-primary/40 rounded-xl p-gutter-lg">
               <p className="font-body text-body-md text-pearl">
                 این مرکز مدارک صنفی و بهداشتی خود را ارسال کرده و توسط آرایشگاه‌یار تأیید شده است.
               </p>
@@ -527,12 +503,9 @@ export function SalonDetailPage() {
                 <button
                   type="button"
                   onClick={handleSideCopy}
-                  className="min-h-[44px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md inline-flex items-center justify-center gap-1.5 hover:border-primary whitespace-nowrap"
+                  className="min-h-[44px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md inline-flex items-center justify-center hover:border-primary whitespace-nowrap"
                 >
-                  <span className="material-symbols-outlined text-title-md text-primary" aria-hidden="true">
-                    content_copy
-                  </span>
-                  <span>{copiedSide ? 'کپی شد' : 'کپی آدرس'}</span>
+                  {copiedSide ? 'کپی شد' : 'کپی آدرس'}
                 </button>
                 <button
                   type="button"
@@ -544,22 +517,16 @@ export function SalonDetailPage() {
                       lng: salon.lng,
                     })
                   }
-                  className="min-h-[44px] px-3 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+                  className="min-h-[44px] px-3 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center justify-center whitespace-nowrap"
                 >
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    near_me
-                  </span>
-                  <span>مسیریابی</span>
+                  مسیریابی
                 </button>
               </div>
               <Link
                 to={`/booking/${salon.id}`}
-                className="w-full min-h-[46px] px-4 rounded-xl bg-primary/15 border border-primary/50 text-primary hover:bg-primary hover:text-on-primary font-label text-label-md inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap"
+                className="w-full min-h-[46px] px-4 rounded-xl bg-primary/15 border border-primary/50 text-primary hover:bg-primary hover:text-on-primary font-label text-label-md inline-flex items-center justify-center transition-colors whitespace-nowrap"
               >
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  calendar_month
-                </span>
-                <span>شروع رزرو آنلاین نوبت</span>
+                شروع رزرو آنلاین نوبت
               </Link>
             </div>
           </aside>
@@ -569,11 +536,8 @@ export function SalonDetailPage() {
       <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/92 backdrop-blur-md border-t border-outline p-3 flex items-center gap-2">
         <Link
           to={`/booking/${salon.id}`}
-          className="flex-1 min-h-[48px] rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label flex items-center justify-center gap-1.5 whitespace-nowrap"
+          className="flex-1 min-h-[48px] rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label flex items-center justify-center whitespace-nowrap"
         >
-          <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-            calendar_month
-          </span>
           <span className="font-label text-label-lg">رزرو آنلاین نوبت</span>
         </Link>
         <button
@@ -586,11 +550,8 @@ export function SalonDetailPage() {
               lng: salon.lng,
             })
           }
-          className="min-h-[48px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label inline-flex items-center justify-center gap-1.5 whitespace-nowrap"
+          className="min-h-[48px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label inline-flex items-center justify-center whitespace-nowrap"
         >
-          <span className="material-symbols-outlined text-title-md text-primary" aria-hidden="true">
-            near_me
-          </span>
           <span className="font-label text-label-md">مسیریابی</span>
         </button>
       </div>

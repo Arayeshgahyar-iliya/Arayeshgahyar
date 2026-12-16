@@ -185,30 +185,24 @@ export default function ContactPage() {
             <button
               type="button"
               onClick={() => setSectionTab('form')}
-              className={`flex-1 min-h-[46px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors ${
+              className={`flex-1 min-h-[46px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center whitespace-nowrap transition-colors ${
                 sectionTab === 'form'
                   ? 'bg-primary text-on-primary shadow-[0_4px_14px_rgba(25,230,230,0.2)]'
                   : 'text-on-surface-variant hover:text-pearl'
               }`}
             >
-              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                mail
-              </span>
-              <span>ارسال پیام مستقیم به پشتیبانی</span>
+              ارسال پیام مستقیم به پشتیبانی
             </button>
             <button
               type="button"
               onClick={() => setSectionTab('faq')}
-              className={`flex-1 min-h-[46px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors ${
+              className={`flex-1 min-h-[46px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center whitespace-nowrap transition-colors ${
                 sectionTab === 'faq'
                   ? 'bg-primary text-on-primary shadow-[0_4px_14px_rgba(25,230,230,0.2)]'
                   : 'text-on-surface-variant hover:text-pearl'
               }`}
             >
-              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                help
-              </span>
-              <span>سؤالات متداول مشتریان و سالن‌ها</span>
+              سؤالات متداول مشتریان و سالن‌ها
             </button>
           </div>
 

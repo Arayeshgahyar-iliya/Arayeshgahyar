@@ -22,6 +22,7 @@ import {
   writeAuditLog,
 } from '../security';
 import { storePrivateDocument, validateFileMagicBytes } from '../storage';
+import { isEmailOtpReady } from '../email';
 import type { AppContext, AppVariables, DeliveryMethod, Env } from '../types';
 
 const PHONE_RE = /^09\d{9}$/;
@@ -429,6 +430,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         turnstileSiteKey: botCfg.turnstileSiteKey,
         policyVersion: CURRENT_POLICY_VERSION,
         onlinePaymentEnabled: c.env.PAYMENT_ENABLED === 'true',
+        emailOtpReady: isEmailOtpReady(c.env),
       },
     });
   });

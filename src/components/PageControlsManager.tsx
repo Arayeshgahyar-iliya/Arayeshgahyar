@@ -3,7 +3,23 @@ import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { toFaDigits } from '../data/mockData';
 import { apiFetch, type PageControlEntry, type SitePageKey } from '../lib/api';
+import { PORTAL_ROUTES } from '../lib/routes';
 import { SITE_PAGES_META } from '../lib/sitePages';
+
+const PAGE_PREVIEW_ROUTES: Record<SitePageKey, string> = {
+  home: '/',
+  salons: '/salons',
+  booking: '/booking',
+  store: '/store',
+  partner_register: '/partner-register',
+  verified: '/verified',
+  complaints: '/complaints',
+  contact: '/contact',
+  about: '/about',
+  legal: '/legal',
+  account: '/account',
+  barber_panel: PORTAL_ROUTES.barber,
+};
 
 interface PageControlsManagerProps {
   endpoint: '/api/v1/admin/page-controls' | '/api/v1/owner/page-controls';
@@ -146,14 +162,9 @@ export function PageControlsManager({ endpoint, onSaved }: PageControlsManagerPr
         >
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-primary text-title-lg" aria-hidden="true">
-                  engineering
-                </span>
-                <h2 className="font-title text-title-md text-pearl">
-                  حالت به‌روزرسانی سراسری (قفل موقت همه صفحات عمومی)
-                </h2>
-              </div>
+              <h2 className="font-title text-title-md text-pearl">
+                حالت به‌روزرسانی سراسری (قفل موقت همه صفحات عمومی)
+              </h2>
               <p className="font-body text-body-md text-on-surface-variant">
                 با فعال‌سازی این گزینه، تمامی صفحات سایت برای بازدیدکنندگان عادی پیام به‌روزرسانی نمایش می‌دهند؛ ولی مدیر کل و مالک همچنان می‌توانند صفحات را پیش‌نمایش و مدیریت کنند.
               </p>
@@ -161,15 +172,12 @@ export function PageControlsManager({ endpoint, onSaved }: PageControlsManagerPr
             <button
               type="button"
               onClick={() => setMaintenanceMode((prev) => !prev)}
-              className={`min-h-[44px] px-5 rounded-xl font-label text-label-md inline-flex items-center gap-2 shrink-0 whitespace-nowrap transition-colors ${
+              className={`min-h-[44px] px-5 rounded-xl font-label text-label-md inline-flex items-center shrink-0 whitespace-nowrap transition-colors ${
                 maintenanceMode
                   ? 'bg-error text-on-primary'
                   : 'bg-surface-container-low border border-outline text-pearl hover:border-primary'
               }`}
             >
-              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                {maintenanceMode ? 'toggle_on' : 'toggle_off'}
-              </span>
               <span>
                 {maintenanceMode ? 'حالت به‌روزرسانی کل سایت فعال است' : 'فعال‌سازی حالت به‌روزرسانی کل سایت'}
               </span>
@@ -248,19 +256,14 @@ export function PageControlsManager({ endpoint, onSaved }: PageControlsManagerPr
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-start gap-2.5 min-w-0">
-                    <span className="material-symbols-outlined text-primary text-title-lg mt-0.5 shrink-0" aria-hidden="true">
-                      {page.icon}
-                    </span>
-                    <div className="min-w-0">
-                      <h3 className="font-title text-title-md text-pearl">{page.label}</h3>
-                      <p className="font-label text-label-sm text-primary" dir="ltr">
-                        {page.routeLabel}
-                      </p>
-                      <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-                        {page.description}
-                      </p>
-                    </div>
+                  <div className="min-w-0">
+                    <h3 className="font-title text-title-md text-pearl">{page.label}</h3>
+                    <p className="font-label text-label-sm text-primary" dir="ltr">
+                      {page.routeLabel}
+                    </p>
+                    <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                      {page.description}
+                    </p>
                   </div>
 
                   <button
@@ -293,7 +296,7 @@ export function PageControlsManager({ endpoint, onSaved }: PageControlsManagerPr
                   />
                   {!isEnabled && (
                     <Link
-                      to={page.key === 'home' ? '/' : `/${page.key === 'partner_register' ? 'partner-register' : page.key === 'barber_panel' ? 'barber-panel' : page.key}`}
+                      to={PAGE_PREVIEW_ROUTES[page.key] || '/'}
                       className="min-h-[38px] px-3 rounded-md bg-surface-container-low border border-outline text-pearl font-label text-label-sm inline-flex items-center hover:border-primary shrink-0"
                     >
                       پیش‌نمایش

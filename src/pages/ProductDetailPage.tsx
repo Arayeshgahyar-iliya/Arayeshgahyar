@@ -94,9 +94,6 @@ export default function ProductDetailPage() {
     return (
       <Layout>
         <main className="flex-1 max-w-4xl w-full mx-auto px-gutter-md py-16 text-center flex flex-col items-center gap-4">
-          <span className="material-symbols-outlined text-headline-lg text-primary" aria-hidden="true">
-            inventory_2
-          </span>
           <h1 className="font-headline text-headline-md text-pearl">کالای موردنظر یافت نشد</h1>
           <Link
             to="/store"
@@ -162,15 +159,11 @@ export default function ProductDetailPage() {
           <Link to="/" className="hover:text-primary">
             خانه
           </Link>
-          <span className="material-symbols-outlined text-label-md" aria-hidden="true">
-            chevron_left
-          </span>
+          <span aria-hidden="true">/</span>
           <Link to="/store" className="hover:text-primary">
             فروشگاه
           </Link>
-          <span className="material-symbols-outlined text-label-md" aria-hidden="true">
-            chevron_left
-          </span>
+          <span aria-hidden="true">/</span>
           <span className="text-pearl">{product.name}</span>
         </nav>
 
@@ -239,24 +232,21 @@ export default function ProductDetailPage() {
               <div className="flex flex-wrap gap-2 p-1 rounded-xl bg-surface-container-low border border-outline-variant">
                 {(
                   [
-                    { id: 'overview', label: 'معرفی و فروشنده', icon: 'description' },
-                    { id: 'specs', label: 'مشخصات فنی', icon: 'tune' },
-                    { id: 'delivery', label: 'ارسال و ضمانت', icon: 'local_shipping' },
+                    { id: 'overview', label: 'معرفی و فروشنده' },
+                    { id: 'specs', label: 'مشخصات فنی' },
+                    { id: 'delivery', label: 'ارسال و ضمانت' },
                   ] as const
                 ).map((tab) => (
                   <button
                     key={tab.id}
                     type="button"
                     onClick={() => setInfoTab(tab.id)}
-                    className={`flex-1 min-h-[42px] px-3 rounded-lg font-label text-label-sm inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors ${
+                    className={`flex-1 min-h-[42px] px-3 rounded-lg font-label text-label-sm inline-flex items-center justify-center whitespace-nowrap transition-colors ${
                       infoTab === tab.id
                         ? 'bg-primary text-on-primary shadow-[0_4px_12px_rgba(25,230,230,0.2)]'
                         : 'text-on-surface-variant hover:text-pearl'
                     }`}
                   >
-                    <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
-                      {tab.icon}
-                    </span>
                     <span>{tab.label}</span>
                   </button>
                 ))}
@@ -299,7 +289,7 @@ export default function ProductDetailPage() {
                       </Link>
                     ) : (
                       <Link
-                        to={`/salon/${product.sellerId}`}
+                        to={product.sellerId && product.sellerId !== 'ay-warehouse' ? `/salon/${product.sellerId}` : '/salons'}
                         className="min-h-[42px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm inline-flex items-center justify-center hover:border-primary shrink-0 whitespace-nowrap"
                       >
                         مشاهده صفحه سالن عرضه‌کننده
@@ -340,22 +330,12 @@ export default function ProductDetailPage() {
 
               {infoTab === 'delivery' && (
                 <div className="bg-surface-container border border-outline-variant rounded-xl p-4 flex flex-col gap-3">
-                  <div className="flex items-start gap-2.5">
-                    <span className="material-symbols-outlined text-primary text-title-md shrink-0 mt-0.5" aria-hidden="true">
-                      verified
-                    </span>
-                    <p className="font-body text-body-md text-on-surface-variant">
-                      تمامی کالاهای فروشگاه پیش از عرضه توسط تیم کارشناسی آرایشگاه‌یار از نظر اصالت و تاریخ انقضا بررسی می‌شوند.
-                    </p>
-                  </div>
-                  <div className="flex items-start gap-2.5">
-                    <span className="material-symbols-outlined text-primary text-title-md shrink-0 mt-0.5" aria-hidden="true">
-                      local_shipping
-                    </span>
-                    <p className="font-body text-body-md text-on-surface-variant">
-                      امکان ارسال سریع با پیک شهری در شیراز یا تحویل حضوری بدون هزینه ارسال در دفتر/سالن انتخابی وجود دارد.
-                    </p>
-                  </div>
+                  <p className="font-body text-body-md text-on-surface-variant">
+                    تمامی کالاهای فروشگاه پیش از عرضه توسط تیم کارشناسی آرایشگاه‌یار از نظر اصالت و تاریخ انقضا بررسی می‌شوند.
+                  </p>
+                  <p className="font-body text-body-md text-on-surface-variant">
+                    امکان ارسال سریع با پیک شهری در شیراز یا تحویل حضوری بدون هزینه ارسال در دفتر/سالن انتخابی وجود دارد.
+                  </p>
                   <div className="pt-2 border-t border-outline-variant flex items-center justify-between gap-2 flex-wrap">
                     <span className="font-label text-label-sm text-on-surface-variant">
                       {securityConfig.onlinePaymentEnabled
@@ -367,7 +347,7 @@ export default function ProductDetailPage() {
                       onClick={() => openLegalModal('payment')}
                       className="font-label text-label-sm text-primary hover:underline"
                     >
-                      مشاهده قوانین پرداخت و مرجوعی ←
+                      مشاهده قوانین پرداخت و مرجوعی
                     </button>
                   </div>
                 </div>
@@ -387,11 +367,8 @@ export default function ProductDetailPage() {
                   type="button"
                   disabled={outOfStock || addingCart}
                   onClick={() => void handleAddToCart()}
-                  className="min-h-[50px] px-5 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md flex items-center justify-center gap-2 transition-transform hover:scale-[1.01] disabled:opacity-50 whitespace-nowrap"
+                  className="min-h-[50px] px-5 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md flex items-center justify-center transition-transform hover:scale-[1.01] disabled:opacity-50 whitespace-nowrap"
                 >
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    add_shopping_cart
-                  </span>
                   <span>
                     {outOfStock
                       ? 'ناموجود'
@@ -408,11 +385,8 @@ export default function ProductDetailPage() {
                     setOrderCode(null);
                     setOrdError(null);
                   }}
-                  className="min-h-[50px] px-5 rounded-xl bg-surface-container border border-primary/50 text-primary font-label text-label-md flex items-center justify-center gap-2 hover:bg-primary/10 disabled:opacity-50 whitespace-nowrap"
+                  className="min-h-[50px] px-5 rounded-xl bg-surface-container border border-primary/50 text-primary font-label text-label-md flex items-center justify-center hover:bg-primary/10 disabled:opacity-50 whitespace-nowrap"
                 >
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    bolt
-                  </span>
                   <span>سفارش سریع بدون نیاز به سبد</span>
                 </button>
               </div>
@@ -440,12 +414,9 @@ export default function ProductDetailPage() {
               <h2 className="font-headline text-headline-md text-pearl">کالاهای مرتبط پیشنهادی</h2>
               <Link
                 to="/store"
-                className="min-h-[40px] px-4 rounded-xl bg-surface-container-low border border-outline text-primary font-label text-label-sm inline-flex items-center gap-1 hover:border-primary whitespace-nowrap"
+                className="min-h-[40px] px-4 rounded-xl bg-surface-container-low border border-outline text-primary font-label text-label-sm inline-flex items-center hover:border-primary whitespace-nowrap"
               >
-                <span>مشاهده همه محصولات فروشگاه</span>
-                <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
-                  arrow_back
-                </span>
+                مشاهده همه محصولات فروشگاه
               </Link>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
@@ -646,11 +617,6 @@ export default function ProductDetailPage() {
                 </form>
               ) : (
                 <div className="text-center flex flex-col items-center gap-3 py-2">
-                  <div className="w-14 h-14 rounded-full bg-primary/15 border border-primary flex items-center justify-center text-primary">
-                    <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
-                      check_circle
-                    </span>
-                  </div>
                   <span className="font-title text-title-md text-primary">
                     سفارش شما با کد {orderCode} ثبت شد
                   </span>

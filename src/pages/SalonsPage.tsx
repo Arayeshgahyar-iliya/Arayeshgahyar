@@ -38,9 +38,9 @@ function escapeHtml(text: string): string {
 function buildPinHtml(shortLabel: string, isActive: boolean): string {
   const safeLabel = escapeHtml(shortLabel || 'آرایشگاه');
   if (isActive) {
-    return `<div style="background:#19e6e6;color:#002020;border:2px solid #f4f6f8;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 4px 14px rgba(25,230,230,0.45);font-family:Vazir,Vazirmatn,sans-serif;">${safeLabel}</div>`;
+    return `<div style="background:#19e6e6;color:#002020;border:2px solid #f4f6f8;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 4px 14px rgba(25,230,230,0.45);font-family:Estedad,Vazirmatn,sans-serif;">${safeLabel}</div>`;
   }
-  return `<div style="background:#0a2530;color:#eaf6f8;border:1px solid #1f4552;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,0.4);font-family:Vazir,Vazirmatn,sans-serif;">${safeLabel}</div>`;
+  return `<div style="background:#0a2530;color:#eaf6f8;border:1px solid #1f4552;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,0.4);font-family:Estedad,Vazirmatn,sans-serif;">${safeLabel}</div>`;
 }
 
 export function SalonsPage() {
@@ -88,7 +88,7 @@ export function SalonsPage() {
   const [mNeighborhood, setMNeighborhood] = useState(initialNeighborhood);
   const [mOnlyOpen, setMOnlyOpen] = useState(false);
 
-  const [selectedPinId, setSelectedPinId] = useState<string>('aria');
+  const [selectedPinId, setSelectedPinId] = useState<string>('');
   const listTopRef = useRef<HTMLDivElement | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
@@ -393,11 +393,6 @@ export function SalonsPage() {
                       : 'text-on-surface-variant hover:text-pearl'
                 }`}
               >
-                {!womenEnabled && (
-                  <span className="material-symbols-outlined text-label-md text-secondary" aria-hidden="true">
-                    lock
-                  </span>
-                )}
                 <span>زنانه</span>
                 {!womenEnabled && (
                   <span className="px-2 py-0.5 rounded-full bg-surface-container-low border border-outline-variant text-label-sm text-secondary">
@@ -409,19 +404,14 @@ export function SalonsPage() {
           </div>
 
           {!womenEnabled && (
-            <div className="rounded-lg bg-surface-container-low border border-outline-variant px-4 py-2.5 flex items-center gap-2 text-on-surface-variant font-label text-label-sm">
-              <span className="material-symbols-outlined text-primary text-title-sm shrink-0" aria-hidden="true">
-                info
-              </span>
-              <span>
-                {siteSettings.womenSectionNotice ||
-                  'در نسخه اول، خدمات و نوبت‌دهی برای آرایشگاه‌های مردانه فعال است؛ بخش آرایشگاه‌های زنانه به‌زودی فعال می‌شود.'}
-              </span>
-            </div>
+            <p className="text-on-surface-variant font-label text-label-sm">
+              {siteSettings.womenSectionNotice ||
+                'در نسخه اول، خدمات و نوبت‌دهی برای آرایشگاه‌های مردانه فعال است؛ بخش آرایشگاه‌های زنانه به‌زودی فعال می‌شود.'}
+            </p>
           )}
 
           {/* Search & Mobile Filter Trigger */}
-          <div className="bg-surface-container/75 backdrop-blur-md border border-outline rounded-lg p-3 flex flex-col md:flex-row items-stretch md:items-center gap-gutter-sm">
+          <div className="bg-surface-container/65 backdrop-blur-md border border-outline/70 rounded-xl p-3 flex flex-col md:flex-row items-stretch md:items-center gap-gutter-sm">
             <div className="flex-1 relative flex items-center">
               <span
                 className="material-symbols-outlined text-primary text-title-md absolute right-3 pointer-events-none"
@@ -433,7 +423,7 @@ export function SalonsPage() {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="جست‌وجوی نام آرایشگاه یا محله (مثلاً آریا، معالی‌آباد)..."
+                placeholder="جست‌وجوی نام آرایشگاه یا محله (مثلاً معالی‌آباد، قصردشت)..."
                 className="w-full min-h-[48px] pr-10 pl-4 bg-surface-container-low border border-outline-variant rounded-md text-on-surface placeholder:text-on-surface-variant font-body text-body-md focus:border-primary focus:ring-1 focus:ring-primary"
               />
             </div>
@@ -445,12 +435,9 @@ export function SalonsPage() {
                   setMOnlyOpen(onlyOpen);
                   setMobileFilterOpen(true);
                 }}
-                className="lg:hidden flex-1 min-h-[48px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md inline-flex items-center justify-center gap-2 hover:border-primary whitespace-nowrap"
+                className="lg:hidden flex-1 min-h-[48px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md inline-flex items-center justify-center hover:border-primary whitespace-nowrap"
               >
-                <span className="material-symbols-outlined text-primary" aria-hidden="true">
-                  tune
-                </span>
-                <span>تنظیم فیلتر و محله</span>
+                تنظیم فیلتر و محله
               </button>
               <select
                 value={sortBy}
@@ -469,11 +456,8 @@ export function SalonsPage() {
           {/* Active Filter Chips */}
           <div className="flex flex-wrap items-center gap-2">
             {onlyVerified && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-md">
-                <span>فقط تأییدشده‌ها</span>
-                <span className="material-symbols-outlined text-label-md" aria-hidden="true">
-                  check_circle
-                </span>
+              <span className="inline-flex items-center px-3 py-1 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-md">
+                فقط تأییدشده‌ها
               </span>
             )}
             {neighborhood !== 'all' && (
@@ -495,7 +479,7 @@ export function SalonsPage() {
         </section>
 
         {/* Desktop Filter Bar */}
-        <section className="hidden lg:grid grid-cols-12 gap-gutter-md bg-surface-container-low border border-outline-variant rounded-lg p-gutter-md mb-8 items-end">
+        <section className="hidden lg:grid grid-cols-12 gap-gutter-md bg-surface-container-low/75 border border-outline-variant/65 rounded-xl p-gutter-md mb-8 items-end">
           <div className="col-span-2 flex flex-col gap-1.5">
             <label htmlFor="filter-neighborhood" className="font-label text-label-md text-on-surface-variant">
               محله
@@ -605,18 +589,6 @@ export function SalonsPage() {
         <div ref={listTopRef} className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start scroll-mt-24">
           {/* Results List Column */}
           <section className={`${mobileShowMap ? 'hidden lg:flex' : 'flex'} lg:col-span-7 flex-col gap-gutter-md`}>
-            {!bootstrapLoading && filteredSalons.length > 0 && (
-              <div className="bg-surface-container-low border border-primary/25 rounded-xl px-4 py-3 flex items-start gap-2.5">
-                <span className="material-symbols-outlined text-primary text-title-md shrink-0 mt-0.5" aria-hidden="true">
-                  info
-                </span>
-                <p className="font-body text-body-sm text-on-surface-variant">
-                  <strong className="text-pearl font-label">راهنما: </strong>
-                  برای دیدن فهرست کامل خدمات، استادکاران و نظرات هر سالن روی «مشاهده خدمات و رزرو نوبت» بزنید یا با «مسیریابی تا مغازه» مسیر را روی نقشه باز کنید.
-                </p>
-              </div>
-            )}
-
             {bootstrapLoading ? (
               <div className="flex flex-col gap-gutter-md">
                 {[1, 2, 3].map((idx) => (
@@ -635,11 +607,6 @@ export function SalonsPage() {
               </div>
             ) : bootstrapError && salons.length === 0 ? (
               <div className="bg-surface-container border border-error/40 rounded-xl p-10 text-center flex flex-col items-center gap-gutter-md">
-                <div className="w-16 h-16 rounded-full bg-surface-container-low border border-error/40 flex items-center justify-center text-error">
-                  <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
-                    cloud_off
-                  </span>
-                </div>
                 <h2 className="font-title text-title-lg text-pearl">خطا در ارتباط با سرور</h2>
                 <p className="font-body text-body-md text-on-surface-variant max-w-md">
                   {bootstrapError}
@@ -654,11 +621,6 @@ export function SalonsPage() {
               </div>
             ) : filteredSalons.length === 0 ? (
               <div className="bg-surface-container border border-outline-variant rounded-xl p-10 text-center flex flex-col items-center gap-gutter-md">
-                <div className="w-16 h-16 rounded-full bg-surface-container-low border border-outline flex items-center justify-center text-primary">
-                  <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
-                    search_off
-                  </span>
-                </div>
                 <h2 className="font-title text-title-lg text-pearl">نتیجه‌ای پیدا نشد</h2>
                 <p className="font-body text-body-md text-on-surface-variant max-w-md">
                   {salons.length === 0
@@ -724,12 +686,9 @@ export function SalonsPage() {
                         <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 pt-3 border-t border-outline-variant">
                           <Link
                             to={`/salon/${salon.id}`}
-                            className="flex-1 min-h-[44px] px-4 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md inline-flex items-center justify-center gap-1.5 whitespace-nowrap shadow-[0_6px_18px_rgba(25,230,230,0.2)]"
+                            className="flex-1 min-h-[44px] px-4 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md inline-flex items-center justify-center whitespace-nowrap shadow-[0_6px_18px_rgba(25,230,230,0.2)]"
                           >
-                            <span>مشاهده خدمات و رزرو نوبت</span>
-                            <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
-                              arrow_back
-                            </span>
+                            مشاهده خدمات و رزرو نوبت
                           </Link>
                           <button
                             type="button"
@@ -741,12 +700,9 @@ export function SalonsPage() {
                                 lng: salon.lng,
                               })
                             }
-                            className="min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-secondary hover:text-primary hover:border-primary inline-flex items-center justify-center gap-1.5 font-label text-label-md whitespace-nowrap"
+                            className="min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-secondary hover:text-primary hover:border-primary inline-flex items-center justify-center font-label text-label-md whitespace-nowrap"
                           >
-                            <span className="material-symbols-outlined text-title-md text-primary" aria-hidden="true">
-                              near_me
-                            </span>
-                            <span>مسیریابی</span>
+                            مسیریابی
                           </button>
                         </div>
                       </div>
@@ -769,12 +725,7 @@ export function SalonsPage() {
           <aside className={`${mobileShowMap ? 'block' : 'hidden'} lg:block lg:col-span-5 lg:sticky lg:top-24`}>
             <div className="bg-surface-container-low border border-outline rounded-lg overflow-hidden">
               <div className="p-gutter-md border-b border-outline-variant flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-primary" aria-hidden="true">
-                    map
-                  </span>
-                  <span className="font-title text-title-md text-pearl">نقشه شیراز</span>
-                </div>
+                <span className="font-title text-title-md text-pearl">نقشه شیراز</span>
                 <span className="font-label text-label-sm text-primary">
                   {toFaDigits(salons.length)} مرکز تأییدشده
                 </span>
@@ -805,10 +756,7 @@ export function SalonsPage() {
 
                 {selectedSalon && (
                   <>
-                    <div className="absolute top-3 right-3 z-[400] px-3 py-1.5 rounded-full bg-surface-container/90 backdrop-blur-md border border-outline flex items-center gap-2 shadow-lg pointer-events-none">
-                      <span className="material-symbols-outlined text-label-lg text-primary" aria-hidden="true">
-                        directions_car
-                      </span>
+                    <div className="absolute top-3 right-3 z-[400] px-3 py-1.5 rounded-full bg-surface-container/90 backdrop-blur-md border border-outline shadow-lg pointer-events-none">
                       <span className="font-label text-label-sm text-pearl tabular-nums">
                         {selectedSalon.eta}
                       </span>

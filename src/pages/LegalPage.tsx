@@ -43,34 +43,21 @@ export function LegalPage({ defaultTab }: { defaultTab?: LegalTabId }) {
           <button
             type="button"
             onClick={reopenConsentGate}
-            className="min-h-[42px] px-4 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-md hover:border-primary inline-flex items-center gap-2 self-start md:self-auto"
+            className="min-h-[42px] px-4 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-md hover:border-primary inline-flex items-center self-start md:self-auto"
           >
-            <span className="material-symbols-outlined text-primary text-title-md" aria-hidden="true">
-              tune
-            </span>
-            <span>مدیریت کوکی‌ها</span>
+            مدیریت کوکی‌ها
           </button>
         </div>
 
         {/* Consent Status Card */}
         <div className="p-4 rounded-xl bg-surface-container-low border border-outline-variant flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span
-              className={`material-symbols-outlined ${
-                cookieConsent?.accepted ? 'text-success' : 'text-warning'
-              }`}
-              aria-hidden="true"
-            >
-              {cookieConsent?.accepted ? 'check_circle' : 'pending'}
-            </span>
-            <span className="font-body text-body-sm text-on-surface">
-              {cookieConsent?.accepted
-                ? `شما نسخه ${cookieConsent.policyVersion} قوانین را پذیرفته‌اید (${
-                    cookieConsent.cookiesPreferences ? 'همه کوکی‌ها فعال' : 'فقط کوکی‌های ضروری'
-                  }).`
-                : 'هنوز تنظیمات کوکی و قوانین را تأیید نکرده‌اید.'}
-            </span>
-          </div>
+          <span className="font-body text-body-sm text-on-surface">
+            {cookieConsent?.accepted
+              ? `شما نسخه ${cookieConsent.policyVersion} قوانین را پذیرفته‌اید (${
+                  cookieConsent.cookiesPreferences ? 'همه کوکی‌ها فعال' : 'فقط کوکی‌های ضروری'
+                }).`
+              : 'هنوز تنظیمات کوکی و قوانین را تأیید نکرده‌اید.'}
+          </span>
           <Link
             to="/login"
             className="font-label text-label-md text-primary hover:underline"
@@ -88,16 +75,13 @@ export function LegalPage({ defaultTab }: { defaultTab?: LegalTabId }) {
                 key={doc.id}
                 type="button"
                 onClick={() => navigate(`/legal/${doc.id}`)}
-                className={`min-h-[44px] px-4 py-2 rounded-lg font-label text-label-md inline-flex items-center gap-2 transition-colors ${
+                className={`min-h-[44px] px-4 py-2 rounded-lg font-label text-label-md inline-flex items-center transition-colors ${
                   active
                     ? 'bg-primary text-on-primary'
                     : 'bg-surface-container border border-outline-variant text-on-surface hover:border-primary'
                 }`}
               >
-                <span className="material-symbols-outlined text-body-lg" aria-hidden="true">
-                  {doc.icon}
-                </span>
-                <span>{doc.shortTitle}</span>
+                {doc.shortTitle}
               </button>
             );
           })}
@@ -106,27 +90,19 @@ export function LegalPage({ defaultTab }: { defaultTab?: LegalTabId }) {
         {/* Document Body */}
         <article className="p-6 md:p-8 rounded-2xl bg-surface-container-low border border-outline flex flex-col gap-6">
           <div className="flex flex-col gap-2 pb-4 border-b border-outline-variant">
-            <div className="flex items-center gap-2 text-primary font-label text-label-sm">
-              <span className="material-symbols-outlined text-body-md" aria-hidden="true">
-                {activeDoc.icon}
-              </span>
-              <span>{activeDoc.updatedAtFa}</span>
-            </div>
+            <span className="text-primary font-label text-label-sm">{activeDoc.updatedAtFa}</span>
             <h2 className="font-headline text-headline-sm text-pearl">{activeDoc.title}</h2>
             <p className="font-body text-body-md text-on-surface-variant">{activeDoc.summary}</p>
           </div>
 
           {activeDoc.id === 'payment' && (
             <div
-              className={`p-4 rounded-xl border flex items-center gap-3 ${
+              className={`p-4 rounded-xl border ${
                 securityConfig.onlinePaymentEnabled
                   ? 'bg-success/10 border-success/40 text-success'
                   : 'bg-warning/10 border-warning/40 text-warning'
               }`}
             >
-              <span className="material-symbols-outlined shrink-0" aria-hidden="true">
-                {securityConfig.onlinePaymentEnabled ? 'verified' : 'info'}
-              </span>
               <span className="font-body text-body-sm">
                 {securityConfig.onlinePaymentEnabled
                   ? 'درگاه پرداخت آنلاین فعال است و پرداخت‌ها به صورت مستقیم بررسی می‌شوند.'

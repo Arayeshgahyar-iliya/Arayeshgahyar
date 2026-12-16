@@ -1644,8 +1644,16 @@ export default function AdminPanelPage() {
                       >
                         <div>
                           <p className="font-title text-title-md text-pearl">{u.full_name}</p>
-                          <p className="font-label text-label-sm text-on-surface-variant" dir="ltr">
-                            {u.email || u.phone} • نقش: {u.role} • {u.totp_enabled ? '2FA فعال' : '2FA غیرفعال'}
+                          <p className="font-label text-label-sm text-on-surface-variant">
+                            <span dir="ltr">{u.email || u.phone}</span> • نقش:{' '}
+                            {u.role === 'owner'
+                              ? 'مالک'
+                              : u.role === 'admin'
+                                ? 'مدیر'
+                                : u.role === 'barber'
+                                  ? 'آرایشگر'
+                                  : 'مشتری'}{' '}
+                            • {u.totp_enabled ? 'ورود دو مرحله‌ای فعال' : 'ورود دو مرحله‌ای غیرفعال'}
                           </p>
                         </div>
                         {u.role !== 'owner' && (

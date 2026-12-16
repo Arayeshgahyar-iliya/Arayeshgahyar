@@ -712,7 +712,7 @@ export function LoginPage() {
                         className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                       />
                       <span className="font-label text-label-sm text-on-surface-variant">
-                        آدرس ایمیل را با حروف انگلیسی و بدون فاصله بنویسید (مثلاً name@example.com).
+                        نشانی ایمیل را با حروف انگلیسی و بدون فاصله بنویسید.
                       </span>
                     </div>
                     <div className="flex flex-col gap-1.5">

@@ -29,7 +29,7 @@ export default function ComplaintsPage() {
   const [copied, setCopied] = useState(false);
 
   // Complaint state
-  const [cmpSalon, setCmpSalon] = useState('باربرشاپ آریا (معالی‌آباد)');
+  const [cmpSalon, setCmpSalon] = useState('');
   const [cmpApptCode, setCmpApptCode] = useState('');
   const [cmpTopic, setCmpTopic] = useState('برخورد نامناسب');
   const [cmpDesc, setCmpDesc] = useState('');
@@ -40,7 +40,7 @@ export default function ComplaintsPage() {
   const [cmpAcceptRules, setCmpAcceptRules] = useState(true);
 
   // Review state
-  const [revSalon, setRevSalon] = useState('باربرشاپ آریا');
+  const [revSalon, setRevSalon] = useState('');
   const [revCode, setRevCode] = useState('');
   const [revStars, setRevStars] = useState(5);
   const [revText, setRevText] = useState('');
@@ -75,6 +75,8 @@ export default function ComplaintsPage() {
     if (salons.length > 0) {
       setCmpSalon((p) => p || `${salons[0].name} (${salons[0].neighborhood})`);
       setRevSalon((p) => p || salons[0].name);
+    } else {
+      setCmpSalon((p) => p || 'فروشگاه / انبار مرکزی آرایشگاه‌یار');
     }
   }, [salons]);
 
@@ -226,30 +228,24 @@ export default function ComplaintsPage() {
             <button
               type="button"
               onClick={() => setPageMode('submit')}
-              className={`flex-1 min-h-[46px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
+              className={`flex-1 min-h-[46px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center transition-colors whitespace-nowrap ${
                 pageMode === 'submit'
                   ? 'bg-primary text-on-primary shadow-[0_4px_14px_rgba(25,230,230,0.2)]'
                   : 'text-on-surface-variant hover:text-pearl'
               }`}
             >
-              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                edit_note
-              </span>
-              <span>ثبت شکایت، نظر یا پیشنهاد جدید</span>
+              ثبت شکایت، نظر یا پیشنهاد جدید
             </button>
             <button
               type="button"
               onClick={() => setPageMode('track')}
-              className={`flex-1 min-h-[46px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center gap-2 transition-colors whitespace-nowrap ${
+              className={`flex-1 min-h-[46px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center transition-colors whitespace-nowrap ${
                 pageMode === 'track'
                   ? 'bg-primary text-on-primary shadow-[0_4px_14px_rgba(25,230,230,0.2)]'
                   : 'text-on-surface-variant hover:text-pearl'
               }`}
             >
-              <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                manage_search
-              </span>
-              <span>پیگیری وضعیت پرونده و روند رسیدگی</span>
+              پیگیری وضعیت پرونده و روند رسیدگی
             </button>
           </div>
           <p className="font-label text-label-sm text-on-surface-variant">
@@ -269,19 +265,14 @@ export default function ComplaintsPage() {
                   setFormError(null);
                   setBotResetKey((k) => k + 1);
                 }}
-                className={`text-right bg-surface-container rounded-xl p-gutter-md flex items-center gap-3 transition-transform hover:-translate-y-0.5 ${
+                className={`text-right bg-surface-container rounded-xl p-gutter-md flex flex-col gap-1 transition-transform hover:-translate-y-0.5 ${
                   msgType === 'complaint'
                     ? 'border-2 border-primary'
                     : 'border border-outline-variant hover:border-primary'
                 }`}
               >
-                <span className="material-symbols-outlined text-headline-md text-primary shrink-0" aria-hidden="true">
-                  report_problem
-                </span>
-                <div>
-                  <h2 className="font-title text-title-md text-pearl">ثبت شکایت از سالن یا فروشگاه</h2>
-                  <p className="font-body text-body-sm text-on-surface-variant">بررسی تخلف تعرفه، تأخیر یا مشکل سفارش</p>
-                </div>
+                <h2 className="font-title text-title-md text-pearl">ثبت شکایت از سالن یا فروشگاه</h2>
+                <p className="font-body text-body-sm text-on-surface-variant">بررسی تخلف تعرفه، تأخیر یا مشکل سفارش</p>
               </button>
 
               <button
@@ -292,19 +283,14 @@ export default function ComplaintsPage() {
                   setFormError(null);
                   setBotResetKey((k) => k + 1);
                 }}
-                className={`text-right bg-surface-container rounded-xl p-gutter-md flex items-center gap-3 transition-transform hover:-translate-y-0.5 ${
+                className={`text-right bg-surface-container rounded-xl p-gutter-md flex flex-col gap-1 transition-transform hover:-translate-y-0.5 ${
                   msgType === 'review'
                     ? 'border-2 border-primary'
                     : 'border border-outline-variant hover:border-primary'
                 }`}
               >
-                <span className="material-symbols-outlined text-headline-md text-primary shrink-0" aria-hidden="true">
-                  star
-                </span>
-                <div>
-                  <h2 className="font-title text-title-md text-pearl">ثبت نظر و امتیاز مشتری</h2>
-                  <p className="font-body text-body-sm text-on-surface-variant">ثبت تجربه واقعی با کد نوبت</p>
-                </div>
+                <h2 className="font-title text-title-md text-pearl">ثبت نظر و امتیاز مشتری</h2>
+                <p className="font-body text-body-sm text-on-surface-variant">ثبت تجربه واقعی با کد نوبت</p>
               </button>
 
               <button
@@ -315,19 +301,14 @@ export default function ComplaintsPage() {
                   setFormError(null);
                   setBotResetKey((k) => k + 1);
                 }}
-                className={`text-right bg-surface-container rounded-xl p-gutter-md flex items-center gap-3 transition-transform hover:-translate-y-0.5 ${
+                className={`text-right bg-surface-container rounded-xl p-gutter-md flex flex-col gap-1 transition-transform hover:-translate-y-0.5 ${
                   msgType === 'feedback'
                     ? 'border-2 border-primary'
                     : 'border border-outline-variant hover:border-primary'
                 }`}
               >
-                <span className="material-symbols-outlined text-headline-md text-primary shrink-0" aria-hidden="true">
-                  lightbulb
-                </span>
-                <div>
-                  <h2 className="font-title text-title-md text-pearl">انتقاد یا پیشنهاد درباره سایت</h2>
-                  <p className="font-body text-body-sm text-on-surface-variant">پیشنهاد برای بهتر شدن امکانات سایت</p>
-                </div>
+                <h2 className="font-title text-title-md text-pearl">انتقاد یا پیشنهاد درباره سایت</h2>
+                <p className="font-body text-body-sm text-on-surface-variant">پیشنهاد برای بهتر شدن امکانات سایت</p>
               </button>
             </section>
 
@@ -725,9 +706,6 @@ export default function ComplaintsPage() {
           </section>
         ) : (
           <section className="bg-surface-container border border-primary/50 rounded-xl p-8 text-center flex flex-col items-center gap-4">
-            <span className="material-symbols-outlined text-display-lg text-primary" aria-hidden="true">
-              check_circle
-            </span>
             <h2 className="font-headline text-headline-md text-pearl">پیام شما با موفقیت در سامانه ثبت شد</h2>
             <p className="font-body text-body-sm text-on-surface-variant">
               کد پیگیری زیر را نگه دارید تا در هر زمان بتوانید وضعیت پاسخ را بررسی کنید:

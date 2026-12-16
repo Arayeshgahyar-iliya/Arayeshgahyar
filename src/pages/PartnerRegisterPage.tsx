@@ -350,12 +350,9 @@ export default function PartnerRegisterPage() {
                     <button
                       type="button"
                       onClick={() => setStep(2)}
-                      className="min-h-[48px] px-7 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center gap-2 whitespace-nowrap"
+                      className="min-h-[48px] px-7 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center whitespace-nowrap"
                     >
-                      <span>مرحله بعد: راه‌های ارتباطی</span>
-                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                        arrow_back
-                      </span>
+                      مرحله بعد: راه‌های ارتباطی
                     </button>
                   </div>
                 </div>
@@ -420,12 +417,9 @@ export default function PartnerRegisterPage() {
                     <button
                       type="button"
                       onClick={() => setStep(3)}
-                      className="min-h-[48px] px-7 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center gap-2 whitespace-nowrap"
+                      className="min-h-[48px] px-7 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center whitespace-nowrap"
                     >
-                      <span>مرحله بعد: بارگذاری مدارک</span>
-                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                        arrow_back
-                      </span>
+                      مرحله بعد: بارگذاری مدارک
                     </button>
                   </div>
                 </div>
@@ -530,14 +524,9 @@ export default function PartnerRegisterPage() {
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="min-h-[48px] px-7 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md inline-flex items-center gap-2 disabled:opacity-50 whitespace-nowrap"
+                      className="min-h-[48px] px-7 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md inline-flex items-center disabled:opacity-50 whitespace-nowrap"
                     >
-                      <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                        check_circle
-                      </span>
-                      <span>
-                        {submitting ? 'در حال ارسال مدارک...' : 'تکمیل و ارسال درخواست عضویت'}
-                      </span>
+                      {submitting ? 'در حال ارسال مدارک...' : 'تکمیل و ارسال درخواست عضویت'}
                     </button>
                   </div>
                 </div>

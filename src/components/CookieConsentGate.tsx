@@ -51,20 +51,13 @@ export function CookieConsentGate() {
       <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-surface-container-low border border-outline shadow-2xl p-5 sm:p-6 flex flex-col gap-4">
         {/* Title Row */}
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-primary/15 border border-primary/40 flex items-center justify-center shrink-0">
-              <span className="material-symbols-outlined text-primary text-headline-sm" aria-hidden="true">
-                shield_lock
-              </span>
-            </div>
-            <div>
-              <h2 className="font-title text-title-lg text-pearl">
-                حریم خصوصی، قوانین و تنظیمات کوکی
-              </h2>
-              <p className="font-label text-label-sm text-on-surface-variant">
-                آرایشگاه‌یار • نسخه {securityConfig.policyVersion}
-              </p>
-            </div>
+          <div>
+            <h2 className="font-title text-title-lg text-pearl">
+              حریم خصوصی، قوانین و تنظیمات کوکی
+            </h2>
+            <p className="font-label text-label-sm text-on-surface-variant">
+              آرایشگاه‌یار • نسخه {securityConfig.policyVersion}
+            </p>
           </div>
           <span className="px-2.5 py-1 rounded-md bg-primary/10 border border-primary/30 text-primary font-label text-label-sm shrink-0">
             حفاظت امنیتی
@@ -119,42 +112,30 @@ export function CookieConsentGate() {
           <button
             type="button"
             onClick={() => openLegalModal('terms')}
-            className="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-label-sm text-pearl hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-1"
+            className="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-label-sm text-pearl hover:border-primary hover:text-primary transition-colors inline-flex items-center"
           >
-            <span className="material-symbols-outlined text-body-sm text-primary" aria-hidden="true">
-              gavel
-            </span>
-            <span>شرایط استفاده</span>
+            شرایط استفاده
           </button>
           <button
             type="button"
             onClick={() => openLegalModal('privacy')}
-            className="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-label-sm text-pearl hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-1"
+            className="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-label-sm text-pearl hover:border-primary hover:text-primary transition-colors inline-flex items-center"
           >
-            <span className="material-symbols-outlined text-body-sm text-primary" aria-hidden="true">
-              shield_lock
-            </span>
-            <span>حریم خصوصی</span>
+            حریم خصوصی
           </button>
           <button
             type="button"
             onClick={() => openLegalModal('cookies')}
-            className="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-label-sm text-pearl hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-1"
+            className="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-label-sm text-pearl hover:border-primary hover:text-primary transition-colors inline-flex items-center"
           >
-            <span className="material-symbols-outlined text-body-sm text-primary" aria-hidden="true">
-              cookie
-            </span>
-            <span>سیاست کوکی‌ها</span>
+            سیاست کوکی‌ها
           </button>
           <button
             type="button"
             onClick={() => openLegalModal('payment')}
-            className="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-label-sm text-pearl hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-1"
+            className="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-label-sm text-pearl hover:border-primary hover:text-primary transition-colors inline-flex items-center"
           >
-            <span className="material-symbols-outlined text-body-sm text-primary" aria-hidden="true">
-              payments
-            </span>
-            <span>قوانین پرداخت و مرجوعی</span>
+            قوانین پرداخت و مرجوعی
           </button>
           <Link
             to="/legal"

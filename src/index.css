@@ -1,6 +1,82 @@
 @import "tailwindcss";
 @import "leaflet/dist/leaflet.css";
 
+/* --------------------------------------------------------------------------
+   Typography: Peyda (Headlines) + Estedad (Uniform Bilingual Persian & Latin)
+   with Vazirmatn fallback for rock-solid legibility across all weights
+   -------------------------------------------------------------------------- */
+@font-face {
+  font-family: "Peyda";
+  src: url("https://cdn.jsdelivr.net/gh/AmirAbbasVafaee/persian-fonts-cdn@main/fonts/peyda/PeydaWeb-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Peyda";
+  src: url("https://cdn.jsdelivr.net/gh/AmirAbbasVafaee/persian-fonts-cdn@main/fonts/peyda/PeydaWeb-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Peyda";
+  src: url("https://cdn.jsdelivr.net/gh/AmirAbbasVafaee/persian-fonts-cdn@main/fonts/peyda/PeydaWeb-ExtraBold.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Estedad";
+  src: url("https://cdn.jsdelivr.net/gh/aminabedi68/Estedad@master/fonts/webfonts/Estedad-Light.woff2") format("woff2");
+  font-weight: 300;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Estedad";
+  src: url("https://cdn.jsdelivr.net/gh/aminabedi68/Estedad@master/fonts/webfonts/Estedad-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Estedad";
+  src: url("https://cdn.jsdelivr.net/gh/aminabedi68/Estedad@master/fonts/webfonts/Estedad-Medium.woff2") format("woff2");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Estedad";
+  src: url("https://cdn.jsdelivr.net/gh/aminabedi68/Estedad@master/fonts/webfonts/Estedad-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Estedad";
+  src: url("https://cdn.jsdelivr.net/gh/aminabedi68/Estedad@master/fonts/webfonts/Estedad-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Estedad";
+  src: url("https://cdn.jsdelivr.net/gh/aminabedi68/Estedad@master/fonts/webfonts/Estedad-ExtraBold.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme {
   --color-surface: #030b10;
   --color-surface-container-low: #061a21;
@@ -37,41 +113,41 @@
   --spacing-section: 64px;
   --spacing-page-margin: 24px;
 
-  --font-display: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-headline: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-title: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-body: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-label: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-sans: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Peyda", "Estedad", "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-headline: "Peyda", "Estedad", "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-title: "Estedad", "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: "Estedad", "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-label: "Estedad", "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Estedad", "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
 
-  --text-display-lg: 48px;
+  --text-display-lg: 46px;
   --text-display-lg--line-height: 60px;
-  --text-display-lg--letter-spacing: -0.5px;
+  --text-display-lg--letter-spacing: -0.35px;
   --text-display-lg--font-weight: 800;
 
-  --text-display-lg-mobile: 30px;
+  --text-display-lg-mobile: 29px;
   --text-display-lg-mobile--line-height: 40px;
-  --text-display-lg-mobile--letter-spacing: -0.25px;
+  --text-display-lg-mobile--letter-spacing: -0.2px;
   --text-display-lg-mobile--font-weight: 800;
 
-  --text-headline-lg: 36px;
+  --text-headline-lg: 34px;
   --text-headline-lg--line-height: 46px;
-  --text-headline-lg--letter-spacing: -0.25px;
+  --text-headline-lg--letter-spacing: -0.2px;
   --text-headline-lg--font-weight: 700;
 
-  --text-headline-lg-mobile: 26px;
+  --text-headline-lg-mobile: 25px;
   --text-headline-lg-mobile--line-height: 34px;
   --text-headline-lg-mobile--font-weight: 700;
 
-  --text-headline-md: 24px;
-  --text-headline-md--line-height: 34px;
+  --text-headline-md: 23px;
+  --text-headline-md--line-height: 33px;
   --text-headline-md--font-weight: 700;
 
-  --text-title-lg: 20px;
+  --text-title-lg: 19px;
   --text-title-lg--line-height: 28px;
   --text-title-lg--font-weight: 700;
 
-  --text-title-md: 18px;
+  --text-title-md: 17px;
   --text-title-md--line-height: 26px;
   --text-title-md--font-weight: 600;
 
@@ -87,22 +163,22 @@
   --text-label-lg--line-height: 20px;
   --text-label-lg--font-weight: 600;
 
-  --text-label-md: 12px;
+  --text-label-md: 12.5px;
   --text-label-md--line-height: 18px;
   --text-label-md--font-weight: 500;
 
-  --text-label-sm: 11px;
+  --text-label-sm: 11.5px;
   --text-label-sm--line-height: 16px;
   --text-label-sm--font-weight: 500;
 
-  --ease-card-hover: cubic-bezier(0.2, 0, 0, 1);
-  --ease-state-change: ease-out;
-  --duration-card-hover: 250ms;
-  --duration-state-change: 150ms;
+  --ease-card-hover: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-state-change: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-card-hover: 260ms;
+  --duration-state-change: 220ms;
 }
 
 html, body, input, button, select, textarea {
-  font-family: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Estedad", "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
   font-synthesis-weight: none;
   -webkit-font-smoothing: antialiased;
 }
@@ -111,6 +187,80 @@ input, select, textarea {
   font-weight: 400;
   font-size: 14px;
   line-height: 24px;
+  transition: border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
+              box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
+              background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* --------------------------------------------------------------------------
+   Unified Tactile Button & Action Link Transition System
+   -------------------------------------------------------------------------- */
+:where(button, a[class*="min-h-"], a[class*="rounded-"]):not(.leaflet-control a):not(.leaflet-container a) {
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-duration: 220ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :where(button:not(:disabled), a[class*="min-h-"], a[class*="rounded-lg"], a[class*="rounded-xl"], a[class*="rounded-full"]):not(.leaflet-control a):not(.leaflet-container a):hover {
+    transform: translateY(-1.5px);
+  }
+
+  :where(button:not(:disabled), a)[class*="bg-primary"]:not(.bg-primary\/10):not(.bg-primary\/15):hover {
+    box-shadow: 0 10px 26px -6px rgba(25, 230, 230, 0.42), 0 0 0 1px rgba(25, 230, 230, 0.35);
+  }
+
+  :where(button:not(:disabled), a)[class*="border-outline"]:not([class*="bg-primary"]):hover {
+    box-shadow: 0 6px 18px -6px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(25, 230, 230, 0.25);
+  }
+}
+
+:where(button:not(:disabled), a[class*="min-h-"], a[class*="rounded-"]):not(.leaflet-control a):not(.leaflet-container a):active {
+  transform: translateY(0) scale(0.972);
+  transition-duration: 110ms;
+}
+
+:where(button, a):focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px #030b10, 0 0 0 4px rgba(25, 230, 230, 0.65);
+}
+
+/* Primary gradient CTA shimmer sweep (safe: applied strictly to gradient primary buttons) */
+:where(button:not(:disabled), a)[class*="from-primary"] {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+:where(button:not(:disabled), a)[class*="from-primary"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.28) 48%,
+    transparent 76%
+  );
+  transform: translateX(125%);
+  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :where(button:not(:disabled), a)[class*="from-primary"]:hover::before {
+    transform: translateX(-125%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(button, a[class*="min-h-"], a[class*="rounded-"]),
+  :where(button, a)[class*="from-primary"]::before {
+    transition: none !important;
+    transform: none !important;
+  }
 }
 
 .material-symbols-outlined {
@@ -127,7 +277,7 @@ input, select, textarea {
 
 .leaflet-container {
   background: #030b10 !important;
-  font-family: "Vazirmatn", system-ui, sans-serif !important;
+  font-family: "Estedad", "Vazirmatn", system-ui, sans-serif !important;
 }
 
 .leaflet-tile-pane {

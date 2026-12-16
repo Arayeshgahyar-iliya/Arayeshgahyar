@@ -14,8 +14,11 @@ R2_SIGNED_URL_SECRET=change_me_at_least_32_characters_random_hex_string_signed
 TURNSTILE_SITE_KEY=1x00000000000000000000AA
 TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 
-# Email Provider (Resend / Brevo) - kept disabled until Owner enables integration
+# Email OTP Provider (apps_script = free via Gmail, or brevo / resend)
 EMAIL_ENABLED=false
+EMAIL_PROVIDER=apps_script
+EMAIL_WEBHOOK_URL=
+EMAIL_WEBHOOK_SECRET=
 EMAIL_API_KEY=sample_email_api_key_change_me
 EMAIL_FROM=no-reply@arayeshgahyar.ir
 

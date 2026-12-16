@@ -110,19 +110,14 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               alt="لوگوی آرایشگاه‌یار"
               className="w-11 h-11 rounded-full object-cover border border-primary/50 shadow-[0_0_16px_rgba(25,230,230,0.2)] shrink-0"
             />
-            <div className="flex flex-col">
-              <span className="font-title text-title-md text-pearl tracking-tight whitespace-nowrap">
-                آرایشگاه‌یار
-              </span>
-              <span className="font-label text-label-sm text-primary tracking-wider whitespace-nowrap">
-                ARAYESHGAHYAR
-              </span>
-            </div>
+            <span className="font-title text-title-md text-pearl tracking-tight whitespace-nowrap">
+              آرایشگاه‌یار
+            </span>
           </Link>
 
           <nav
             aria-label="منوی اصلی"
-            className="hidden lg:flex items-center gap-1 p-1 rounded-2xl bg-surface-container/75 border border-outline-variant/80 shadow-[0_4px_18px_rgba(0,0,0,0.22)]"
+            className="hidden lg:flex items-center gap-1"
           >
             {navItems.map((item) => {
               const active = item.match(pathname);
@@ -130,17 +125,17 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`min-h-[40px] px-2.5 xl:px-3.5 rounded-xl font-label text-label-sm xl:text-label-md inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 border transition-all duration-150 ${
+                  className={`min-h-[38px] px-3 xl:px-3.5 rounded-lg font-label text-label-sm xl:text-label-md inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                     active
-                      ? 'bg-primary text-on-primary border-primary shadow-[0_4px_14px_rgba(25,230,230,0.24)]'
+                      ? 'bg-primary/14 text-primary font-semibold'
                       : item.featured
-                        ? 'bg-primary/10 border-primary/35 text-primary hover:bg-primary/20 hover:border-primary/60'
-                        : 'border-transparent text-on-surface-variant hover:text-pearl hover:bg-surface-container-high/85'
+                        ? 'text-primary hover:bg-primary/10'
+                        : 'text-on-surface-variant hover:text-pearl hover:bg-surface-container/60'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                    {item.icon}
-                  </span>
+                  {item.featured && !active && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" aria-hidden="true" />
+                  )}
                   <span>{item.label}</span>
                 </Link>
               );
@@ -171,22 +166,16 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 {panelShortcut && (
                   <Link
                     to={panelShortcut.to}
-                    className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm xl:text-label-md hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap shrink-0"
+                    className="inline-flex items-center justify-center min-h-[42px] px-3.5 py-2 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm xl:text-label-md hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap shrink-0"
                   >
-                    <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                      dashboard
-                    </span>
-                    <span>{panelShortcut.label}</span>
+                    {panelShortcut.label}
                   </Link>
                 )}
                 <Link
                   to="/account"
                   className="relative inline-flex items-center justify-center gap-2 min-h-[42px] px-3.5 py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md hover:border-primary hover:bg-surface-container-high transition-colors whitespace-nowrap shrink-0"
                 >
-                  <span className="material-symbols-outlined text-title-md text-primary" aria-hidden="true">
-                    person
-                  </span>
-                  <span className="max-w-[100px] truncate">{authUser.full_name}</span>
+                  <span className="max-w-[110px] truncate">{authUser.full_name}</span>
                   {unreadNotificationCount > 0 && (
                     <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-on-primary text-label-sm flex items-center justify-center tabular-nums">
                       {toFaDigits(unreadNotificationCount)}
@@ -197,23 +186,17 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             ) : (
               <Link
                 to="/login"
-                className="hidden sm:inline-flex items-center justify-center gap-1.5 min-h-[42px] px-3.5 py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md transition-colors duration-state-change hover:border-primary hover:bg-surface-container-high whitespace-nowrap shrink-0"
+                className="hidden sm:inline-flex items-center justify-center min-h-[42px] px-3.5 py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md transition-colors duration-state-change hover:border-primary hover:bg-surface-container-high whitespace-nowrap shrink-0"
               >
-                <span className="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">
-                  login
-                </span>
-                <span>ورود یا ثبت‌نام</span>
+                ورود یا ثبت‌نام
               </Link>
             )}
 
             <Link
               to="/booking"
-              className="inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 sm:px-5 py-2 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-sm xl:text-label-md shadow-[0_6px_18px_rgba(25,230,230,0.2)] transition-transform duration-state-change hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center min-h-[42px] px-4 sm:px-5 py-2 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-sm xl:text-label-md shadow-[0_6px_18px_rgba(25,230,230,0.2)] transition-transform duration-state-change hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                calendar_month
-              </span>
-              <span>رزرو نوبت</span>
+              رزرو نوبت
             </Link>
             <button
               type="button"
@@ -266,16 +249,13 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                       key={item.to}
                       to={item.to}
                       onClick={() => setDrawerOpen(false)}
-                      className={`min-h-[44px] px-3 rounded-xl flex items-center gap-2 font-label text-label-lg ${
+                      className={`min-h-[44px] px-3 rounded-xl flex items-center font-label text-label-lg ${
                         active
                           ? 'text-primary bg-primary/15 border border-primary/30'
                           : 'text-on-surface hover:bg-surface-container'
                       }`}
                     >
-                      <span className="material-symbols-outlined text-[19px]" aria-hidden="true">
-                        {item.icon}
-                      </span>
-                      <span>{item.label}</span>
+                      {item.label}
                     </Link>
                   );
                 })}
@@ -293,6 +273,15 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 >
                   شکایات و نظرات
                 </Link>
+                {!authUser && (
+                  <Link
+                    to="/login"
+                    onClick={() => setDrawerOpen(false)}
+                    className="min-h-[44px] px-3 rounded-xl flex items-center text-primary bg-primary/10 border border-primary/30 font-label text-label-lg"
+                  >
+                    ورود یا ثبت‌نام
+                  </Link>
+                )}
                 <Link
                   to="/account"
                   onClick={() => setDrawerOpen(false)}
@@ -334,10 +323,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   alt="لوگوی آرایشگاه‌یار"
                   className="w-11 h-11 rounded-full object-cover border border-primary/40 shrink-0"
                 />
-                <div className="flex flex-col">
-                  <span className="font-title text-title-lg text-pearl">آرایشگاه‌یار</span>
-                  <span className="font-label text-label-sm text-primary">ARAYESHGAHYAR</span>
-                </div>
+                <span className="font-title text-title-lg text-pearl">آرایشگاه‌یار</span>
               </div>
               <p className="font-body text-body-md text-on-surface-variant max-w-sm">
                 پلتفرم معرفی آرایشگاه‌های تأییدشده، مقایسه شفاف خدمات و قیمت، نوبت‌دهی آنلاین و فروشگاه تخصصی محصولات آرایشی و بهداشتی؛ {siteSettings.cityLabel}.
@@ -390,7 +376,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   href={safeExternalHref(siteSettings.supportTelegram, 'https://t.me/arayeshgahyar')}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-2"
+                  className="px-3.5 py-2 rounded-xl bg-surface-container/65 border border-outline-variant/60 text-label-md text-on-surface hover:border-primary/60 hover:text-primary inline-flex items-center gap-2"
                 >
                   <PlatformLogo platform="telegram" size="xs" />
                   <span>تلگرام</span>
@@ -399,7 +385,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   href={safeExternalHref(siteSettings.storeBotHandle, 'https://t.me/ArayeshgahyarStoreBot')}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-2"
+                  className="px-3.5 py-2 rounded-xl bg-surface-container/65 border border-outline-variant/60 text-label-md text-on-surface hover:border-primary/60 hover:text-primary inline-flex items-center gap-2"
                 >
                   <PlatformLogo platform="telegram" size="xs" />
                   <span>ربات فروشگاه</span>
@@ -408,7 +394,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   href={safeExternalHref(siteSettings.instagramHandle, 'https://instagram.com/arayeshgahyar')}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-2"
+                  className="px-3.5 py-2 rounded-xl bg-surface-container/65 border border-outline-variant/60 text-label-md text-on-surface hover:border-primary/60 hover:text-primary inline-flex items-center gap-2"
                 >
                   <PlatformLogo platform="instagram" size="xs" />
                   <span>اینستاگرام</span>
@@ -417,7 +403,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   href={safeExternalHref(siteSettings.baleHandle, 'https://ble.ir/arayeshgahyar')}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-2"
+                  className="px-3.5 py-2 rounded-xl bg-surface-container/65 border border-outline-variant/60 text-label-md text-on-surface hover:border-primary/60 hover:text-primary inline-flex items-center gap-2"
                 >
                   <PlatformLogo platform="bale" size="xs" />
                   <span>بله</span>
@@ -426,7 +412,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   href={safeExternalHref(siteSettings.eitaaHandle, 'https://eitaa.com/arayeshgahyar')}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-2"
+                  className="px-3.5 py-2 rounded-xl bg-surface-container/65 border border-outline-variant/60 text-label-md text-on-surface hover:border-primary/60 hover:text-primary inline-flex items-center gap-2"
                 >
                   <PlatformLogo platform="eitaa" size="xs" />
                   <span>ایتا</span>
@@ -435,7 +421,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   href={safeExternalHref(siteSettings.rubikaHandle, 'https://rubika.ir/arayeshgahyar')}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded-full bg-surface-container border border-outline-variant text-label-md text-on-surface hover:border-primary hover:text-primary transition-colors inline-flex items-center gap-2"
+                  className="px-3.5 py-2 rounded-xl bg-surface-container/65 border border-outline-variant/60 text-label-md text-on-surface hover:border-primary/60 hover:text-primary inline-flex items-center gap-2"
                 >
                   <PlatformLogo platform="rubika" size="xs" />
                   <span>روبیکا</span>
@@ -446,7 +432,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
           <div className="pt-6 flex flex-col md:flex-row items-center justify-between gap-gutter-sm text-on-surface-variant">
             <span className="font-label text-label-md">
-              © ۱۴۰۵ تمامی حقوق برای پلتفرم آرایشگاه‌یار (ARAYESHGAHYAR) محفوظ است.
+              © ۱۴۰۵ تمامی حقوق برای پلتفرم آرایشگاه‌یار محفوظ است.
             </span>
             <div className="flex flex-wrap items-center justify-center gap-3 font-label text-label-sm">
               <Link to="/legal/terms" className="hover:text-primary transition-colors">
