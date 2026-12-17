@@ -5,6 +5,7 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppProvider } from './context/AppContext';
 import { PORTAL_ROUTES, ROUTES } from './lib/routes';
 import { HomePage } from './pages/HomePage';
+import { LoginPage } from './pages/LoginPage';
 
 const CHUNK_RELOAD_KEY = 'ay_chunk_reload_v1';
 
@@ -58,9 +59,6 @@ const ContactPage = lazyWithRetry(() => import('./pages/ContactPage'));
 const LegalPage = lazyWithRetry(() => import('./pages/LegalPage'));
 const AccountPage = lazyWithRetry(() =>
   import('./pages/AccountPage').then((m) => ({ default: m.AccountPage }))
-);
-const LoginPage = lazyWithRetry(() =>
-  import('./pages/LoginPage').then((m) => ({ default: m.LoginPage }))
 );
 const NotFoundPage = lazyWithRetry(() => import('./pages/NotFoundPage'));
 

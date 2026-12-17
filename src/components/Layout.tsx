@@ -39,6 +39,10 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
   const cartCount = cart.items.reduce((sum, item) => sum + item.quantity, 0);
 
   useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
     if (!drawerOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setDrawerOpen(false);
@@ -109,10 +113,10 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
       {/* Sticky Glassmorphic Navbar */}
       <header className="sticky top-0 z-40 w-full bg-surface/80 backdrop-blur-md border-b border-outline-variant">
-        <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-[74px] flex items-center justify-between gap-3 xl:gap-5">
+        <div className="max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg h-[68px] sm:h-[74px] flex items-center justify-between gap-2 sm:gap-3 xl:gap-5">
           <Link
             to="/"
-            className="flex items-center gap-3 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-md"
+            className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-md"
           >
             <SafeImage
               src={IMAGES.logo}
@@ -120,9 +124,9 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               width={44}
               height={44}
               eager
-              className="w-11 h-11 rounded-full object-cover border border-primary/50 shadow-[0_0_16px_rgba(25,230,230,0.2)] shrink-0"
+              className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover border border-primary/50 shadow-[0_0_16px_rgba(25,230,230,0.2)] shrink-0"
             />
-            <span className="font-title text-title-md text-pearl tracking-tight whitespace-nowrap">
+            <span className="font-title text-label-lg sm:text-title-md text-pearl tracking-tight whitespace-nowrap">
               آرایشگاه‌یار
             </span>
           </Link>
@@ -154,13 +158,13 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             })}
           </nav>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {storeEnabled && (
               <button
                 type="button"
                 onClick={openCartDrawer}
                 aria-label="باز کردن سبد خرید"
-                className="relative inline-flex items-center justify-center w-11 h-11 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary hover:bg-surface-container-high transition-colors"
+                className="relative inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary hover:bg-surface-container-high transition-colors"
               >
                 <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                   shopping_cart
@@ -174,31 +178,47 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             )}
 
             {authUser ? (
-              <div className="hidden sm:flex items-center gap-2">
-                {panelShortcut && (
-                  <Link
-                    to={panelShortcut.to}
-                    className="inline-flex items-center justify-center min-h-[42px] px-3.5 py-2 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm xl:text-label-md hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap shrink-0"
-                  >
-                    {panelShortcut.label}
-                  </Link>
-                )}
+              <>
                 <Link
                   to="/account"
-                  className="relative inline-flex items-center justify-center gap-2 min-h-[42px] px-3.5 py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md hover:border-primary hover:bg-surface-container-high transition-colors whitespace-nowrap shrink-0"
+                  aria-label="حساب کاربری"
+                  className="sm:hidden relative inline-flex items-center justify-center w-10 h-10 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary transition-colors"
                 >
-                  <span className="max-w-[110px] truncate">{authUser.full_name}</span>
+                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                    person
+                  </span>
                   {unreadNotificationCount > 0 && (
-                    <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-on-primary text-label-sm flex items-center justify-center tabular-nums">
+                    <span className="absolute -top-1.5 -left-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-on-primary text-label-sm flex items-center justify-center tabular-nums">
                       {toFaDigits(unreadNotificationCount)}
                     </span>
                   )}
                 </Link>
-              </div>
+                <div className="hidden sm:flex items-center gap-2">
+                  {panelShortcut && (
+                    <Link
+                      to={panelShortcut.to}
+                      className="inline-flex items-center justify-center min-h-[42px] px-3.5 py-2 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm xl:text-label-md hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap shrink-0"
+                    >
+                      {panelShortcut.label}
+                    </Link>
+                  )}
+                  <Link
+                    to="/account"
+                    className="relative inline-flex items-center justify-center gap-2 min-h-[42px] px-3.5 py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md hover:border-primary hover:bg-surface-container-high transition-colors whitespace-nowrap shrink-0"
+                  >
+                    <span className="max-w-[110px] truncate">{authUser.full_name}</span>
+                    {unreadNotificationCount > 0 && (
+                      <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-on-primary text-label-sm flex items-center justify-center tabular-nums">
+                        {toFaDigits(unreadNotificationCount)}
+                      </span>
+                    )}
+                  </Link>
+                </div>
+              </>
             ) : (
               <Link
                 to="/login"
-                className="inline-flex items-center justify-center min-h-[42px] px-3 sm:px-3.5 py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md transition-colors duration-state-change hover:border-primary hover:bg-surface-container-high whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center min-h-[40px] sm:min-h-[42px] px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md transition-colors duration-state-change hover:border-primary hover:bg-surface-container-high whitespace-nowrap shrink-0"
               >
                 <span className="sm:hidden">ورود</span>
                 <span className="hidden sm:inline">ورود یا ثبت‌نام</span>
@@ -207,15 +227,16 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
             <Link
               to="/booking"
-              className="inline-flex items-center justify-center min-h-[42px] px-4 sm:px-5 py-2 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-sm xl:text-label-md shadow-[0_6px_18px_rgba(25,230,230,0.2)] transition-transform duration-state-change hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
+              className="inline-flex items-center justify-center min-h-[40px] sm:min-h-[42px] px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-sm xl:text-label-md shadow-[0_6px_18px_rgba(25,230,230,0.2)] transition-transform duration-state-change hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
             >
-              رزرو نوبت
+              <span className="sm:hidden">نوبت</span>
+              <span className="hidden sm:inline">رزرو نوبت</span>
             </Link>
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="باز کردن منوی موبایل"
-              className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-xl bg-surface-container border border-outline-variant text-pearl hover:border-primary transition-colors"
+              className="lg:hidden inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-surface-container border border-outline-variant text-pearl hover:border-primary transition-colors"
             >
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 menu

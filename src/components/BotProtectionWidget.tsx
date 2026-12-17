@@ -160,10 +160,12 @@ export function BotProtectionWidget({
         }
         latestPayloadRef.current = {};
         onChangeRef.current({});
+        const turnstileSize =
+          typeof window !== 'undefined' && window.innerWidth < 380 ? 'compact' : 'flexible';
         widgetIdRef.current = window.turnstile.render(containerRef.current, {
           sitekey: securityConfig.turnstileSiteKey!,
           theme: 'dark',
-          size: 'flexible',
+          size: turnstileSize,
           language: 'fa',
           callback: (token: string) => {
             const payload: BotProtectionPayload = {
@@ -308,7 +310,9 @@ export function BotProtectionWidget({
 
       {isTurnstile ? (
         <div className="flex flex-col gap-2">
-          <div ref={containerRef} className="min-h-[65px] w-full flex items-center justify-center" />
+          <div className="w-full overflow-x-auto flex justify-center">
+            <div ref={containerRef} className="min-h-[65px] w-full flex items-center justify-center" />
+          </div>
           {!turnstileReady && !loadError && (
             <span className="font-body text-body-sm text-on-surface-variant text-center">
               در حال بارگذاری ویجت رسمی کلودفلر...
