@@ -584,7 +584,7 @@ export default function ComplaintsPage() {
                         type="button"
                         onClick={() => setRevStars(star)}
                         aria-label={`امتیاز ${toFaDigits(star)} ستاره`}
-                        className={`p-1 rounded transition-colors ${
+                        className={`min-w-[40px] min-h-[40px] flex items-center justify-center rounded-md transition-colors ${
                           star <= revStars ? 'text-primary' : 'text-on-surface-variant/30'
                         }`}
                       >

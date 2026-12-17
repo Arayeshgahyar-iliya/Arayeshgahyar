@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { SHIRAZ_NEIGHBORHOOD_COORDS, DEFAULT_SHIRAZ_COORDS } from '../components/SalonMapPicker';
+import { SHIRAZ_NEIGHBORHOOD_COORDS, DEFAULT_SHIRAZ_COORDS } from '../data/shirazCoords';
 import { CURRENT_POLICY_VERSION, type LegalTabId } from '../data/legalPolicies';
 import { SHIRAZ_NEIGHBORHOODS, type Product, type Salon } from '../data/mockData';
 import {

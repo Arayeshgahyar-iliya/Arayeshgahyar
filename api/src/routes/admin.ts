@@ -992,7 +992,11 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       ),
     ];
     if (nextActive === 0) {
-      stmts.push(c.env.DB.prepare(`DELETE FROM user_sessions WHERE user_id = ?`).bind(targetId));
+      stmts.push(
+        c.env.DB.prepare(
+          `UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`
+        ).bind(now, targetId)
+      );
     }
     await c.env.DB.batch(stmts);
 

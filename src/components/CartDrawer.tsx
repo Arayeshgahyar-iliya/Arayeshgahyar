@@ -25,6 +25,7 @@ export function CartDrawer() {
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('city_courier');
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [botPayload, setBotPayload] = useState<BotProtectionPayload>({});
   const [botResetKey, setBotResetKey] = useState(0);
@@ -40,6 +41,18 @@ export function CartDrawer() {
       if (!customerPhone && authUser.phone) setCustomerPhone(authUser.phone);
     }
   }, [authUser, customerName, customerPhone]);
+
+  useEffect(() => {
+    if (!cartDrawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSuccessInfo(null);
+        closeCartDrawer();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [cartDrawerOpen, closeCartDrawer]);
 
   if (!cartDrawerOpen) return null;
 
@@ -183,8 +196,17 @@ export function CartDrawer() {
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
-                        onClick={() => void updateCartQty(item.productId, item.quantity - 1)}
-                        className="w-7 h-7 rounded-full bg-surface-container-low border border-outline text-pearl text-label-md"
+                        disabled={busyItemId === item.productId}
+                        onClick={async () => {
+                          if (busyItemId === item.productId) return;
+                          setBusyItemId(item.productId);
+                          try {
+                            await updateCartQty(item.productId, item.quantity - 1);
+                          } finally {
+                            setBusyItemId(null);
+                          }
+                        }}
+                        className="w-9 h-9 rounded-full bg-surface-container-low border border-outline text-pearl text-label-md flex items-center justify-center disabled:opacity-40"
                         aria-label="کاهش تعداد"
                       >
                         -
@@ -194,17 +216,34 @@ export function CartDrawer() {
                       </span>
                       <button
                         type="button"
-                        disabled={item.quantity >= item.stockQty}
-                        onClick={() => void updateCartQty(item.productId, item.quantity + 1)}
-                        className="w-7 h-7 rounded-full bg-surface-container-low border border-outline text-pearl text-label-md disabled:opacity-40"
+                        disabled={item.quantity >= item.stockQty || busyItemId === item.productId}
+                        onClick={async () => {
+                          if (busyItemId === item.productId) return;
+                          setBusyItemId(item.productId);
+                          try {
+                            await updateCartQty(item.productId, item.quantity + 1);
+                          } finally {
+                            setBusyItemId(null);
+                          }
+                        }}
+                        className="w-9 h-9 rounded-full bg-surface-container-low border border-outline text-pearl text-label-md flex items-center justify-center disabled:opacity-40"
                         aria-label="افزایش تعداد"
                       >
                         +
                       </button>
                       <button
                         type="button"
-                        onClick={() => void removeFromCart(item.productId)}
-                        className="w-7 h-7 rounded-full text-error hover:bg-error/10 flex items-center justify-center"
+                        disabled={busyItemId === item.productId}
+                        onClick={async () => {
+                          if (busyItemId === item.productId) return;
+                          setBusyItemId(item.productId);
+                          try {
+                            await removeFromCart(item.productId);
+                          } finally {
+                            setBusyItemId(null);
+                          }
+                        }}
+                        className="w-9 h-9 rounded-full text-error hover:bg-error/10 flex items-center justify-center disabled:opacity-40"
                         aria-label="حذف کالا"
                       >
                         <span className="material-symbols-outlined text-label-lg" aria-hidden="true">

@@ -108,7 +108,7 @@ export async function bookTimeSlotAtomic(
   const appointmentId = newUlid();
   const randomDigits = new Uint32Array(1);
   crypto.getRandomValues(randomDigits);
-  const bookingCode = `AY-${1000 + (randomDigits[0] % 9000)}`;
+  const bookingCode = `AY-${100000 + (randomDigits[0] % 900000)}`;
   const statusHistoryJson = JSON.stringify([{ status: 'pending', at: now }]);
   const serviceIdsJson = JSON.stringify(uniqueServiceIds);
 

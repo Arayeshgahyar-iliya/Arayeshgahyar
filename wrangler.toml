@@ -5,9 +5,10 @@ main = "api/src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
-# Routes API traffic under https://arayeshgahyar.ir/api/*
+# Routes API traffic under https://arayeshgahyar.ir/api/* and https://www.arayeshgahyar.ir/api/*
 routes = [
-  { pattern = "arayeshgahyar.ir/api/*", zone_name = "arayeshgahyar.ir" }
+  { pattern = "arayeshgahyar.ir/api/*", zone_name = "arayeshgahyar.ir" },
+  { pattern = "www.arayeshgahyar.ir/api/*", zone_name = "arayeshgahyar.ir" }
 ]
 
 [vars]

@@ -73,6 +73,24 @@ export default function BarberPanelPage() {
   const [profHours, setProfHours] = useState('');
   const [profOpen, setProfOpen] = useState(true);
 
+  // Per-action double-submit guards
+  const [busyApptId, setBusyApptId] = useState<string | null>(null);
+  const [busySlotId, setBusySlotId] = useState<string | null>(null);
+  const [busyServiceId, setBusyServiceId] = useState<string | null>(null);
+  const [savingProduct, setSavingProduct] = useState(false);
+  const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
+  const [busyReviewId, setBusyReviewId] = useState<string | null>(null);
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  useEffect(() => {
+    if (!addProdOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setAddProdOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [addProdOpen]);
+
   const showToast = (msg: string) => {
     setNotice(msg);
     setTimeout(() => setNotice(null), 3000);
@@ -109,6 +127,8 @@ export default function BarberPanelPage() {
   }, [loadDashboard]);
 
   const handleApptStatus = async (id: string, status: string) => {
+    if (busyApptId === id) return;
+    setBusyApptId(id);
     try {
       await apiFetch(`/api/v1/barber/appointments/${id}/status`, {
         method: 'PATCH',
@@ -118,12 +138,14 @@ export default function BarberPanelPage() {
       showToast('وضعیت نوبت به‌روزرسانی شد.');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'تغییر وضعیت نوبت ناموفق بود.');
+    } finally {
+      setBusyApptId(null);
     }
   };
 
   const handleCreateSlot = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!slotBarberId || !slotDate || !slotTime) return;
+    if (creatingSlot || !slotBarberId || !slotDate || !slotTime) return;
     setCreatingSlot(true);
     setErrorMsg(null);
     try {
@@ -146,6 +168,8 @@ export default function BarberPanelPage() {
   };
 
   const handleToggleSlot = async (slotId: string, nextStatus: 'available' | 'blocked') => {
+    if (busySlotId === slotId) return;
+    setBusySlotId(slotId);
     try {
       await apiFetch(`/api/v1/barber/slots/${slotId}`, {
         method: 'PATCH',
@@ -155,14 +179,18 @@ export default function BarberPanelPage() {
       showToast(nextStatus === 'blocked' ? 'بازه زمانی مسدود شد.' : 'بازه زمانی آزاد شد.');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'تغییر وضعیت بازه ناموفق بود.');
+    } finally {
+      setBusySlotId(null);
     }
   };
 
   const handleSaveService = async (id: string) => {
+    if (busyServiceId === id) return;
     const draft = serviceDrafts[id];
     if (!draft) return;
     const durationMins = Math.max(5, parseInt(draft.mins, 10) || 30);
     const price = Math.max(0, parseInt(draft.price, 10) || 0);
+    setBusyServiceId(id);
     try {
       await apiFetch(`/api/v1/barber/services/${id}`, {
         method: 'PUT',
@@ -172,16 +200,20 @@ export default function BarberPanelPage() {
       showToast('تعرفه خدمت ذخیره شد.');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'ذخیره خدمت ناموفق بود.');
+    } finally {
+      setBusyServiceId(null);
     }
   };
 
   const handleAddProductSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingProduct) return;
     const cleanName = newProdName.trim();
     const numericPrice = parseInt(newProdPrice.replace(/[^\d]/g, ''), 10) || 0;
     const stockQty = parseInt(newProdStock, 10) || 10;
     if (!cleanName || numericPrice < 10_000) return;
 
+    setSavingProduct(true);
     try {
       await apiFetch('/api/v1/barber/products', {
         method: 'POST',
@@ -201,10 +233,14 @@ export default function BarberPanelPage() {
       showToast('محصول سالن در فروشگاه ثبت شد.');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'ثبت محصول ناموفق بود.');
+    } finally {
+      setSavingProduct(false);
     }
   };
 
   const handleOrderStatus = async (orderId: string, status: string, trackingNote: string) => {
+    if (busyOrderId === orderId) return;
+    setBusyOrderId(orderId);
     try {
       await apiFetch(`/api/v1/barber/orders/${orderId}/status`, {
         method: 'PATCH',
@@ -214,12 +250,16 @@ export default function BarberPanelPage() {
       showToast('وضعیت سفارش به‌روزرسانی شد.');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'تغییر وضعیت سفارش ناموفق بود.');
+    } finally {
+      setBusyOrderId(null);
     }
   };
 
   const handleReplyReview = async (reviewId: string) => {
+    if (busyReviewId === reviewId) return;
     const reply = (replyDrafts[reviewId] || '').trim();
     if (reply.length < 2) return;
+    setBusyReviewId(reviewId);
     try {
       await apiFetch(`/api/v1/barber/reviews/${reviewId}/reply`, {
         method: 'POST',
@@ -229,11 +269,15 @@ export default function BarberPanelPage() {
       showToast('پاسخ شما به نظر مشتری ثبت شد.');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'ثبت پاسخ ناموفق بود.');
+    } finally {
+      setBusyReviewId(null);
     }
   };
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (savingProfile) return;
+    setSavingProfile(true);
     try {
       await apiFetch('/api/v1/barber/profile', {
         method: 'PUT',
@@ -248,6 +292,8 @@ export default function BarberPanelPage() {
       showToast('مشخصات سالن ذخیره شد.');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'ذخیره پروفایل ناموفق بود.');
+    } finally {
+      setSavingProfile(false);
     }
   };
 
@@ -427,15 +473,17 @@ export default function BarberPanelPage() {
                               <>
                                 <button
                                   type="button"
+                                  disabled={busyApptId === req.id}
                                   onClick={() => void handleApptStatus(req.id, 'approved')}
-                                  className="flex-1 min-h-[40px] rounded-full bg-primary text-on-primary font-label text-label-sm"
+                                  className="flex-1 min-h-[40px] rounded-full bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
                                 >
-                                  تأیید نوبت
+                                  {busyApptId === req.id ? '...' : 'تأیید نوبت'}
                                 </button>
                                 <button
                                   type="button"
+                                  disabled={busyApptId === req.id}
                                   onClick={() => void handleApptStatus(req.id, 'rejected')}
-                                  className="flex-1 min-h-[40px] rounded-full bg-surface-container-low border border-outline text-error font-label text-label-sm"
+                                  className="flex-1 min-h-[40px] rounded-full bg-surface-container-low border border-outline text-error font-label text-label-sm disabled:opacity-60"
                                 >
                                   رد درخواست
                                 </button>
@@ -445,15 +493,17 @@ export default function BarberPanelPage() {
                               <>
                                 <button
                                   type="button"
+                                  disabled={busyApptId === req.id}
                                   onClick={() => void handleApptStatus(req.id, 'completed')}
-                                  className="flex-1 min-h-[40px] rounded-full bg-primary text-on-primary font-label text-label-sm"
+                                  className="flex-1 min-h-[40px] rounded-full bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
                                 >
-                                  ثبت انجام نوبت
+                                  {busyApptId === req.id ? '...' : 'ثبت انجام نوبت'}
                                 </button>
                                 <button
                                   type="button"
+                                  disabled={busyApptId === req.id}
                                   onClick={() => void handleApptStatus(req.id, 'canceled')}
-                                  className="min-h-[40px] px-4 rounded-full bg-surface-container-low border border-outline text-error font-label text-label-sm"
+                                  className="min-h-[40px] px-4 rounded-full bg-surface-container-low border border-outline text-error font-label text-label-sm disabled:opacity-60"
                                 >
                                   لغو
                                 </button>
@@ -556,19 +606,24 @@ export default function BarberPanelPage() {
                         ) : (
                           <button
                             type="button"
+                            disabled={busySlotId === slot.id}
                             onClick={() =>
                               void handleToggleSlot(
                                 slot.id,
                                 slot.status === 'blocked' ? 'available' : 'blocked'
                               )
                             }
-                            className={`min-h-[34px] px-3 rounded-full border font-label text-label-sm ${
+                            className={`min-h-[40px] px-3 rounded-full border font-label text-label-sm disabled:opacity-60 ${
                               slot.status === 'blocked'
                                 ? 'bg-error/10 border-error/40 text-error'
                                 : 'bg-surface-container-low border-outline text-pearl hover:border-primary'
                             }`}
                           >
-                            {slot.status === 'blocked' ? 'آزاد کردن' : 'مسدود کردن'}
+                            {busySlotId === slot.id
+                              ? '...'
+                              : slot.status === 'blocked'
+                                ? 'آزاد کردن'
+                                : 'مسدود کردن'}
                           </button>
                         )}
                       </div>
@@ -603,6 +658,7 @@ export default function BarberPanelPage() {
                               <td className="p-4">
                                 <input
                                   type="number"
+                                  aria-label={`مدت زمان ${svc.name}`}
                                   value={draft.mins}
                                   onChange={(e) =>
                                     setServiceDrafts((prev) => ({
@@ -617,6 +673,7 @@ export default function BarberPanelPage() {
                                 <input
                                   type="number"
                                   step={10000}
+                                  aria-label={`قیمت ${svc.name}`}
                                   value={draft.price}
                                   onChange={(e) =>
                                     setServiceDrafts((prev) => ({
@@ -630,10 +687,11 @@ export default function BarberPanelPage() {
                               <td className="p-4">
                                 <button
                                   type="button"
+                                  disabled={busyServiceId === svc.id}
                                   onClick={() => void handleSaveService(svc.id)}
-                                  className="min-h-[38px] px-4 rounded-full bg-primary/15 border border-primary/50 text-primary font-label text-label-sm hover:bg-primary hover:text-on-primary transition-colors"
+                                  className="min-h-[40px] px-4 rounded-full bg-primary/15 border border-primary/50 text-primary font-label text-label-sm hover:bg-primary hover:text-on-primary transition-colors disabled:opacity-60"
                                 >
-                                  ذخیره
+                                  {busyServiceId === svc.id ? '...' : 'ذخیره'}
                                 </button>
                               </td>
                             </tr>
@@ -741,6 +799,7 @@ export default function BarberPanelPage() {
                               {ord.status === 'pending' && (
                                 <button
                                   type="button"
+                                  disabled={busyOrderId === ord.id}
                                   onClick={() =>
                                     void handleOrderStatus(
                                       ord.id,
@@ -748,7 +807,7 @@ export default function BarberPanelPage() {
                                       'تأیید و آماده ارسال توسط سالن'
                                     )
                                   }
-                                  className="min-h-[38px] px-4 rounded-full bg-primary text-on-primary font-label text-label-sm"
+                                  className="min-h-[40px] px-4 rounded-full bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
                                 >
                                   تأیید و آماده‌سازی
                                 </button>
@@ -756,6 +815,7 @@ export default function BarberPanelPage() {
                               {(ord.status === 'pending' || ord.status === 'confirmed') && (
                                 <button
                                   type="button"
+                                  disabled={busyOrderId === ord.id}
                                   onClick={() =>
                                     void handleOrderStatus(
                                       ord.id,
@@ -763,7 +823,7 @@ export default function BarberPanelPage() {
                                       'ارسال توسط پیک سالن انجام شد'
                                     )
                                   }
-                                  className="min-h-[38px] px-4 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-sm"
+                                  className="min-h-[40px] px-4 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-sm disabled:opacity-60"
                                 >
                                   ارسال با پیک
                                 </button>
@@ -771,10 +831,11 @@ export default function BarberPanelPage() {
                               {ord.status === 'shipped' && (
                                 <button
                                   type="button"
+                                  disabled={busyOrderId === ord.id}
                                   onClick={() =>
                                     void handleOrderStatus(ord.id, 'delivered', 'به مشتری تحویل داده شد')
                                   }
-                                  className="min-h-[38px] px-4 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-sm"
+                                  className="min-h-[40px] px-4 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-sm disabled:opacity-60"
                                 >
                                   ثبت تحویل
                                 </button>
@@ -835,10 +896,11 @@ export default function BarberPanelPage() {
                           />
                           <button
                             type="button"
+                            disabled={busyReviewId === rev.id}
                             onClick={() => void handleReplyReview(rev.id)}
-                            className="min-h-[40px] px-5 rounded-full bg-primary text-on-primary font-label text-label-sm"
+                            className="min-h-[40px] px-5 rounded-full bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
                           >
-                            ثبت پاسخ
+                            {busyReviewId === rev.id ? '...' : 'ثبت پاسخ'}
                           </button>
                         </div>
                       )}
@@ -907,8 +969,11 @@ export default function BarberPanelPage() {
                   >
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div className="flex flex-col gap-1">
-                        <label className="font-label text-label-sm text-on-surface">تلفن سالن</label>
+                        <label htmlFor="barber-prof-phone" className="font-label text-label-sm text-on-surface">
+                          تلفن سالن
+                        </label>
                         <input
+                          id="barber-prof-phone"
                           type="text"
                           dir="ltr"
                           value={profPhone}
@@ -917,8 +982,11 @@ export default function BarberPanelPage() {
                         />
                       </div>
                       <div className="flex flex-col gap-1">
-                        <label className="font-label text-label-sm text-on-surface">ساعت کاری</label>
+                        <label htmlFor="barber-prof-hours" className="font-label text-label-sm text-on-surface">
+                          ساعت کاری
+                        </label>
                         <input
+                          id="barber-prof-hours"
                           type="text"
                           value={profHours}
                           onChange={(e) => setProfHours(e.target.value)}
@@ -927,8 +995,11 @@ export default function BarberPanelPage() {
                       </div>
                     </div>
                     <div className="flex flex-col gap-1">
-                      <label className="font-label text-label-sm text-on-surface">توضیحات سالن</label>
+                      <label htmlFor="barber-prof-desc" className="font-label text-label-sm text-on-surface">
+                        توضیحات سالن
+                      </label>
                       <textarea
+                        id="barber-prof-desc"
                         rows={3}
                         value={profDesc}
                         onChange={(e) => setProfDesc(e.target.value)}
@@ -947,9 +1018,10 @@ export default function BarberPanelPage() {
                     <div className="flex flex-wrap gap-3">
                       <button
                         type="submit"
-                        className="min-h-[42px] px-6 rounded-full bg-primary text-on-primary font-label text-label-md"
+                        disabled={savingProfile}
+                        className="min-h-[42px] px-6 rounded-full bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
                       >
-                        ذخیره تغییرات پروفایل
+                        {savingProfile ? 'در حال ذخیره...' : 'ذخیره تغییرات پروفایل'}
                       </button>
                       {salonSlug && (
                         <Link
@@ -1020,6 +1092,7 @@ export default function BarberPanelPage() {
             <input
               type="text"
               required
+              aria-label="نام کالا"
               placeholder="نام کالا (مثلاً اسپری حالت‌دهنده)"
               value={newProdName}
               onChange={(e) => setNewProdName(e.target.value)}
@@ -1030,6 +1103,7 @@ export default function BarberPanelPage() {
                 type="number"
                 required
                 min={10000}
+                aria-label="قیمت کالا به تومان"
                 placeholder="قیمت (تومان)"
                 value={newProdPrice}
                 onChange={(e) => setNewProdPrice(e.target.value)}
@@ -1039,6 +1113,7 @@ export default function BarberPanelPage() {
                 type="number"
                 required
                 min={0}
+                aria-label="موجودی کالا"
                 placeholder="موجودی"
                 value={newProdStock}
                 onChange={(e) => setNewProdStock(e.target.value)}
@@ -1046,6 +1121,7 @@ export default function BarberPanelPage() {
               />
             </div>
             <select
+              aria-label="دسته‌بندی کالا"
               value={newProdCategory}
               onChange={(e) => setNewProdCategory(e.target.value)}
               className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
@@ -1058,6 +1134,7 @@ export default function BarberPanelPage() {
             </select>
             <textarea
               rows={2}
+              aria-label="توضیحات محصول"
               placeholder="توضیحات کوتاه محصول..."
               value={newProdDesc}
               onChange={(e) => setNewProdDesc(e.target.value)}
@@ -1073,9 +1150,10 @@ export default function BarberPanelPage() {
               </button>
               <button
                 type="submit"
-                className="min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-md"
+                disabled={savingProduct}
+                className="min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
               >
-                ثبت در فروشگاه
+                {savingProduct ? 'در حال ثبت...' : 'ثبت در فروشگاه'}
               </button>
             </div>
           </form>

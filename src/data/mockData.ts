@@ -1,5 +1,5 @@
 export const IMAGES = {
-  logo: `${import.meta.env.BASE_URL}assets/aistudio/arayeshgahyarProfile-S_c0e4a06a.png`,
+  logo: `${import.meta.env.BASE_URL}assets/aistudio/logo_283464ab.webp`,
   salonAbstract:
     'https://lh3.googleusercontent.com/aida/ALJJyrC140mFOYfppy4Z1KgjV2usiXioE4OzV0mr9bMqnXBfS5ExJA-GFu87r-g704Hu_4CrzsoFajY4esVTfg04xEmNZNBJx-INMOnfqJlVSvM0e0LvPLkAWCzr8YPIYPd7x5lPYlpNkRCiwe0D8YZHXFmeI61k1a7OClfbYR62KBq7z5Uy_WJnq5HqFpC77LaxzsLFs5nnJEYacNaIfIUZpxb8j4rPy_ko4EMaJ-_w1EtJ6HE3PsDLG6UYGpDnSw',
   salonInterior:

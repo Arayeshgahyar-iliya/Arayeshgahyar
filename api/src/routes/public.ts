@@ -1488,7 +1488,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const user = c.get('authUser');
     const id = newUlid();
     const rnd = crypto.getRandomValues(new Uint32Array(1))[0];
-    const trackingCode = `AY-${1000 + (rnd % 9000)}`;
+    const trackingCode = `AY-${100000 + (rnd % 900000)}`;
     const now = nowUtcIso();
 
     await c.env.DB.batch([

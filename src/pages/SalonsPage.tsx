@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import { Layout } from '../components/Layout';
 import { PaginationControls } from '../components/PaginationControls';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
 import { IMAGES, formatToman, toFaDigits } from '../data/mockData';
+import { buildSalonDetailUrl } from '../lib/routes';
 
 const SALONS_PER_PAGE = 6;
 const USER_COORDS: [number, number] = [29.631, 52.505];
@@ -88,6 +90,15 @@ export function SalonsPage() {
 
   const [mNeighborhood, setMNeighborhood] = useState(initialNeighborhood);
   const [mOnlyOpen, setMOnlyOpen] = useState(false);
+
+  useEffect(() => {
+    if (!mobileFilterOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileFilterOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileFilterOpen]);
 
   const [selectedPinId, setSelectedPinId] = useState<string>('');
   const listTopRef = useRef<HTMLDivElement | null>(null);
@@ -686,7 +697,7 @@ export function SalonsPage() {
 
                         <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 pt-3 border-t border-outline-variant">
                           <Link
-                            to={`/salon/${salon.id}`}
+                            to={buildSalonDetailUrl(salon.id)}
                             className="flex-1 min-h-[44px] px-4 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md inline-flex items-center justify-center whitespace-nowrap shadow-[0_6px_18px_rgba(25,230,230,0.2)]"
                           >
                             مشاهده خدمات و رزرو نوبت
@@ -835,7 +846,7 @@ export function SalonsPage() {
                           <span>مسیریابی (نشان / بلد)</span>
                         </button>
                         <Link
-                          to={`/salon/${selectedSalon.id}`}
+                          to={buildSalonDetailUrl(selectedSalon.id)}
                           className="min-h-[40px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center whitespace-nowrap"
                         >
                           صفحه سالن و نوبت

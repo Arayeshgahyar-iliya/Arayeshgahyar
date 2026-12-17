@@ -3,25 +3,13 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { PageGate } from './components/PageGate';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppProvider } from './context/AppContext';
-import { PORTAL_ROUTES } from './lib/routes';
-import AboutPage from './pages/AboutPage';
-import { AccountPage } from './pages/AccountPage';
-import BookingPage from './pages/BookingPage';
-import ComplaintsPage from './pages/ComplaintsPage';
-import ContactPage from './pages/ContactPage';
+import { PORTAL_ROUTES, ROUTES } from './lib/routes';
 import { HomePage } from './pages/HomePage';
-import LegalPage from './pages/LegalPage';
-import { LoginPage } from './pages/LoginPage';
-import PartnerRegisterPage from './pages/PartnerRegisterPage';
-import ProductDetailPage from './pages/ProductDetailPage';
-import { SalonDetailPage } from './pages/SalonDetailPage';
-import { SalonsPage } from './pages/SalonsPage';
-import StorePage from './pages/StorePage';
-import VerifiedPage from './pages/VerifiedPage';
 
 const CHUNK_RELOAD_KEY = 'ay_chunk_reload_v1';
 
-function lazyWithRetry<T extends ComponentType<Record<string, never>>>(
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function lazyWithRetry<T extends ComponentType<any>>(
   importer: () => Promise<{ default: T }>
 ) {
   return lazy(async () => {
@@ -52,8 +40,31 @@ function lazyWithRetry<T extends ComponentType<Record<string, never>>>(
   });
 }
 
-// Keep privileged management bundles code-split so unauthenticated visitors
-// never download Barber/Admin/Owner JS code.
+// Secondary public routes loaded on-demand so homepage keeps minimal initial JS/CSS (no Leaflet on /)
+const SalonsPage = lazyWithRetry(() =>
+  import('./pages/SalonsPage').then((m) => ({ default: m.SalonsPage }))
+);
+const SalonDetailPage = lazyWithRetry(() =>
+  import('./pages/SalonDetailPage').then((m) => ({ default: m.SalonDetailPage }))
+);
+const BookingPage = lazyWithRetry(() => import('./pages/BookingPage'));
+const StorePage = lazyWithRetry(() => import('./pages/StorePage'));
+const ProductDetailPage = lazyWithRetry(() => import('./pages/ProductDetailPage'));
+const VerifiedPage = lazyWithRetry(() => import('./pages/VerifiedPage'));
+const ComplaintsPage = lazyWithRetry(() => import('./pages/ComplaintsPage'));
+const PartnerRegisterPage = lazyWithRetry(() => import('./pages/PartnerRegisterPage'));
+const AboutPage = lazyWithRetry(() => import('./pages/AboutPage'));
+const ContactPage = lazyWithRetry(() => import('./pages/ContactPage'));
+const LegalPage = lazyWithRetry(() => import('./pages/LegalPage'));
+const AccountPage = lazyWithRetry(() =>
+  import('./pages/AccountPage').then((m) => ({ default: m.AccountPage }))
+);
+const LoginPage = lazyWithRetry(() =>
+  import('./pages/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const NotFoundPage = lazyWithRetry(() => import('./pages/NotFoundPage'));
+
+// Privileged management bundles isolated so public visitors never download Barber/Admin/Owner JS code
 const BarberPanelPage = lazyWithRetry(() => import('./pages/BarberPanelPage'));
 const AdminPanelPage = lazyWithRetry(() => import('./pages/AdminPanelPage'));
 const OwnerPanelPage = lazyWithRetry(() => import('./pages/OwnerPanelPage'));
@@ -116,7 +127,7 @@ class AppErrorBoundary extends React.Component<
               بارگذاری مجدد صفحه
             </button>
             <a
-              href="/"
+              href={ROUTES.home}
               className="min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-lg inline-flex items-center"
             >
               بازگشت به خانه
@@ -138,16 +149,16 @@ export function App() {
           <Suspense fallback={<RouteLoadingFallback />}>
             <Routes>
               <Route
-                path="/"
+                path={ROUTES.home}
                 element={
                   <PageGate pageKey="home">
                     <HomePage />
                   </PageGate>
                 }
               />
-              <Route path="/index.html" element={<Navigate to="/" replace />} />
+              <Route path="/index.html" element={<Navigate to={ROUTES.home} replace />} />
               <Route
-                path="/salons"
+                path={ROUTES.salons}
                 element={
                   <PageGate pageKey="salons">
                     <SalonsPage />
@@ -155,7 +166,7 @@ export function App() {
                 }
               />
               <Route
-                path="/salon/:id"
+                path={ROUTES.salonDetail}
                 element={
                   <PageGate pageKey="salons">
                     <SalonDetailPage />
@@ -163,7 +174,7 @@ export function App() {
                 }
               />
               <Route
-                path="/booking"
+                path={ROUTES.booking}
                 element={
                   <PageGate pageKey="booking">
                     <BookingPage />
@@ -171,7 +182,7 @@ export function App() {
                 }
               />
               <Route
-                path="/booking/:salonId"
+                path={ROUTES.bookingWithSalon}
                 element={
                   <PageGate pageKey="booking">
                     <BookingPage />
@@ -179,7 +190,7 @@ export function App() {
                 }
               />
               <Route
-                path="/store"
+                path={ROUTES.store}
                 element={
                   <PageGate pageKey="store">
                     <StorePage />
@@ -187,7 +198,7 @@ export function App() {
                 }
               />
               <Route
-                path="/product/:id"
+                path={ROUTES.productDetail}
                 element={
                   <PageGate pageKey="store">
                     <ProductDetailPage />
@@ -195,7 +206,7 @@ export function App() {
                 }
               />
               <Route
-                path="/verified"
+                path={ROUTES.verified}
                 element={
                   <PageGate pageKey="verified">
                     <VerifiedPage />
@@ -203,7 +214,7 @@ export function App() {
                 }
               />
               <Route
-                path="/complaints"
+                path={ROUTES.complaints}
                 element={
                   <PageGate pageKey="complaints">
                     <ComplaintsPage />
@@ -211,7 +222,7 @@ export function App() {
                 }
               />
               <Route
-                path="/partner-register"
+                path={ROUTES.partnerRegister}
                 element={
                   <PageGate pageKey="partner_register">
                     <PartnerRegisterPage />
@@ -219,7 +230,7 @@ export function App() {
                 }
               />
               <Route
-                path="/about"
+                path={ROUTES.about}
                 element={
                   <PageGate pageKey="about">
                     <AboutPage />
@@ -235,7 +246,7 @@ export function App() {
                 }
               />
               <Route
-                path="/contact"
+                path={ROUTES.contact}
                 element={
                   <PageGate pageKey="contact">
                     <ContactPage />
@@ -259,7 +270,7 @@ export function App() {
                 }
               />
               <Route
-                path="/legal"
+                path={ROUTES.legal}
                 element={
                   <PageGate pageKey="legal">
                     <LegalPage />
@@ -267,7 +278,7 @@ export function App() {
                 }
               />
               <Route
-                path="/legal/:tab"
+                path={ROUTES.legalTab}
                 element={
                   <PageGate pageKey="legal">
                     <LegalPage />
@@ -275,7 +286,7 @@ export function App() {
                 }
               />
               <Route
-                path="/terms"
+                path={ROUTES.terms}
                 element={
                   <PageGate pageKey="legal">
                     <LegalPage defaultTab="terms" />
@@ -283,22 +294,22 @@ export function App() {
                 }
               />
               <Route
-                path="/privacy"
+                path={ROUTES.privacy}
                 element={
                   <PageGate pageKey="legal">
                     <LegalPage defaultTab="privacy" />
                   </PageGate>
                 }
               />
-              <Route path="/login" element={<LoginPage initialView="signin" />} />
+              <Route path={ROUTES.login} element={<LoginPage initialView="signin" />} />
               <Route path="/signin" element={<LoginPage initialView="signin" />} />
               <Route path="/auth" element={<LoginPage initialView="signin" />} />
-              <Route path="/register" element={<LoginPage initialView="register" />} />
+              <Route path={ROUTES.register} element={<LoginPage initialView="register" />} />
               <Route path="/signup" element={<LoginPage initialView="register" />} />
-              <Route path="/forgot-password" element={<LoginPage initialView="forgot" />} />
+              <Route path={ROUTES.forgotPassword} element={<LoginPage initialView="forgot" />} />
               <Route path="/reset-password" element={<LoginPage initialView="forgot" />} />
               <Route
-                path="/account"
+                path={ROUTES.account}
                 element={
                   <PageGate pageKey="account">
                     <AccountPage />
@@ -347,7 +358,7 @@ export function App() {
                   </ProtectedRoute>
                 }
               />
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<NotFoundPage />} />
             </Routes>
           </Suspense>
         </BrowserRouter>

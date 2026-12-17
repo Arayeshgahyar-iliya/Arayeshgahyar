@@ -62,6 +62,15 @@ export default function ProductDetailPage() {
     setCartError(null);
   }, [product?.id]);
 
+  useEffect(() => {
+    if (!orderOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOrderOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [orderOpen]);
+
   const relatedProducts = useMemo(() => {
     if (!product) return [];
     return products.filter((p) => p.id !== product.id).slice(0, 4);
@@ -110,6 +119,7 @@ export default function ProductDetailPage() {
   const mainImage = product.gallery[selectedThumbIndex]?.src || product.image;
 
   const handleAddToCart = async () => {
+    if (addingCart) return;
     setCartError(null);
     setAddingCart(true);
     try {
@@ -124,6 +134,7 @@ export default function ProductDetailPage() {
 
   const handleOrderSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (ordLoading) return;
     setOrdError(null);
     setOrdLoading(true);
     try {
@@ -175,6 +186,8 @@ export default function ProductDetailPage() {
               <SafeImage
                 src={mainImage}
                 alt={product.name}
+                eager
+                fetchPriority="high"
                 className="w-full h-full object-cover"
               />
             </div>

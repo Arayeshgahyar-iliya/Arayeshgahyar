@@ -52,6 +52,11 @@ export function AccountPage() {
   const [sessions, setSessions] = useState<UserSessionItem[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [savingAction, setSavingAction] = useState(false);
+  const [busyBookingId, setBusyBookingId] = useState<string | null>(null);
+  const [submittingReview, setSubmittingReview] = useState(false);
+  const [emailActionBusy, setEmailActionBusy] = useState(false);
+  const [twoFaBusy, setTwoFaBusy] = useState(false);
+  const [busySessionId, setBusySessionId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -234,21 +239,26 @@ export function AccountPage() {
   };
 
   const handleCancelBooking = async (id: string) => {
+    if (busyBookingId === id) return;
     setErrorMsg(null);
     setFeedback(null);
+    setBusyBookingId(id);
     try {
       await apiFetch(`/api/v1/my/bookings/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
       setFeedback('نوبت با موفقیت لغو و بازه زمانی آزاد شد.');
       await loadAccountData();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'لغو نوبت انجام نشد.');
+    } finally {
+      setBusyBookingId(null);
     }
   };
 
   const handleSubmitReview = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!reviewApptId) return;
+    if (!reviewApptId || submittingReview) return;
     setErrorMsg(null);
+    setSubmittingReview(true);
     try {
       await apiFetch(`/api/v1/my/bookings/${encodeURIComponent(reviewApptId)}/review`, {
         method: 'POST',
@@ -260,12 +270,16 @@ export function AccountPage() {
       await loadAccountData();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'ثبت نظر انجام نشد.');
+    } finally {
+      setSubmittingReview(false);
     }
   };
 
   const handleSendEmailOtp = async () => {
+    if (emailActionBusy) return;
     setErrorMsg(null);
     setFeedback(null);
+    setEmailActionBusy(true);
     try {
       const res = await apiFetch<{
         ok: boolean;
@@ -287,12 +301,16 @@ export function AccountPage() {
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'ارسال کد انجام نشد.');
+    } finally {
+      setEmailActionBusy(false);
     }
   };
 
   const handleVerifyEmail = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (emailActionBusy) return;
     setErrorMsg(null);
+    setEmailActionBusy(true);
     try {
       await apiFetch('/api/v1/auth/email/verify', {
         method: 'POST',
@@ -304,11 +322,15 @@ export function AccountPage() {
       await refreshAuth();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'کد واردشده نادرست است.');
+    } finally {
+      setEmailActionBusy(false);
     }
   };
 
   const handleStart2FA = async () => {
+    if (twoFaBusy) return;
     setErrorMsg(null);
+    setTwoFaBusy(true);
     try {
       const data = await apiFetch<{ secret: string; otpauthUrl: string }>('/api/v1/auth/2fa/setup', {
         method: 'POST',
@@ -316,12 +338,16 @@ export function AccountPage() {
       setTotpSetupData(data);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'شروع راه‌اندازی ورود دو مرحله‌ای ناموفق بود.');
+    } finally {
+      setTwoFaBusy(false);
     }
   };
 
   const handleEnable2FA = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (twoFaBusy) return;
     setErrorMsg(null);
+    setTwoFaBusy(true);
     try {
       const res = await apiFetch<{ ok: boolean; recoveryCodes: string[] }>('/api/v1/auth/2fa/enable', {
         method: 'POST',
@@ -334,12 +360,16 @@ export function AccountPage() {
       await refreshAuth();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'تأیید کد انجام نشد.');
+    } finally {
+      setTwoFaBusy(false);
     }
   };
 
   const handleDisable2FA = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (twoFaBusy) return;
     setErrorMsg(null);
+    setTwoFaBusy(true);
     try {
       await apiFetch('/api/v1/auth/2fa/disable', {
         method: 'POST',
@@ -350,17 +380,38 @@ export function AccountPage() {
       await refreshAuth();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'غیرفعال‌سازی ورود دو مرحله‌ای انجام نشد.');
+    } finally {
+      setTwoFaBusy(false);
     }
   };
 
   const handleRevokeSession = async (id: string) => {
-    await apiFetch(`/api/v1/auth/sessions/${encodeURIComponent(id)}/revoke`, { method: 'POST' });
-    await loadAccountData();
+    if (busySessionId) return;
+    setErrorMsg(null);
+    setBusySessionId(id);
+    try {
+      await apiFetch(`/api/v1/auth/sessions/${encodeURIComponent(id)}/revoke`, { method: 'POST' });
+      await loadAccountData();
+      setFeedback('نشست انتخاب‌شده با موفقیت لغو شد.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'لغو نشست انجام نشد.');
+    } finally {
+      setBusySessionId(null);
+    }
   };
 
   const handleLogoutAll = async () => {
-    await apiFetch('/api/v1/auth/logout-all', { method: 'POST' });
-    await refreshAuth();
+    if (busySessionId) return;
+    setErrorMsg(null);
+    setBusySessionId('all');
+    try {
+      await apiFetch('/api/v1/auth/logout-all', { method: 'POST' });
+      await refreshAuth();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'خروج از همه دستگاه‌ها انجام نشد.');
+    } finally {
+      setBusySessionId(null);
+    }
   };
 
   return (
@@ -781,17 +832,18 @@ export function AccountPage() {
                       {['pending', 'approved', 'upcoming'].includes(appt.status) && (
                         <button
                           type="button"
+                          disabled={busyBookingId === appt.id}
                           onClick={() => void handleCancelBooking(appt.id)}
-                          className="btn-press min-h-[38px] px-4 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm"
+                          className="btn-press min-h-[42px] px-4 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm disabled:opacity-60"
                         >
-                          لغو نوبت
+                          {busyBookingId === appt.id ? 'در حال لغو...' : 'لغو نوبت'}
                         </button>
                       )}
                       {authUser && appt.status === 'completed' && appt.reviewed === 0 && (
                         <button
                           type="button"
                           onClick={() => setReviewApptId(appt.id)}
-                          className="btn-press min-h-[38px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm"
+                          className="btn-press min-h-[42px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm"
                         >
                           ثبت نظر و امتیاز
                         </button>
@@ -804,11 +856,14 @@ export function AccountPage() {
                         className="mt-2 p-4 rounded-xl bg-surface-container-low border border-primary/40 flex flex-col gap-3"
                       >
                         <div className="flex items-center gap-3">
-                          <label className="font-label text-label-md text-pearl">امتیاز:</label>
+                          <label htmlFor={`review-rating-${appt.id}`} className="font-label text-label-md text-pearl">
+                            امتیاز:
+                          </label>
                           <select
+                            id={`review-rating-${appt.id}`}
                             value={reviewRating}
                             onChange={(e) => setReviewRating(Number(e.target.value))}
-                            className="min-h-[38px] px-3 bg-surface-container border border-outline rounded-lg text-on-surface"
+                            className="min-h-[42px] px-3 bg-surface-container border border-outline rounded-lg text-on-surface"
                           >
                             {[5, 4, 3, 2, 1].map((r) => (
                               <option key={r} value={r}>
@@ -836,15 +891,16 @@ export function AccountPage() {
                           <button
                             type="button"
                             onClick={() => setReviewApptId(null)}
-                            className="min-h-[38px] px-4 rounded-xl bg-surface-container border border-outline text-secondary"
+                            className="min-h-[42px] px-4 rounded-xl bg-surface-container border border-outline text-secondary"
                           >
                             انصراف
                           </button>
                           <button
                             type="submit"
-                            className="min-h-[38px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-sm"
+                            disabled={submittingReview}
+                            className="min-h-[42px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
                           >
-                            ارسال نظر
+                            {submittingReview ? 'در حال ارسال...' : 'ارسال نظر'}
                           </button>
                         </div>
                       </form>
@@ -1070,10 +1126,11 @@ export function AccountPage() {
                   </p>
                   <button
                     type="button"
+                    disabled={emailActionBusy}
                     onClick={() => void handleSendEmailOtp()}
-                    className="btn-press self-start min-h-[40px] px-4 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm"
+                    className="btn-press self-start min-h-[42px] px-4 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm disabled:opacity-60"
                   >
-                    ارسال کد تأیید ایمیل
+                    {emailActionBusy ? 'در حال ارسال...' : 'ارسال کد تأیید ایمیل'}
                   </button>
                   {devEmailHint && (
                     <p className="text-label-md text-primary tabular-nums">
@@ -1097,7 +1154,8 @@ export function AccountPage() {
                       />
                       <button
                         type="submit"
-                        className="btn-press min-h-[42px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm"
+                        disabled={emailActionBusy}
+                        className="btn-press min-h-[42px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
                       >
                         تأیید
                       </button>
@@ -1126,9 +1184,10 @@ export function AccountPage() {
                     />
                     <button
                       type="submit"
-                      className="btn-press self-start min-h-[42px] px-4 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm"
+                      disabled={twoFaBusy}
+                      className="btn-press self-start min-h-[42px] px-4 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm disabled:opacity-60"
                     >
-                      غیرفعال کردن ورود دو مرحله‌ای
+                      {twoFaBusy ? 'در حال انجام...' : 'غیرفعال کردن ورود دو مرحله‌ای'}
                     </button>
                   </form>
                 </>
@@ -1160,9 +1219,10 @@ export function AccountPage() {
                       />
                       <button
                         type="submit"
-                        className="btn-press min-h-[42px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm"
+                        disabled={twoFaBusy}
+                        className="btn-press min-h-[42px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
                       >
-                        فعال‌سازی
+                        {twoFaBusy ? '...' : 'فعال‌سازی'}
                       </button>
                     </div>
                   </div>
@@ -1174,10 +1234,11 @@ export function AccountPage() {
                   </p>
                   <button
                     type="button"
+                    disabled={twoFaBusy}
                     onClick={() => void handleStart2FA()}
-                    className="btn-press self-start min-h-[42px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md"
+                    className="btn-press self-start min-h-[42px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
                   >
-                    فعال‌سازی ورود دو مرحله‌ای
+                    {twoFaBusy ? 'در حال آماده‌سازی...' : 'فعال‌سازی ورود دو مرحله‌ای'}
                   </button>
                 </>
               )}
@@ -1201,10 +1262,11 @@ export function AccountPage() {
                 <h2 className="font-title text-title-md text-pearl">نشست‌های فعال</h2>
                 <button
                   type="button"
+                  disabled={Boolean(busySessionId)}
                   onClick={() => void handleLogoutAll()}
-                  className="btn-press min-h-[38px] px-4 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm"
+                  className="btn-press min-h-[42px] px-4 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm disabled:opacity-60"
                 >
-                  خروج از همه دستگاه‌ها
+                  {busySessionId === 'all' ? 'در حال خروج...' : 'خروج از همه دستگاه‌ها'}
                 </button>
               </div>
               <div className="divide-y divide-outline-variant">
@@ -1222,10 +1284,11 @@ export function AccountPage() {
                     {!s.isCurrent && (
                       <button
                         type="button"
+                        disabled={Boolean(busySessionId)}
                         onClick={() => void handleRevokeSession(s.id)}
-                        className="btn-press min-h-[36px] px-3 rounded-xl bg-surface-container-low border border-outline text-error font-label text-label-sm self-start"
+                        className="btn-press min-h-[40px] px-3.5 rounded-xl bg-surface-container-low border border-outline text-error font-label text-label-sm self-start disabled:opacity-60"
                       >
-                        لغو نشست
+                        {busySessionId === s.id ? 'در حال لغو...' : 'لغو نشست'}
                       </button>
                     )}
                   </div>

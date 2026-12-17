@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "leaflet/dist/leaflet.css";
 
 /* --------------------------------------------------------------------------
    Typography: Peyda (Headlines) + Estedad (Uniform Bilingual Persian & Latin)
@@ -25,14 +24,6 @@
   font-family: "Peyda";
   src: url("https://cdn.jsdelivr.net/gh/AmirAbbasVafaee/persian-fonts-cdn@main/fonts/peyda/PeydaWeb-ExtraBold.woff2") format("woff2");
   font-weight: 800;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Estedad";
-  src: url("https://cdn.jsdelivr.net/gh/aminabedi68/Estedad@master/fonts/webfonts/Estedad-Light.woff2") format("woff2");
-  font-weight: 300;
   font-style: normal;
   font-display: swap;
 }
@@ -65,14 +56,6 @@
   font-family: "Estedad";
   src: url("https://cdn.jsdelivr.net/gh/aminabedi68/Estedad@master/fonts/webfonts/Estedad-Bold.woff2") format("woff2");
   font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Estedad";
-  src: url("https://cdn.jsdelivr.net/gh/aminabedi68/Estedad@master/fonts/webfonts/Estedad-ExtraBold.woff2") format("woff2");
-  font-weight: 800;
   font-style: normal;
   font-display: swap;
 }
@@ -199,7 +182,6 @@ input, select, textarea {
   transition-property: transform, background-color, border-color, color, box-shadow, opacity;
   transition-duration: 220ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -256,9 +238,15 @@ input, select, textarea {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
   :where(button, a[class*="min-h-"], a[class*="rounded-"]),
-  :where(button, a)[class*="from-primary"]::before {
+  :where(button, a)[class*="from-primary"]::before,
+  .animate-spin,
+  .animate-pulse {
     transition: none !important;
+    animation: none !important;
     transform: none !important;
   }
 }

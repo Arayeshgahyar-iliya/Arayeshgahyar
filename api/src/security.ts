@@ -649,6 +649,20 @@ export const csrfOriginGuard: MiddlewareHandler<{ Bindings: Env; Variables: AppV
     if (origin) {
       const host = c.req.header('X-Forwarded-Host') || c.req.header('Host');
       let allowed = origin === c.env.APP_ORIGIN;
+      if (!allowed && c.env.APP_ORIGIN) {
+        try {
+          const appUrl = new URL(c.env.APP_ORIGIN);
+          const originUrl = new URL(origin);
+          if (
+            originUrl.protocol === appUrl.protocol &&
+            originUrl.host.replace(/^www\./, '') === appUrl.host.replace(/^www\./, '')
+          ) {
+            allowed = true;
+          }
+        } catch {
+          // Fallback to host match below
+        }
+      }
       if (!allowed && host) {
         try {
           const parsedOrigin = new URL(origin);

@@ -8,7 +8,13 @@ export function NavSheetModal() {
 
   useEffect(() => {
     setCopied(false);
-  }, [navTarget]);
+    if (!navTarget) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeNavigation();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [navTarget, closeNavigation]);
 
   if (!navTarget) return null;
 

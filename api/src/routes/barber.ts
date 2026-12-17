@@ -210,8 +210,12 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       )
         .bind(slotId, salonId, barberId, startDate.toISOString(), endAt)
         .run();
-    } catch {
-      return c.json({ error: 'slot_exists', message: 'این بازه زمانی قبلاً تعریف شده است.' }, 409);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (/UNIQUE|constraint/i.test(msg)) {
+        return c.json({ error: 'slot_exists', message: 'این بازه زمانی قبلاً تعریف شده است.' }, 409);
+      }
+      throw err;
     }
 
     return c.json({ id: slotId, startAt: startDate.toISOString(), endAt, status: 'available' }, 201);
@@ -245,12 +249,16 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const durationMins = Math.max(5, Math.min(480, Math.floor(Number(body?.durationMins ?? 45))));
     const price = Math.max(0, Math.floor(Number(body?.price ?? 0)));
 
-    await c.env.DB.prepare(
+    const res = await c.env.DB.prepare(
       `UPDATE salon_services SET duration_mins = ?, price = ?, updated_at = ?
        WHERE id = ? AND salon_id = ? AND deleted_at IS NULL`
     )
       .bind(durationMins, price, nowUtcIso(), svcId, salonId)
       .run();
+
+    if (res.meta.changes === 0) {
+      return c.json({ error: 'service_not_found', message: 'خدمت موردنظر برای این سالن یافت نشد.' }, 404);
+    }
 
     return c.json({ ok: true });
   });
@@ -260,14 +268,14 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     if (!salonId) return c.json({ error: 'no_salon_assigned' }, 403);
     const body = await readJsonBody(c);
 
-    await c.env.DB.prepare(
+    const res = await c.env.DB.prepare(
       `UPDATE salons
        SET description = COALESCE(?, description),
            phone = COALESCE(?, phone),
            hours_label = COALESCE(?, hours_label),
            is_open = COALESCE(?, is_open),
            updated_at = ?
-       WHERE id = ?`
+       WHERE id = ? AND deleted_at IS NULL`
     )
       .bind(
         body?.description !== undefined ? String(body.description).trim() : null,
@@ -279,6 +287,10 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       )
       .run();
 
+    if (res.meta.changes === 0) {
+      return c.json({ error: 'salon_not_found' }, 404);
+    }
+
     return c.json({ ok: true });
   });
 
@@ -287,7 +299,7 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const salonId = await resolveBarberSalonId(c);
     if (!salonId) return c.json({ error: 'no_salon_assigned' }, 403);
 
-    const salon = await c.env.DB.prepare(`SELECT id, name FROM salons WHERE id = ?`)
+    const salon = await c.env.DB.prepare(`SELECT id, name FROM salons WHERE id = ? AND deleted_at IS NULL`)
       .bind(salonId)
       .first<{ id: string; name: string }>();
     if (!salon) return c.json({ error: 'salon_not_found' }, 404);

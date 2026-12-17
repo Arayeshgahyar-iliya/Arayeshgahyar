@@ -103,24 +103,26 @@ async function mergeGuestDataToUser(
           userCart = { id: cartId };
         }
 
+        const cartBatch: ReturnType<typeof c.env.DB.prepare>[] = [];
         for (const item of guestItems) {
           if (!item?.productId || typeof item.quantity !== 'number' || item.quantity < 1) continue;
           const qty = Math.min(50, Math.floor(item.quantity));
-          await c.env.DB.prepare(
-            `INSERT INTO cart_items (id, cart_id, product_id, quantity, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?)
-             ON CONFLICT(cart_id, product_id) DO UPDATE SET
-               quantity = MIN(50, cart_items.quantity + excluded.quantity),
-               updated_at = excluded.updated_at`
-          )
-            .bind(newUlid(), userCart.id, item.productId, qty, now, now)
-            .run();
+          cartBatch.push(
+            c.env.DB.prepare(
+              `INSERT INTO cart_items (id, cart_id, product_id, quantity, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(cart_id, product_id) DO UPDATE SET
+                 quantity = MIN(50, cart_items.quantity + excluded.quantity),
+                 updated_at = excluded.updated_at`
+            ).bind(newUlid(), userCart.id, item.productId, qty, now, now)
+          );
         }
-        await c.env.DB.prepare(
-          `UPDATE guest_sessions SET cart_json = '[]', updated_at = ? WHERE id = ?`
-        )
-          .bind(now, guestId)
-          .run();
+        cartBatch.push(
+          c.env.DB.prepare(
+            `UPDATE guest_sessions SET cart_json = '[]', updated_at = ? WHERE id = ?`
+          ).bind(now, guestId)
+        );
+        await c.env.DB.batch(cartBatch);
       }
     }
   } catch (err) {

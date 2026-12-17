@@ -30,6 +30,7 @@ export default function BookingPage() {
   );
 
   const initialServiceParam = searchParams.get('service');
+  const initialBarberParam = searchParams.get('barber');
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [selectedBarberId, setSelectedBarberId] = useState<string>('any');
@@ -64,21 +65,33 @@ export default function BookingPage() {
     }
   }, [authUser]);
 
+  const activeSalonKey = salon?.dbId || salon?.id || '';
+
   useEffect(() => {
     if (!salon) return;
-    if (selectedServiceIds.length === 0 && salon.services.length > 0) {
-      if (initialServiceParam) {
-        const matched = salon.services.find(
-          (s) => s.id === initialServiceParam || s.name === initialServiceParam
-        );
-        if (matched) {
-          setSelectedServiceIds([matched.id]);
-          return;
-        }
-      }
-      setSelectedServiceIds([salon.services[0].id]);
+    setSelectedSlotId('');
+    setConfirmedBooking(null);
+    setErrorMsg(null);
+    setStep(1);
+
+    if (initialServiceParam) {
+      const matched = salon.services.find(
+        (s) => s.id === initialServiceParam || s.code === initialServiceParam || s.name === initialServiceParam
+      );
+      setSelectedServiceIds(matched ? [matched.id] : salon.services[0] ? [salon.services[0].id] : []);
+    } else {
+      setSelectedServiceIds(salon.services[0] ? [salon.services[0].id] : []);
     }
-  }, [salon, initialServiceParam, selectedServiceIds.length]);
+
+    if (initialBarberParam) {
+      const matchedBarber = salon.barbers.find(
+        (b) => b.id === initialBarberParam || b.name === initialBarberParam
+      );
+      setSelectedBarberId(matchedBarber ? matchedBarber.id : 'any');
+    } else {
+      setSelectedBarberId('any');
+    }
+  }, [activeSalonKey, initialServiceParam, initialBarberParam, salon]);
 
   const loadSlots = useCallback(async () => {
     if (!salon) return;
@@ -194,6 +207,7 @@ export default function BookingPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     if (!selectedSlot) {
       setErrorMsg('لطفاً ابتدا یک بازه زمانی آزاد انتخاب کنید.');
       setStep(3);

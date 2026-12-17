@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { IMAGES, toFaDigits } from '../data/mockData';
@@ -37,6 +37,15 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
   const storeEnabled = featureFlags.store !== false;
   const cartCount = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDrawerOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [drawerOpen]);
 
   const navItems: {
     to: string;
@@ -86,7 +95,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
   return (
     <div className="min-h-screen flex flex-col relative pb-20 lg:pb-0">
       {withAmbientGlow && (
-        <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 top-0 h-[560px] overflow-hidden z-0">
+        <div aria-hidden="true" className="pointer-events-none hidden md:block fixed inset-x-0 top-0 h-[560px] overflow-hidden z-0">
           <div className="absolute -top-40 right-1/4 w-[520px] h-[520px] rounded-full bg-primary/10 blur-[120px]" />
           <div className="absolute top-10 left-1/4 w-[420px] h-[420px] rounded-full bg-primary-deep/10 blur-[130px]" />
         </div>
@@ -108,6 +117,9 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             <SafeImage
               src={IMAGES.logo}
               alt="لوگوی آرایشگاه‌یار"
+              width={44}
+              height={44}
+              eager
               className="w-11 h-11 rounded-full object-cover border border-primary/50 shadow-[0_0_16px_rgba(25,230,230,0.2)] shrink-0"
             />
             <span className="font-title text-title-md text-pearl tracking-tight whitespace-nowrap">
@@ -227,6 +239,8 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   <SafeImage
                     src={IMAGES.logo}
                     alt="لوگوی آرایشگاه‌یار"
+                    width={36}
+                    height={36}
                     className="w-9 h-9 rounded-full object-cover border border-primary/40 shrink-0"
                   />
                   <span className="font-title text-title-md text-pearl">آرایشگاه‌یار</span>
@@ -331,6 +345,8 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 <SafeImage
                   src={IMAGES.logo}
                   alt="لوگوی آرایشگاه‌یار"
+                  width={44}
+                  height={44}
                   className="w-11 h-11 rounded-full object-cover border border-primary/40 shrink-0"
                 />
                 <span className="font-title text-title-lg text-pearl">آرایشگاه‌یار</span>

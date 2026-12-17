@@ -10,8 +10,14 @@ export function LegalPolicyModal() {
   useEffect(() => {
     if (legalModalTab) {
       setActiveTab(legalModalTab);
+      const onKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') closeLegalModal();
+      };
+      window.addEventListener('keydown', onKeyDown);
+      return () => window.removeEventListener('keydown', onKeyDown);
     }
-  }, [legalModalTab]);
+    return undefined;
+  }, [legalModalTab, closeLegalModal]);
 
   if (!legalModalTab) return null;
 

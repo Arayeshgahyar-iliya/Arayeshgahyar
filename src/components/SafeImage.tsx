@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 interface SafeImageProps {
   src: string;
@@ -6,6 +6,9 @@ interface SafeImageProps {
   className?: string;
   fallbackIcon?: string;
   eager?: boolean;
+  fetchPriority?: 'high' | 'low' | 'auto';
+  width?: number;
+  height?: number;
 }
 
 export function SafeImage({
@@ -14,8 +17,15 @@ export function SafeImage({
   className = '',
   fallbackIcon = 'content_cut',
   eager = false,
+  fetchPriority,
+  width,
+  height,
 }: SafeImageProps) {
   const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
 
   if (failed || !src) {
     return (
@@ -38,8 +48,11 @@ export function SafeImage({
     <img
       src={src}
       alt={alt}
+      width={width}
+      height={height}
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
+      fetchPriority={fetchPriority}
       referrerPolicy="no-referrer"
       className={className}
       onError={() => setFailed(true)}

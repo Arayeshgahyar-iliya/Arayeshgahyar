@@ -213,7 +213,9 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
         `UPDATE users SET deleted_at = ?, is_active = 0, updated_at = ? WHERE id = ?`
       ).bind(now, now, targetId),
       c.env.DB.prepare(`DELETE FROM admin_permissions WHERE user_id = ?`).bind(targetId),
-      c.env.DB.prepare(`DELETE FROM user_sessions WHERE user_id = ?`).bind(targetId),
+      c.env.DB.prepare(
+        `UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`
+      ).bind(now, targetId),
     ]);
 
     await writeAuditLog(c, {
