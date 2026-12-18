@@ -27,7 +27,12 @@ export function ProtectedRoute({ children, roles, permission }: ProtectedRoutePr
     return <Navigate to="/" replace />;
   }
 
-  const roleAllowed = !roles || roles.includes(authUser.role);
+  const hasSalonMembership =
+    (authUser.salon_memberships?.length ?? 0) > 0 || Boolean(authUser.salon_id);
+  const roleAllowed =
+    !roles ||
+    roles.includes(authUser.role) ||
+    (roles.includes('barber') && hasSalonMembership);
   const permAllowed = !permission || authUser.role === 'owner' || hasPermission(permission);
 
   // Reject unauthorized roles/permissions back to the homepage immediately

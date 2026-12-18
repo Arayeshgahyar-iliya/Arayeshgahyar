@@ -70,7 +70,8 @@ export async function bookTimeSlotAtomic(
        JOIN salons s ON s.id = ts.salon_id
        WHERE ts.id = ? AND ts.salon_id = ? AND ts.barber_id = ?
          AND ts.deleted_at IS NULL AND sb.deleted_at IS NULL AND sb.is_active = 1
-         AND s.deleted_at IS NULL AND s.status = 'active'`
+         AND s.deleted_at IS NULL AND s.status = 'active'
+         AND COALESCE(s.is_archived, 0) = 0 AND s.archived_at IS NULL`
     )
     .bind(input.slotId, input.salonId, input.barberId)
     .first<{

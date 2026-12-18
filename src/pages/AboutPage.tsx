@@ -2,11 +2,13 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { SafeImage } from '../components/SafeImage';
-import { IMAGES } from '../data/mockData';
+import { useApp } from '../context/AppContext';
+import { resolveSiteLogo } from '../lib/telegram';
 
 type AboutTab = 'how' | 'trust' | 'roadmap';
 
 export default function AboutPage() {
+  const { siteSettings } = useApp();
   const [activeTab, setActiveTab] = useState<AboutTab>('how');
 
   return (
@@ -27,17 +29,19 @@ export default function AboutPage() {
           </div>
           <div className="lg:col-span-5">
             <div className="rounded-xl bg-surface-container-low border border-outline p-gutter-md flex flex-col gap-3">
-              <div className="h-44 rounded-xl bg-surface flex items-center justify-center p-4 border border-outline-variant">
-                <SafeImage
-                  src={IMAGES.logo}
-                  alt="هویت بصری آرایشگاه‌یار"
-                  className="w-36 h-36 rounded-full object-cover border border-primary/50 shadow-[0_0_32px_rgba(25,230,230,0.22)]"
-                />
-              </div>
+              {!siteSettings.appearance.hideSiteLogo && (
+                <div className="h-44 rounded-xl bg-surface flex items-center justify-center p-4 border border-outline-variant">
+                  <SafeImage
+                    src={resolveSiteLogo(siteSettings)}
+                    alt="هویت بصری آرایشگاه‌یار"
+                    className="w-36 h-36 rounded-full object-cover border border-gold-verified/50 shadow-[0_0_32px_rgba(229,193,88,0.18)]"
+                  />
+                </div>
+              )}
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <span className="font-title text-title-md text-pearl">شروع فعالیت از شیراز</span>
-                <span className="font-label text-label-md text-primary">
-                  پیدا کن • مقایسه کن • نوبت بگیر
+                <span className="font-label text-label-md text-gold-verified">
+                  {siteSettings.appearance.brandTagline || 'پیدا کن • مقایسه کن • نوبت بگیر'}
                 </span>
               </div>
             </div>
@@ -149,13 +153,13 @@ export default function AboutPage() {
           <div className="flex flex-wrap gap-3">
             <Link
               to="/salons"
-              className="min-h-[46px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center whitespace-nowrap"
+              className="btn-cta-gold min-h-[46px] px-6 rounded-xl font-label text-label-md inline-flex items-center whitespace-nowrap"
             >
               مشاهده آرایشگاه‌های شیراز
             </Link>
             <Link
               to="/partner-register"
-              className="min-h-[46px] px-6 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md inline-flex items-center hover:border-primary whitespace-nowrap"
+              className="btn-cta-indigo min-h-[46px] px-6 rounded-xl font-label text-label-md inline-flex items-center whitespace-nowrap"
             >
               ثبت رایگان آرایشگاه همکار
             </Link>

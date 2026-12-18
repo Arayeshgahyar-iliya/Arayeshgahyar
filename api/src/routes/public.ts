@@ -3,6 +3,7 @@ import { setCookie } from 'hono/cookie';
 import { hashWithPepper, sha256Hex, timingSafeEqualStr } from '../auth';
 import { bookTimeSlotAtomic } from '../db/bookingRepo';
 import { newUlid, nowUtcIso } from '../db/client';
+import { recordOrderStatusEvent } from '../db/salonAccess';
 import {
   CURRENT_POLICY_VERSION,
   DEFAULT_MAINTENANCE_MESSAGE,
@@ -13,11 +14,13 @@ import {
   getBotProtectionConfig,
   getClientIp,
   getCookiePolicy,
+  parseAppearanceJson,
   parsePageStatesJson,
   readJsonBody,
   recordUserConsent,
   requireAuth,
   sanitizeHttpUrl,
+  sanitizeOptionalHttpUrl,
   verifyBotProtection,
   writeAuditLog,
 } from '../security';
@@ -72,6 +75,7 @@ function mapSalonRow(
     eta: String(s.eta_label || ''),
     distanceKm: Number(s.distance_km || 0),
     image: String(s.cover_image_key || ''),
+    logoImageKey: String(s.logo_image_key || ''),
     gallery: gallery.map((g) => ({ src: String(g.image_key), alt: String(g.alt_text) })),
     services: services.map((sv) => ({
       id: String(sv.id),
@@ -86,6 +90,7 @@ function mapSalonRow(
       name: String(b.name),
       experienceYears: Number(b.experience_years),
       specialty: String(b.specialty),
+      avatarImageKey: b.avatar_image_key ? String(b.avatar_image_key) : '',
     })),
     reviews: reviews.map((r) => ({
       id: String(r.id),
@@ -111,13 +116,25 @@ function mapProductRow(p: Record<string, unknown>, gallery: Record<string, unkno
   } catch {
     specs = [];
   }
+  const origPrice = Number(p.price);
+  const rawDiscount = p.discount_price !== null && p.discount_price !== undefined ? Number(p.discount_price) : 0;
+  const hasDiscount = rawDiscount > 0 && rawDiscount < origPrice;
+  const effectivePrice = hasDiscount ? rawDiscount : origPrice;
+  const discountPercent = hasDiscount
+    ? Number(p.discount_percent || Math.round(((origPrice - rawDiscount) / origPrice) * 100))
+    : 0;
+
   return {
     id: String(p.slug || p.id),
     dbId: String(p.id),
     slug: String(p.slug),
+    sku: String(p.sku || ''),
     name: String(p.name),
     category: String(p.category),
-    price: Number(p.price),
+    price: effectivePrice,
+    originalPrice: origPrice,
+    discountPrice: hasDiscount ? rawDiscount : null,
+    discountPercent,
     supplyType: p.supply_type === 'warehouse' ? 'warehouse' : 'partner',
     commissionRate: Number(p.commission_rate),
     sellerId: p.seller_salon_id ? String(p.seller_salon_id) : 'ay-warehouse',
@@ -195,7 +212,7 @@ async function buildCartResponse(c: AppContext) {
   const productIds = items.map((i) => i.productId);
   const placeholders = productIds.map(() => '?').join(', ');
   const productsRes = await c.env.DB.prepare(
-    `SELECT id, slug, name, price, supply_type, seller_name, cover_image_key, stock_qty, commission_rate
+    `SELECT id, slug, name, price, discount_price, supply_type, seller_name, cover_image_key, stock_qty, commission_rate
      FROM products WHERE is_active = 1 AND deleted_at IS NULL AND (id IN (${placeholders}) OR slug IN (${placeholders}))`
   )
     .bind(...productIds, ...productIds)
@@ -204,6 +221,7 @@ async function buildCartResponse(c: AppContext) {
       slug: string;
       name: string;
       price: number;
+      discount_price: number | null;
       supply_type: string;
       seller_name: string;
       cover_image_key: string;
@@ -218,13 +236,17 @@ async function buildCartResponse(c: AppContext) {
       );
       if (!prod) return null;
       const qty = Math.max(1, Math.min(prod.stock_qty || 1, item.quantity));
+      const unitPrice =
+        prod.discount_price && prod.discount_price > 0 && prod.discount_price < prod.price
+          ? prod.discount_price
+          : prod.price;
       return {
         productId: prod.id,
         slug: prod.slug,
         name: prod.name,
-        unitPrice: prod.price,
+        unitPrice,
         quantity: qty,
-        lineTotal: prod.price * qty,
+        lineTotal: unitPrice * qty,
         supplyType: prod.supply_type,
         sellerName: prod.seller_name,
         image: prod.cover_image_key,
@@ -327,7 +349,9 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
           `SELECT platform_name, city_label, support_telegram, store_bot_handle, instagram_handle,
                   bale_handle, eitaa_handle, rubika_handle, free_registration_active,
                   women_section_notice, announcement_text, show_announcement, default_commission_rate,
-                  maintenance_mode, maintenance_message, page_states_json
+                  maintenance_mode, maintenance_message, page_states_json,
+                  COALESCE(site_logo_url, '') AS site_logo_url,
+                  COALESCE(appearance_json, '{}') AS appearance_json
            FROM site_settings WHERE id = 'default'`
         ).first<Record<string, unknown>>(),
         c.env.DB.prepare(`SELECT key, label_fa, description, is_enabled FROM feature_flags`).all<Record<string, unknown>>(),
@@ -335,15 +359,17 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         c.env.DB.prepare(
           `SELECT id, slug, name, short_label, neighborhood, address, lat, lng, gender_target, phone,
                   description, instagram_handle, telegram_handle, rating, review_count, base_price,
-                  is_open, hours_label, eta_label, distance_km, cover_image_key, is_verified, status
-           FROM salons WHERE status = 'active' AND deleted_at IS NULL ORDER BY is_verified DESC, rating DESC`
+                  is_open, hours_label, eta_label, distance_km, cover_image_key, logo_image_key, is_verified, status
+           FROM salons
+           WHERE status = 'active' AND deleted_at IS NULL AND COALESCE(is_archived, 0) = 0 AND archived_at IS NULL
+           ORDER BY is_verified DESC, rating DESC`
         ).all<Record<string, unknown>>(),
         c.env.DB.prepare(
           `SELECT id, salon_id, code, name, duration_mins, price
            FROM salon_services WHERE is_active = 1 AND deleted_at IS NULL ORDER BY sort_order ASC`
         ).all<Record<string, unknown>>(),
         c.env.DB.prepare(
-          `SELECT id, salon_id, initial, name, experience_years, specialty
+          `SELECT id, salon_id, initial, name, experience_years, specialty, avatar_image_key
            FROM salon_barbers WHERE is_active = 1 AND deleted_at IS NULL`
         ).all<Record<string, unknown>>(),
         c.env.DB.prepare(
@@ -359,7 +385,8 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
            FROM salon_working_hours ORDER BY weekday ASC`
         ).all<Record<string, unknown>>(),
         c.env.DB.prepare(
-          `SELECT id, slug, name, category, price, supply_type, commission_rate, seller_salon_id,
+          `SELECT id, slug, sku, name, category, price, discount_price, discount_percent,
+                  supply_type, commission_rate, seller_salon_id,
                   seller_name, description, specs_json, cover_image_key, stock_qty, popularity
            FROM products WHERE is_active = 1 AND deleted_at IS NULL ORDER BY popularity DESC`
         ).all<Record<string, unknown>>(),
@@ -405,13 +432,18 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         ? {
             platformName: String(settingsRow.platform_name),
             cityLabel: String(settingsRow.city_label),
-            supportTelegram: sanitizeHttpUrl(settingsRow.support_telegram, 'https://t.me/arayeshgahyar'),
-            storeBotHandle: sanitizeHttpUrl(settingsRow.store_bot_handle, 'https://t.me/ArayeshgahyarStoreBot'),
+            siteLogoUrl: String(settingsRow.site_logo_url || '').trim(),
+            supportTelegram:
+              sanitizeOptionalHttpUrl(settingsRow.support_telegram) ?? 'https://t.me/arayeshgahyar',
+            storeBotHandle: sanitizeHttpUrl(
+              settingsRow.store_bot_handle,
+              'https://t.me/ArayeshgahyarStoreBot'
+            ),
             supportEmail: '',
-            instagramHandle: sanitizeHttpUrl(settingsRow.instagram_handle, 'https://instagram.com/arayeshgahyar'),
-            baleHandle: sanitizeHttpUrl(settingsRow.bale_handle, 'https://ble.ir/arayeshgahyar'),
-            eitaaHandle: sanitizeHttpUrl(settingsRow.eitaa_handle, 'https://eitaa.com/arayeshgahyar'),
-            rubikaHandle: sanitizeHttpUrl(settingsRow.rubika_handle, 'https://rubika.ir/arayeshgahyar'),
+            instagramHandle: sanitizeOptionalHttpUrl(settingsRow.instagram_handle) ?? '',
+            baleHandle: sanitizeOptionalHttpUrl(settingsRow.bale_handle) ?? '',
+            eitaaHandle: sanitizeOptionalHttpUrl(settingsRow.eitaa_handle) ?? '',
+            rubikaHandle: sanitizeOptionalHttpUrl(settingsRow.rubika_handle) ?? '',
             freeRegistrationActive: Number(settingsRow.free_registration_active) === 1,
             womenSectionNotice: String(settingsRow.women_section_notice),
             announcementText: String(settingsRow.announcement_text),
@@ -421,6 +453,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
             maintenanceMessage:
               String(settingsRow.maintenance_message || '').trim() || DEFAULT_MAINTENANCE_MESSAGE,
             pageStates: parsePageStatesJson(settingsRow.page_states_json),
+            appearance: parseAppearanceJson(settingsRow.appearance_json),
           }
         : null,
       featureFlags: flagsMap,
@@ -483,7 +516,12 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       });
     }
 
-    const conditions = ["status = 'active'", 'deleted_at IS NULL'];
+    const conditions = [
+      "status = 'active'",
+      'deleted_at IS NULL',
+      'COALESCE(is_archived, 0) = 0',
+      'archived_at IS NULL',
+    ];
     const params: (string | number)[] = [];
 
     if (!womenSectionEnabled) {
@@ -524,7 +562,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const salonsRes = await c.env.DB.prepare(
       `SELECT id, slug, name, short_label, neighborhood, address, lat, lng, gender_target,
               phone, description, instagram_handle, telegram_handle, rating, review_count,
-              base_price, is_open, hours_label, eta_label, distance_km, cover_image_key,
+              base_price, is_open, hours_label, eta_label, distance_km, cover_image_key, logo_image_key,
               is_verified, status
        FROM salons WHERE ${whereClause} ORDER BY ${orderBy} LIMIT ? OFFSET ?`
     )
@@ -554,7 +592,9 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
   router.get('/salons/:idOrSlug/slots', async (c: AppContext) => {
     const idOrSlug = c.req.param('idOrSlug') ?? '';
     const salon = await c.env.DB.prepare(
-      `SELECT id, slug, name, gender_target FROM salons WHERE (id = ? OR slug = ?) AND deleted_at IS NULL`
+      `SELECT id, slug, name, gender_target
+       FROM salons
+       WHERE (id = ? OR slug = ?) AND deleted_at IS NULL AND COALESCE(is_archived, 0) = 0 AND archived_at IS NULL`
     )
       .bind(idOrSlug, idOrSlug)
       .first<{ id: string; slug: string; name: string; gender_target: string }>();
@@ -638,7 +678,10 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     }
 
     const salonRow = await c.env.DB.prepare(
-      `SELECT id, name, neighborhood, gender_target FROM salons WHERE (id = ? OR slug = ?) AND status = 'active' AND deleted_at IS NULL`
+      `SELECT id, name, neighborhood, gender_target
+       FROM salons
+       WHERE (id = ? OR slug = ?) AND status = 'active' AND deleted_at IS NULL
+         AND COALESCE(is_archived, 0) = 0 AND archived_at IS NULL`
     )
       .bind(salonKey, salonKey)
       .first<{ id: string; name: string; neighborhood: string; gender_target: string }>();
@@ -782,6 +825,102 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     await c.env.DB.batch(stmts);
 
     return c.json({ ok: true });
+  });
+
+  // Customer reschedule booking to another available slot in the same salon
+  router.post('/my/bookings/:id/reschedule', async (c: AppContext) => {
+    const user = c.get('authUser');
+    const guestId = user ? null : await ensureOrReadGuestSession(c, false);
+    if (!user && !guestId) return c.json({ error: 'unauthorized', message: 'لطفاً وارد حساب شوید.' }, 401);
+
+    const apptId = c.req.param('id') ?? '';
+    const body = await readJsonBody(c);
+    const newSlotId = String(body?.slotId ?? '').trim();
+    if (!newSlotId) {
+      return c.json({ error: 'slot_required', message: 'انتخاب بازه زمانی جدید الزامی است.' }, 400);
+    }
+
+    const appt = await c.env.DB.prepare(
+      `SELECT id, salon_id, slot_id, customer_user_id, guest_session_id, status, status_history_json
+       FROM appointments WHERE id = ? AND deleted_at IS NULL`
+    )
+      .bind(apptId)
+      .first<{
+        id: string;
+        salon_id: string;
+        slot_id: string | null;
+        customer_user_id: string | null;
+        guest_session_id: string | null;
+        status: string;
+        status_history_json: string;
+      }>();
+
+    if (!appt) return c.json({ error: 'not_found', message: 'نوبت یافت نشد.' }, 404);
+    const owns =
+      (user && appt.customer_user_id === user.id) ||
+      (!user && guestId && appt.guest_session_id === guestId);
+    if (!owns) return c.json({ error: 'forbidden', message: 'دسترسی مجاز نیست.' }, 403);
+
+    if (!['pending', 'approved', 'upcoming'].includes(appt.status)) {
+      return c.json({ error: 'cannot_reschedule', message: 'امکان تغییر زمان این نوبت وجود ندارد.' }, 400);
+    }
+    if (appt.slot_id === newSlotId) {
+      return c.json({ error: 'same_slot', message: 'بازه انتخاب‌شده با زمان فعلی یکی است.' }, 400);
+    }
+
+    const now = nowUtcIso();
+    const newSlot = await c.env.DB.prepare(
+      `SELECT ts.id, ts.barber_id, ts.start_at, sb.name AS barber_name
+       FROM time_slots ts
+       JOIN salon_barbers sb ON sb.id = ts.barber_id
+       WHERE ts.id = ? AND ts.salon_id = ? AND ts.deleted_at IS NULL
+         AND sb.deleted_at IS NULL AND sb.is_active = 1
+         AND ts.start_at > ? AND ts.status = 'available'`
+    )
+      .bind(newSlotId, appt.salon_id, now)
+      .first<{ id: string; barber_id: string; start_at: string; barber_name: string }>();
+
+    if (!newSlot) {
+      return c.json({ error: 'slot_unavailable', message: 'بازه زمانی انتخاب‌شده آزاد نیست.' }, 409);
+    }
+
+    // Atomically claim the new slot first so concurrent bookings cannot steal it
+    const claimNew = await c.env.DB.prepare(
+      `UPDATE time_slots SET status = 'booked', held_until = NULL, held_by_user_id = NULL, held_by_guest_id = NULL, updated_at = ?
+       WHERE id = ? AND salon_id = ? AND status = 'available' AND deleted_at IS NULL`
+    )
+      .bind(now, newSlot.id, appt.salon_id)
+      .run();
+
+    if (claimNew.meta.changes !== 1) {
+      return c.json({ error: 'slot_unavailable', message: 'این زمان هم‌زمان رزرو شد.' }, 409);
+    }
+
+    let history: unknown[] = [];
+    try {
+      history = JSON.parse(appt.status_history_json || '[]');
+    } catch {
+      history = [];
+    }
+    history.push({ status: 'rescheduled', startAt: newSlot.start_at, at: now });
+
+    const stmts = [
+      c.env.DB.prepare(
+        `UPDATE appointments
+         SET slot_id = ?, barber_id = ?, barber_name = ?, start_at = ?, status_history_json = ?, updated_at = ?
+         WHERE id = ?`
+      ).bind(newSlot.id, newSlot.barber_id, newSlot.barber_name, newSlot.start_at, JSON.stringify(history), now, appt.id),
+    ];
+    if (appt.slot_id) {
+      stmts.push(
+        c.env.DB.prepare(
+          `UPDATE time_slots SET status = 'available', updated_at = ? WHERE id = ?`
+        ).bind(now, appt.slot_id)
+      );
+    }
+    await c.env.DB.batch(stmts);
+
+    return c.json({ ok: true, startAt: newSlot.start_at, barberName: newSlot.barber_name });
   });
 
   router.post('/my/bookings/:id/review', requireAuth(), async (c: AppContext) => {
@@ -1075,7 +1214,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     for (const reqItem of requestedItems) {
       const prod = await c.env.DB.prepare(
-        `SELECT id, name, price, supply_type, commission_rate, seller_salon_id, seller_name, stock_qty
+        `SELECT id, name, price, discount_price, supply_type, commission_rate, seller_salon_id, seller_name, stock_qty
          FROM products WHERE (id = ? OR slug = ?) AND is_active = 1 AND deleted_at IS NULL`
       )
         .bind(reqItem.productId, reqItem.productId)
@@ -1083,6 +1222,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
           id: string;
           name: string;
           price: number;
+          discount_price: number | null;
           supply_type: 'warehouse' | 'partner';
           commission_rate: number;
           seller_salon_id: string | null;
@@ -1094,7 +1234,47 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       if (prod.stock_qty < reqItem.quantity) {
         return c.json({ error: 'insufficient_stock', message: `موجودی ${prod.name} کافی نیست.` }, 409);
       }
-      resolvedLines.push({ ...prod, quantity: reqItem.quantity });
+      const effectiveUnit =
+        prod.discount_price && prod.discount_price > 0 && prod.discount_price < prod.price
+          ? prod.discount_price
+          : prod.price;
+      resolvedLines.push({
+        id: prod.id,
+        name: prod.name,
+        price: effectiveUnit,
+        supply_type: prod.supply_type,
+        commission_rate: prod.commission_rate,
+        seller_salon_id: prod.seller_salon_id,
+        seller_name: prod.seller_name,
+        quantity: reqItem.quantity,
+      });
+    }
+
+    // Atomic conditional stock decrement BEFORE inserting orders to guarantee zero overselling
+    const decrementedLines: { id: string; quantity: number }[] = [];
+    for (const line of resolvedLines) {
+      const dec = await c.env.DB.prepare(
+        `UPDATE products
+         SET stock_qty = stock_qty - ?, popularity = popularity + 1, updated_at = ?
+         WHERE id = ? AND is_active = 1 AND deleted_at IS NULL AND stock_qty >= ?`
+      )
+        .bind(line.quantity, now, line.id, line.quantity)
+        .run();
+
+      if (dec.meta.changes !== 1) {
+        for (const prev of decrementedLines) {
+          await c.env.DB.prepare(
+            `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ?`
+          )
+            .bind(prev.quantity, now, prev.id)
+            .run();
+        }
+        return c.json(
+          { error: 'insufficient_stock', message: `موجودی «${line.name}» هم‌اکنون کافی نیست.` },
+          409
+        );
+      }
+      decrementedLines.push({ id: line.id, quantity: line.quantity });
     }
 
     const subtotal = resolvedLines.reduce((s, l) => s + l.price * l.quantity, 0);
@@ -1123,13 +1303,13 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       ),
     ];
 
-    const createdCodes: string[] = [];
+    const createdOrders: { id: string; code: string }[] = [];
 
     for (const line of resolvedLines) {
       const orderId = newUlid();
       const rndOrd = crypto.getRandomValues(new Uint32Array(1))[0];
       const orderCode = `ORD-${1000 + (rndOrd % 9000)}-${orderId.slice(-3)}`;
-      createdCodes.push(orderCode);
+      createdOrders.push({ id: orderId, code: orderCode });
 
       const unitPrice = line.price;
       const totalPrice = unitPrice * line.quantity;
@@ -1145,8 +1325,9 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
             customer_user_id, guest_session_id, quantity, unit_price, total_price,
             supply_type, commission_rate, commission_amount, platform_net_share, seller_payout,
             seller_salon_id, seller_name, customer_name, customer_phone,
-            delivery_address, delivery_method, channel, payment_status, status, tracking_note, created_at, updated_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'online_web', 'unpaid', 'pending', ?, ?, ?)`
+            delivery_address, delivery_method, channel, payment_status, status, fulfillment_stage,
+            tracking_note, status_history_json, created_at, updated_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'online_web', 'unpaid', 'pending', 'pending', ?, ?, ?, ?)`
         ).bind(
           orderId,
           orderCode,
@@ -1171,8 +1352,9 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
           deliveryAddress,
           deliveryMethod,
           line.supply_type === 'warehouse'
-            ? 'آماده پردازش در انبار مرکزی آرایشگاه‌یار (پرداخت آزمایشی)'
-            : `در انتظار تأیید موجودی توسط ${line.seller_name}`,
+            ? 'سفارش ثبت شد و در انتظار تأیید انبار مرکزی است'
+            : `سفارش ثبت شد و در انتظار تأیید توسط ${line.seller_name} است`,
+          JSON.stringify([{ from: null, to: 'pending', at: now }]),
           now,
           now
         )
@@ -1195,13 +1377,6 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
           `ثبت سفارش ${orderCode}`
         )
       );
-
-      stmts.push(
-        c.env.DB.prepare(
-          `UPDATE products SET stock_qty = stock_qty - ?, popularity = popularity + 1, updated_at = ?
-           WHERE id = ? AND stock_qty >= ?`
-        ).bind(line.quantity, now, line.id, line.quantity)
-      );
     }
 
     if (!directProductId) {
@@ -1221,8 +1396,33 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       }
     }
 
-    await c.env.DB.batch(stmts);
+    if (user) {
+      stmts.push(
+        c.env.DB.prepare(
+          `INSERT INTO notifications (id, user_id, channel, type, title, body, status)
+           VALUES (?, ?, 'in_app', 'order_created', ?, ?, 'sent')`
+        ).bind(
+          newUlid(),
+          user.id,
+          'سفارش شما ثبت شد',
+          `سفارش با کد ${createdOrders.map((o) => o.code).join('، ')} ثبت گردید و در حال پیگیری است.`
+        )
+      );
+    }
 
+    await c.env.DB.batch(stmts);
+    for (const ord of createdOrders) {
+      await recordOrderStatusEvent(c.env.DB, {
+        orderId: ord.id,
+        fromStatus: null,
+        toStatus: 'pending',
+        actorUserId: user?.id ?? null,
+        actorRole: user?.role ?? 'anonymous',
+        note: 'ثبت اولیه سفارش',
+      });
+    }
+
+    const createdCodes = createdOrders.map((o) => o.code);
     await writeAuditLog(c, {
       actorUserId: user?.id ?? null,
       actorRole: user?.role ?? 'anonymous',
@@ -1254,7 +1454,9 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
           `SELECT id, order_code, order_group_id, product_id, product_name, quantity, unit_price, total_price,
                   supply_type, commission_rate, commission_amount, platform_net_share, seller_payout,
                   seller_salon_id, seller_name, customer_name, customer_phone, delivery_address,
-                  delivery_method, channel, payment_status, status, tracking_note, created_at
+                  delivery_method, channel, payment_status,
+                  COALESCE(NULLIF(fulfillment_stage, ''), status) AS status,
+                  tracking_note, tracking_code_post, rejection_reason, created_at
            FROM store_orders WHERE customer_user_id = ? AND deleted_at IS NULL ORDER BY created_at DESC`
         )
           .bind(user.id)
@@ -1263,13 +1465,121 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
           `SELECT id, order_code, order_group_id, product_id, product_name, quantity, unit_price, total_price,
                   supply_type, commission_rate, commission_amount, platform_net_share, seller_payout,
                   seller_salon_id, seller_name, customer_name, customer_phone, delivery_address,
-                  delivery_method, channel, payment_status, status, tracking_note, created_at
+                  delivery_method, channel, payment_status,
+                  COALESCE(NULLIF(fulfillment_stage, ''), status) AS status,
+                  tracking_note, tracking_code_post, rejection_reason, created_at
            FROM store_orders WHERE guest_session_id = ? AND deleted_at IS NULL ORDER BY created_at DESC`
         )
           .bind(guestId!)
           .all();
 
     return c.json({ orders: rows.results });
+  });
+
+  router.get('/my/orders/:id', async (c: AppContext) => {
+    const user = c.get('authUser');
+    const guestId = user ? null : await ensureOrReadGuestSession(c, false);
+    if (!user && !guestId) return c.json({ error: 'unauthorized' }, 401);
+
+    const id = c.req.param('id') ?? '';
+    const order = await c.env.DB.prepare(
+      `SELECT id, order_code, order_group_id, product_id, product_name, quantity, unit_price, total_price,
+              supply_type, seller_salon_id, seller_name, customer_user_id, guest_session_id,
+              customer_name, customer_phone, delivery_address, delivery_method, payment_status,
+              COALESCE(NULLIF(fulfillment_stage, ''), status) AS status,
+              tracking_note, tracking_code_post, rejection_reason, created_at
+       FROM store_orders WHERE (id = ? OR order_code = ?) AND deleted_at IS NULL`
+    )
+      .bind(id, id)
+      .first<Record<string, unknown>>();
+
+    if (!order) return c.json({ error: 'not_found', message: 'سفارش یافت نشد.' }, 404);
+    const owns =
+      (user && order.customer_user_id === user.id) ||
+      (!user && guestId && order.guest_session_id === guestId);
+    if (!owns) return c.json({ error: 'forbidden', message: 'دسترسی به این سفارش مجاز نیست.' }, 403);
+
+    const eventsRes = await c.env.DB.prepare(
+      `SELECT id, order_id, from_status, to_status, actor_role, note, created_at
+       FROM order_status_events WHERE order_id = ? ORDER BY created_at ASC`
+    )
+      .bind(String(order.id))
+      .all();
+
+    return c.json({ order, events: eventsRes.results });
+  });
+
+  router.post('/my/orders/:id/cancel', async (c: AppContext) => {
+    const user = c.get('authUser');
+    const guestId = user ? null : await ensureOrReadGuestSession(c, false);
+    if (!user && !guestId) return c.json({ error: 'unauthorized', message: 'ابتدا وارد شوید.' }, 401);
+
+    const id = c.req.param('id') ?? '';
+    const order = await c.env.DB.prepare(
+      `SELECT id, order_code, product_id, quantity, customer_user_id, guest_session_id,
+              COALESCE(NULLIF(fulfillment_stage, ''), status) AS current_stage, status_history_json
+       FROM store_orders WHERE id = ? AND deleted_at IS NULL`
+    )
+      .bind(id)
+      .first<{
+        id: string;
+        order_code: string;
+        product_id: string;
+        quantity: number;
+        customer_user_id: string | null;
+        guest_session_id: string | null;
+        current_stage: string;
+        status_history_json: string;
+      }>();
+
+    if (!order) return c.json({ error: 'not_found', message: 'سفارش یافت نشد.' }, 404);
+    const owns =
+      (user && order.customer_user_id === user.id) ||
+      (!user && guestId && order.guest_session_id === guestId);
+    if (!owns) return c.json({ error: 'forbidden', message: 'دسترسی مجاز نیست.' }, 403);
+
+    if (!['pending', 'confirmed', 'preparing'].includes(order.current_stage)) {
+      return c.json(
+        { error: 'cannot_cancel_after_shipped', message: 'سفارش پس از ارسال یا تحویل قابل لغو نیست.' },
+        400
+      );
+    }
+
+    const now = nowUtcIso();
+    let history: unknown[] = [];
+    try {
+      history = JSON.parse(order.status_history_json || '[]');
+    } catch {
+      history = [];
+    }
+    history.push({ from: order.current_stage, to: 'canceled', at: now, by: user?.id ?? 'guest', note: 'لغو توسط مشتری' });
+
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `UPDATE store_orders
+         SET status = 'canceled', fulfillment_stage = 'canceled',
+             rejection_reason = 'لغو توسط مشتری پیش از ارسال',
+             status_history_json = ?, updated_at = ?
+         WHERE id = ?`
+      ).bind(JSON.stringify(history), now, order.id),
+      c.env.DB.prepare(
+        `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ?`
+      ).bind(order.quantity, now, order.product_id),
+      c.env.DB.prepare(
+        `UPDATE financial_ledger SET status = 'reversed' WHERE order_id = ?`
+      ).bind(order.id),
+    ]);
+
+    await recordOrderStatusEvent(c.env.DB, {
+      orderId: order.id,
+      fromStatus: order.current_stage,
+      toStatus: 'canceled',
+      actorUserId: user?.id ?? null,
+      actorRole: user?.role ?? 'customer',
+      note: 'لغو توسط مشتری پیش از ارسال و بازگشت موجودی کالا',
+    });
+
+    return c.json({ ok: true, status: 'canceled' });
   });
 
   // Partner Registration + Real R2 Document Upload
@@ -1618,6 +1928,192 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       `UPDATE notifications SET status = 'read', read_at = ? WHERE id = ? AND user_id = ?`
     )
       .bind(now, id, user.id)
+      .run();
+    return c.json({ ok: true });
+  });
+
+  // Customer Profile update (preserves email & role)
+  router.patch('/my/profile', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const body = await readJsonBody(c);
+    const fullName = String(body?.full_name ?? body?.fullName ?? '').trim();
+    const phone = String(body?.phone ?? '').trim();
+
+    if (fullName.length < 2 || fullName.length > 80) {
+      return c.json({ error: 'invalid_name', message: 'نام و نام خانوادگی باید بین ۲ تا ۸۰ کاراکتر باشد.' }, 400);
+    }
+    if (phone && !PHONE_RE.test(phone)) {
+      return c.json({ error: 'invalid_phone', message: 'شماره موبایل معتبر نیست (مثال: 09171234567).' }, 400);
+    }
+    if (phone && phone !== user.phone) {
+      const taken = await c.env.DB.prepare(`SELECT id FROM users WHERE phone = ? AND id != ?`)
+        .bind(phone, user.id)
+        .first<{ id: string }>();
+      if (taken) {
+        return c.json({ error: 'phone_taken', message: 'این شماره موبایل قبلاً در سامانه ثبت شده است.' }, 409);
+      }
+    }
+
+    await c.env.DB.prepare(
+      `UPDATE users SET full_name = ?, phone = COALESCE(NULLIF(?, ''), phone), updated_at = ? WHERE id = ?`
+    )
+      .bind(fullName, phone, nowUtcIso(), user.id)
+      .run();
+
+    return c.json({ ok: true });
+  });
+
+  // Customer Saved Salons
+  router.get('/my/saved-salons', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const res = await c.env.DB.prepare(
+      `SELECT ss.salon_id, s.slug, s.name, s.neighborhood, s.rating, s.cover_image_key, s.logo_image_key, ss.created_at
+       FROM saved_salons ss
+       JOIN salons s ON s.id = ss.salon_id
+       WHERE ss.user_id = ? AND s.deleted_at IS NULL AND COALESCE(s.is_archived, 0) = 0
+       ORDER BY ss.created_at DESC`
+    )
+      .bind(user.id)
+      .all();
+    return c.json({ savedSalons: res.results });
+  });
+
+  router.post('/my/saved-salons/:salonId', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const key = c.req.param('salonId') ?? '';
+    const salon = await c.env.DB.prepare(
+      `SELECT id FROM salons WHERE (id = ? OR slug = ?) AND deleted_at IS NULL AND COALESCE(is_archived, 0) = 0`
+    )
+      .bind(key, key)
+      .first<{ id: string }>();
+    if (!salon) return c.json({ error: 'salon_not_found', message: 'آرایشگاه یافت نشد.' }, 404);
+
+    await c.env.DB.prepare(
+      `INSERT INTO saved_salons (user_id, salon_id, created_at) VALUES (?, ?, ?)
+       ON CONFLICT (user_id, salon_id) DO NOTHING`
+    )
+      .bind(user.id, salon.id, nowUtcIso())
+      .run();
+
+    return c.json({ ok: true, salonId: salon.id }, 201);
+  });
+
+  router.delete('/my/saved-salons/:salonId', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const key = c.req.param('salonId') ?? '';
+    await c.env.DB.prepare(
+      `DELETE FROM saved_salons
+       WHERE user_id = ?
+         AND (salon_id = ? OR salon_id IN (SELECT id FROM salons WHERE slug = ?))`
+    )
+      .bind(user.id, key, key)
+      .run();
+    return c.json({ ok: true });
+  });
+
+  // Customer Saved Addresses CRUD
+  router.get('/my/addresses', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const res = await c.env.DB.prepare(
+      `SELECT id, title, recipient_name, phone, neighborhood, address AS full_address, postal_code, is_default, created_at
+       FROM user_addresses WHERE user_id = ? AND deleted_at IS NULL
+       ORDER BY is_default DESC, created_at DESC`
+    )
+      .bind(user.id)
+      .all();
+    return c.json({ addresses: res.results });
+  });
+
+  router.post('/my/addresses', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const body = await readJsonBody(c);
+    const title = String(body?.title ?? 'منزل').trim().slice(0, 40) || 'منزل';
+    const recipientName = String(body?.recipientName ?? user.full_name).trim().slice(0, 80);
+    const phone = String(body?.phone ?? user.phone ?? '').trim();
+    const neighborhood = String(body?.neighborhood ?? 'معالی‌آباد').trim().slice(0, 60);
+    const fullAddress = String(body?.fullAddress ?? '').trim().slice(0, 300);
+    const postalCode = body?.postalCode ? String(body.postalCode).trim().slice(0, 20) : '';
+    const isDefault = body?.isDefault === true ? 1 : 0;
+
+    if (recipientName.length < 2 || !PHONE_RE.test(phone) || fullAddress.length < 5) {
+      return c.json({ error: 'invalid_address', message: 'نام گیرنده، موبایل معتبر و نشانی دقیق الزامی است.' }, 400);
+    }
+
+    const id = newUlid();
+    const now = nowUtcIso();
+    const stmts = [];
+    if (isDefault === 1) {
+      stmts.push(
+        c.env.DB.prepare(`UPDATE user_addresses SET is_default = 0 WHERE user_id = ? AND deleted_at IS NULL`).bind(
+          user.id
+        )
+      );
+    }
+    stmts.push(
+      c.env.DB.prepare(
+        `INSERT INTO user_addresses (id, user_id, title, recipient_name, phone, neighborhood, address, postal_code, is_default, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(id, user.id, title, recipientName, phone, neighborhood, fullAddress, postalCode, isDefault, now, now)
+    );
+
+    await c.env.DB.batch(stmts);
+    return c.json({ id }, 201);
+  });
+
+  router.patch('/my/addresses/:id', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const id = c.req.param('id') ?? '';
+    const existing = await c.env.DB.prepare(
+      `SELECT id FROM user_addresses WHERE id = ? AND user_id = ? AND deleted_at IS NULL`
+    )
+      .bind(id, user.id)
+      .first<{ id: string }>();
+    if (!existing) return c.json({ error: 'not_found', message: 'نشانی یافت نشد.' }, 404);
+
+    const body = await readJsonBody(c);
+    const now = nowUtcIso();
+    const stmts = [];
+    if (body?.isDefault === true) {
+      stmts.push(
+        c.env.DB.prepare(`UPDATE user_addresses SET is_default = 0 WHERE user_id = ? AND deleted_at IS NULL`).bind(
+          user.id
+        )
+      );
+    }
+    stmts.push(
+      c.env.DB.prepare(
+        `UPDATE user_addresses
+         SET title = COALESCE(?, title),
+             recipient_name = COALESCE(?, recipient_name),
+             phone = COALESCE(?, phone),
+             neighborhood = COALESCE(?, neighborhood),
+             address = COALESCE(?, address),
+             postal_code = COALESCE(?, postal_code),
+             is_default = COALESCE(?, is_default),
+             updated_at = ?
+         WHERE id = ? AND user_id = ? AND deleted_at IS NULL`
+      ).bind(
+        typeof body?.title === 'string' && body.title.trim() ? body.title.trim().slice(0, 40) : null,
+        typeof body?.recipientName === 'string' && body.recipientName.trim() ? body.recipientName.trim().slice(0, 80) : null,
+        typeof body?.phone === 'string' && PHONE_RE.test(body.phone.trim()) ? body.phone.trim() : null,
+        typeof body?.neighborhood === 'string' && body.neighborhood.trim() ? body.neighborhood.trim().slice(0, 60) : null,
+        typeof body?.fullAddress === 'string' && body.fullAddress.trim().length >= 5 ? body.fullAddress.trim().slice(0, 300) : null,
+        typeof body?.postalCode === 'string' ? body.postalCode.trim().slice(0, 20) : null,
+        typeof body?.isDefault === 'boolean' ? (body.isDefault ? 1 : 0) : null,
+        now,
+        id,
+        user.id
+      )
+    );
+    await c.env.DB.batch(stmts);
+    return c.json({ ok: true });
+  });
+
+  router.delete('/my/addresses/:id', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const id = c.req.param('id') ?? '';
+    await c.env.DB.prepare(`DELETE FROM user_addresses WHERE id = ? AND user_id = ?`)
+      .bind(id, user.id)
       .run();
     return c.json({ ok: true });
   });

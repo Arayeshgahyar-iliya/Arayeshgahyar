@@ -4,8 +4,9 @@ import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
-import { IMAGES, toFaDigits } from '../data/mockData';
+import { toFaDigits } from '../data/mockData';
 import { apiFetch, apiUploadFormData, type BotProtectionPayload } from '../lib/api';
+import { resolveSiteLogo } from '../lib/telegram';
 
 type DocKey = 'license' | 'deed' | 'national_id' | 'salon_photo';
 
@@ -13,7 +14,7 @@ const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'applica
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export default function PartnerRegisterPage() {
-  const { authUser, featureFlags, neighborhoodOptions } = useApp();
+  const { authUser, featureFlags, neighborhoods, neighborhoodOptions, siteSettings } = useApp();
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [submittedAppId, setSubmittedAppId] = useState<string | null>(null);
   const [uploadedCount, setUploadedCount] = useState(0);
@@ -170,11 +171,13 @@ export default function PartnerRegisterPage() {
               بدون هزینه عضویت اولیه، نوبت‌های خود را آنلاین مدیریت کنید، در نقشه شیراز دیده شوید و محصولات خود را در فروشگاه آرایشگاه‌یار عرضه نمایید.
             </p>
           </div>
-          <SafeImage
-            src={IMAGES.logo}
-            alt="لوگوی آرایشگاه‌یار"
-            className="w-20 h-20 md:w-24 md:h-24 rounded-full object-cover border-2 border-primary/50 shadow-[0_0_28px_rgba(25,230,230,0.2)] shrink-0"
-          />
+          {!siteSettings.appearance.hideSiteLogo && (
+            <SafeImage
+              src={resolveSiteLogo(siteSettings)}
+              alt="لوگوی آرایشگاه‌یار"
+              className="w-20 h-20 md:w-24 md:h-24 rounded-full object-cover border-2 border-gold-verified/50 shadow-[0_0_28px_rgba(229,193,88,0.16)] shrink-0"
+            />
+          )}
         </section>
 
         {/* Multi-Step Registration Form or Success State */}
@@ -301,11 +304,14 @@ export default function PartnerRegisterPage() {
                         onChange={(e) => setNeighborhood(e.target.value)}
                         className="min-h-[48px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                       >
-                        {neighborhoodOptions.map((nh) => (
-                          <option key={nh} value={nh}>
-                            {nh}
-                          </option>
-                        ))}
+                        {neighborhoodOptions.map((nh) => {
+                          const meta = neighborhoods.find((item) => item.name === nh);
+                          return (
+                            <option key={nh} value={nh}>
+                              {meta?.cityType === 'nearby_city' ? `${nh} (شهر جدید)` : nh}
+                            </option>
+                          );
+                        })}
                         <option value="__custom__">سایر محله‌های شیراز (وارد کردن نام)</option>
                       </select>
                       {neighborhood === '__custom__' && (
@@ -376,7 +382,7 @@ export default function PartnerRegisterPage() {
                     <button
                       type="button"
                       onClick={() => setStep(2)}
-                      className="min-h-[48px] px-7 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center whitespace-nowrap"
+                      className="btn-cta-primary w-full sm:w-auto min-h-[48px] px-7 rounded-xl font-label text-label-md inline-flex items-center justify-center"
                     >
                       مرحله بعد: راه‌های ارتباطی
                     </button>
@@ -432,18 +438,18 @@ export default function PartnerRegisterPage() {
                       </span>
                     </div>
                   </div>
-                  <div className="flex items-center justify-between pt-2 gap-2">
+                  <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between pt-2 gap-2.5">
                     <button
                       type="button"
                       onClick={() => setStep(1)}
-                      className="min-h-[44px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md whitespace-nowrap"
+                      className="w-full sm:w-auto min-h-[44px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md inline-flex items-center justify-center"
                     >
                       مرحله قبل: مشخصات مرکز
                     </button>
                     <button
                       type="button"
                       onClick={() => setStep(3)}
-                      className="min-h-[48px] px-7 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center whitespace-nowrap"
+                      className="btn-cta-primary w-full sm:w-auto min-h-[48px] px-7 rounded-xl font-label text-label-md inline-flex items-center justify-center"
                     >
                       مرحله بعد: بارگذاری مدارک
                     </button>
@@ -538,19 +544,19 @@ export default function PartnerRegisterPage() {
 
                   <BotProtectionWidget compact onChange={setBotPayload} resetKey={botResetKey} />
 
-                  <div className="flex items-center justify-between pt-2 gap-2">
+                  <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between pt-2 gap-2.5">
                     <button
                       type="button"
                       disabled={submitting}
                       onClick={() => setStep(2)}
-                      className="min-h-[44px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md whitespace-nowrap"
+                      className="w-full sm:w-auto min-h-[44px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md inline-flex items-center justify-center"
                     >
                       مرحله قبل: راه‌های ارتباطی
                     </button>
                     <button
                       type="submit"
                       disabled={submitting}
-                      className="min-h-[48px] px-7 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md inline-flex items-center disabled:opacity-50 whitespace-nowrap"
+                      className="btn-cta-indigo w-full sm:w-auto min-h-[48px] px-7 rounded-xl font-label text-label-md inline-flex items-center justify-center disabled:opacity-50"
                     >
                       {submitting ? 'در حال ارسال مدارک...' : 'تکمیل و ارسال درخواست عضویت'}
                     </button>

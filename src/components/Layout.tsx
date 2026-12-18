@@ -1,14 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { IMAGES, toFaDigits } from '../data/mockData';
+import { toFaDigits } from '../data/mockData';
+import { PORTAL_ROUTES } from '../lib/routes';
+import { resolveSiteLogo, resolveTelegramBotUrl } from '../lib/telegram';
 import { CartDrawer } from './CartDrawer';
 import { CookieConsentGate } from './CookieConsentGate';
 import { LegalPolicyModal } from './LegalPolicyModal';
 import { NavSheetModal } from './NavSheetModal';
-import { PlatformLogo } from './PlatformLogo';
+import { PlatformLogo, type PlatformId } from './PlatformLogo';
 import { SafeImage } from './SafeImage';
-import { PORTAL_ROUTES } from '../lib/routes';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -16,10 +17,10 @@ interface LayoutProps {
   withAmbientGlow?: boolean;
 }
 
-function safeExternalHref(raw: string | null | undefined, fallback: string): string {
+function optionalExternalHref(raw: string | null | undefined): string {
   const val = (raw || '').trim();
   if (/^https?:\/\//i.test(val)) return val;
-  return fallback;
+  return '';
 }
 
 export function Layout({ children, hideMobileBar = false, withAmbientGlow = false }: LayoutProps) {
@@ -37,6 +38,79 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
   const storeEnabled = featureFlags.store !== false;
   const cartCount = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+  const appearance = siteSettings.appearance;
+  const siteLogoUrl = resolveSiteLogo(siteSettings);
+  const showLogo = !appearance.hideSiteLogo;
+
+  const footerChannels: {
+    key: string;
+    label: string;
+    href: string;
+    platform: PlatformId;
+  }[] = [
+    ...(appearance.showSupportTelegram !== false
+      ? [
+          {
+            key: 'telegram',
+            label: 'تلگرام',
+            href: optionalExternalHref(siteSettings.supportTelegram),
+            platform: 'telegram' as const,
+          },
+        ]
+      : []),
+    ...(appearance.showStoreBot !== false
+      ? [
+          {
+            key: 'store-bot',
+            label: 'ربات فروشگاه',
+            href: optionalExternalHref(siteSettings.storeBotHandle)
+              ? resolveTelegramBotUrl(siteSettings)
+              : '',
+            platform: 'telegram' as const,
+          },
+        ]
+      : []),
+    ...(appearance.showInstagram !== false
+      ? [
+          {
+            key: 'instagram',
+            label: 'اینستاگرام',
+            href: optionalExternalHref(siteSettings.instagramHandle),
+            platform: 'instagram' as const,
+          },
+        ]
+      : []),
+    ...(appearance.showBale !== false
+      ? [
+          {
+            key: 'bale',
+            label: 'بله',
+            href: optionalExternalHref(siteSettings.baleHandle),
+            platform: 'bale' as const,
+          },
+        ]
+      : []),
+    ...(appearance.showEitaa !== false
+      ? [
+          {
+            key: 'eitaa',
+            label: 'ایتا',
+            href: optionalExternalHref(siteSettings.eitaaHandle),
+            platform: 'eitaa' as const,
+          },
+        ]
+      : []),
+    ...(appearance.showRubika !== false
+      ? [
+          {
+            key: 'rubika',
+            label: 'روبیکا',
+            href: optionalExternalHref(siteSettings.rubikaHandle),
+            platform: 'rubika' as const,
+          },
+        ]
+      : []),
+  ].filter((c) => Boolean(c.href));
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -97,36 +171,41 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
     : null;
 
   return (
-    <div className="min-h-screen flex flex-col relative pb-20 lg:pb-0">
-      {withAmbientGlow && (
-        <div aria-hidden="true" className="pointer-events-none hidden md:block fixed inset-x-0 top-0 h-[560px] overflow-hidden z-0">
-          <div className="absolute -top-40 right-1/4 w-[520px] h-[520px] rounded-full bg-primary/10 blur-[120px]" />
-          <div className="absolute top-10 left-1/4 w-[420px] h-[420px] rounded-full bg-primary-deep/10 blur-[130px]" />
+    <div
+      data-theme-preset={appearance.buttonThemePreset}
+      className="min-h-screen flex flex-col relative pb-20 lg:pb-0"
+    >
+      {withAmbientGlow && appearance.showAmbientGlow && (
+        <div aria-hidden="true" className="pointer-events-none hidden md:block fixed inset-x-0 top-0 h-[540px] overflow-hidden z-0">
+          <div className="absolute -top-44 right-1/4 w-[500px] h-[500px] rounded-full bg-gold-verified/10 blur-[130px]" />
+          <div className="absolute top-12 left-1/4 w-[420px] h-[420px] rounded-full bg-primary/8 blur-[140px]" />
         </div>
       )}
 
       {siteSettings.showAnnouncement && siteSettings.announcementText && (
-        <div className="bg-primary/15 border-b border-primary/30 text-primary px-4 py-2 text-center font-label text-label-sm z-40">
+        <div className="bg-gold-verified/12 border-b border-gold-verified/35 text-gold-verified px-4 py-2 text-center font-label text-label-sm z-40">
           {siteSettings.announcementText}
         </div>
       )}
 
       {/* Sticky Glassmorphic Navbar */}
-      <header className="sticky top-0 z-40 w-full bg-surface/80 backdrop-blur-md border-b border-outline-variant">
-        <div className="max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg h-[68px] sm:h-[74px] flex items-center justify-between gap-2 sm:gap-3 xl:gap-5">
+      <header className="sticky top-0 z-40 w-full bg-surface/85 backdrop-blur-md border-b border-outline-variant">
+        <div className="max-w-7xl mx-auto px-2.5 sm:px-gutter-md md:px-gutter-lg h-[64px] sm:h-[74px] flex items-center justify-between gap-1.5 sm:gap-3 xl:gap-5">
           <Link
             to="/"
-            className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-md"
+            className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-verified rounded-md"
           >
-            <SafeImage
-              src={IMAGES.logo}
-              alt="لوگوی آرایشگاه‌یار"
-              width={44}
-              height={44}
-              eager
-              className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover border border-primary/50 shadow-[0_0_16px_rgba(25,230,230,0.2)] shrink-0"
-            />
-            <span className="font-title text-label-lg sm:text-title-md text-pearl tracking-tight whitespace-nowrap">
+            {showLogo && (
+              <SafeImage
+                src={siteLogoUrl}
+                alt="لوگوی آرایشگاه‌یار"
+                width={44}
+                height={44}
+                eager
+                className="w-8 h-8 sm:w-11 sm:h-11 rounded-full object-cover border border-gold-verified/55 shadow-[0_0_16px_rgba(229,193,88,0.18)] shrink-0"
+              />
+            )}
+            <span className="font-title text-body-md sm:text-title-md text-pearl tracking-tight whitespace-nowrap">
               آرایشگاه‌یار
             </span>
           </Link>
@@ -227,7 +306,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
             <Link
               to="/booking"
-              className="inline-flex items-center justify-center min-h-[40px] sm:min-h-[42px] px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-sm xl:text-label-md shadow-[0_6px_18px_rgba(25,230,230,0.2)] transition-transform duration-state-change hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
+              className="btn-cta-gold inline-flex items-center justify-center min-h-[40px] sm:min-h-[42px] px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl font-label text-label-sm xl:text-label-md whitespace-nowrap shrink-0"
             >
               <span className="sm:hidden">نوبت</span>
               <span className="hidden sm:inline">رزرو نوبت</span>
@@ -253,17 +332,19 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             onClick={() => setDrawerOpen(false)}
             className="absolute inset-0 bg-surface/80 backdrop-blur-sm"
           />
-          <div className="relative mr-auto h-full w-72 bg-surface-container-low/95 backdrop-blur-md border-r border-outline p-gutter-lg flex flex-col justify-between overflow-y-auto">
+          <div className="relative mr-auto h-full w-[min(86vw,18rem)] max-w-full bg-surface-container-low/95 backdrop-blur-md border-r border-outline p-gutter-md sm:p-gutter-lg flex flex-col justify-between overflow-y-auto">
             <div className="flex flex-col gap-gutter-lg">
               <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-md">
                 <div className="flex items-center gap-2.5">
-                  <SafeImage
-                    src={IMAGES.logo}
-                    alt="لوگوی آرایشگاه‌یار"
-                    width={36}
-                    height={36}
-                    className="w-9 h-9 rounded-full object-cover border border-primary/40 shrink-0"
-                  />
+                  {showLogo && (
+                    <SafeImage
+                      src={siteLogoUrl}
+                      alt="لوگوی آرایشگاه‌یار"
+                      width={36}
+                      height={36}
+                      className="w-9 h-9 rounded-full object-cover border border-gold-verified/50 shrink-0"
+                    />
+                  )}
                   <span className="font-title text-title-md text-pearl">آرایشگاه‌یار</span>
                 </div>
                 <button
@@ -314,14 +395,14 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                     <Link
                       to="/login"
                       onClick={() => setDrawerOpen(false)}
-                      className="min-h-[44px] px-3 rounded-xl flex items-center justify-center text-primary bg-primary/10 border border-primary/30 font-label text-label-md"
+                      className="min-h-[44px] px-3 rounded-xl flex items-center justify-center text-pearl bg-surface-container border border-outline font-label text-label-md hover:border-primary"
                     >
                       ورود
                     </Link>
                     <Link
                       to="/register"
                       onClick={() => setDrawerOpen(false)}
-                      className="min-h-[44px] px-3 rounded-xl flex items-center justify-center text-pearl bg-surface-container border border-outline font-label text-label-md hover:border-primary"
+                      className="btn-cta-primary min-h-[44px] px-3 rounded-xl flex items-center justify-center font-label text-label-md"
                     >
                       ثبت‌نام
                     </Link>
@@ -347,7 +428,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             </div>
             <div className="flex flex-col gap-gutter-sm pt-gutter-md border-t border-outline-variant">
               <span className="font-label text-label-sm text-on-surface-variant text-center">
-                پیدا کن • مقایسه کن • نوبت بگیر
+                {appearance.brandTagline || 'پیدا کن • مقایسه کن • نوبت بگیر'}
               </span>
             </div>
           </div>
@@ -363,19 +444,25 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           <div className="grid grid-cols-1 md:grid-cols-12 gap-gutter-xl pb-10 border-b border-outline-variant">
             <div className="md:col-span-4 flex flex-col gap-3">
               <div className="flex items-center gap-3">
-                <SafeImage
-                  src={IMAGES.logo}
-                  alt="لوگوی آرایشگاه‌یار"
-                  width={44}
-                  height={44}
-                  className="w-11 h-11 rounded-full object-cover border border-primary/40 shrink-0"
-                />
+                {showLogo && (
+                  <SafeImage
+                    src={siteLogoUrl}
+                    alt="لوگوی آرایشگاه‌یار"
+                    width={44}
+                    height={44}
+                    className="w-11 h-11 rounded-full object-cover border border-gold-verified/50 shrink-0"
+                  />
+                )}
                 <span className="font-title text-title-lg text-pearl">آرایشگاه‌یار</span>
               </div>
               <p className="font-body text-body-md text-on-surface-variant max-w-sm">
-                پلتفرم معرفی آرایشگاه‌های تأییدشده، مقایسه شفاف خدمات و قیمت، نوبت‌دهی آنلاین و فروشگاه تخصصی محصولات آرایشی و بهداشتی؛ {siteSettings.cityLabel}.
+                {appearance.footerDescription
+                  ? `${appearance.footerDescription}${siteSettings.cityLabel ? ` — ${siteSettings.cityLabel}` : ''}`
+                  : `پلتفرم معرفی آرایشگاه‌های تأییدشده، مقایسه شفاف خدمات و قیمت، نوبت‌دهی آنلاین و فروشگاه تخصصی محصولات آرایشی و بهداشتی؛ ${siteSettings.cityLabel}.`}
               </p>
-              <span className="font-label text-label-md text-secondary">پیدا کن • مقایسه کن • نوبت بگیر</span>
+              <span className="font-label text-label-md text-gold-verified">
+                {appearance.brandTagline || 'پیدا کن • مقایسه کن • نوبت بگیر'}
+              </span>
             </div>
 
             <div className="md:col-span-3 flex flex-col gap-3">
@@ -441,70 +528,30 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               </ul>
             </div>
 
-            <div className="md:col-span-5 flex flex-col gap-3">
-              <h3 className="font-title text-title-md text-pearl">راه‌های ارتباطی</h3>
-              <div className="flex flex-wrap gap-2">
-                <a
-                  href={safeExternalHref(siteSettings.supportTelegram, 'https://t.me/arayeshgahyar')}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded-xl bg-surface-container/65 border border-outline-variant/60 text-label-md text-on-surface hover:border-primary/60 hover:text-primary inline-flex items-center gap-2"
-                >
-                  <PlatformLogo platform="telegram" size="xs" />
-                  <span>تلگرام</span>
-                </a>
-                <a
-                  href={safeExternalHref(siteSettings.storeBotHandle, 'https://t.me/ArayeshgahyarStoreBot')}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded-xl bg-surface-container/65 border border-outline-variant/60 text-label-md text-on-surface hover:border-primary/60 hover:text-primary inline-flex items-center gap-2"
-                >
-                  <PlatformLogo platform="telegram" size="xs" />
-                  <span>ربات فروشگاه</span>
-                </a>
-                <a
-                  href={safeExternalHref(siteSettings.instagramHandle, 'https://instagram.com/arayeshgahyar')}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded-xl bg-surface-container/65 border border-outline-variant/60 text-label-md text-on-surface hover:border-primary/60 hover:text-primary inline-flex items-center gap-2"
-                >
-                  <PlatformLogo platform="instagram" size="xs" />
-                  <span>اینستاگرام</span>
-                </a>
-                <a
-                  href={safeExternalHref(siteSettings.baleHandle, 'https://ble.ir/arayeshgahyar')}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded-xl bg-surface-container/65 border border-outline-variant/60 text-label-md text-on-surface hover:border-primary/60 hover:text-primary inline-flex items-center gap-2"
-                >
-                  <PlatformLogo platform="bale" size="xs" />
-                  <span>بله</span>
-                </a>
-                <a
-                  href={safeExternalHref(siteSettings.eitaaHandle, 'https://eitaa.com/arayeshgahyar')}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded-xl bg-surface-container/65 border border-outline-variant/60 text-label-md text-on-surface hover:border-primary/60 hover:text-primary inline-flex items-center gap-2"
-                >
-                  <PlatformLogo platform="eitaa" size="xs" />
-                  <span>ایتا</span>
-                </a>
-                <a
-                  href={safeExternalHref(siteSettings.rubikaHandle, 'https://rubika.ir/arayeshgahyar')}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-3.5 py-2 rounded-xl bg-surface-container/65 border border-outline-variant/60 text-label-md text-on-surface hover:border-primary/60 hover:text-primary inline-flex items-center gap-2"
-                >
-                  <PlatformLogo platform="rubika" size="xs" />
-                  <span>روبیکا</span>
-                </a>
+            {footerChannels.length > 0 && (
+              <div className="md:col-span-5 flex flex-col gap-3">
+                <h3 className="font-title text-title-md text-pearl">راه‌های ارتباطی</h3>
+                <div className="flex flex-wrap gap-2">
+                  {footerChannels.map((ch) => (
+                    <a
+                      key={ch.key}
+                      href={ch.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3.5 py-2 rounded-xl bg-surface-container/65 border border-outline-variant/60 text-label-md text-on-surface hover:border-gold-verified/60 hover:text-gold-verified inline-flex items-center gap-2 transition-colors"
+                    >
+                      <PlatformLogo platform={ch.platform} size="xs" />
+                      <span>{ch.label}</span>
+                    </a>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           <div className="pt-6 flex flex-col md:flex-row items-center justify-between gap-gutter-sm text-on-surface-variant">
             <span className="font-label text-label-md">
-              © ۱۴۰۵ تمامی حقوق برای پلتفرم آرایشگاه‌یار محفوظ است.
+              {appearance.footerCopyright || '© ۱۴۰۵ تمامی حقوق برای پلتفرم آرایشگاه‌یار محفوظ است.'}
             </span>
             <div className="flex flex-wrap items-center justify-center gap-3 font-label text-label-sm">
               <Link to="/legal/terms" className="hover:text-primary transition-colors">

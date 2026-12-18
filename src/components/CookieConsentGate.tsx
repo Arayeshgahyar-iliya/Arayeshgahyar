@@ -17,10 +17,20 @@ export function CookieConsentGate() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Let users view full /legal pages freely without blocking overlay
-  const isLegalRoute =
-    pathname.startsWith('/legal') || pathname === '/terms' || pathname === '/privacy';
-  if (!consentGateOpen || isLegalRoute) return null;
+  // Let users view full /legal pages and /login auth forms freely without blocking overlay
+  // (LoginPage enforces its own mandatory legal policy consent checkbox directly inside the form)
+  const isUnblockedRoute =
+    pathname.startsWith('/legal') ||
+    pathname === '/terms' ||
+    pathname === '/privacy' ||
+    pathname === '/login' ||
+    pathname === '/signin' ||
+    pathname === '/auth' ||
+    pathname === '/register' ||
+    pathname === '/signup' ||
+    pathname === '/forgot-password' ||
+    pathname === '/reset-password';
+  if (!consentGateOpen || isUnblockedRoute) return null;
 
   const handleConfirm = async (acceptAllPreferences: boolean) => {
     if (!hasReadAgreed) {

@@ -13,6 +13,7 @@ import {
   type NeighborhoodItem,
   type NotificationItem,
   type SecurityConfig,
+  type SiteAppearanceConfig,
   type SiteSettings,
 } from '../lib/api';
 
@@ -23,9 +24,61 @@ export interface NavigationTarget {
   lng: number;
 }
 
+export const DEFAULT_SITE_APPEARANCE: SiteAppearanceConfig = {
+  buttonThemePreset: 'luxury_gold',
+  showAmbientGlow: true,
+  hideSiteLogo: false,
+  brandTagline: 'نوبت‌دهی تخصصی شیراز',
+  heroEyebrow: 'آرایشگاه‌یار • استاندارد شفاف خدمات آرایشی شیراز',
+  heroTitle: 'رزرو آرایشگاه‌های تأییدشده شیراز در یک لحظه',
+  heroSubtitle:
+    'نوبت‌دهی آنلاین بدون تماس تلفنی، قیمت‌های شفاف و خرید محصولات تخصصی اصلاح در سراسر محله‌های شیراز',
+  heroPrimaryCtaLabel: 'رزرو آنلاین نوبت',
+  heroSecondaryCtaLabel: 'مشاهده آرایشگاه‌ها',
+  showHeroQuickSearch: true,
+  showHeroFeaturedCard: true,
+  showQuickLaunchers: true,
+  showShowcaseTabs: true,
+  showTestimonials: true,
+  storeHeroTitle: 'فروشگاه تخصصی محصولات مراقبتی و اصلاح',
+  storeHeroSubtitle:
+    'عرضه مستقیم از انبار مرکزی آرایشگاه‌یار و سالن‌های همکار شیراز • پرداخت مطمئن و هماهنگی مستقیم از طریق ربات تلگرام',
+  storeTelegramPaymentLabel: 'پرداخت محصول در ربات تلگرام',
+  footerDescription:
+    'مرجع تخصصی مقایسه تعرفه، رزرو آنلاین نوبت و فروشگاه محصولات مراقبتی در آرایشگاه‌های تأییدشده شیراز.',
+  footerCopyright: '© ۱۴۰۵ آرایشگاه‌یار — تمامی حقوق محفوظ است.',
+  showSupportTelegram: true,
+  showStoreBot: true,
+  showInstagram: true,
+  showBale: true,
+  showEitaa: true,
+  showRubika: true,
+  testimonials: [
+    {
+      id: 't-1',
+      author: 'امیرحسین مرادی',
+      neighborhood: 'معالی‌آباد',
+      text: 'ساعت نوبتم دقیقاً سر وقت انجام شد و تعرفه‌ها هم هیچ تفاوتی با قیمت داخل سایت نداشت.',
+    },
+    {
+      id: 't-2',
+      author: 'سینا قاسمی',
+      neighborhood: 'فرهنگ‌شهر',
+      text: 'رزرو آنلاین با استادکار دلخواه خیلی راحت بود و محصول مراقبتی رو هم با پیک تحویل گرفتم.',
+    },
+    {
+      id: 't-3',
+      author: 'پویا زارع',
+      neighborhood: 'ستارخان',
+      text: 'نشان تأیید آرایشگاه‌یار خیال آدم رو بابت بهداشت ابزار و اصالت سالن راحت می‌کنه.',
+    },
+  ],
+};
+
 const DEFAULT_SITE_SETTINGS: SiteSettings = {
   platformName: 'آرایشگاه‌یار (ARAYESHGAHYAR)',
   cityLabel: 'شروع فعالیت از شهر شیراز',
+  siteLogoUrl: '',
   supportTelegram: 'https://t.me/arayeshgahyar',
   storeBotHandle: 'https://t.me/ArayeshgahyarStoreBot',
   supportEmail: '',
@@ -41,6 +94,7 @@ const DEFAULT_SITE_SETTINGS: SiteSettings = {
   maintenanceMode: false,
   maintenanceMessage: 'این بخش موقتاً در حال به‌روزرسانی است؛ لطفاً دقایقی دیگر دوباره مراجعه کنید.',
   pageStates: {},
+  appearance: DEFAULT_SITE_APPEARANCE,
 };
 
 const EMPTY_CART: CartState = {
@@ -54,8 +108,8 @@ const EMPTY_CART: CartState = {
 };
 
 const DEFAULT_SECURITY_CONFIG: SecurityConfig = {
-  mode: 'click_verify',
-  turnstileSiteKey: null,
+  mode: 'turnstile',
+  turnstileSiteKey: '0x4AAAAAAGyij5MlJMhNwZa6',
   policyVersion: CURRENT_POLICY_VERSION,
   onlinePaymentEnabled: false,
 };
@@ -220,7 +274,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setNeighborhoods(data.neighborhoods);
       }
       if (data.siteSettings) {
-        setSiteSettings(data.siteSettings);
+        setSiteSettings({
+          ...DEFAULT_SITE_SETTINGS,
+          ...data.siteSettings,
+          appearance: {
+            ...DEFAULT_SITE_APPEARANCE,
+            ...(data.siteSettings.appearance ?? {}),
+          },
+        });
       }
       if (data.featureFlags) {
         setFeatureFlags(data.featureFlags);

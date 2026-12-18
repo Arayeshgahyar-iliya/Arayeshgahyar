@@ -5,16 +5,16 @@ import { Layout } from '../components/Layout';
 import { PlatformId, PlatformLogo } from '../components/PlatformLogo';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
-import { IMAGES } from '../data/mockData';
 import { apiFetch, type BotProtectionPayload } from '../lib/api';
+import { resolveSiteLogo, resolveTelegramBotUrl } from '../lib/telegram';
 
 function cleanHandle(url: string | null | undefined): string {
   return (url || '').replace(/^https?:\/\//, '');
 }
 
-function safeExternalUrl(raw: string | undefined, fallback: string): string {
+function optionalExternalUrl(raw: string | undefined): string {
   const val = (raw || '').trim();
-  return /^https?:\/\//i.test(val) ? val : fallback;
+  return /^https?:\/\//i.test(val) ? val : '';
 }
 
 export default function ContactPage() {
@@ -37,6 +37,8 @@ export default function ContactPage() {
     }
   }, [authUser]);
 
+  const appearance = siteSettings.appearance;
+
   const channels = useMemo<
     {
       name: string;
@@ -46,44 +48,65 @@ export default function ContactPage() {
       external: boolean;
     }[]
   >(
-    () => [
-      {
-        name: 'تلگرام',
-        handle: cleanHandle(siteSettings.supportTelegram),
-        href: safeExternalUrl(siteSettings.supportTelegram, 'https://t.me/arayeshgahyar'),
-        platform: 'telegram',
-        external: true,
-      },
-      {
-        name: 'اینستاگرام',
-        handle: cleanHandle(siteSettings.instagramHandle),
-        href: safeExternalUrl(siteSettings.instagramHandle, 'https://instagram.com/arayeshgahyar'),
-        platform: 'instagram',
-        external: true,
-      },
-      {
-        name: 'بله',
-        handle: cleanHandle(siteSettings.baleHandle),
-        href: safeExternalUrl(siteSettings.baleHandle, 'https://ble.ir/arayeshgahyar'),
-        platform: 'bale',
-        external: true,
-      },
-      {
-        name: 'ایتا',
-        handle: cleanHandle(siteSettings.eitaaHandle),
-        href: safeExternalUrl(siteSettings.eitaaHandle, 'https://eitaa.com/arayeshgahyar'),
-        platform: 'eitaa',
-        external: true,
-      },
-      {
-        name: 'روبیکا',
-        handle: cleanHandle(siteSettings.rubikaHandle),
-        href: safeExternalUrl(siteSettings.rubikaHandle, 'https://rubika.ir/arayeshgahyar'),
-        platform: 'rubika',
-        external: true,
-      },
-    ],
-    [siteSettings]
+    () =>
+      [
+        ...(appearance.showSupportTelegram !== false
+          ? [
+              {
+                name: 'تلگرام',
+                handle: cleanHandle(siteSettings.supportTelegram),
+                href: optionalExternalUrl(siteSettings.supportTelegram),
+                platform: 'telegram' as const,
+                external: true,
+              },
+            ]
+          : []),
+        ...(appearance.showInstagram !== false
+          ? [
+              {
+                name: 'اینستاگرام',
+                handle: cleanHandle(siteSettings.instagramHandle),
+                href: optionalExternalUrl(siteSettings.instagramHandle),
+                platform: 'instagram' as const,
+                external: true,
+              },
+            ]
+          : []),
+        ...(appearance.showBale !== false
+          ? [
+              {
+                name: 'بله',
+                handle: cleanHandle(siteSettings.baleHandle),
+                href: optionalExternalUrl(siteSettings.baleHandle),
+                platform: 'bale' as const,
+                external: true,
+              },
+            ]
+          : []),
+        ...(appearance.showEitaa !== false
+          ? [
+              {
+                name: 'ایتا',
+                handle: cleanHandle(siteSettings.eitaaHandle),
+                href: optionalExternalUrl(siteSettings.eitaaHandle),
+                platform: 'eitaa' as const,
+                external: true,
+              },
+            ]
+          : []),
+        ...(appearance.showRubika !== false
+          ? [
+              {
+                name: 'روبیکا',
+                handle: cleanHandle(siteSettings.rubikaHandle),
+                href: optionalExternalUrl(siteSettings.rubikaHandle),
+                platform: 'rubika' as const,
+                external: true,
+              },
+            ]
+          : []),
+      ].filter((ch) => Boolean(ch.href)),
+    [siteSettings, appearance]
   );
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -123,69 +146,75 @@ export default function ContactPage() {
               نام نمایشی تمام کانال‌ها و صفحات رسمی: {siteSettings.platformName}
             </p>
           </div>
-          <SafeImage
-            src={IMAGES.logo}
-            alt="لوگوی آرایشگاه‌یار"
-            className="w-16 h-16 md:w-20 md:h-20 rounded-full object-cover border border-primary/50 shadow-[0_0_24px_rgba(25,230,230,0.2)] shrink-0"
-          />
+          {!appearance.hideSiteLogo && (
+            <SafeImage
+              src={resolveSiteLogo(siteSettings)}
+              alt="لوگوی آرایشگاه‌یار"
+              className="w-16 h-16 md:w-20 md:h-20 rounded-full object-cover border border-gold-verified/50 shadow-[0_0_24px_rgba(229,193,88,0.16)] shrink-0"
+            />
+          )}
         </section>
 
         {/* Compact Contact Channels Strip on Mobile + Grid on Desktop */}
-        <section className="flex flex-col gap-3">
-          <div className="flex overflow-x-auto pb-1.5 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
-            {channels.map((ch) => (
-              <a
-                key={ch.name}
-                href={ch.href}
-                target={ch.external ? '_blank' : undefined}
-                rel={ch.external ? 'noopener noreferrer' : undefined}
-                className="min-w-[230px] sm:min-w-0 bg-surface-container border border-outline-variant hover:border-primary rounded-xl p-gutter-md flex items-center justify-between gap-3 transition-transform hover:-translate-y-0.5 shrink-0"
-              >
-                <div>
-                  <h2 className="font-title text-title-md text-pearl">{ch.name}</h2>
-                  <p className="font-body text-body-sm text-primary" dir="ltr">
-                    {ch.handle}
-                  </p>
-                </div>
-                <PlatformLogo platform={ch.platform} size="lg" className="rounded-xl shadow-md" />
-              </a>
-            ))}
-          </div>
-        </section>
+        {channels.length > 0 && (
+          <section className="flex flex-col gap-3">
+            <div className="flex overflow-x-auto pb-1.5 sm:pb-0 sm:grid sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
+              {channels.map((ch) => (
+                <a
+                  key={ch.name}
+                  href={ch.href}
+                  target={ch.external ? '_blank' : undefined}
+                  rel={ch.external ? 'noopener noreferrer' : undefined}
+                  className="min-w-[230px] sm:min-w-0 bg-surface-container border border-outline-variant hover:border-gold-verified/60 rounded-xl p-gutter-md flex items-center justify-between gap-3 transition-transform hover:-translate-y-0.5 shrink-0"
+                >
+                  <div>
+                    <h2 className="font-title text-title-md text-pearl">{ch.name}</h2>
+                    <p className="font-body text-body-sm text-gold-verified" dir="ltr">
+                      {ch.handle}
+                    </p>
+                  </div>
+                  <PlatformLogo platform={ch.platform} size="lg" className="rounded-xl shadow-md" />
+                </a>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Dedicated Bot Card */}
-        <section className="bg-surface-container-low border border-primary/50 rounded-xl p-gutter-md md:p-gutter-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-xl bg-surface-container border border-primary/40 flex items-center justify-center shrink-0">
-              <PlatformLogo platform="telegram" size="md" />
+        {appearance.showStoreBot !== false && Boolean(siteSettings.storeBotHandle?.trim()) && (
+          <section className="bg-surface-container-low border border-[#38bdf8]/40 rounded-xl p-gutter-md md:p-gutter-lg flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-xl bg-surface-container border border-[#38bdf8]/40 flex items-center justify-center shrink-0">
+                <PlatformLogo platform="telegram" size="md" />
+              </div>
+              <div>
+                <h2 className="font-title text-title-lg text-pearl">
+                  ربات سفارش و پرداخت محصول در تلگرام
+                </h2>
+                <p className="font-body text-body-md text-[#38bdf8]" dir="ltr">
+                  {cleanHandle(siteSettings.storeBotHandle)}
+                </p>
+              </div>
             </div>
-            <div>
-              <h2 className="font-title text-title-lg text-pearl">
-                ربات سفارش کالا و اطلاعیه‌های نوبت
-              </h2>
-              <p className="font-body text-body-md text-primary" dir="ltr">
-                {cleanHandle(siteSettings.storeBotHandle)}
-              </p>
-            </div>
-          </div>
-          <a
-            href={safeExternalUrl(siteSettings.storeBotHandle, 'https://t.me/ArayeshgahyarStoreBot')}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="min-h-[46px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center gap-2 shrink-0 whitespace-nowrap"
-          >
-            <span>باز کردن ربات تلگرام</span>
-            <PlatformLogo platform="telegram" size="sm" />
-          </a>
-        </section>
+            <a
+              href={resolveTelegramBotUrl(siteSettings)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-cta-telegram w-full sm:w-auto min-h-[46px] px-6 py-2.5 rounded-xl font-label text-label-md inline-flex items-center justify-center gap-2 shrink-0 text-center leading-snug"
+            >
+              <span>باز کردن ربات تلگرام</span>
+              <PlatformLogo platform="telegram" size="sm" />
+            </a>
+          </section>
+        )}
 
         {/* Interactive Switch: Contact Form vs FAQ */}
         <section className="flex flex-col gap-6">
-          <div className="flex flex-wrap gap-2 p-1.5 rounded-xl bg-surface-container border border-outline-variant">
+          <div className="flex flex-col sm:flex-row gap-2 p-1.5 rounded-xl bg-surface-container border border-outline-variant">
             <button
               type="button"
               onClick={() => setSectionTab('form')}
-              className={`flex-1 min-h-[46px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center whitespace-nowrap transition-colors ${
+              className={`flex-1 min-h-[46px] px-4 py-2 rounded-xl font-label text-label-md inline-flex items-center justify-center text-center leading-snug transition-colors ${
                 sectionTab === 'form'
                   ? 'bg-primary text-on-primary shadow-[0_4px_14px_rgba(25,230,230,0.2)]'
                   : 'text-on-surface-variant hover:text-pearl'
@@ -196,7 +225,7 @@ export default function ContactPage() {
             <button
               type="button"
               onClick={() => setSectionTab('faq')}
-              className={`flex-1 min-h-[46px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center whitespace-nowrap transition-colors ${
+              className={`flex-1 min-h-[46px] px-4 py-2 rounded-xl font-label text-label-md inline-flex items-center justify-center text-center leading-snug transition-colors ${
                 sectionTab === 'faq'
                   ? 'bg-primary text-on-primary shadow-[0_4px_14px_rgba(25,230,230,0.2)]'
                   : 'text-on-surface-variant hover:text-pearl'
@@ -285,7 +314,7 @@ export default function ContactPage() {
               <button
                 type="submit"
                 disabled={sending}
-                className="w-full min-h-[48px] rounded-xl bg-primary text-on-primary font-label text-label-lg disabled:opacity-50"
+                className="btn-cta-primary w-full min-h-[48px] rounded-xl font-label text-label-lg disabled:opacity-50"
               >
                 {sending ? 'در حال ارسال پیام...' : sent ? 'پیام شما با موفقیت ثبت شد' : 'ارسال پیام به پشتیبانی'}
               </button>

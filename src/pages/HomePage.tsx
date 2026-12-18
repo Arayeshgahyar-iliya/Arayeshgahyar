@@ -7,6 +7,7 @@ import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
+import { resolveTelegramBotUrl } from '../lib/telegram';
 
 type HomeShowcaseTab = 'salons' | 'store' | 'trust';
 
@@ -61,6 +62,28 @@ export function HomePage() {
 
   const storeEnabled = featureFlags.store !== false;
   const womenEnabled = featureFlags.women_section === true;
+  const appearance = siteSettings.appearance;
+  const testimonials = useMemo(() => {
+    const customList = appearance.testimonials ?? [];
+    if (customList.length > 0) {
+      return customList.map((item) => ({
+        id: item.id,
+        initial: item.author.trim().slice(0, 1) || 'م',
+        name: item.author,
+        neighborhood: item.neighborhood || 'شیراز',
+        rating: '۵٫۰',
+        quote: item.text,
+      }));
+    }
+    return CUSTOMER_TESTIMONIALS.map((item) => ({
+      id: item.id,
+      initial: item.initial,
+      name: item.name,
+      neighborhood: 'مشتری نوبت‌گرفته',
+      rating: item.rating,
+      quote: item.quote,
+    }));
+  }, [appearance.testimonials]);
 
   const visibleSalons = useMemo(
     () =>
@@ -129,87 +152,102 @@ export function HomePage() {
         <section className="max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg pt-8 lg:pt-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-stretch">
             {/* Right Column: Headline, Quick Search, Self-Guiding CTAs */}
-            <div className="lg:col-span-7 flex flex-col justify-between gap-gutter-md">
+            <div
+              className={`${
+                appearance.showHeroFeaturedCard !== false ? 'lg:col-span-7' : 'lg:col-span-12'
+              } flex flex-col justify-between gap-gutter-md`}
+            >
               <div className="flex flex-col gap-3">
-                <span className="font-label text-label-md text-primary">
-                  پلتفرم رسمی معرفی و رزرو آرایشگاه‌های معتبر شیراز
-                </span>
+                {appearance.heroEyebrow && (
+                  <span className="font-label text-label-md text-gold-verified">
+                    {appearance.heroEyebrow}
+                  </span>
+                )}
 
                 <h1 className="font-display text-display-lg-mobile lg:text-display-lg text-pearl text-balance">
-                  آرایشگاه تأییدشده را پیدا کن، مقایسه کن و بی‌معطلی نوبت بگیر
+                  {appearance.heroTitle ||
+                    'آرایشگاه تأییدشده را پیدا کن، مقایسه کن و بی‌معطلی نوبت بگیر'}
                 </h1>
 
-                <p className="font-body text-body-lg text-on-surface-variant text-pretty max-w-prose">
-                  فهرست شفاف قیمت خدمات، ساعت‌های خالی واقعی و نظرات مشتریان تأییدشده؛ با مسیریابی مستقیم تا در سالن.
-                </p>
+                {appearance.heroSubtitle && (
+                  <p className="font-body text-body-lg text-on-surface-variant text-pretty max-w-prose">
+                    {appearance.heroSubtitle}
+                  </p>
+                )}
               </div>
 
               {/* Glassmorphic Quick Search Bar */}
-              <form
-                onSubmit={handleQuickSearch}
-                className="bg-surface-container/70 backdrop-blur-md border border-outline/70 rounded-xl p-2.5 grid grid-cols-1 sm:grid-cols-12 gap-2.5 shadow-lg"
-              >
-                <div className="sm:col-span-5">
-                  <select
-                    value={neighborhood}
-                    onChange={(e) => setNeighborhood(e.target.value)}
-                    aria-label="انتخاب محله در شیراز"
-                    className="w-full min-h-[48px] px-4 bg-surface-container-low border border-outline-variant rounded-lg text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                  >
-                    <option value="all">همه محله‌های شیراز</option>
-                    {neighborhoodOptions.map((nh) => (
-                      <option key={nh} value={nh}>
-                        {nh}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              {appearance.showHeroQuickSearch !== false && (
+                <form
+                  onSubmit={handleQuickSearch}
+                  className="bg-surface-container/75 backdrop-blur-md border border-outline/75 rounded-xl p-2.5 grid grid-cols-1 sm:grid-cols-12 gap-2.5 shadow-lg"
+                >
+                  <div className="sm:col-span-5">
+                    <select
+                      value={neighborhood}
+                      onChange={(e) => setNeighborhood(e.target.value)}
+                      aria-label="انتخاب محله در شیراز"
+                      className="w-full min-h-[48px] px-4 bg-surface-container-low border border-outline-variant rounded-lg text-on-surface font-body text-body-md focus:border-gold-verified focus:outline-none"
+                    >
+                      <option value="all">همه محله‌های شیراز</option>
+                      {neighborhoodOptions.map((nh) => (
+                        <option key={nh} value={nh}>
+                          {nh}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                <div className="sm:col-span-4">
-                  <select
-                    value={service}
-                    onChange={(e) => setService(e.target.value)}
-                    aria-label="انتخاب نوع خدمت"
-                    className="w-full min-h-[48px] px-4 bg-surface-container-low border border-outline-variant rounded-lg text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                  >
-                    <option value="all">همه خدمات آرایشی</option>
-                    <option value="اصلاح سر">اصلاح سر — از ۱۸۰٬۰۰۰ تومان</option>
-                    <option value="اصلاح ریش">اصلاح ریش — از ۹۰٬۰۰۰ تومان</option>
-                    <option value="اصلاح سر و ریش">اصلاح سر و ریش — از ۲۵۰٬۰۰۰ تومان</option>
-                    <option value="رنگ مو">رنگ مو — از ۶۰۰٬۰۰۰ تومان</option>
-                    <option value="پاکسازی پوست">پاکسازی پوست — از ۴۵۰٬۰۰۰ تومان</option>
-                  </select>
-                </div>
+                  <div className="sm:col-span-4">
+                    <select
+                      value={service}
+                      onChange={(e) => setService(e.target.value)}
+                      aria-label="انتخاب نوع خدمت"
+                      className="w-full min-h-[48px] px-4 bg-surface-container-low border border-outline-variant rounded-lg text-on-surface font-body text-body-md focus:border-gold-verified focus:outline-none"
+                    >
+                      <option value="all">همه خدمات آرایشی</option>
+                      <option value="اصلاح سر">اصلاح سر — از ۱۸۰٬۰۰۰ تومان</option>
+                      <option value="اصلاح ریش">اصلاح ریش — از ۹۰٬۰۰۰ تومان</option>
+                      <option value="اصلاح سر و ریش">اصلاح سر و ریش — از ۲۵۰٬۰۰۰ تومان</option>
+                      <option value="رنگ مو">رنگ مو — از ۶۰۰٬۰۰۰ تومان</option>
+                      <option value="پاکسازی پوست">پاکسازی پوست — از ۴۵۰٬۰۰۰ تومان</option>
+                    </select>
+                  </div>
 
-                <div className="sm:col-span-3">
-                  <button
-                    type="submit"
-                    className="w-full min-h-[48px] px-4 rounded-lg bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label flex items-center justify-center whitespace-nowrap transition-transform duration-state-change hover:scale-[1.02] active:scale-[0.98]"
-                  >
-                    <span className="font-label text-label-md">نمایش نتایج</span>
-                  </button>
-                </div>
-              </form>
+                  <div className="sm:col-span-3">
+                    <button
+                      type="submit"
+                      className="btn-cta-primary w-full min-h-[48px] px-4 rounded-lg font-label flex items-center justify-center whitespace-nowrap"
+                    >
+                      <span className="font-label text-label-md">نمایش نتایج</span>
+                    </button>
+                  </div>
+                </form>
+              )}
 
               {/* Primary Hero CTAs */}
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
                 <Link
                   to="/booking"
-                  className="inline-flex items-center justify-center min-h-[48px] px-6 py-3 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label whitespace-nowrap transition-transform duration-state-change hover:scale-[1.02] active:scale-[0.98]"
+                  className="btn-cta-gold w-full sm:w-auto inline-flex items-center justify-center text-center min-h-[48px] px-6 py-3 rounded-xl font-label"
                 >
-                  <span className="font-label text-label-lg">رزرو آنلاین نوبت</span>
+                  <span className="font-label text-label-lg">
+                    {appearance.heroPrimaryCtaLabel || 'رزرو آنلاین نوبت'}
+                  </span>
                 </Link>
                 <Link
                   to={salonsHref}
-                  className="inline-flex items-center justify-center min-h-[48px] px-6 py-3 rounded-xl bg-surface-container border border-outline text-pearl font-label whitespace-nowrap transition-colors duration-state-change hover:border-primary hover:bg-surface-container-high"
+                  className="btn-cta-glass w-full sm:w-auto inline-flex items-center justify-center text-center min-h-[48px] px-6 py-3 rounded-xl font-label"
                 >
-                  <span className="font-label text-label-lg">جست‌وجوی سالن‌ها روی نقشه</span>
+                  <span className="font-label text-label-lg">
+                    {appearance.heroSecondaryCtaLabel || 'جست‌وجوی سالن‌ها روی نقشه'}
+                  </span>
                 </Link>
                 <Link
                   to="/partner-register"
-                  className="inline-flex items-center px-3 py-2 text-on-surface-variant hover:text-primary transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center sm:justify-start px-3 py-2 text-primary/90 hover:text-pearl transition-colors whitespace-nowrap"
                 >
-                  <span className="font-body text-body-md underline decoration-outline underline-offset-4">
+                  <span className="font-body text-body-md underline decoration-primary/45 underline-offset-4">
                     ثبت رایگان آرایشگاه من
                   </span>
                 </Link>
@@ -217,166 +255,171 @@ export function HomePage() {
             </div>
 
             {/* Left Column: Live Featured Preview */}
-            <div className="lg:col-span-5">
-              <div className="relative h-full rounded-xl bg-surface-container-low border border-outline p-gutter-lg min-h-[340px] flex flex-col justify-between overflow-hidden">
-                <svg
-                  viewBox="0 0 460 420"
-                  className="absolute inset-0 w-full h-full pointer-events-none"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <defs>
-                    <linearGradient id="waveGlow" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stopColor="#19e6e6" stopOpacity="0.55" />
-                      <stop offset="100%" stopColor="#00b8c8" stopOpacity="0.05" />
-                    </linearGradient>
-                    <linearGradient id="silverMetal" x1="0" y1="0" x2="1" y2="1">
-                      <stop offset="0%" stopColor="#f4f6f8" />
-                      <stop offset="50%" stopColor="#c9ccd0" />
-                      <stop offset="100%" stopColor="#6b7a79" />
-                    </linearGradient>
-                  </defs>
-                  <path
-                    d="M-20 280 C90 190, 170 330, 290 220 C370 145, 420 185, 490 110"
-                    stroke="url(#waveGlow)"
-                    strokeWidth="2.5"
-                  />
-                  <path
-                    d="M-20 315 C100 225, 190 365, 310 250 C390 175, 430 215, 490 145"
-                    stroke="#19e6e6"
-                    strokeOpacity="0.25"
-                    strokeWidth="1.5"
-                  />
-                  <g transform="translate(155, 100) rotate(-18 75 95)">
+            {appearance.showHeroFeaturedCard !== false && (
+              <div className="lg:col-span-5">
+                <div className="relative h-full rounded-xl bg-surface-container-low border border-outline p-gutter-lg min-h-[340px] flex flex-col justify-between overflow-hidden">
+                  <svg
+                    viewBox="0 0 460 420"
+                    className="absolute inset-0 w-full h-full pointer-events-none"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <defs>
+                      <linearGradient id="waveGlow" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#e5c158" stopOpacity="0.48" />
+                        <stop offset="100%" stopColor="#94a3b8" stopOpacity="0.06" />
+                      </linearGradient>
+                      <linearGradient id="silverMetal" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#f4f6f8" />
+                        <stop offset="50%" stopColor="#c9ccd0" />
+                        <stop offset="100%" stopColor="#6b7a79" />
+                      </linearGradient>
+                    </defs>
                     <path
-                      d="M40 15 L98 145 L88 150 L28 24 C25 18 35 10 40 15 Z"
-                      fill="url(#silverMetal)"
-                      opacity="0.9"
+                      d="M-20 280 C90 190, 170 330, 290 220 C370 145, 420 185, 490 110"
+                      stroke="url(#waveGlow)"
+                      strokeWidth="2.5"
                     />
                     <path
-                      d="M112 15 L54 145 L64 150 L124 24 C127 18 117 10 112 15 Z"
-                      fill="url(#silverMetal)"
-                      opacity="0.78"
+                      d="M-20 315 C100 225, 190 365, 310 250 C390 175, 430 215, 490 145"
+                      stroke="#e5c158"
+                      strokeOpacity="0.22"
+                      strokeWidth="1.5"
                     />
-                    <circle cx="76" cy="96" r="4" fill="#19e6e6" />
-                    <circle cx="38" cy="170" r="18" stroke="url(#silverMetal)" strokeWidth="4.5" />
-                    <circle cx="114" cy="170" r="18" stroke="url(#silverMetal)" strokeWidth="4.5" />
-                  </g>
-                </svg>
+                    <g transform="translate(155, 100) rotate(-18 75 95)">
+                      <path
+                        d="M40 15 L98 145 L88 150 L28 24 C25 18 35 10 40 15 Z"
+                        fill="url(#silverMetal)"
+                        opacity="0.9"
+                      />
+                      <path
+                        d="M112 15 L54 145 L64 150 L124 24 C127 18 117 10 112 15 Z"
+                        fill="url(#silverMetal)"
+                        opacity="0.78"
+                      />
+                      <circle cx="76" cy="96" r="4" fill="#e5c158" />
+                      <circle cx="38" cy="170" r="18" stroke="url(#silverMetal)" strokeWidth="4.5" />
+                      <circle cx="114" cy="170" r="18" stroke="url(#silverMetal)" strokeWidth="4.5" />
+                    </g>
+                  </svg>
 
-                <Link
-                  to={featuredSalon ? `/salon/${featuredSalon.id}` : '/salons'}
-                  className="relative z-10 self-start w-full max-w-[290px] bg-surface-container/85 backdrop-blur-md border border-outline rounded-lg p-gutter-md shadow-xl transition-transform duration-card-hover hover:-translate-y-1"
-                >
-                  <div className="flex items-center justify-between gap-2 mb-2">
-                    <span className="font-title text-title-md text-pearl truncate">
-                      {featuredSalon ? featuredSalon.name : 'آرایشگاه‌های تأییدشده شیراز'}
-                    </span>
-                    <VerifiedBadge compact />
-                  </div>
-                  <div className="flex items-center justify-between text-on-surface-variant font-body text-body-md">
-                    <span>
-                      {featuredSalon ? `${featuredSalon.neighborhood} · شیراز` : 'مقایسه تعرفه و نوبت‌دهی'}
-                    </span>
-                    <span className="font-label text-label-md text-pearl tabular-nums flex items-center gap-1">
-                      <span className="material-symbols-outlined text-label-md text-primary" aria-hidden="true">
-                        star
+                  <Link
+                    to={featuredSalon ? `/salon/${featuredSalon.id}` : '/salons'}
+                    className="relative z-10 self-start w-full max-w-[290px] bg-surface-container/88 backdrop-blur-md border border-outline rounded-lg p-gutter-md shadow-xl transition-transform duration-card-hover hover:-translate-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2 mb-2">
+                      <span className="font-title text-title-md text-pearl truncate">
+                        {featuredSalon ? featuredSalon.name : 'آرایشگاه‌های تأییدشده شیراز'}
                       </span>
-                      {featuredSalon ? featuredSalon.ratingFa : '۴٫۹'}
-                    </span>
-                  </div>
-                </Link>
+                      <VerifiedBadge compact />
+                    </div>
+                    <div className="flex items-center justify-between text-on-surface-variant font-body text-body-md">
+                      <span>
+                        {featuredSalon ? `${featuredSalon.neighborhood} · شیراز` : 'مقایسه تعرفه و نوبت‌دهی'}
+                      </span>
+                      <span className="font-label text-label-md text-pearl tabular-nums flex items-center gap-1">
+                        <span className="material-symbols-outlined text-label-md text-gold-verified" aria-hidden="true">
+                          star
+                        </span>
+                        {featuredSalon ? featuredSalon.ratingFa : '۴٫۹'}
+                      </span>
+                    </div>
+                  </Link>
 
-                <Link
-                  to={featuredSalon ? `/booking/${featuredSalon.id}` : '/booking'}
-                  className="relative z-10 self-end w-full max-w-[270px] mt-10 bg-surface-container/85 backdrop-blur-md border border-primary/40 rounded-lg p-gutter-md shadow-xl transition-transform duration-card-hover hover:-translate-y-1"
-                >
-                  <div className="flex items-center justify-between mb-2.5">
-                    <span className="font-label text-label-md text-pearl">رزرو فوری نزدیک‌ترین ساعت</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 mb-2.5">
-                    <span className="py-1.5 rounded-md bg-primary/15 border border-primary/50 text-primary text-center font-label text-label-md tabular-nums">
-                      ۱۸:۳۰
-                    </span>
-                    <span className="py-1.5 rounded-md bg-surface-container-low border border-outline text-on-surface text-center font-label text-label-md tabular-nums">
-                      ۱۹:۱۵
-                    </span>
-                    <span className="py-1.5 rounded-md bg-surface-container-low border border-outline text-on-surface text-center font-label text-label-md tabular-nums">
-                      ۲۰:۰۰
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-on-surface-variant font-label text-label-sm">
-                    <span>{featuredFirstService ? featuredFirstService.name : 'انتخاب خدمت و ساعت'}</span>
-                    <span className="text-pearl tabular-nums">
-                      {featuredFirstService
-                        ? formatToman(featuredFirstService.price)
-                        : featuredSalon
-                          ? formatToman(featuredSalon.basePrice)
-                          : 'شفاف و آنلاین'}
-                    </span>
-                  </div>
-                </Link>
+                  <Link
+                    to={featuredSalon ? `/booking/${featuredSalon.id}` : '/booking'}
+                    className="relative z-10 self-end w-full max-w-[270px] mt-10 bg-surface-container/88 backdrop-blur-md border border-gold-verified/40 rounded-lg p-gutter-md shadow-xl transition-transform duration-card-hover hover:-translate-y-1"
+                  >
+                    <div className="flex items-center justify-between mb-2.5">
+                      <span className="font-label text-label-md text-pearl">رزرو فوری نزدیک‌ترین ساعت</span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 mb-2.5">
+                      <span className="py-1.5 rounded-md bg-gold-verified/15 border border-gold-verified/50 text-gold-verified text-center font-label text-label-md tabular-nums">
+                        ۱۸:۳۰
+                      </span>
+                      <span className="py-1.5 rounded-md bg-surface-container-low border border-outline text-on-surface text-center font-label text-label-md tabular-nums">
+                        ۱۹:۱۵
+                      </span>
+                      <span className="py-1.5 rounded-md bg-surface-container-low border border-outline text-on-surface text-center font-label text-label-md tabular-nums">
+                        ۲۰:۰۰
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-on-surface-variant font-label text-label-sm">
+                      <span>{featuredFirstService ? featuredFirstService.name : 'انتخاب خدمت و ساعت'}</span>
+                      <span className="text-pearl tabular-nums">
+                        {featuredFirstService
+                          ? formatToman(featuredFirstService.price)
+                          : featuredSalon
+                            ? formatToman(featuredSalon.basePrice)
+                            : 'شفاف و آنلاین'}
+                      </span>
+                    </div>
+                  </Link>
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           {/* 4-Card Quick Page Launchers (Prevents excessive vertical scroll by opening dedicated pages directly) */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-6">
-            <Link
-              to="/salons"
-              className="bg-surface-container/65 border border-outline-variant/65 hover:border-primary/60 hover:bg-surface-container rounded-xl p-4 flex flex-col gap-1"
-            >
-              <span className="font-title text-title-md text-pearl">آرایشگاه‌های شیراز</span>
-              <span className="font-body text-body-md text-on-surface-variant">
-                فهرست کامل سالن‌ها، قیمت و نقشه
-              </span>
-            </Link>
-
-            <Link
-              to="/booking"
-              className="bg-surface-container/65 border border-outline-variant/65 hover:border-primary/60 hover:bg-surface-container rounded-xl p-4 flex flex-col gap-1"
-            >
-              <span className="font-title text-title-md text-pearl">نوبت‌دهی آنلاین</span>
-              <span className="font-body text-body-md text-on-surface-variant">
-                انتخاب خدمت، آرایشگر و ساعت خالی
-              </span>
-            </Link>
-
-            {storeEnabled ? (
+          {appearance.showQuickLaunchers !== false && (
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 mt-6">
               <Link
-                to="/store"
-                className="bg-surface-container/65 border border-outline-variant/65 hover:border-primary/60 hover:bg-surface-container rounded-xl p-4 flex flex-col gap-1"
+                to="/salons"
+                className="bg-surface-container/65 border border-outline-variant/65 hover:border-gold-verified/55 hover:bg-surface-container rounded-xl p-4 flex flex-col gap-1 transition-colors"
               >
-                <span className="font-title text-title-md text-pearl">فروشگاه تخصصی</span>
+                <span className="font-title text-title-md text-pearl">آرایشگاه‌های شیراز</span>
                 <span className="font-body text-body-md text-on-surface-variant">
-                  محصولات اصل مراقبت مو، ریش و پوست
+                  فهرست کامل سالن‌ها، قیمت و نقشه
                 </span>
               </Link>
-            ) : (
+
               <Link
-                to="/verified"
-                className="bg-surface-container/65 border border-outline-variant/65 hover:border-primary/60 hover:bg-surface-container rounded-xl p-4 flex flex-col gap-1"
+                to="/booking"
+                className="bg-surface-container/65 border border-outline-variant/65 hover:border-gold-verified/55 hover:bg-surface-container rounded-xl p-4 flex flex-col gap-1 transition-colors"
               >
-                <span className="font-title text-title-md text-pearl">نشان تأییدشده</span>
+                <span className="font-title text-title-md text-pearl">نوبت‌دهی آنلاین</span>
                 <span className="font-body text-body-md text-on-surface-variant">
-                  بررسی مدارک و استاندارد بهداشتی
+                  انتخاب خدمت، آرایشگر و ساعت خالی
                 </span>
               </Link>
-            )}
 
-            <Link
-              to="/complaints"
-              className="bg-surface-container/65 border border-outline-variant/65 hover:border-primary/60 hover:bg-surface-container rounded-xl p-4 flex flex-col gap-1"
-            >
-              <span className="font-title text-title-md text-pearl">نظرات و پیگیری شکایت</span>
-              <span className="font-body text-body-md text-on-surface-variant">
-                ثبت بازخورد و پیگیری با کد پرونده
-              </span>
-            </Link>
-          </div>
+              {storeEnabled ? (
+                <Link
+                  to="/store"
+                  className="bg-surface-container/65 border border-outline-variant/65 hover:border-[#34d399]/55 hover:bg-surface-container rounded-xl p-4 flex flex-col gap-1 transition-colors"
+                >
+                  <span className="font-title text-title-md text-pearl">فروشگاه تخصصی</span>
+                  <span className="font-body text-body-md text-on-surface-variant">
+                    محصولات اصل مراقبت مو، ریش و پوست
+                  </span>
+                </Link>
+              ) : (
+                <Link
+                  to="/verified"
+                  className="bg-surface-container/65 border border-outline-variant/65 hover:border-gold-verified/55 hover:bg-surface-container rounded-xl p-4 flex flex-col gap-1 transition-colors"
+                >
+                  <span className="font-title text-title-md text-pearl">نشان تأییدشده</span>
+                  <span className="font-body text-body-md text-on-surface-variant">
+                    بررسی مدارک و استاندارد بهداشتی
+                  </span>
+                </Link>
+              )}
+
+              <Link
+                to="/complaints"
+                className="bg-surface-container/65 border border-outline-variant/65 hover:border-gold-verified/55 hover:bg-surface-container rounded-xl p-4 flex flex-col gap-1 transition-colors"
+              >
+                <span className="font-title text-title-md text-pearl">نظرات و پیگیری شکایت</span>
+                <span className="font-body text-body-md text-on-surface-variant">
+                  ثبت بازخورد و پیگیری با کد پرونده
+                </span>
+              </Link>
+            </div>
+          )}
         </section>
 
         {/* 2. COMPACT TABBED SHOWCASE WITH PAGINATION (Zero Long Scrolling!) */}
+        {appearance.showShowcaseTabs !== false && (
         <section
           id="showcase"
           className="max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg scroll-mt-24 flex flex-col gap-5"
@@ -389,7 +432,7 @@ export function HomePage() {
                 onClick={() => setActiveShowcase('salons')}
                 className={`min-h-[42px] px-4 py-2 rounded-xl font-label text-label-md inline-flex items-center whitespace-nowrap ${
                   activeShowcase === 'salons'
-                    ? 'bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary shadow-sm'
+                    ? 'btn-cta-gold shadow-sm'
                     : 'bg-surface-container/70 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
                 }`}
               >
@@ -402,7 +445,7 @@ export function HomePage() {
                   onClick={() => setActiveShowcase('store')}
                   className={`min-h-[42px] px-4 py-2 rounded-xl font-label text-label-md inline-flex items-center whitespace-nowrap ${
                     activeShowcase === 'store'
-                      ? 'bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary shadow-sm'
+                      ? 'btn-cta-emerald shadow-sm'
                       : 'bg-surface-container/70 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
                   }`}
                 >
@@ -415,7 +458,7 @@ export function HomePage() {
                 onClick={() => setActiveShowcase('trust')}
                 className={`min-h-[42px] px-4 py-2 rounded-xl font-label text-label-md inline-flex items-center whitespace-nowrap ${
                   activeShowcase === 'trust'
-                    ? 'bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary shadow-sm'
+                    ? 'btn-cta-primary shadow-sm'
                     : 'bg-surface-container/70 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
                 }`}
               >
@@ -515,7 +558,7 @@ export function HomePage() {
                           <div className="flex items-start justify-between gap-2">
                             <h2 className="font-title text-title-lg text-pearl">{salon.name}</h2>
                             <span className="font-label text-label-md text-pearl tabular-nums inline-flex items-center gap-1 shrink-0">
-                              <span className="material-symbols-outlined text-label-md text-primary" aria-hidden="true">
+                              <span className="material-symbols-outlined text-label-md text-gold-verified" aria-hidden="true">
                                 star
                               </span>
                               {salon.ratingFa}
@@ -523,12 +566,12 @@ export function HomePage() {
                           </div>
                           <p className="font-body text-body-md text-on-surface-variant">
                             شیراز، {salon.neighborhood} ·{' '}
-                            <span className={salon.isOpen ? 'text-primary' : 'text-error'}>
+                            <span className={salon.isOpen ? 'text-[#34d399]' : 'text-error'}>
                               {salon.isOpen ? 'اکنون باز است' : 'اکنون بسته'}
                             </span>{' '}
                             · {salon.hoursLabel}
                           </p>
-                          <p className="font-label text-label-lg text-primary tabular-nums">
+                          <p className="font-label text-label-lg text-gold-verified tabular-nums">
                             شروع تعرفه از {formatToman(salon.basePrice)}
                           </p>
                         </div>
@@ -537,7 +580,7 @@ export function HomePage() {
                       <footer className="px-gutter-lg pb-gutter-lg pt-2 flex items-center gap-2 border-t border-outline-variant/60">
                         <Link
                           to={`/salon/${salon.id}`}
-                          className="flex-1 min-h-[44px] px-4 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md flex items-center justify-center whitespace-nowrap transition-transform duration-state-change hover:scale-[1.01]"
+                          className="btn-cta-gold flex-1 min-h-[44px] px-4 rounded-xl font-label text-label-md flex items-center justify-center whitespace-nowrap"
                         >
                           مشاهده خدمات و نوبت
                         </Link>
@@ -612,7 +655,7 @@ export function HomePage() {
                           type="button"
                           disabled={outOfStock || addingProductId === product.id}
                           onClick={() => void handleQuickAddCart(product.dbId || product.id)}
-                          className="w-full min-h-[44px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-md flex items-center justify-center whitespace-nowrap disabled:opacity-50"
+                          className="btn-cta-emerald w-full min-h-[44px] px-4 rounded-xl font-label text-label-md flex items-center justify-center whitespace-nowrap disabled:opacity-50"
                         >
                           <span>
                             {outOfStock
@@ -622,23 +665,24 @@ export function HomePage() {
                                 : 'افزودن به سبد خرید'}
                           </span>
                         </button>
-                        <div className="grid grid-cols-2 gap-2">
-                          <Link
-                            to={`/product/${product.id}`}
-                            className="min-h-[40px] px-2 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm flex items-center justify-center whitespace-nowrap hover:border-primary"
-                          >
-                            مشخصات کالا
-                          </Link>
-                          <a
-                            href={siteSettings.storeBotHandle || 'https://t.me/ArayeshgahyarStoreBot'}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="min-h-[40px] px-2 rounded-xl bg-surface-container-low border border-outline-variant text-secondary font-label text-label-sm flex items-center justify-center gap-1 whitespace-nowrap hover:border-primary hover:text-primary"
-                          >
-                            <PlatformLogo platform="telegram" size="xs" />
-                            <span>ربات تلگرام</span>
-                          </a>
-                        </div>
+                        <a
+                          href={resolveTelegramBotUrl(
+                            siteSettings,
+                            `پرداخت محصول: ${product.name} (${formatToman(product.price)})`
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn-cta-telegram w-full min-h-[42px] py-2 px-3 rounded-xl font-label text-label-sm flex items-center justify-center gap-1.5 text-center leading-snug"
+                        >
+                          <PlatformLogo platform="telegram" size="xs" />
+                          <span>{appearance.storeTelegramPaymentLabel || 'پرداخت در ربات تلگرام'}</span>
+                        </a>
+                        <Link
+                          to={`/product/${product.id}`}
+                          className="btn-cta-glass w-full min-h-[40px] px-3 rounded-xl font-label text-label-sm flex items-center justify-center whitespace-nowrap"
+                        >
+                          مشخصات کالا
+                        </Link>
                       </div>
                     </article>
                   );
@@ -684,35 +728,37 @@ export function HomePage() {
                 </article>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
-                {CUSTOMER_TESTIMONIALS.map((rev) => (
-                  <article
-                    key={rev.id}
-                    className="bg-surface-container-low border border-outline-variant rounded-xl p-gutter-md flex flex-col gap-2.5"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <span className="w-9 h-9 rounded-full bg-surface-container-high border border-outline flex items-center justify-center font-title text-pearl">
-                          {rev.initial}
-                        </span>
-                        <div>
-                          <p className="font-title text-title-md text-pearl">{rev.name}</p>
-                          <p className="font-label text-label-sm text-primary">مشتری نوبت‌گرفته</p>
+              {appearance.showTestimonials !== false && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+                  {testimonials.map((rev) => (
+                    <article
+                      key={rev.id}
+                      className="bg-surface-container-low border border-outline-variant rounded-xl p-gutter-md flex flex-col gap-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          <span className="w-9 h-9 rounded-full bg-surface-container-high border border-gold-verified/40 flex items-center justify-center font-title text-pearl">
+                            {rev.initial}
+                          </span>
+                          <div>
+                            <p className="font-title text-title-md text-pearl">{rev.name}</p>
+                            <p className="font-label text-label-sm text-gold-verified">{rev.neighborhood}</p>
+                          </div>
                         </div>
-                      </div>
-                      <span className="font-label text-label-md text-pearl tabular-nums flex items-center gap-1">
-                        <span className="material-symbols-outlined text-label-md text-primary" aria-hidden="true">
-                          star
+                        <span className="font-label text-label-md text-pearl tabular-nums flex items-center gap-1">
+                          <span className="material-symbols-outlined text-label-md text-gold-verified" aria-hidden="true">
+                            star
+                          </span>
+                          {rev.rating}
                         </span>
-                        {rev.rating}
-                      </span>
-                    </div>
-                    <p className="font-body text-body-md text-on-surface-variant">{rev.quote}</p>
-                  </article>
-                ))}
-              </div>
+                      </div>
+                      <p className="font-body text-body-md text-on-surface-variant">{rev.quote}</p>
+                    </article>
+                  ))}
+                </div>
+              )}
 
-              <div className="bg-surface-container border border-primary/40 rounded-xl p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="bg-surface-container border border-gold-verified/35 rounded-xl p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                   <h3 className="font-title text-title-lg text-pearl">آماده همکاری یا بررسی دقیق‌تر هستید؟</h3>
                   <p className="font-body text-body-md text-on-surface-variant">
@@ -722,13 +768,13 @@ export function HomePage() {
                 <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                   <Link
                     to="/verified"
-                    className="min-h-[44px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md inline-flex items-center whitespace-nowrap hover:border-primary"
+                    className="btn-cta-glass min-h-[44px] px-5 rounded-xl font-label text-label-md inline-flex items-center whitespace-nowrap"
                   >
                     مراحل نشان تأییدشده
                   </Link>
                   <Link
                     to="/partner-register"
-                    className="min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center whitespace-nowrap"
+                    className="btn-cta-indigo min-h-[44px] px-5 rounded-xl font-label text-label-md inline-flex items-center whitespace-nowrap"
                   >
                     ثبت آرایشگاه جدید
                   </Link>
@@ -737,6 +783,7 @@ export function HomePage() {
             </div>
           )}
         </section>
+        )}
       </main>
     </Layout>
   );

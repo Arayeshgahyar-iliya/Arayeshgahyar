@@ -1,0 +1,869 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { MediaUploader } from '../../MediaUploader';
+import { DEFAULT_SHIRAZ_COORDS, SalonMapPicker, isValidIranCoords } from '../../SalonMapPicker';
+import { formatToman, toFaDigits } from '../../../data/mockData';
+import { apiFetch } from '../../../lib/api';
+
+interface AdminSalonDetailModalProps {
+  salonId: string;
+  neighborhoodNames: string[];
+  canEdit: boolean;
+  canArchive: boolean;
+  canVerify: boolean;
+  canAssignBarbers: boolean;
+  onClose: () => void;
+  onChanged: (msg: string) => void;
+}
+
+const WEEKDAYS_FA = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'];
+
+interface SalonDetailResponse {
+  salon: Record<string, unknown>;
+  services: {
+    id: string;
+    code: string;
+    name: string;
+    duration_mins: number;
+    price: number;
+  }[];
+  barbers: {
+    id: string;
+    user_id: string | null;
+    initial: string;
+    name: string;
+    experience_years: number;
+    specialty: string;
+    is_active: number;
+    avatar_image_key?: string;
+    user_email?: string | null;
+    user_phone?: string | null;
+  }[];
+  memberships: {
+    id: string;
+    user_id: string;
+    role: string;
+    full_name: string;
+    email: string | null;
+    phone: string | null;
+  }[];
+  workingHours: {
+    id: string;
+    weekday: number;
+    open_time: string;
+    close_time: string;
+    is_closed: number;
+  }[];
+}
+
+interface SearchedUser {
+  id: string;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  role: string;
+}
+
+export function AdminSalonDetailModal({
+  salonId,
+  neighborhoodNames,
+  canEdit,
+  canArchive,
+  canVerify,
+  canAssignBarbers,
+  onClose,
+  onChanged,
+}: AdminSalonDetailModalProps) {
+  const [tab, setTab] = useState<'info' | 'media' | 'barbers' | 'services'>('info');
+  const [detail, setDetail] = useState<SalonDetailResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  // Info form state
+  const [name, setName] = useState('');
+  const [neighborhood, setNeighborhood] = useState(neighborhoodNames[0] || '');
+  const [address, setAddress] = useState('');
+  const [basePrice, setBasePrice] = useState('180000');
+  const [hoursLabel, setHoursLabel] = useState('');
+  const [phone, setPhone] = useState('');
+  const [tg, setTg] = useState('');
+  const [description, setDescription] = useState('');
+  const [genderTarget, setGenderTarget] = useState<'men' | 'women' | 'both'>('men');
+  const [statusVal, setStatusVal] = useState<'active' | 'pending' | 'suspended'>('active');
+  const [isVerified, setIsVerified] = useState(false);
+  const [isOpen, setIsOpen] = useState(true);
+  const [lat, setLat] = useState<number>(DEFAULT_SHIRAZ_COORDS[0]);
+  const [lng, setLng] = useState<number>(DEFAULT_SHIRAZ_COORDS[1]);
+
+  // User search & assignment state
+  const [userSearchQ, setUserSearchQ] = useState('');
+  const [searchedUsers, setSearchedUsers] = useState<SearchedUser[]>([]);
+  const [selectedUserId, setSelectedUserId] = useState('');
+  const [assignRole, setAssignRole] = useState<'barber' | 'salon_manager'>('barber');
+  const [assignSpecialty, setAssignSpecialty] = useState('اصلاح مو و استایل');
+  const [assignExp, setAssignExp] = useState('4');
+
+  // New service state
+  const [svcName, setSvcName] = useState('');
+  const [svcDuration, setSvcDuration] = useState('45');
+  const [svcPrice, setSvcPrice] = useState('200000');
+
+  // Working hours draft
+  const [hoursDraft, setHoursDraft] = useState<
+    { weekday: number; openTime: string; closeTime: string; isClosed: boolean }[]
+  >(() =>
+    WEEKDAYS_FA.map((_, weekday) => ({
+      weekday,
+      openTime: '10:00',
+      closeTime: '22:00',
+      isClosed: false,
+    }))
+  );
+
+  const loadDetail = useCallback(async () => {
+    setLoading(true);
+    setErr('');
+    try {
+      const res = await apiFetch<SalonDetailResponse>(`/api/v1/admin/salons/${encodeURIComponent(salonId)}`);
+      setDetail(res);
+      const s = res.salon;
+      setName(String(s.name || ''));
+      setNeighborhood(String(s.neighborhood || neighborhoodNames[0] || ''));
+      setAddress(String(s.address || ''));
+      setBasePrice(String(s.base_price ?? 180000));
+      setHoursLabel(String(s.hours_label || ''));
+      setPhone(String(s.phone || ''));
+      setTg(String(s.telegram_handle || ''));
+      setDescription(String(s.description || ''));
+      setGenderTarget(s.gender_target === 'women' || s.gender_target === 'both' ? s.gender_target : 'men');
+      setStatusVal(
+        s.status === 'pending' || s.status === 'suspended' ? s.status : 'active'
+      );
+      setIsVerified(Number(s.is_verified) === 1);
+      setIsOpen(Number(s.is_open) === 1);
+      const sLat = Number(s.lat);
+      const sLng = Number(s.lng);
+      setLat(isValidIranCoords(sLat, sLng) ? sLat : DEFAULT_SHIRAZ_COORDS[0]);
+      setLng(isValidIranCoords(sLat, sLng) ? sLng : DEFAULT_SHIRAZ_COORDS[1]);
+
+      if (res.workingHours.length > 0) {
+        const byDay = new Map(res.workingHours.map((w) => [w.weekday, w]));
+        setHoursDraft(
+          WEEKDAYS_FA.map((_, weekday) => {
+            const match = byDay.get(weekday);
+            return {
+              weekday,
+              openTime: match?.open_time || '10:00',
+              closeTime: match?.close_time || '22:00',
+              isClosed: Number(match?.is_closed ?? 0) === 1,
+            };
+          })
+        );
+      }
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'خطا در بارگذاری پرونده سالن');
+    } finally {
+      setLoading(false);
+    }
+  }, [salonId, neighborhoodNames]);
+
+  useEffect(() => {
+    void loadDetail();
+  }, [loadDetail]);
+
+  const searchUsers = useCallback(async (q: string) => {
+    if (!canAssignBarbers) return;
+    try {
+      const res = await apiFetch<{ users: SearchedUser[] }>(
+        `/api/v1/admin/users/search?q=${encodeURIComponent(q)}`
+      );
+      setSearchedUsers(res.users || []);
+      if (!selectedUserId && res.users.length > 0) {
+        setSelectedUserId(res.users[0].id);
+      }
+    } catch {
+      // Keep current list on transient search error
+    }
+  }, [canAssignBarbers, selectedUserId]);
+
+  useEffect(() => {
+    if (tab === 'barbers') {
+      void searchUsers(userSearchQ);
+    }
+  }, [tab, userSearchQ, searchUsers]);
+
+  const handleSaveInfo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setErr('');
+    try {
+      await apiFetch(`/api/v1/admin/salons/${encodeURIComponent(salonId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: name.trim(),
+          neighborhood,
+          address: address.trim(),
+          basePrice: parseInt(basePrice, 10) || 180000,
+          hoursLabel: hoursLabel.trim(),
+          phone: phone.trim(),
+          telegramHandle: tg.trim(),
+          description: description.trim(),
+          genderTarget,
+          status: statusVal,
+          isOpen,
+          ...(canVerify ? { isVerified } : {}),
+          lat,
+          lng,
+        }),
+      });
+      await loadDetail();
+      onChanged('اطلاعات و موقعیت نقشه آرایشگاه ذخیره شد.');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'ذخیره اطلاعات انجام نشد.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleArchiveToggle = async (currentlyArchived: boolean) => {
+    setBusy(true);
+    setErr('');
+    try {
+      await apiFetch(
+        `/api/v1/admin/salons/${encodeURIComponent(salonId)}/${currentlyArchived ? 'restore' : 'archive'}`,
+        { method: 'POST' }
+      );
+      await loadDetail();
+      onChanged(
+        currentlyArchived
+          ? 'آرایشگاه از بایگانی خارج شد و دوباره در سایت نمایش داده می‌شود.'
+          : 'آرایشگاه با حفظ سوابق قبلی بایگانی شد.'
+      );
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'تغییر وضعیت بایگانی انجام نشد.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAssignOwner = async () => {
+    if (!selectedUserId) return;
+    setBusy(true);
+    setErr('');
+    try {
+      await apiFetch(`/api/v1/admin/salons/${encodeURIComponent(salonId)}/owner`, {
+        method: 'PUT',
+        body: JSON.stringify({ userId: selectedUserId }),
+      });
+      await loadDetail();
+      onChanged('مالک جدید آرایشگاه با موفقیت متصل شد.');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'اتصال مالک انجام نشد.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAssignBarber = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedUserId) return;
+    setBusy(true);
+    setErr('');
+    try {
+      await apiFetch(`/api/v1/admin/salons/${encodeURIComponent(salonId)}/barbers`, {
+        method: 'POST',
+        body: JSON.stringify({
+          userId: selectedUserId,
+          role: assignRole,
+          specialty: assignSpecialty.trim(),
+          experienceYears: parseInt(assignExp, 10) || 3,
+        }),
+      });
+      await loadDetail();
+      onChanged('کاربر انتخاب‌شده با موفقیت به کادر آرایشگران سالن اضافه شد.');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'انتصاب آرایشگر انجام نشد.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleRemoveBarber = async (memberId: string) => {
+    setBusy(true);
+    setErr('');
+    try {
+      await apiFetch(
+        `/api/v1/admin/salons/${encodeURIComponent(salonId)}/barbers/${encodeURIComponent(memberId)}`,
+        { method: 'DELETE' }
+      );
+      await loadDetail();
+      onChanged('آرایشگر از فهرست فعال سالن حذف شد.');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'حذف آرایشگر انجام نشد.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAddService = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!svcName.trim()) return;
+    setBusy(true);
+    setErr('');
+    try {
+      await apiFetch(`/api/v1/admin/salons/${encodeURIComponent(salonId)}/services`, {
+        method: 'POST',
+        body: JSON.stringify({
+          name: svcName.trim(),
+          durationMins: parseInt(svcDuration, 10) || 45,
+          price: parseInt(svcPrice, 10) || 200000,
+        }),
+      });
+      setSvcName('');
+      await loadDetail();
+      onChanged('خدمت جدید برای سالن ثبت شد.');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'افزودن خدمت انجام نشد.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteService = async (serviceId: string) => {
+    setBusy(true);
+    setErr('');
+    try {
+      await apiFetch(
+        `/api/v1/admin/salons/${encodeURIComponent(salonId)}/services/${encodeURIComponent(serviceId)}`,
+        { method: 'DELETE' }
+      );
+      await loadDetail();
+      onChanged('خدمت حذف شد.');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'حذف خدمت انجام نشد.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveWorkingHours = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      await apiFetch(`/api/v1/admin/salons/${encodeURIComponent(salonId)}/working-hours`, {
+        method: 'PUT',
+        body: JSON.stringify({ hours: hoursDraft }),
+      });
+      await loadDetail();
+      onChanged('برنامه ساعات کاری سالن ذخیره شد.');
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'ذخیره ساعات کاری انجام نشد.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const isArchived = Number(detail?.salon.is_archived ?? 0) === 1;
+  const logoKey = String(detail?.salon.logo_image_key || '');
+  const coverKey = String(detail?.salon.cover_image_key || '');
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-surface/85 backdrop-blur-sm p-2 sm:p-4 overflow-y-auto"
+      role="dialog"
+      aria-modal="true"
+      aria-label="پرونده جامع آرایشگاه"
+    >
+      <div className="w-full max-w-4xl max-h-[94vh] overflow-y-auto bg-surface-container border border-outline rounded-2xl p-4 sm:p-6 flex flex-col gap-4 my-auto">
+        <div className="flex items-center justify-between gap-3 pb-3 border-b border-outline-variant">
+          <div className="min-w-0">
+            <h2 className="font-title text-title-lg text-pearl truncate">
+              پرونده سالن: {detail ? String(detail.salon.name) : '...'}
+            </h2>
+            <p className="font-label text-label-sm text-on-surface-variant">
+              {isArchived ? 'وضعیت: بایگانی‌شده (نامرئی در سایت)' : 'مدیریت مشخصات، تصاویر، آرایشگران، خدمات و ساعات کاری'}
+            </p>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {detail && canArchive && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void handleArchiveToggle(isArchived)}
+                className={`min-h-[40px] px-3.5 rounded-xl border font-label text-label-sm ${
+                  isArchived
+                    ? 'bg-primary/15 border-primary text-primary'
+                    : 'bg-surface-container-low border-[#F4B860]/50 text-[#F4B860]'
+                }`}
+              >
+                {isArchived ? 'بازگردانی از بایگانی' : 'بایگانی سالن'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="بستن پرونده سالن"
+              className="w-10 h-10 rounded-xl bg-surface-container-low border border-outline text-pearl flex items-center justify-center"
+            >
+              <span className="material-symbols-outlined">close</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              { id: 'info', label: 'مشخصات و نقشه' },
+              { id: 'media', label: 'لوگو، کاور و گالری' },
+              { id: 'barbers', label: `آرایشگران و مالک (${toFaDigits(detail?.barbers.length ?? 0)})` },
+              { id: 'services', label: `خدمات و ساعات کاری (${toFaDigits(detail?.services.length ?? 0)})` },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`min-h-[40px] px-4 rounded-xl font-label text-label-sm border ${
+                tab === t.id
+                  ? 'bg-primary text-on-primary border-primary'
+                  : 'bg-surface-container-low border-outline-variant text-pearl hover:border-primary'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        {err && (
+          <div className="p-3 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm">
+            {err}
+          </div>
+        )}
+
+        {loading && !detail ? (
+          <div className="h-48 rounded-xl bg-surface-container-low animate-pulse" />
+        ) : (
+          <>
+            {tab === 'info' && (
+              <form onSubmit={handleSaveInfo} className="flex flex-col gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  <input
+                    type="text"
+                    required
+                    disabled={!canEdit}
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="نام آرایشگاه"
+                    className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-lg text-pearl"
+                  />
+                  <select
+                    disabled={!canEdit}
+                    value={neighborhood}
+                    onChange={(e) => setNeighborhood(e.target.value)}
+                    className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-lg text-pearl"
+                  >
+                    {neighborhoodNames.map((nh) => (
+                      <option key={nh} value={nh}>
+                        {nh}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    disabled={!canEdit}
+                    value={genderTarget}
+                    onChange={(e) => setGenderTarget(e.target.value as 'men' | 'women' | 'both')}
+                    className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-lg text-pearl"
+                  >
+                    <option value="men">آرایشگاه مردانه</option>
+                    <option value="women">آرایشگاه زنانه</option>
+                    <option value="both">مردانه و زنانه</option>
+                  </select>
+                  <input
+                    type="number"
+                    disabled={!canEdit}
+                    value={basePrice}
+                    onChange={(e) => setBasePrice(e.target.value)}
+                    placeholder="قیمت پایه (تومان)"
+                    className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-lg text-pearl tabular-nums"
+                  />
+                  <input
+                    type="text"
+                    disabled={!canEdit}
+                    value={hoursLabel}
+                    onChange={(e) => setHoursLabel(e.target.value)}
+                    placeholder="ساعت کاری"
+                    className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-lg text-pearl"
+                  />
+                  <input
+                    type="text"
+                    dir="ltr"
+                    disabled={!canEdit}
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="شماره تماس"
+                    className="min-h-[42px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-lg text-pearl tabular-nums"
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <input
+                    type="text"
+                    disabled={!canEdit}
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="آدرس کامل"
+                    className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-lg text-pearl"
+                  />
+                  <select
+                    disabled={!canEdit}
+                    value={statusVal}
+                    onChange={(e) => setStatusVal(e.target.value as 'active' | 'pending' | 'suspended')}
+                    className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-lg text-pearl"
+                  >
+                    <option value="active">وضعیت: فعال</option>
+                    <option value="pending">وضعیت: در انتظار تأیید</option>
+                    <option value="suspended">وضعیت: معلق‌شده</option>
+                  </select>
+                </div>
+
+                <textarea
+                  rows={2}
+                  disabled={!canEdit}
+                  value={description}
+                  onChange={(e) => setDescription(e.target.value)}
+                  placeholder="توضیحات معرفی آرایشگاه..."
+                  className="p-3 bg-surface-container-low border border-outline-variant rounded-lg text-pearl"
+                />
+
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="inline-flex items-center gap-2 cursor-pointer text-label-sm text-pearl">
+                    <input
+                      type="checkbox"
+                      disabled={!canEdit}
+                      checked={isOpen}
+                      onChange={(e) => setIsOpen(e.target.checked)}
+                      className="w-4 h-4 accent-[#19e6e6]"
+                    />
+                    <span>سالن در حال حاضر باز و آماده پذیرش است</span>
+                  </label>
+                  {canVerify && (
+                    <label className="inline-flex items-center gap-2 cursor-pointer text-label-sm text-[#E5C158]">
+                      <input
+                        type="checkbox"
+                        checked={isVerified}
+                        onChange={(e) => setIsVerified(e.target.checked)}
+                        className="w-4 h-4 accent-[#E5C158]"
+                      />
+                      <span>نشان تأیید طلایی آرایشگاه‌یار</span>
+                    </label>
+                  )}
+                </div>
+
+                <SalonMapPicker
+                  lat={lat}
+                  lng={lng}
+                  neighborhood={neighborhood}
+                  heightClass="h-52"
+                  onChange={({ lat: nextLat, lng: nextLng }) => {
+                    setLat(nextLat);
+                    setLng(nextLng);
+                  }}
+                />
+
+                {canEdit && (
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="submit"
+                      disabled={busy}
+                      className="min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-50"
+                    >
+                      {busy ? 'در حال ذخیره...' : 'ذخیره تغییرات مشخصات و نقشه'}
+                    </button>
+                  </div>
+                )}
+              </form>
+            )}
+
+            {tab === 'media' && (
+              <div className="flex flex-col gap-5">
+                <MediaUploader
+                  entityType="salon_logo"
+                  entityId={String(detail?.salon.id || salonId)}
+                  label="لوگوی آرایشگاه"
+                  currentUrl={logoKey.startsWith('/') ? logoKey : undefined}
+                  onUploaded={() => onChanged('لوگوی آرایشگاه ذخیره شد.')}
+                />
+                <MediaUploader
+                  entityType="salon_cover"
+                  entityId={String(detail?.salon.id || salonId)}
+                  label="تصویر کاور اصلی آرایشگاه"
+                  currentUrl={coverKey.startsWith('/') ? coverKey : undefined}
+                  onUploaded={() => onChanged('تصویر کاور آرایشگاه ذخیره شد.')}
+                />
+                <MediaUploader
+                  entityType="salon_gallery"
+                  entityId={String(detail?.salon.id || salonId)}
+                  label="گالری تصاویر محیط و نمونه‌کار سالن"
+                  multiple
+                  onUploaded={() => onChanged('تصاویر گالری سالن به‌روزرسانی شد.')}
+                  onDeleted={() => onChanged('تصویر از گالری حذف شد.')}
+                />
+              </div>
+            )}
+
+            {tab === 'barbers' && detail && (
+              <div className="flex flex-col gap-4">
+                {canAssignBarbers && (
+                  <form
+                    onSubmit={handleAssignBarber}
+                    className="bg-surface-container-low border border-primary/35 rounded-xl p-4 flex flex-col gap-3"
+                  >
+                    <h3 className="font-title text-title-md text-pearl">
+                      انتصاب کاربر ثبت‌نام‌شده به عنوان آرایشگر یا مالک/مدیر سالن
+                    </h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <input
+                        type="search"
+                        value={userSearchQ}
+                        onChange={(e) => setUserSearchQ(e.target.value)}
+                        placeholder="جست‌وجوی کاربر با نام، موبایل یا ایمیل..."
+                        className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl"
+                      />
+                      <select
+                        value={selectedUserId}
+                        onChange={(e) => setSelectedUserId(e.target.value)}
+                        className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl"
+                      >
+                        <option value="">انتخاب کاربر از فهرست...</option>
+                        {searchedUsers.map((u) => (
+                          <option key={u.id} value={u.id}>
+                            {u.full_name} ({u.phone || u.email})
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={assignRole}
+                        onChange={(e) => setAssignRole(e.target.value as 'barber' | 'salon_manager')}
+                        className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl"
+                      >
+                        <option value="barber">نقش: آرایشگر سالن</option>
+                        <option value="salon_manager">نقش: مدیر داخلی سالن</option>
+                      </select>
+                      <input
+                        type="text"
+                        value={assignSpecialty}
+                        onChange={(e) => setAssignSpecialty(e.target.value)}
+                        placeholder="تخصص (مثلاً فید و ریش)"
+                        className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl"
+                      />
+                      <input
+                        type="number"
+                        min={0}
+                        max={60}
+                        value={assignExp}
+                        onChange={(e) => setAssignExp(e.target.value)}
+                        placeholder="سابقه کاری (سال)"
+                        className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl tabular-nums"
+                      />
+                    </div>
+                    <div className="flex flex-wrap gap-2 justify-end">
+                      <button
+                        type="button"
+                        disabled={busy || !selectedUserId}
+                        onClick={() => void handleAssignOwner()}
+                        className="min-h-[42px] px-4 rounded-xl bg-surface-container border border-primary/50 text-primary font-label text-label-sm disabled:opacity-50"
+                      >
+                        ثبت به عنوان مالک اصلی این سالن
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={busy || !selectedUserId}
+                        className="min-h-[42px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-50"
+                      >
+                        افزودن به کادر آرایشگران سالن
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                <div className="flex flex-col gap-3">
+                  <h3 className="font-title text-title-md text-pearl">آرایشگران فعال سالن</h3>
+                  {detail.barbers.length === 0 ? (
+                    <p className="text-body-sm text-on-surface-variant">هنوز آرایشگری به این سالن متصل نشده است.</p>
+                  ) : (
+                    detail.barbers.map((b) => (
+                      <div
+                        key={b.id}
+                        className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-3"
+                      >
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <div>
+                            <p className="font-title text-title-md text-pearl">{b.name}</p>
+                            <p className="font-label text-label-sm text-on-surface-variant">
+                              {b.specialty} · {toFaDigits(b.experience_years)} سال سابقه
+                              {b.user_phone ? ` · ${b.user_phone}` : ''}
+                            </p>
+                          </div>
+                          {canAssignBarbers && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleRemoveBarber(b.id)}
+                              className="min-h-[38px] px-3.5 rounded-xl bg-surface-container border border-error/40 text-error font-label text-label-sm"
+                            >
+                              حذف از سالن
+                            </button>
+                          )}
+                        </div>
+                        <MediaUploader
+                          entityType="barber_avatar"
+                          entityId={b.id}
+                          label={`تصویر پروفایل ${b.name}`}
+                          currentUrl={b.avatar_image_key?.startsWith('/') ? b.avatar_image_key : undefined}
+                        />
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            )}
+
+            {tab === 'services' && detail && (
+              <div className="flex flex-col gap-5">
+                {canEdit && (
+                  <form
+                    onSubmit={handleAddService}
+                    className="bg-surface-container-low border border-outline-variant rounded-xl p-4 grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-center"
+                  >
+                    <input
+                      type="text"
+                      required
+                      value={svcName}
+                      onChange={(e) => setSvcName(e.target.value)}
+                      placeholder="نام خدمت (مثلاً گریم داماد)"
+                      className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl sm:col-span-2"
+                    />
+                    <input
+                      type="number"
+                      min={10}
+                      max={360}
+                      value={svcDuration}
+                      onChange={(e) => setSvcDuration(e.target.value)}
+                      placeholder="مدت (دقیقه)"
+                      className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl tabular-nums"
+                    />
+                    <div className="flex gap-2">
+                      <input
+                        type="number"
+                        min={0}
+                        value={svcPrice}
+                        onChange={(e) => setSvcPrice(e.target.value)}
+                        placeholder="قیمت (تومان)"
+                        className="flex-1 min-w-0 min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl tabular-nums"
+                      />
+                      <button
+                        type="submit"
+                        disabled={busy}
+                        className="min-h-[42px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm shrink-0"
+                      >
+                        افزودن
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                <div className="flex flex-col gap-2">
+                  <h3 className="font-title text-title-md text-pearl">فهرست خدمات سالن</h3>
+                  {detail.services.map((svc) => (
+                    <div
+                      key={svc.id}
+                      className="p-3 rounded-xl bg-surface-container-low border border-outline-variant flex items-center justify-between gap-2"
+                    >
+                      <span className="font-label text-label-md text-pearl">
+                        {svc.name} · {toFaDigits(svc.duration_mins)} دقیقه ·{' '}
+                        <span className="text-primary tabular-nums">{formatToman(svc.price)}</span>
+                      </span>
+                      {canEdit && (
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteService(svc.id)}
+                          className="min-h-[36px] px-3 rounded-lg border border-error/40 text-error font-label text-label-sm"
+                        >
+                          حذف
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="bg-surface-container-low border border-outline-variant rounded-xl p-4 flex flex-col gap-3">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <h3 className="font-title text-title-md text-pearl">برنامه ساعات کاری هفتگی</h3>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => void handleSaveWorkingHours()}
+                        className="min-h-[40px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm"
+                      >
+                        ذخیره ساعات کاری
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex flex-col gap-2">
+                    {hoursDraft.map((row, idx) => (
+                      <div
+                        key={row.weekday}
+                        className="grid grid-cols-2 sm:grid-cols-4 gap-2 items-center p-2 rounded-lg bg-surface-container border border-outline-variant/60"
+                      >
+                        <span className="font-label text-label-md text-pearl">{WEEKDAYS_FA[row.weekday]}</span>
+                        <label className="inline-flex items-center gap-1.5 text-label-sm text-on-surface-variant cursor-pointer">
+                          <input
+                            type="checkbox"
+                            disabled={!canEdit}
+                            checked={row.isClosed}
+                            onChange={(e) => {
+                              const next = [...hoursDraft];
+                              next[idx] = { ...row, isClosed: e.target.checked };
+                              setHoursDraft(next);
+                            }}
+                            className="accent-[#EF6A75]"
+                          />
+                          <span>تعطیل</span>
+                        </label>
+                        <input
+                          type="text"
+                          dir="ltr"
+                          disabled={!canEdit || row.isClosed}
+                          value={row.openTime}
+                          onChange={(e) => {
+                            const next = [...hoursDraft];
+                            next[idx] = { ...row, openTime: e.target.value };
+                            setHoursDraft(next);
+                          }}
+                          className="min-h-[38px] px-2 text-center bg-surface-container-low border border-outline-variant rounded-lg text-pearl tabular-nums disabled:opacity-40"
+                        />
+                        <input
+                          type="text"
+                          dir="ltr"
+                          disabled={!canEdit || row.isClosed}
+                          value={row.closeTime}
+                          onChange={(e) => {
+                            const next = [...hoursDraft];
+                            next[idx] = { ...row, closeTime: e.target.value };
+                            setHoursDraft(next);
+                          }}
+                          className="min-h-[38px] px-2 text-center bg-surface-container-low border border-outline-variant rounded-lg text-pearl tabular-nums disabled:opacity-40"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

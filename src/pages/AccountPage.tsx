@@ -1,20 +1,37 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
+import { MediaUploader } from '../components/MediaUploader';
 import { PasswordInput } from '../components/PasswordInput';
+import { PlatformLogo } from '../components/PlatformLogo';
+import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
 import {
   apiFetch,
   formatJalaliDateTime,
+  formatJalaliTime,
+  getJalaliDayKey,
   type MyAppointmentRow,
+  type OrderStatusEvent,
+  type SavedSalonItem,
   type StoreOrderRow,
+  type TimeSlotItem,
+  type UserAddressItem,
   type UserRole,
   type UserSessionItem,
 } from '../lib/api';
-import { PORTAL_ROUTES } from '../lib/routes';
+import { buildSalonDetailUrl, PORTAL_ROUTES } from '../lib/routes';
+import { resolveSiteLogo, resolveTelegramBotUrl } from '../lib/telegram';
 
-type AccountTab = 'profile' | 'bookings' | 'orders' | 'notifications' | 'security';
+type AccountTab =
+  | 'profile'
+  | 'bookings'
+  | 'orders'
+  | 'saved'
+  | 'addresses'
+  | 'notifications'
+  | 'security';
 
 const ROLE_LABEL_FA: Record<UserRole, string> = {
   owner: 'مالک پلتفرم',
@@ -42,6 +59,8 @@ export function AccountPage() {
     notifications,
     unreadNotificationCount,
     markNotificationRead,
+    neighborhoods,
+    siteSettings,
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<AccountTab>(() => (authUser ? 'profile' : 'bookings'));
@@ -49,16 +68,43 @@ export function AccountPage() {
   const [ordersPage, setOrdersPage] = useState(1);
   const [bookings, setBookings] = useState<MyAppointmentRow[]>([]);
   const [orders, setOrders] = useState<StoreOrderRow[]>([]);
+  const [savedSalons, setSavedSalons] = useState<SavedSalonItem[]>([]);
+  const [addresses, setAddresses] = useState<UserAddressItem[]>([]);
   const [sessions, setSessions] = useState<UserSessionItem[]>([]);
   const [loadingData, setLoadingData] = useState(true);
   const [savingAction, setSavingAction] = useState(false);
   const [busyBookingId, setBusyBookingId] = useState<string | null>(null);
+  const [busyOrderId, setBusyOrderId] = useState<string | null>(null);
+  const [busySavedId, setBusySavedId] = useState<string | null>(null);
+  const [busyAddressId, setBusyAddressId] = useState<string | null>(null);
   const [submittingReview, setSubmittingReview] = useState(false);
   const [emailActionBusy, setEmailActionBusy] = useState(false);
   const [twoFaBusy, setTwoFaBusy] = useState(false);
   const [busySessionId, setBusySessionId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Reschedule modal state
+  const [rescheduleAppt, setRescheduleAppt] = useState<MyAppointmentRow | null>(null);
+  const [rescheduleSlots, setRescheduleSlots] = useState<TimeSlotItem[]>([]);
+  const [loadingRescheduleSlots, setLoadingRescheduleSlots] = useState(false);
+  const [selectedNewSlotId, setSelectedNewSlotId] = useState('');
+  const [savingReschedule, setSavingReschedule] = useState(false);
+
+  // Order timeline modal state
+  const [trackingOrder, setTrackingOrder] = useState<StoreOrderRow | null>(null);
+  const [trackingEvents, setTrackingEvents] = useState<OrderStatusEvent[]>([]);
+  const [loadingTracking, setLoadingTracking] = useState(false);
+
+  // Address form state
+  const [editingAddressId, setEditingAddressId] = useState<string | null>(null);
+  const [addrTitle, setAddrTitle] = useState('منزل');
+  const [addrRecipient, setAddrRecipient] = useState('');
+  const [addrPhone, setAddrPhone] = useState('');
+  const [addrNeighborhood, setAddrNeighborhood] = useState('معالی‌آباد');
+  const [addrFull, setAddrFull] = useState('');
+  const [addrPostalCode, setAddrPostalCode] = useState('');
+  const [addrDefault, setAddrDefault] = useState(true);
 
   // Profile edit state
   const [profileName, setProfileName] = useState('');
@@ -95,7 +141,15 @@ export function AccountPage() {
     if (authUser) {
       setProfileName(authUser.full_name || '');
       setProfilePhone(authUser.phone || '');
-    } else if (activeTab === 'profile' || activeTab === 'notifications' || activeTab === 'security') {
+      setAddrRecipient((prev) => prev || authUser.full_name || '');
+      setAddrPhone((prev) => prev || authUser.phone || '');
+    } else if (
+      activeTab === 'profile' ||
+      activeTab === 'saved' ||
+      activeTab === 'addresses' ||
+      activeTab === 'notifications' ||
+      activeTab === 'security'
+    ) {
       setActiveTab('bookings');
     }
   }, [authUser, activeTab]);
@@ -110,8 +164,18 @@ export function AccountPage() {
       setBookings(bRes.appointments || []);
       setOrders(oRes.orders || []);
       if (authUser) {
-        const sRes = await apiFetch<{ sessions: UserSessionItem[] }>('/api/v1/auth/sessions');
+        const [sRes, savedRes, addrRes] = await Promise.all([
+          apiFetch<{ sessions: UserSessionItem[] }>('/api/v1/auth/sessions'),
+          apiFetch<{ savedSalons: SavedSalonItem[] }>('/api/v1/my/saved-salons'),
+          apiFetch<{ addresses: UserAddressItem[] }>('/api/v1/my/addresses'),
+        ]);
         setSessions(sRes.sessions || []);
+        setSavedSalons(savedRes.savedSalons || []);
+        setAddresses(addrRes.addresses || []);
+      } else {
+        setSavedSalons([]);
+        setAddresses([]);
+        setSessions([]);
       }
     } catch {
       // Keep UI usable
@@ -251,6 +315,164 @@ export function AccountPage() {
       setErrorMsg(err instanceof Error ? err.message : 'لغو نوبت انجام نشد.');
     } finally {
       setBusyBookingId(null);
+    }
+  };
+
+  const handleOpenReschedule = async (appt: MyAppointmentRow) => {
+    setErrorMsg(null);
+    setFeedback(null);
+    setRescheduleAppt(appt);
+    setRescheduleSlots([]);
+    setSelectedNewSlotId('');
+    setLoadingRescheduleSlots(true);
+    try {
+      const res = await apiFetch<{ slots: TimeSlotItem[] }>(
+        `/api/v1/salons/${encodeURIComponent(appt.salon_id)}/slots`
+      );
+      const freeSlots = (res.slots || []).filter(
+        (s) => s.status === 'available' && s.id !== appt.slot_id
+      );
+      setRescheduleSlots(freeSlots);
+      if (freeSlots[0]) setSelectedNewSlotId(freeSlots[0].id);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'دریافت بازه‌های خالی ممکن نشد.');
+    } finally {
+      setLoadingRescheduleSlots(false);
+    }
+  };
+
+  const handleConfirmReschedule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!rescheduleAppt || !selectedNewSlotId || savingReschedule) return;
+    setSavingReschedule(true);
+    setErrorMsg(null);
+    try {
+      await apiFetch(`/api/v1/my/bookings/${encodeURIComponent(rescheduleAppt.id)}/reschedule`, {
+        method: 'POST',
+        body: JSON.stringify({ slotId: selectedNewSlotId }),
+      });
+      setRescheduleAppt(null);
+      setFeedback('زمان نوبت با موفقیت تغییر یافت.');
+      await loadAccountData();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'تغییر زمان نوبت انجام نشد.');
+    } finally {
+      setSavingReschedule(false);
+    }
+  };
+
+  const handleOpenOrderTracking = async (ord: StoreOrderRow) => {
+    setTrackingOrder(ord);
+    setTrackingEvents([]);
+    setLoadingTracking(true);
+    try {
+      const res = await apiFetch<{ order: StoreOrderRow; events: OrderStatusEvent[] }>(
+        `/api/v1/my/orders/${encodeURIComponent(ord.id)}`
+      );
+      if (res.order) setTrackingOrder(res.order);
+      setTrackingEvents(res.events || []);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'دریافت تاریخچه وضعیت سفارش انجام نشد.');
+    } finally {
+      setLoadingTracking(false);
+    }
+  };
+
+  const handleCancelOrder = async (ordId: string) => {
+    if (busyOrderId === ordId) return;
+    setErrorMsg(null);
+    setFeedback(null);
+    setBusyOrderId(ordId);
+    try {
+      await apiFetch(`/api/v1/my/orders/${encodeURIComponent(ordId)}/cancel`, { method: 'POST' });
+      setFeedback('سفارش لغو شد و موجودی کالا به انبار بازگشت.');
+      if (trackingOrder?.id === ordId) {
+        setTrackingOrder(null);
+      }
+      await loadAccountData();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'لغو سفارش انجام نشد.');
+    } finally {
+      setBusyOrderId(null);
+    }
+  };
+
+  const handleRemoveSavedSalon = async (salonId: string) => {
+    if (busySavedId) return;
+    setBusySavedId(salonId);
+    setErrorMsg(null);
+    try {
+      await apiFetch(`/api/v1/my/saved-salons/${encodeURIComponent(salonId)}`, { method: 'DELETE' });
+      setSavedSalons((prev) => prev.filter((s) => s.salon_id !== salonId));
+      setFeedback('سالن از فهرست ذخیره‌شده‌ها حذف شد.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'حذف از سالن‌های ذخیره‌شده انجام نشد.');
+    } finally {
+      setBusySavedId(null);
+    }
+  };
+
+  const resetAddressForm = () => {
+    setEditingAddressId(null);
+    setAddrTitle('منزل');
+    setAddrRecipient(authUser?.full_name || '');
+    setAddrPhone(authUser?.phone || '');
+    setAddrNeighborhood(neighborhoods[0]?.name || 'معالی‌آباد');
+    setAddrFull('');
+    setAddrPostalCode('');
+    setAddrDefault(addresses.length === 0);
+  };
+
+  const handleSaveAddress = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setFeedback(null);
+    setSavingAction(true);
+    try {
+      const payload = {
+        title: addrTitle.trim() || 'منزل',
+        recipientName: addrRecipient.trim(),
+        phone: addrPhone.trim(),
+        neighborhood: addrNeighborhood.trim(),
+        fullAddress: addrFull.trim(),
+        postalCode: addrPostalCode.trim(),
+        isDefault: addrDefault,
+      };
+      if (editingAddressId) {
+        await apiFetch(`/api/v1/my/addresses/${encodeURIComponent(editingAddressId)}`, {
+          method: 'PATCH',
+          body: JSON.stringify(payload),
+        });
+        setFeedback('نشانی انتخاب‌شده با موفقیت ویرایش شد.');
+      } else {
+        await apiFetch('/api/v1/my/addresses', {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        });
+        setFeedback('نشانی جدید با موفقیت ذخیره شد.');
+      }
+      resetAddressForm();
+      await loadAccountData();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ذخیره نشانی انجام نشد.');
+    } finally {
+      setSavingAction(false);
+    }
+  };
+
+  const handleDeleteAddress = async (id: string) => {
+    if (busyAddressId) return;
+    setBusyAddressId(id);
+    setErrorMsg(null);
+    try {
+      await apiFetch(`/api/v1/my/addresses/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      if (editingAddressId === id) resetAddressForm();
+      await loadAccountData();
+      setFeedback('نشانی حذف شد.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'حذف نشانی انجام نشد.');
+    } finally {
+      setBusyAddressId(null);
     }
   };
 
@@ -418,24 +640,33 @@ export function AccountPage() {
     <Layout>
       <main className="flex-1 max-w-6xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-12 flex flex-col gap-6">
         <header className="bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="font-headline text-headline-md text-pearl">
-                {authUser ? `حساب کاربری ${authUser.full_name}` : 'پیگیری مهمان'}
-              </h1>
-              {authUser && (
-                <span className="px-2.5 py-0.5 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-sm">
-                  {ROLE_LABEL_FA[authUser.role]}
-                </span>
-              )}
+          <div className="flex items-center gap-3.5 min-w-0">
+            {authUser && (
+              <SafeImage
+                src={authUser.avatar_url || resolveSiteLogo(siteSettings)}
+                alt={authUser.full_name}
+                className="w-14 h-14 rounded-2xl object-cover border border-outline bg-surface-container-low shrink-0"
+              />
+            )}
+            <div className="flex flex-col gap-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="font-headline text-headline-md text-pearl truncate">
+                  {authUser ? `حساب کاربری ${authUser.full_name}` : 'پیگیری مهمان'}
+                </h1>
+                {authUser && (
+                  <span className="font-label text-label-sm text-primary">
+                    · {ROLE_LABEL_FA[authUser.role]}
+                  </span>
+                )}
+              </div>
+              <p className="font-body text-body-md text-on-surface-variant truncate">
+                {authUser
+                  ? `${authUser.email || 'بدون ایمیل'} · ${authUser.phone || 'بدون موبایل'}${
+                      authUser.salon_name ? ` · سالن ${authUser.salon_name}` : ''
+                    }`
+                  : 'اطلاعات نشست مهمان شما در این مرورگر نمایش داده می‌شود.'}
+              </p>
             </div>
-            <p className="font-body text-body-md text-on-surface-variant">
-              {authUser
-                ? `${authUser.email || 'بدون ایمیل'} · ${authUser.phone || 'بدون موبایل'}${
-                    authUser.salon_name ? ` · سالن ${authUser.salon_name}` : ''
-                  }`
-                : 'اطلاعات نشست مهمان شما در این مرورگر نمایش داده می‌شود.'}
-            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {!authUser ? (
@@ -517,11 +748,13 @@ export function AccountPage() {
         <div className="flex flex-wrap gap-2">
           {(
             [
-              ...(authUser ? [{ id: 'profile' as const, label: 'مشخصات و اطلاعات حساب' }] : []),
+              ...(authUser ? [{ id: 'profile' as const, label: 'مشخصات و تصویر حساب' }] : []),
               { id: 'bookings' as const, label: `نوبت‌های من (${toFaDigits(bookings.length)})` },
-              { id: 'orders' as const, label: `سفارش‌های فروشگاه (${toFaDigits(orders.length)})` },
+              { id: 'orders' as const, label: `سفارش‌ها (${toFaDigits(orders.length)})` },
               ...(authUser
                 ? [
+                    { id: 'saved' as const, label: `ذخیره‌شده‌ها (${toFaDigits(savedSalons.length)})` },
+                    { id: 'addresses' as const, label: `نشانی‌ها (${toFaDigits(addresses.length)})` },
                     {
                       id: 'notifications' as const,
                       label: `اعلان‌ها (${toFaDigits(unreadNotificationCount)})`,
@@ -539,7 +772,7 @@ export function AccountPage() {
                 setFeedback(null);
                 setErrorMsg(null);
               }}
-              className={`btn-press min-h-[42px] px-4 rounded-xl font-label text-label-md border transition-colors ${
+              className={`btn-press min-h-[44px] px-4 rounded-xl font-label text-label-md border transition-colors ${
                 activeTab === t.id
                   ? 'bg-primary text-on-primary border-primary'
                   : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
@@ -563,6 +796,18 @@ export function AccountPage() {
 
         {activeTab === 'profile' && authUser && (
           <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Avatar Uploader */}
+            <div className="lg:col-span-2 bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg">
+              <MediaUploader
+                entityType="user_avatar"
+                entityId={authUser.id}
+                currentUrl={authUser.avatar_url || undefined}
+                label="تصویر پروفایل کاربری"
+                onUploaded={() => void refreshAuth()}
+                onDeleted={() => void refreshAuth()}
+              />
+            </div>
+
             {/* Full Account Metadata */}
             <div className="lg:col-span-2 bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-4">
               <h2 className="font-title text-title-lg text-pearl">اطلاعات ثبت‌شده حساب کاربری</h2>
@@ -578,10 +823,8 @@ export function AccountPage() {
                       {authUser.email || '—'}
                     </span>
                     <span
-                      className={`px-2 py-0.5 rounded-full font-label text-label-sm shrink-0 ${
-                        authUser.email_verified_at
-                          ? 'bg-primary/15 text-primary'
-                          : 'bg-surface-container text-on-surface-variant'
+                      className={`font-label text-label-sm shrink-0 ${
+                        authUser.email_verified_at ? 'text-[#32C48D]' : 'text-[#F4B860]'
                       }`}
                     >
                       {authUser.email_verified_at ? 'تأییدشده' : 'تأییدنشده'}
@@ -830,20 +1073,29 @@ export function AccountPage() {
 
                     <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-outline-variant">
                       {['pending', 'approved', 'upcoming'].includes(appt.status) && (
-                        <button
-                          type="button"
-                          disabled={busyBookingId === appt.id}
-                          onClick={() => void handleCancelBooking(appt.id)}
-                          className="btn-press min-h-[42px] px-4 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm disabled:opacity-60"
-                        >
-                          {busyBookingId === appt.id ? 'در حال لغو...' : 'لغو نوبت'}
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => void handleOpenReschedule(appt)}
+                            className="btn-press min-h-[44px] px-4 rounded-xl bg-primary/15 border border-primary/50 text-primary font-label text-label-sm"
+                          >
+                            تغییر زمان نوبت
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyBookingId === appt.id}
+                            onClick={() => void handleCancelBooking(appt.id)}
+                            className="btn-press min-h-[44px] px-4 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm disabled:opacity-60"
+                          >
+                            {busyBookingId === appt.id ? 'در حال لغو...' : 'لغو نوبت'}
+                          </button>
+                        </>
                       )}
                       {authUser && appt.status === 'completed' && appt.reviewed === 0 && (
                         <button
                           type="button"
                           onClick={() => setReviewApptId(appt.id)}
-                          className="btn-press min-h-[42px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm"
+                          className="btn-press min-h-[44px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm"
                         >
                           ثبت نظر و امتیاز
                         </button>
@@ -975,9 +1227,52 @@ export function AccountPage() {
                       {ord.delivery_method === 'salon_pickup' ? 'تحویل حضوری' : 'پیک شهری شیراز'}
                     </p>
                     <p className="font-label text-label-sm text-pearl">
-                      وضعیت: {ORDER_STATUS_FA[ord.status] || ord.status}{' '}
-                      {ord.tracking_note ? `— ${ord.tracking_note}` : ''}
+                      وضعیت: {ORDER_STATUS_FA[ord.status] || ord.status}
+                      {ord.tracking_code_post ? ` · کد رهگیری پستی: ${ord.tracking_code_post}` : ''}
+                      {ord.tracking_note ? ` · ${ord.tracking_note}` : ''}
                     </p>
+                    {ord.rejection_reason && (
+                      <p className="font-body text-body-sm text-error">
+                        علت لغو: {ord.rejection_reason}
+                      </p>
+                    )}
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-outline-variant">
+                      {ord.payment_status !== 'paid' &&
+                        !['canceled', 'cancelled', 'delivered'].includes(ord.status) && (
+                          <a
+                            href={resolveTelegramBotUrl(
+                              siteSettings,
+                              `پرداخت سفارش ${ord.order_code} - ${ord.product_name} (${formatToman(ord.total_price)})`
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="btn-cta-telegram min-h-[44px] px-4 py-2 rounded-xl font-label text-label-sm inline-flex items-center justify-center gap-1.5 text-center leading-snug"
+                          >
+                            <PlatformLogo platform="telegram" size="xs" />
+                            <span>
+                              {siteSettings.appearance.storeTelegramPaymentLabel ||
+                                'پرداخت محصول در ربات تلگرام'}
+                            </span>
+                          </a>
+                        )}
+                      <button
+                        type="button"
+                        onClick={() => void handleOpenOrderTracking(ord)}
+                        className="btn-press min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary"
+                      >
+                        پیگیری مراحل سفارش
+                      </button>
+                      {['pending', 'confirmed', 'preparing'].includes(ord.status) && (
+                        <button
+                          type="button"
+                          disabled={busyOrderId === ord.id}
+                          onClick={() => void handleCancelOrder(ord.id)}
+                          className="btn-press min-h-[44px] px-4 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm disabled:opacity-60"
+                        >
+                          {busyOrderId === ord.id ? 'در حال لغو...' : 'لغو سفارش'}
+                        </button>
+                      )}
+                    </div>
                   </article>
                 ))}
                 {orders.length > 4 && (
@@ -986,7 +1281,7 @@ export function AccountPage() {
                       type="button"
                       disabled={ordersPage <= 1}
                       onClick={() => setOrdersPage((p) => Math.max(1, p - 1))}
-                      className="min-h-[42px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-md disabled:opacity-40"
+                      className="min-h-[44px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-md disabled:opacity-40"
                     >
                       صفحه قبل
                     </button>
@@ -997,7 +1292,7 @@ export function AccountPage() {
                       type="button"
                       disabled={ordersPage >= Math.ceil(orders.length / 4)}
                       onClick={() => setOrdersPage((p) => Math.min(Math.ceil(orders.length / 4), p + 1))}
-                      className="min-h-[42px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-md disabled:opacity-40"
+                      className="min-h-[44px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-md disabled:opacity-40"
                     >
                       صفحه بعد
                     </button>
@@ -1005,6 +1300,254 @@ export function AccountPage() {
                 )}
               </>
             )}
+          </section>
+        )}
+
+        {activeTab === 'saved' && authUser && (
+          <section className="flex flex-col gap-3">
+            {savedSalons.length === 0 ? (
+              <div className="bg-surface-container border border-outline-variant rounded-2xl p-8 text-center flex flex-col items-center gap-3">
+                <p className="font-title text-title-md text-pearl">هنوز سالنی ذخیره نکرده‌اید</p>
+                <Link
+                  to="/salons"
+                  className="btn-press min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center"
+                >
+                  مرور آرایشگاه‌های شیراز
+                </Link>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {savedSalons.map((s) => (
+                  <article
+                    key={s.salon_id}
+                    className="bg-surface-container border border-outline-variant rounded-2xl p-4 flex items-center gap-3.5"
+                  >
+                    <SafeImage
+                      src={s.logo_image_key || s.cover_image_key || resolveSiteLogo(siteSettings)}
+                      alt={s.name}
+                      className="w-16 h-16 rounded-xl object-cover border border-outline shrink-0"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <h2 className="font-title text-title-md text-pearl truncate">{s.name}</h2>
+                      <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                        {s.neighborhood} · امتیاز {toFaDigits(Number(s.rating || 4.8).toFixed(1).replace('.', '٫'))}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-2 mt-2">
+                        <Link
+                          to={buildSalonDetailUrl(s.slug || s.salon_id)}
+                          className="min-h-[38px] px-3 rounded-lg bg-primary text-on-primary font-label text-label-sm inline-flex items-center"
+                        >
+                          مشاهده سالن
+                        </Link>
+                        <button
+                          type="button"
+                          disabled={busySavedId === s.salon_id}
+                          onClick={() => void handleRemoveSavedSalon(s.salon_id)}
+                          className="min-h-[38px] px-3 rounded-lg bg-surface-container-low border border-error/40 text-error font-label text-label-sm disabled:opacity-50"
+                        >
+                          حذف
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {activeTab === 'addresses' && authUser && (
+          <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <form
+              onSubmit={handleSaveAddress}
+              className="lg:col-span-5 bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-title text-title-md text-pearl">
+                  {editingAddressId ? 'ویرایش نشانی' : 'افزودن نشانی جدید'}
+                </h2>
+                {editingAddressId && (
+                  <button
+                    type="button"
+                    onClick={resetAddressForm}
+                    className="font-label text-label-sm text-primary hover:underline"
+                  >
+                    انصراف از ویرایش
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="addr-title" className="font-label text-label-sm text-on-surface">
+                    عنوان نشانی
+                  </label>
+                  <input
+                    id="addr-title"
+                    type="text"
+                    required
+                    value={addrTitle}
+                    onChange={(e) => setAddrTitle(e.target.value)}
+                    placeholder="منزل یا محل کار"
+                    className="min-h-[44px] px-3 bg-surface-container-low border border-outline rounded-xl text-on-surface"
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="addr-nh" className="font-label text-label-sm text-on-surface">
+                    محله یا شهر
+                  </label>
+                  <select
+                    id="addr-nh"
+                    value={addrNeighborhood}
+                    onChange={(e) => setAddrNeighborhood(e.target.value)}
+                    className="min-h-[44px] px-3 bg-surface-container-low border border-outline rounded-xl text-on-surface"
+                  >
+                    {neighborhoods
+                      .filter((n) => n.isActive !== false)
+                      .map((nh) => (
+                        <option key={nh.id} value={nh.name}>
+                          {nh.cityType === 'nearby_city' ? `${nh.name} (شهر جدید)` : nh.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="addr-rec" className="font-label text-label-sm text-on-surface">
+                    نام تحویل‌گیرنده
+                  </label>
+                  <input
+                    id="addr-rec"
+                    type="text"
+                    required
+                    minLength={2}
+                    value={addrRecipient}
+                    onChange={(e) => setAddrRecipient(e.target.value)}
+                    className="min-h-[44px] px-3 bg-surface-container-low border border-outline rounded-xl text-on-surface"
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="addr-phone" className="font-label text-label-sm text-on-surface">
+                    موبایل هماهنگی
+                  </label>
+                  <input
+                    id="addr-phone"
+                    type="tel"
+                    required
+                    dir="ltr"
+                    value={addrPhone}
+                    onChange={(e) => setAddrPhone(e.target.value)}
+                    placeholder="09171234567"
+                    className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline rounded-xl text-on-surface tabular-nums"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="addr-full" className="font-label text-label-sm text-on-surface">
+                  نشانی دقیق
+                </label>
+                <textarea
+                  id="addr-full"
+                  rows={2}
+                  required
+                  minLength={5}
+                  value={addrFull}
+                  onChange={(e) => setAddrFull(e.target.value)}
+                  placeholder="خیابان، کوچه، پلاک و واحد"
+                  className="p-3 bg-surface-container-low border border-outline rounded-xl text-on-surface"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="addr-postal" className="font-label text-label-sm text-on-surface">
+                  کد پستی (اختیاری)
+                </label>
+                <input
+                  id="addr-postal"
+                  type="text"
+                  dir="ltr"
+                  value={addrPostalCode}
+                  onChange={(e) => setAddrPostalCode(e.target.value)}
+                  className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline rounded-xl text-on-surface tabular-nums"
+                />
+              </div>
+              <label className="inline-flex items-center gap-2 min-h-[40px] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={addrDefault}
+                  onChange={(e) => setAddrDefault(e.target.checked)}
+                  className="rounded border-outline bg-surface-container-low text-primary"
+                />
+                <span className="font-label text-label-sm text-pearl">تنظیم به‌عنوان نشانی پیش‌فرض</span>
+              </label>
+              <button
+                type="submit"
+                disabled={savingAction}
+                className="btn-press min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
+              >
+                {savingAction
+                  ? 'در حال ذخیره...'
+                  : editingAddressId
+                    ? 'ذخیره ویرایش نشانی'
+                    : 'ثبت نشانی جدید'}
+              </button>
+            </form>
+
+            <div className="lg:col-span-7 flex flex-col gap-3">
+              {addresses.length === 0 ? (
+                <div className="bg-surface-container border border-outline-variant rounded-2xl p-8 text-center text-on-surface-variant">
+                  هنوز نشانی‌ای ذخیره نکرده‌اید. از فرم کنار صفحه نشانی خود را اضافه کنید تا در زمان ثبت سفارش فروشگاه سریع‌تر انتخاب شود.
+                </div>
+              ) : (
+                addresses.map((addr) => (
+                  <article
+                    key={addr.id}
+                    className={`bg-surface-container border rounded-2xl p-4 flex flex-col gap-2 ${
+                      addr.is_default ? 'border-primary/60' : 'border-outline-variant'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <h3 className="font-title text-title-md text-pearl">
+                        {addr.title} · {addr.neighborhood}
+                      </h3>
+                      {addr.is_default === 1 && (
+                        <span className="font-label text-label-sm text-primary">نشانی پیش‌فرض</span>
+                      )}
+                    </div>
+                    <p className="font-body text-body-md text-on-surface-variant">{addr.full_address}</p>
+                    <p className="font-label text-label-sm text-pearl tabular-nums">
+                      گیرنده: {addr.recipient_name} · <span dir="ltr">{addr.phone}</span>
+                      {addr.postal_code ? ` · کد پستی: ${toFaDigits(addr.postal_code)}` : ''}
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-outline-variant">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingAddressId(addr.id);
+                          setAddrTitle(addr.title);
+                          setAddrRecipient(addr.recipient_name);
+                          setAddrPhone(addr.phone);
+                          setAddrNeighborhood(addr.neighborhood);
+                          setAddrFull(addr.full_address);
+                          setAddrPostalCode(addr.postal_code || '');
+                          setAddrDefault(addr.is_default === 1);
+                        }}
+                        className="min-h-[38px] px-3 rounded-lg bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary"
+                      >
+                        ویرایش
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busyAddressId === addr.id}
+                        onClick={() => void handleDeleteAddress(addr.id)}
+                        className="min-h-[38px] px-3 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-sm disabled:opacity-50"
+                      >
+                        حذف
+                      </button>
+                    </div>
+                  </article>
+                ))
+              )}
+            </div>
           </section>
         )}
 
@@ -1296,6 +1839,179 @@ export function AccountPage() {
               </div>
             </div>
           </section>
+        )}
+
+        {/* Booking Reschedule Modal */}
+        {rescheduleAppt && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-sm p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="تغییر زمان نوبت"
+          >
+            <div className="w-full max-w-lg bg-surface-container border border-outline rounded-2xl p-gutter-lg flex flex-col gap-4 max-h-[88vh] overflow-y-auto">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-title text-title-lg text-pearl">
+                  تغییر زمان نوبت {rescheduleAppt.booking_code}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setRescheduleAppt(null)}
+                  aria-label="بستن"
+                  className="w-10 h-10 rounded-full bg-surface-container-low border border-outline-variant text-secondary hover:text-primary flex items-center justify-center"
+                >
+                  <span className="material-symbols-outlined">close</span>
+                </button>
+              </div>
+              <p className="font-body text-body-md text-on-surface-variant">
+                سالن: {rescheduleAppt.salon_name} · زمان فعلی: {formatJalaliDateTime(rescheduleAppt.start_at)}
+              </p>
+
+              {loadingRescheduleSlots ? (
+                <p className="font-body text-body-md text-on-surface-variant py-6 text-center">
+                  در حال دریافت بازه‌های زمانی آزاد...
+                </p>
+              ) : rescheduleSlots.length === 0 ? (
+                <p className="font-body text-body-md text-error py-4 text-center">
+                  در حال حاضر بازه زمانی آزاد دیگری برای این سالن ثبت نشده است.
+                </p>
+              ) : (
+                <form onSubmit={handleConfirmReschedule} className="flex flex-col gap-3">
+                  <div className="flex flex-col gap-2 max-h-64 overflow-y-auto">
+                    {rescheduleSlots.map((slot) => (
+                      <label
+                        key={slot.id}
+                        className={`p-3 rounded-xl border cursor-pointer flex items-center justify-between gap-2 ${
+                          selectedNewSlotId === slot.id
+                            ? 'bg-primary/15 border-primary text-pearl'
+                            : 'bg-surface-container-low border-outline-variant text-on-surface-variant'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2">
+                          <input
+                            type="radio"
+                            name="reschedule-slot"
+                            checked={selectedNewSlotId === slot.id}
+                            onChange={() => setSelectedNewSlotId(slot.id)}
+                          />
+                          <span className="font-label text-label-md text-pearl">
+                            {getJalaliDayKey(slot.start_at)} · ساعت {formatJalaliTime(slot.start_at)}
+                          </span>
+                        </span>
+                        <span className="font-label text-label-sm text-primary">{slot.barber_name}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setRescheduleAppt(null)}
+                      className="min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
+                    >
+                      انصراف
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingReschedule || !selectedNewSlotId}
+                      className="min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-50"
+                    >
+                      {savingReschedule ? 'در حال ثبت...' : 'تأیید زمان جدید'}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Order Tracking Timeline Modal */}
+        {trackingOrder && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-sm p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-label="پیگیری مراحل سفارش"
+          >
+            <div className="w-full max-w-lg bg-surface-container border border-outline rounded-2xl p-gutter-lg flex flex-col gap-4 max-h-[88vh] overflow-y-auto">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="font-label text-label-sm text-primary" dir="ltr">
+                    {trackingOrder.order_code}
+                  </span>
+                  <h2 className="font-title text-title-lg text-pearl">{trackingOrder.product_name}</h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setTrackingOrder(null)}
+                  aria-label="بستن"
+                  className="w-10 h-10 rounded-full bg-surface-container-low border border-outline-variant text-secondary hover:text-primary flex items-center justify-center"
+                >
+                  <span className="material-symbols-outlined">close</span>
+                </button>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-1.5 text-body-md">
+                <p className="text-pearl">
+                  وضعیت فعلی: <strong className="text-primary">{ORDER_STATUS_FA[trackingOrder.status] || trackingOrder.status}</strong>
+                </p>
+                {trackingOrder.tracking_code_post && (
+                  <p className="text-pearl tabular-nums">
+                    کد رهگیری مرسوله: <strong dir="ltr">{trackingOrder.tracking_code_post}</strong>
+                  </p>
+                )}
+                {trackingOrder.rejection_reason && (
+                  <p className="text-error">علت لغو: {trackingOrder.rejection_reason}</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <h3 className="font-title text-title-sm text-pearl">روند ثبت و آماده‌سازی</h3>
+                {loadingTracking ? (
+                  <p className="font-body text-body-sm text-on-surface-variant">در حال دریافت مراحل...</p>
+                ) : trackingEvents.length === 0 ? (
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    رویدادی ثبت نشده است؛ وضعیت فعلی: {ORDER_STATUS_FA[trackingOrder.status] || trackingOrder.status}.
+                  </p>
+                ) : (
+                  <ol className="flex flex-col gap-2 border-r-2 border-primary/40 pr-3">
+                    {trackingEvents.map((ev) => (
+                      <li key={ev.id} className="flex flex-col gap-0.5">
+                        <span className="font-label text-label-md text-pearl">
+                          {ORDER_STATUS_FA[ev.to_status] || ev.to_status}
+                        </span>
+                        {ev.note && (
+                          <span className="font-body text-body-sm text-on-surface-variant">{ev.note}</span>
+                        )}
+                        <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
+                          {formatJalaliDateTime(ev.created_at)}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                {['pending', 'confirmed', 'preparing'].includes(trackingOrder.status) && (
+                  <button
+                    type="button"
+                    disabled={busyOrderId === trackingOrder.id}
+                    onClick={() => void handleCancelOrder(trackingOrder.id)}
+                    className="min-h-[44px] px-4 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm disabled:opacity-50"
+                  >
+                    لغو سفارش پیش از ارسال
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setTrackingOrder(null)}
+                  className="min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md"
+                >
+                  بستن
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </main>
     </Layout>

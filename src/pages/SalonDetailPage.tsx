@@ -4,8 +4,10 @@ import { Layout } from '../components/Layout';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
-import { IMAGES, formatToman, toFaDigits } from '../data/mockData';
-import { ROUTES, buildBookingUrl, buildProductDetailUrl } from '../lib/routes';
+import { formatToman, IMAGES, toFaDigits } from '../data/mockData';
+import { apiFetch, type SavedSalonItem } from '../lib/api';
+import { buildBookingUrl, buildProductDetailUrl } from '../lib/routes';
+import { resolveSiteLogo } from '../lib/telegram';
 
 const WEEKDAY_LABELS = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
 
@@ -25,9 +27,11 @@ export function SalonDetailPage() {
     products,
     bootstrapLoading,
     featureFlags,
+    authUser,
     addToCart,
     openCartDrawer,
     openNavigation,
+    siteSettings,
   } = useApp();
 
   const salon = id
@@ -38,6 +42,47 @@ export function SalonDetailPage() {
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [copiedSide, setCopiedSide] = useState(false);
   const [addingProductId, setAddingProductId] = useState<string | null>(null);
+  const [isSavedSalon, setIsSavedSalon] = useState(false);
+  const [savingSalonBusy, setSavingSalonBusy] = useState(false);
+
+  useEffect(() => {
+    if (!authUser || !salon) {
+      setIsSavedSalon(false);
+      return;
+    }
+    let active = true;
+    const targetId = salon.dbId || salon.id;
+    void apiFetch<{ savedSalons: SavedSalonItem[] }>('/api/v1/my/saved-salons')
+      .then((res) => {
+        if (!active) return;
+        setIsSavedSalon(
+          (res.savedSalons || []).some((item) => item.salon_id === targetId || item.slug === salon.slug)
+        );
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [authUser, salon?.id, salon?.dbId, salon?.slug]);
+
+  const handleToggleSaveSalon = async () => {
+    if (!authUser || !salon || savingSalonBusy) return;
+    setSavingSalonBusy(true);
+    const targetId = salon.dbId || salon.id;
+    try {
+      if (isSavedSalon) {
+        await apiFetch(`/api/v1/my/saved-salons/${encodeURIComponent(targetId)}`, { method: 'DELETE' });
+        setIsSavedSalon(false);
+      } else {
+        await apiFetch(`/api/v1/my/saved-salons/${encodeURIComponent(targetId)}`, { method: 'POST' });
+        setIsSavedSalon(true);
+      }
+    } catch {
+      // Keep UI quiet on transient errors
+    } finally {
+      setSavingSalonBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!lightboxSrc) return;
@@ -128,14 +173,31 @@ export function SalonDetailPage() {
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <SafeImage
-                src={IMAGES.logo}
-                alt="نشان اعتماد آرایشگاه‌یار"
-                className="w-10 h-10 rounded-full object-cover border border-primary/50 shrink-0"
+                src={salon.logoImageKey || resolveSiteLogo(siteSettings)}
+                alt={`لوگوی ${salon.name}`}
+                className="w-12 h-12 rounded-2xl object-cover border border-gold-verified/50 shrink-0"
               />
               <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
                 {salon.name}
               </h1>
               <VerifiedBadge />
+              {authUser && (
+                <button
+                  type="button"
+                  disabled={savingSalonBusy}
+                  onClick={() => void handleToggleSaveSalon()}
+                  className={`min-h-[40px] px-3.5 rounded-xl border font-label text-label-sm inline-flex items-center gap-1.5 transition-colors ${
+                    isSavedSalon
+                      ? 'bg-primary/15 border-primary text-primary'
+                      : 'bg-surface-container-low border-outline text-pearl hover:border-primary'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                    {isSavedSalon ? 'bookmark_added' : 'bookmark_add'}
+                  </span>
+                  <span>{isSavedSalon ? 'ذخیره‌شده' : 'ذخیره سالن'}</span>
+                </button>
+              )}
             </div>
             {salon.description && (
               <p className="font-body text-body-md text-on-surface-variant max-w-2xl">
@@ -144,17 +206,17 @@ export function SalonDetailPage() {
             )}
             <div className="flex flex-wrap items-center gap-4 text-on-surface-variant">
               <span className="inline-flex items-center gap-1 text-pearl font-label text-label-lg tabular-nums">
-                <span className="material-symbols-outlined text-title-md text-primary" aria-hidden="true">
+                <span className="material-symbols-outlined text-title-md text-gold-verified" aria-hidden="true">
                   star
                 </span>
                 {salon.ratingFa} <span className="text-on-surface-variant font-body text-body-md">({toFaDigits(salon.reviewCount)} نظر)</span>
               </span>
               <span className="font-body text-body-md">
-                شیراز، {salon.neighborhood}
+                شیراز · {salon.neighborhood}
               </span>
-              <span className={`inline-flex items-center gap-1.5 font-label text-label-md tabular-nums ${salon.isOpen ? 'text-primary' : 'text-error'}`}>
-                <span className={`w-2 h-2 rounded-full ${salon.isOpen ? 'bg-primary' : 'bg-error'}`} />
-                {salon.isOpen ? 'باز است' : 'بسته است'} • {salon.hoursLabel}
+              <span className={`inline-flex items-center gap-1.5 font-label text-label-md tabular-nums ${salon.isOpen ? 'text-[#34d399]' : 'text-error'}`}>
+                <span className={`w-2 h-2 rounded-full ${salon.isOpen ? 'bg-[#34d399]' : 'bg-error'}`} />
+                {salon.isOpen ? 'باز است' : 'بسته است'} · {salon.hoursLabel}
               </span>
             </div>
           </div>
@@ -170,13 +232,13 @@ export function SalonDetailPage() {
                   lng: salon.lng,
                 })
               }
-              className="min-h-[48px] px-6 rounded-full bg-surface-container-low border border-outline text-pearl font-label inline-flex items-center hover:border-primary hover:text-primary transition-colors"
+              className="btn-cta-glass min-h-[48px] px-6 rounded-xl font-label inline-flex items-center"
             >
               <span className="font-label text-label-lg">مسیریابی تا مغازه</span>
             </button>
             <Link
               to={buildBookingUrl(salon.id)}
-              className="min-h-[48px] px-7 rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label inline-flex items-center transition-transform hover:scale-[1.02]"
+              className="btn-cta-gold min-h-[48px] px-7 rounded-xl font-label inline-flex items-center"
             >
               <span className="font-label text-label-lg">نوبت بگیر</span>
             </Link>
@@ -278,13 +340,21 @@ export function SalonDetailPage() {
                         className="bg-surface-container border border-outline-variant rounded-xl p-gutter-md flex flex-col justify-between gap-3"
                       >
                         <div className="flex items-center gap-3">
-                          <div
-                            className={`w-12 h-12 rounded-full bg-surface-container-high border flex items-center justify-center font-title text-title-lg ${
-                              idx === 0 ? 'border-primary/40 text-primary' : 'border-outline text-pearl'
-                            }`}
-                          >
-                            {barber.initial}
-                          </div>
+                          {barber.avatarImageKey ? (
+                            <SafeImage
+                              src={barber.avatarImageKey}
+                              alt={barber.name}
+                              className="w-12 h-12 rounded-full object-cover border border-primary/40 shrink-0"
+                            />
+                          ) : (
+                            <div
+                              className={`w-12 h-12 rounded-full bg-surface-container-high border flex items-center justify-center font-title text-title-lg shrink-0 ${
+                                idx === 0 ? 'border-primary/40 text-primary' : 'border-outline text-pearl'
+                              }`}
+                            >
+                              {barber.initial}
+                            </div>
+                          )}
                           <div>
                             <h3 className="font-title text-title-md text-pearl">{barber.name}</h3>
                             <span className="font-label text-label-sm text-primary">
@@ -445,7 +515,7 @@ export function SalonDetailPage() {
                                 setAddingProductId(null);
                               }
                             }}
-                            className="w-full min-h-[42px] rounded-xl bg-primary text-on-primary font-label text-label-sm flex items-center justify-center gap-1.5 disabled:opacity-50"
+                            className="btn-cta-emerald w-full min-h-[42px] rounded-xl font-label text-label-sm flex items-center justify-center gap-1.5 disabled:opacity-50"
                           >
                             <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                               add_shopping_cart
@@ -547,7 +617,7 @@ export function SalonDetailPage() {
               </div>
               <Link
                 to={buildBookingUrl(salon.id)}
-                className="w-full min-h-[46px] px-4 rounded-xl bg-primary/15 border border-primary/50 text-primary hover:bg-primary hover:text-on-primary font-label text-label-md inline-flex items-center justify-center transition-colors whitespace-nowrap"
+                className="btn-cta-gold w-full min-h-[46px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center whitespace-nowrap"
               >
                 شروع رزرو آنلاین نوبت
               </Link>
@@ -559,7 +629,7 @@ export function SalonDetailPage() {
       <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/92 backdrop-blur-md border-t border-outline p-3 flex items-center gap-2">
         <Link
           to={buildBookingUrl(salon.id)}
-          className="flex-1 min-h-[48px] rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label flex items-center justify-center whitespace-nowrap"
+          className="btn-cta-gold flex-1 min-h-[48px] px-3 rounded-xl font-label flex items-center justify-center text-center leading-snug"
         >
           <span className="font-label text-label-lg">رزرو آنلاین نوبت</span>
         </Link>

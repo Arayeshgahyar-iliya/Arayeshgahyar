@@ -14,6 +14,7 @@ import {
   verifyTotpCode,
 } from '../auth';
 import { newUlid, nowUtcIso } from '../db/client';
+import { getUserSalonMemberships } from '../db/salonAccess';
 import { isEmailOtpReady, sendOtpEmail } from '../email';
 import {
   CURRENT_POLICY_VERSION,
@@ -520,7 +521,10 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
     await mergeGuestDataToUser(c, guestId, user.id);
     await createUserSession(c, { id: user.id, role: user.role }, { totpVerified: false });
-    const permissions = await getUserPermissions(c, user.id, user.role);
+    const [permissions, salon_memberships] = await Promise.all([
+      getUserPermissions(c, user.id, user.role),
+      getUserSalonMemberships(c.env.DB, user.id),
+    ]);
 
     await writeAuditLog(c, {
       actorUserId: user.id,
@@ -542,6 +546,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         totp_enabled: false,
         email_verified_at: user.email_verified_at,
         permissions,
+        salon_memberships,
       },
     });
   });
@@ -617,7 +622,10 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const guestId = c.get('guestSessionId') ?? getCookie(c, guestCookieName(c)) ?? null;
     await mergeGuestDataToUser(c, guestId, user.id);
     await createUserSession(c, { id: user.id, role: user.role }, { totpVerified: true });
-    const permissions = await getUserPermissions(c, user.id, user.role);
+    const [permissions, salon_memberships] = await Promise.all([
+      getUserPermissions(c, user.id, user.role),
+      getUserSalonMemberships(c.env.DB, user.id),
+    ]);
 
     await writeAuditLog(c, {
       actorUserId: user.id,
@@ -638,6 +646,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         totp_enabled: true,
         email_verified_at: user.email_verified_at,
         permissions,
+        salon_memberships,
       },
     });
   });
@@ -1002,7 +1011,10 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
     await mergeGuestDataToUser(c, guestId, user.id);
     await createUserSession(c, { id: user.id, role: user.role }, { totpVerified: false });
-    const permissions = await getUserPermissions(c, user.id, user.role);
+    const [permissions, salon_memberships] = await Promise.all([
+      getUserPermissions(c, user.id, user.role),
+      getUserSalonMemberships(c.env.DB, user.id),
+    ]);
 
     await writeAuditLog(c, {
       actorUserId: user.id,
@@ -1024,6 +1036,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         totp_enabled: false,
         email_verified_at: verifiedAt,
         permissions,
+        salon_memberships,
       },
     });
   });
@@ -1614,7 +1627,8 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
             full_name: user.full_name,
             role: user.role,
             salon_id: user.salon_id,
-            salon_name: salonRow?.name ?? null,
+            salon_name: salonRow?.name ?? user.salon_memberships?.[0]?.salonName ?? null,
+            avatar_url: user.avatar_url ?? '',
             email_verified_at: user.email_verified_at,
             totp_enabled: user.totp_enabled,
             created_at: user.created_at ?? null,
@@ -1622,6 +1636,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
             password_changed_at: user.password_changed_at ?? null,
             accepted_terms_at: user.accepted_terms_at ?? null,
             permissions: user.permissions,
+            salon_memberships: user.salon_memberships ?? [],
           }
         : null,
       needsOwnerSetup: user ? false : !ownerRow,

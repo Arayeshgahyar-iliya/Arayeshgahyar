@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { AdminSalonDetailModal } from '../components/dashboard/admin/AdminSalonDetailModal';
+import { MediaUploader } from '../components/MediaUploader';
 import { PageControlsManager } from '../components/PageControlsManager';
 import { SafeImage } from '../components/SafeImage';
 import {
@@ -8,11 +10,11 @@ import {
   SalonMapPicker,
   isValidIranCoords,
 } from '../components/SalonMapPicker';
+import { SiteAppearanceManager } from '../components/SiteAppearanceManager';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
 import {
   formatToman,
-  IMAGES,
   SHIRAZ_NEIGHBORHOODS,
   STORE_CATEGORIES,
   toFaDigits,
@@ -25,6 +27,7 @@ import {
   type StoreOrderRow,
 } from '../lib/api';
 import { PORTAL_ROUTES } from '../lib/routes';
+import { resolveSiteLogo } from '../lib/telegram';
 
 export type AdminSectionId =
   | 'overview'
@@ -54,7 +57,7 @@ const ADMIN_NAV: { id: AdminSectionId; label: string; icon: string; perm: string
   { id: 'reports', label: 'آمار و محله‌ها', icon: 'bar_chart', perm: 'reports.view' },
   { id: 'content', label: 'محتوا و اطلاعیه‌ها', icon: 'campaign', perm: 'notifications.send' },
   { id: 'pages', label: 'مدیریت صفحات و به‌روزرسانی', icon: 'web_asset', perm: 'settings.manage' },
-  { id: 'settings', label: 'تنظیمات و لینک‌ها', icon: 'settings', perm: 'settings.manage' },
+  { id: 'settings', label: 'ظاهر، لوگو و لینک‌های سایت', icon: 'palette', perm: 'settings.manage' },
 ];
 
 const PUBLIC_SITE_PAGES = [
@@ -89,6 +92,24 @@ export default function AdminPanelPage() {
   const visibleNav = useMemo(
     () =>
       ADMIN_NAV.filter((item) => {
+        if (item.id === 'overview') return true;
+        if (item.id === 'salons') {
+          return (
+            hasPermission('salons.view') ||
+            hasPermission('salons.create') ||
+            hasPermission('salons.edit') ||
+            hasPermission('salons.archive') ||
+            hasPermission('salons.manage') ||
+            hasPermission('barbers.assign') ||
+            hasPermission('barbers.manage')
+          );
+        }
+        if (item.id === 'partners') {
+          return hasPermission('salons.verify') || hasPermission('salons.manage');
+        }
+        if (item.id === 'bookings') {
+          return hasPermission('appointments.manage') || hasPermission('appointments.view');
+        }
         if (item.id === 'orders') return hasPermission('orders.manage') || hasPermission('orders.view');
         if (item.id === 'store') {
           return (
@@ -99,6 +120,12 @@ export default function AdminPanelPage() {
         }
         if (item.id === 'complaints') {
           return hasPermission('complaints.manage') || hasPermission('reviews.moderate');
+        }
+        if (item.id === 'users') {
+          return hasPermission('users.manage') || hasPermission('customers.manage');
+        }
+        if (item.id === 'pages') {
+          return hasPermission('pages.manage') || hasPermission('settings.manage');
         }
         if (item.id === 'content') {
           return hasPermission('notifications.send') || hasPermission('settings.manage');
@@ -120,9 +147,11 @@ export default function AdminPanelPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   // Salons state
   const [salonQuery, setSalonQuery] = useState('');
+  const [detailSalonId, setDetailSalonId] = useState<string | null>(null);
   const [editingSalonId, setEditingSalonId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editNh, setEditNh] = useState(SHIRAZ_NEIGHBORHOODS[0]);
@@ -169,7 +198,9 @@ export default function AdminPanelPage() {
   const [productSupplyFilter, setProductSupplyFilter] = useState<'all' | 'warehouse' | 'partner'>('all');
   const [addProdOpen, setAddProdOpen] = useState(false);
   const [newProdName, setNewProdName] = useState('');
+  const [newProdSku, setNewProdSku] = useState('');
   const [newProdPrice, setNewProdPrice] = useState('');
+  const [newProdDiscountPrice, setNewProdDiscountPrice] = useState('');
   const [newProdStock, setNewProdStock] = useState('20');
   const [newProdCat, setNewProdCat] = useState(STORE_CATEGORIES[0].id);
   const [newProdSupplyType, setNewProdSupplyType] = useState<'warehouse' | 'partner'>('warehouse');
@@ -177,6 +208,8 @@ export default function AdminPanelPage() {
   const [newProdCommission, setNewProdCommission] = useState(String(siteSettings.defaultCommissionRate));
   const [editingProdId, setEditingProdId] = useState<string | null>(null);
   const [editProdPrice, setEditProdPrice] = useState('');
+  const [editProdDiscountPrice, setEditProdDiscountPrice] = useState('');
+  const [editProdSku, setEditProdSku] = useState('');
   const [editProdStock, setEditProdStock] = useState('');
   const [editProdCommission, setEditProdCommission] = useState('');
 
@@ -185,10 +218,11 @@ export default function AdminPanelPage() {
   const [bookingQuery, setBookingQuery] = useState('');
 
   // Orders state
-  const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'confirmed' | 'shipped' | 'closed'>('all');
+  const [orderFilter, setOrderFilter] = useState<'all' | 'pending' | 'confirmed' | 'preparing' | 'shipped' | 'closed'>('all');
   const [orderSupplyFilter, setOrderSupplyFilter] = useState<'all' | 'warehouse' | 'partner'>('all');
   const [orderQuery, setOrderQuery] = useState('');
   const [orderNoteDrafts, setOrderNoteDrafts] = useState<Record<string, string>>({});
+  const [orderPostCodeDrafts, setOrderPostCodeDrafts] = useState<Record<string, string>>({});
 
   // Complaints state
   const [cmpFilter, setCmpFilter] = useState<'all' | 'new' | 'investigating' | 'resolved'>('all');
@@ -201,13 +235,6 @@ export default function AdminPanelPage() {
   const [notifTitle, setNotifTitle] = useState('');
   const [notifBody, setNotifBody] = useState('');
   const [notifUserId, setNotifUserId] = useState('');
-
-  // Settings drafts
-  const [settingsDraft, setSettingsDraft] = useState(siteSettings);
-
-  useEffect(() => {
-    setSettingsDraft(siteSettings);
-  }, [siteSettings]);
 
   const showToast = (msg: string) => {
     setNotice(msg);
@@ -321,6 +348,7 @@ export default function AdminPanelPage() {
         orderFilter === 'all' ||
         (orderFilter === 'pending' && o.status === 'pending') ||
         (orderFilter === 'confirmed' && o.status === 'confirmed') ||
+        (orderFilter === 'preparing' && o.status === 'preparing') ||
         (orderFilter === 'shipped' && o.status === 'shipped') ||
         (orderFilter === 'closed' && (o.status === 'delivered' || o.status === 'canceled'));
       const matchesSupply = orderSupplyFilter === 'all' || o.supply_type === orderSupplyFilter;
@@ -577,11 +605,14 @@ export default function AdminPanelPage() {
 
   const handleOrderStatus = async (id: string, status: StoreOrderRow['status']) => {
     try {
+      const note = orderNoteDrafts[id]?.trim() || undefined;
       await apiFetch(`/api/v1/admin/orders/${id}/status`, {
         method: 'PATCH',
         body: JSON.stringify({
           status,
-          trackingNote: orderNoteDrafts[id]?.trim() || undefined,
+          trackingNote: note,
+          trackingCodePost: orderPostCodeDrafts[id]?.trim() || undefined,
+          rejectionReason: status === 'canceled' ? note || 'لغو توسط مدیریت' : undefined,
         }),
       });
       await loadDashboard();
@@ -598,8 +629,10 @@ export default function AdminPanelPage() {
         method: 'POST',
         body: JSON.stringify({
           name: newProdName.trim(),
+          sku: newProdSku.trim() || undefined,
           category: newProdCat,
           price: parseInt(newProdPrice, 10) || 100000,
+          discountPrice: newProdDiscountPrice.trim() ? parseInt(newProdDiscountPrice, 10) : null,
           stockQty: parseInt(newProdStock, 10) || 20,
           supplyType: newProdSupplyType,
           sellerSalonId: newProdSupplyType === 'partner' ? newProdSeller : null,
@@ -608,7 +641,9 @@ export default function AdminPanelPage() {
       });
       setAddProdOpen(false);
       setNewProdName('');
+      setNewProdSku('');
       setNewProdPrice('');
+      setNewProdDiscountPrice('');
       await Promise.all([loadDashboard(), refreshBootstrap()]);
       showToast('کالای جدید در فروشگاه ثبت شد.');
     } catch (err) {
@@ -621,7 +656,9 @@ export default function AdminPanelPage() {
       await apiFetch(`/api/v1/admin/products/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({
+          sku: editProdSku.trim() || undefined,
           price: parseInt(editProdPrice, 10) || undefined,
+          discountPrice: editProdDiscountPrice.trim() ? parseInt(editProdDiscountPrice, 10) : 0,
           stockQty: parseInt(editProdStock, 10),
           commissionRate: parseInt(editProdCommission, 10),
         }),
@@ -692,20 +729,6 @@ export default function AdminPanelPage() {
     }
   };
 
-  const handleSaveSettings = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await apiFetch('/api/v1/admin/settings', {
-        method: 'PUT',
-        body: JSON.stringify(settingsDraft),
-      });
-      await refreshBootstrap();
-      showToast('تنظیمات سراسری سایت ذخیره و همگام شد.');
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'ذخیره تنظیمات ناموفق بود.');
-    }
-  };
-
   const handleSendNotification = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!notifTitle.trim() || !notifBody.trim()) return;
@@ -735,9 +758,9 @@ export default function AdminPanelPage() {
           <div className="flex items-center gap-3 min-w-0">
             <Link to="/" className="flex items-center gap-2.5 font-title text-title-md text-pearl shrink-0">
               <SafeImage
-                src={IMAGES.logo}
+                src={resolveSiteLogo(siteSettings)}
                 alt="لوگوی آرایشگاه‌یار"
-                className="w-9 h-9 rounded-full object-cover border border-primary/50 shrink-0"
+                className="w-9 h-9 rounded-full object-cover border border-gold-verified/50 shrink-0"
               />
               <span>آرایشگاه‌یار</span>
             </Link>
@@ -974,6 +997,7 @@ export default function AdminPanelPage() {
                       const sid = String(s.id);
                       const isOpen = Number(s.is_open) === 1;
                       const isVerified = Number(s.is_verified) === 1;
+                      const isArchived = Number(s.is_archived ?? 0) === 1;
                       const editing = editingSalonId === sid;
                       const sLat = Number(s.lat);
                       const sLng = Number(s.lng);
@@ -986,12 +1010,17 @@ export default function AdminPanelPage() {
                       return (
                         <article
                           key={sid}
-                          className="bg-surface-container border border-outline-variant rounded-lg p-4 flex flex-col gap-3"
+                          className={`bg-surface-container border rounded-lg p-4 flex flex-col gap-3 ${
+                            isArchived ? 'border-[#F4B860]/45 opacity-80' : 'border-outline-variant'
+                          }`}
                         >
                           <div className="flex items-center justify-between flex-wrap gap-2">
                             <div className="flex items-center gap-2 flex-wrap">
                               <h2 className="font-title text-title-md text-pearl">{String(s.name)}</h2>
                               {isVerified && <VerifiedBadge compact />}
+                              {isArchived && (
+                                <span className="font-label text-label-sm text-[#F4B860]">· بایگانی‌شده</span>
+                              )}
                               <span className="text-label-sm text-on-surface-variant">
                                 ({String(s.neighborhood)} • {targetLabel})
                               </span>
@@ -999,8 +1028,15 @@ export default function AdminPanelPage() {
                             <div className="flex items-center gap-2 flex-wrap">
                               <button
                                 type="button"
+                                onClick={() => setDetailSalonId(sid)}
+                                className="min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary/45 text-primary font-label text-label-sm hover:bg-primary hover:text-on-primary transition-colors"
+                              >
+                                پرونده کامل، آرایشگران و تصاویر
+                              </button>
+                              <button
+                                type="button"
                                 onClick={() => void handleToggleSalonOpen(sid, isOpen)}
-                                className={`min-h-[34px] px-3 rounded-full font-label text-label-sm ${
+                                className={`min-h-[38px] px-3 rounded-xl font-label text-label-sm ${
                                   isOpen ? 'bg-primary/15 text-primary' : 'bg-error/15 text-error'
                                 }`}
                               >
@@ -1034,9 +1070,9 @@ export default function AdminPanelPage() {
                                     );
                                   }
                                 }}
-                                className="min-h-[34px] px-3 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
+                                className="min-h-[38px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
                               >
-                                {editing ? 'بستن' : 'ویرایش اطلاعات و نقشه'}
+                                {editing ? 'بستن' : 'ویرایش سریع'}
                               </button>
                             </div>
                           </div>
@@ -1419,6 +1455,7 @@ export default function AdminPanelPage() {
                       <option value="all">همه وضعیت‌ها</option>
                       <option value="pending">در انتظار</option>
                       <option value="confirmed">تأییدشده</option>
+                      <option value="preparing">در حال آماده‌سازی</option>
                       <option value="shipped">ارسال‌شده</option>
                       <option value="closed">تحویل/لغو</option>
                     </select>
@@ -1440,7 +1477,17 @@ export default function AdminPanelPage() {
                             </span>
                           </div>
                           <span className="px-2.5 py-0.5 rounded-full bg-surface-container-low text-primary font-label text-label-sm">
-                            {ord.status}
+                            {ord.status === 'pending'
+                              ? 'در انتظار'
+                              : ord.status === 'confirmed'
+                                ? 'تأییدشده'
+                                : ord.status === 'preparing'
+                                  ? 'در حال آماده‌سازی'
+                                  : ord.status === 'shipped'
+                                    ? 'ارسال‌شده'
+                                    : ord.status === 'delivered'
+                                      ? 'تحویل‌شده'
+                                      : 'لغوشده'}
                           </span>
                         </div>
                         <p className="text-body-md text-on-surface-variant tabular-nums">
@@ -1449,34 +1496,52 @@ export default function AdminPanelPage() {
                           <span className="text-primary">{formatToman(ord.platform_net_share)}</span> • سهم
                           فروشنده: {formatToman(ord.seller_payout)}
                         </p>
-                        <div className="flex flex-col sm:flex-row gap-2">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                           <input
                             type="text"
-                            placeholder="یادداشت پیگیری سفارش..."
+                            placeholder="یادداشت پیگیری یا دلیل لغو سفارش..."
                             value={orderNoteDrafts[ord.id] ?? ord.tracking_note ?? ''}
                             onChange={(e) =>
                               setOrderNoteDrafts((prev) => ({ ...prev, [ord.id]: e.target.value }))
                             }
-                            className="flex-1 min-h-[38px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                            className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
                           />
-                          <div className="flex flex-wrap gap-1.5">
-                            {(['confirmed', 'shipped', 'delivered', 'canceled'] as const).map((st) => (
-                              <button
-                                key={st}
-                                type="button"
-                                onClick={() => void handleOrderStatus(ord.id, st)}
-                                className="min-h-[38px] px-3 rounded-full bg-surface-container-low border border-outline-variant text-pearl font-label text-label-sm hover:border-primary"
-                              >
-                                {st === 'confirmed'
-                                  ? 'تأیید'
+                          <input
+                            type="text"
+                            dir="ltr"
+                            placeholder="کد رهگیری مرسوله پستی / پیک (اختیاری)"
+                            value={orderPostCodeDrafts[ord.id] ?? ord.tracking_code_post ?? ''}
+                            onChange={(e) =>
+                              setOrderPostCodeDrafts((prev) => ({ ...prev, [ord.id]: e.target.value }))
+                            }
+                            className="min-h-[40px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
+                          />
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {(['confirmed', 'preparing', 'shipped', 'delivered', 'canceled'] as const).map((st) => (
+                            <button
+                              key={st}
+                              type="button"
+                              onClick={() => void handleOrderStatus(ord.id, st)}
+                              className={`min-h-[38px] px-3 rounded-xl border font-label text-label-sm ${
+                                st === 'canceled'
+                                  ? 'bg-surface-container-low border-error/40 text-error'
+                                  : ord.status === st
+                                    ? 'bg-primary text-on-primary border-primary'
+                                    : 'bg-surface-container-low border-outline-variant text-pearl hover:border-primary'
+                              }`}
+                            >
+                              {st === 'confirmed'
+                                ? 'تأیید سفارش'
+                                : st === 'preparing'
+                                  ? 'در حال آماده‌سازی'
                                   : st === 'shipped'
-                                    ? 'ارسال'
+                                    ? 'ارسال شد'
                                     : st === 'delivered'
-                                      ? 'تحویل'
-                                      : 'لغو'}
-                              </button>
-                            ))}
-                          </div>
+                                      ? 'تحویل داده شد'
+                                      : 'لغو و بازگشت موجودی'}
+                            </button>
+                          ))}
                         </div>
                       </article>
                     ))}
@@ -1543,9 +1608,11 @@ export default function AdminPanelPage() {
                             <div>
                               <h2 className="font-title text-title-md text-pearl">{String(p.name)}</h2>
                               <p className="text-label-sm text-on-surface-variant tabular-nums">
-                                {String(p.seller_name)} • قیمت: {formatToman(Number(p.price))} • موجودی:{' '}
-                                {toFaDigits(Number(p.stock_qty))} • کمیسیون:{' '}
+                                {String(p.seller_name)} • قیمت: {formatToman(Number(p.price))}
+                                {p.discount_price ? ` · قیمت با تخفیف: ${formatToman(Number(p.discount_price))}` : ''}
+                                {' '}• موجودی: {toFaDigits(Number(p.stock_qty))} • کمیسیون:{' '}
                                 {toFaDigits(Number(p.commission_rate))}٪
+                                {p.sku ? ` · کد کالا: ${String(p.sku)}` : ''}
                               </p>
                             </div>
                             <div className="flex items-center gap-2">
@@ -1558,13 +1625,15 @@ export default function AdminPanelPage() {
                                     } else {
                                       setEditingProdId(pid);
                                       setEditProdPrice(String(p.price));
+                                      setEditProdDiscountPrice(p.discount_price ? String(p.discount_price) : '');
+                                      setEditProdSku(String(p.sku || ''));
                                       setEditProdStock(String(p.stock_qty));
                                       setEditProdCommission(String(p.commission_rate));
                                     }
                                   }}
                                   className="min-h-[34px] px-3 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
                                 >
-                                  {editing ? 'بستن' : 'ویرایش'}
+                                  {editing ? 'بستن' : 'ویرایش و تصاویر'}
                                 </button>
                               )}
                               {hasPermission('products.delete') && (
@@ -1580,36 +1649,65 @@ export default function AdminPanelPage() {
                           </div>
 
                           {editing && (
-                            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 pt-2 border-t border-outline-variant">
-                              <input
-                                type="number"
-                                value={editProdPrice}
-                                onChange={(e) => setEditProdPrice(e.target.value)}
-                                placeholder="قیمت (تومان)"
-                                className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
+                            <div className="flex flex-col gap-3 pt-3 border-t border-outline-variant">
+                              <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                                <input
+                                  type="text"
+                                  value={editProdSku}
+                                  onChange={(e) => setEditProdSku(e.target.value)}
+                                  placeholder="کد کالا"
+                                  className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                                />
+                                <input
+                                  type="number"
+                                  value={editProdPrice}
+                                  onChange={(e) => setEditProdPrice(e.target.value)}
+                                  placeholder="قیمت (تومان)"
+                                  className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
+                                />
+                                <input
+                                  type="number"
+                                  value={editProdDiscountPrice}
+                                  onChange={(e) => setEditProdDiscountPrice(e.target.value)}
+                                  placeholder="قیمت با تخفیف"
+                                  className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
+                                />
+                                <input
+                                  type="number"
+                                  value={editProdStock}
+                                  onChange={(e) => setEditProdStock(e.target.value)}
+                                  placeholder="موجودی"
+                                  className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
+                                />
+                                <input
+                                  type="number"
+                                  disabled={p.supply_type === 'warehouse'}
+                                  value={editProdCommission}
+                                  onChange={(e) => setEditProdCommission(e.target.value)}
+                                  placeholder="کمیسیون ٪"
+                                  className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums disabled:opacity-50"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => void handleSaveProductEdit(pid)}
+                                  className="min-h-[40px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm"
+                                >
+                                  ذخیره کالا
+                                </button>
+                              </div>
+                              <MediaUploader
+                                entityType="product_cover"
+                                entityId={pid}
+                                label="تصویر اصلی محصول"
+                                onUploaded={() => void loadDashboard()}
                               />
-                              <input
-                                type="number"
-                                value={editProdStock}
-                                onChange={(e) => setEditProdStock(e.target.value)}
-                                placeholder="موجودی"
-                                className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
+                              <MediaUploader
+                                entityType="product_gallery"
+                                entityId={pid}
+                                label="گالری تصاویر محصول"
+                                multiple
+                                onUploaded={() => void loadDashboard()}
                               />
-                              <input
-                                type="number"
-                                disabled={p.supply_type === 'warehouse'}
-                                value={editProdCommission}
-                                onChange={(e) => setEditProdCommission(e.target.value)}
-                                placeholder="کمیسیون ٪"
-                                className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums disabled:opacity-50"
-                              />
-                              <button
-                                type="button"
-                                onClick={() => void handleSaveProductEdit(pid)}
-                                className="min-h-[40px] px-4 rounded-full bg-primary text-on-primary font-label text-label-sm"
-                              >
-                                ذخیره کالا
-                              </button>
                             </div>
                           )}
                         </article>
@@ -1949,102 +2047,9 @@ export default function AdminPanelPage() {
                 <PageControlsManager endpoint="/api/v1/admin/page-controls" onSaved={showToast} />
               )}
 
-              {/* 13. SETTINGS & LINKS */}
+              {/* 13. FULL APPEARANCE, LOGO, THEME & LINKS */}
               {activeSection === 'settings' && (
-                <section className="flex flex-col gap-gutter-md">
-                  <h1 className="font-headline text-headline-md text-pearl">تنظیمات و لینک‌های سایت</h1>
-                  <form
-                    onSubmit={handleSaveSettings}
-                    className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-4"
-                  >
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      <div className="flex flex-col gap-1">
-                        <label className="text-label-sm text-on-surface-variant">نام پلتفرم</label>
-                        <input
-                          type="text"
-                          value={settingsDraft.platformName}
-                          onChange={(e) =>
-                            setSettingsDraft((s) => ({ ...s, platformName: e.target.value }))
-                          }
-                          className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                        />
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <label className="text-label-sm text-on-surface-variant">درصد کمیسیون پیش‌فرض</label>
-                        <input
-                          type="number"
-                          min={0}
-                          max={50}
-                          value={settingsDraft.defaultCommissionRate}
-                          onChange={(e) =>
-                            setSettingsDraft((s) => ({
-                              ...s,
-                              defaultCommissionRate: Number(e.target.value) || 0,
-                            }))
-                          }
-                          className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
-                        />
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <label className="text-label-sm text-on-surface-variant">تلگرام پشتیبانی</label>
-                        <input
-                          type="text"
-                          dir="ltr"
-                          value={settingsDraft.supportTelegram}
-                          onChange={(e) =>
-                            setSettingsDraft((s) => ({ ...s, supportTelegram: e.target.value }))
-                          }
-                          className="min-h-[42px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                        />
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <label className="text-label-sm text-on-surface-variant">ربات تلگرام فروشگاه</label>
-                        <input
-                          type="text"
-                          dir="ltr"
-                          value={settingsDraft.storeBotHandle}
-                          onChange={(e) =>
-                            setSettingsDraft((s) => ({ ...s, storeBotHandle: e.target.value }))
-                          }
-                          className="min-h-[42px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col gap-1">
-                      <label className="text-label-sm text-on-surface-variant">متن بنر اطلاعیه بالای سایت</label>
-                      <input
-                        type="text"
-                        value={settingsDraft.announcementText}
-                        onChange={(e) =>
-                          setSettingsDraft((s) => ({ ...s, announcementText: e.target.value }))
-                        }
-                        className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                      />
-                    </div>
-
-                    <label className="inline-flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={settingsDraft.showAnnouncement}
-                        onChange={(e) =>
-                          setSettingsDraft((s) => ({ ...s, showAnnouncement: e.target.checked }))
-                        }
-                        className="accent-[#19e6e6]"
-                      />
-                      <span className="font-label text-label-md text-pearl">
-                        نمایش بنر اطلاعیه در بالای صفحات سایت
-                      </span>
-                    </label>
-
-                    <button
-                      type="submit"
-                      className="self-start min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-md"
-                    >
-                      ذخیره تنظیمات سایت
-                    </button>
-                  </form>
-                </section>
+                <SiteAppearanceManager onSaved={showToast} />
               )}
             </>
           )}
@@ -2441,7 +2446,7 @@ export default function AdminPanelPage() {
         >
           <form
             onSubmit={handleCreateProduct}
-            className="w-full max-w-md bg-surface-container border border-outline rounded-xl p-gutter-lg flex flex-col gap-3"
+            className="w-full max-w-md bg-surface-container border border-outline rounded-xl p-4 sm:p-gutter-lg flex flex-col gap-3 max-h-[90vh] overflow-y-auto"
           >
             <h2 className="font-title text-title-lg text-pearl">افزودن کالای جدید</h2>
             <input
@@ -2452,14 +2457,22 @@ export default function AdminPanelPage() {
               onChange={(e) => setNewProdName(e.target.value)}
               className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
             />
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input
                 type="number"
                 required
                 min={10000}
-                placeholder="قیمت (تومان)"
+                placeholder="قیمت اصلی (تومان)"
                 value={newProdPrice}
                 onChange={(e) => setNewProdPrice(e.target.value)}
+                className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
+              />
+              <input
+                type="number"
+                min={0}
+                placeholder="قیمت با تخفیف (اختیاری)"
+                value={newProdDiscountPrice}
+                onChange={(e) => setNewProdDiscountPrice(e.target.value)}
                 className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
               />
               <input
@@ -2470,6 +2483,13 @@ export default function AdminPanelPage() {
                 value={newProdStock}
                 onChange={(e) => setNewProdStock(e.target.value)}
                 className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
+              />
+              <input
+                type="text"
+                placeholder="کد اختصاصی کالا (اختیاری)"
+                value={newProdSku}
+                onChange={(e) => setNewProdSku(e.target.value)}
+                className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
               />
             </div>
             <select
@@ -2492,7 +2512,7 @@ export default function AdminPanelPage() {
               <option value="partner">فروشنده همکار (دارای کمیسیون)</option>
             </select>
             {newProdSupplyType === 'partner' && (
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                 <select
                   value={newProdSeller}
                   onChange={(e) => setNewProdSeller(e.target.value)}
@@ -2534,13 +2554,90 @@ export default function AdminPanelPage() {
         </div>
       )}
 
+      {/* Comprehensive Salon Detail Modal (Images, Owner, Barber Assignment, Services, Working Hours, Archive) */}
+      {detailSalonId && (
+        <AdminSalonDetailModal
+          salonId={detailSalonId}
+          neighborhoodNames={adminNeighborhoodNames}
+          canEdit={hasPermission('salons.edit') || hasPermission('salons.manage')}
+          canArchive={hasPermission('salons.archive') || hasPermission('salons.manage')}
+          canVerify={hasPermission('salons.verify') || hasPermission('salons.manage')}
+          canAssignBarbers={
+            hasPermission('barbers.assign') ||
+            hasPermission('barbers.manage') ||
+            hasPermission('salons.manage')
+          }
+          onClose={() => setDetailSalonId(null)}
+          onChanged={(msg) => {
+            showToast(msg);
+            void Promise.all([loadDashboard(), refreshBootstrap()]);
+          }}
+        />
+      )}
+
+      {/* Mobile Slide-Up Menu Drawer */}
+      {mobileMenuOpen && (
+        <div
+          className="lg:hidden fixed inset-0 z-50 bg-surface/80 backdrop-blur-sm flex items-end"
+          role="dialog"
+          aria-modal="true"
+          aria-label="فهرست کامل بخش‌های پنل مدیریت"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <div
+            className="w-full bg-surface-container border-t border-outline rounded-t-2xl p-4 flex flex-col gap-2 max-h-[82vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-outline-variant">
+              <span className="font-title text-title-md text-pearl">بخش‌های پنل مدیریت کل</span>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="min-h-[44px] px-3 rounded-xl text-on-surface-variant hover:text-pearl"
+              >
+                بستن
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {visibleNav.map((item) => {
+                const active = activeSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      navigate(
+                        item.id === 'overview'
+                          ? PORTAL_ROUTES.admin
+                          : `${PORTAL_ROUTES.admin}/${item.id}`
+                      );
+                    }}
+                    className={`min-h-[46px] px-3 rounded-xl font-label text-label-sm flex items-center gap-2 text-right border ${
+                      active
+                        ? 'bg-primary/15 border-primary text-primary'
+                        : 'bg-surface-container-low border-outline-variant text-pearl'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-title-sm shrink-0" aria-hidden="true">
+                      {item.icon}
+                    </span>
+                    <span className="truncate">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Mobile Bottom Nav */}
       <nav
         aria-label="منوی پنل مدیریت موبایل"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/90 backdrop-blur-md border-t border-outline overflow-x-auto"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/95 backdrop-blur-md border-t border-outline"
       >
-        <div className="flex items-center justify-around min-w-max px-2 h-16 gap-2">
-          {visibleNav.map((item) => {
+        <div className="grid grid-cols-5 h-16 px-1 gap-1 items-center">
+          {visibleNav.slice(0, 4).map((item) => {
             const active = activeSection === item.id;
             return (
               <button
@@ -2553,14 +2650,31 @@ export default function AdminPanelPage() {
                       : `${PORTAL_ROUTES.admin}/${item.id}`
                   )
                 }
-                className={`px-3 py-1.5 rounded-full font-label text-label-sm ${
+                className={`min-h-[44px] px-1 rounded-xl font-label text-[11px] flex flex-col items-center justify-center gap-0.5 ${
                   active ? 'text-primary bg-primary/15' : 'text-on-surface-variant'
                 }`}
               >
-                {item.label}
+                <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
+                  {item.icon}
+                </span>
+                <span className="truncate max-w-full">{item.label}</span>
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className={`min-h-[44px] px-1 rounded-xl font-label text-[11px] flex flex-col items-center justify-center gap-0.5 ${
+              visibleNav.slice(4).some((i) => i.id === activeSection)
+                ? 'text-primary bg-primary/15'
+                : 'text-on-surface-variant'
+            }`}
+          >
+            <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
+              apps
+            </span>
+            <span>سایر</span>
+          </button>
         </div>
       </nav>
     </div>

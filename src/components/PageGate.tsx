@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 import { Layout } from './Layout';
 import { SafeImage } from './SafeImage';
 import { useApp } from '../context/AppContext';
-import { IMAGES } from '../data/mockData';
 import type { SitePageKey } from '../lib/api';
 import { PORTAL_ROUTES } from '../lib/routes';
 import { SITE_PAGES_META } from '../lib/sitePages';
+import { resolveSiteLogo } from '../lib/telegram';
 
 interface PageGateProps {
   pageKey: SitePageKey;
@@ -81,7 +81,9 @@ export function PageGate({ pageKey, children }: PageGateProps) {
 
           <div className="flex flex-col gap-2">
             <span className="inline-flex items-center justify-center gap-1.5 self-center px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant text-secondary font-label text-label-sm">
-              <SafeImage src={IMAGES.logo} alt="" className="w-4 h-4 rounded-full object-cover" />
+              {!siteSettings.appearance.hideSiteLogo && (
+                <SafeImage src={resolveSiteLogo(siteSettings)} alt="" className="w-4 h-4 rounded-full object-cover" />
+              )}
               <span>به‌روزرسانی سرویس • {meta?.label || 'آرایشگاه‌یار'}</span>
             </span>
             <h1 className="font-headline text-headline-md md:text-headline-lg text-pearl mt-1">

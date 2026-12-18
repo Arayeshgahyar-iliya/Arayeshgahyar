@@ -1,4 +1,5 @@
 export type UserRole = 'customer' | 'barber' | 'admin' | 'owner';
+export type SalonMemberRole = 'salon_owner' | 'salon_manager' | 'barber' | 'seller';
 export type DeliveryMethod = 'city_courier' | 'salon_pickup';
 
 export class ApiError extends Error {
@@ -14,8 +15,8 @@ export class ApiError extends Error {
 
 const ERROR_MESSAGES_FA: Record<string, string> = {
   rate_limited: 'تعداد درخواست‌ها بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید.',
-  turnstile_failed: 'تأیید امنیتی انجام نشد.',
-  bot_check_failed: 'تأیید ضدربات ناموفق یا منقضی است؛ لطفاً دوباره تیک بررسی امنیتی را بزنید.',
+  turnstile_failed: 'تأیید امنیتی انجام نشد؛ لطفاً دوباره بررسی امنیتی را کامل کنید.',
+  bot_check_failed: 'تأیید امنیتی منقضی یا ناموفق بود؛ لطفاً دوباره اقدام کنید.',
   policies_required: 'مطالعه و پذیرش قوانین، شرایط استفاده و سیاست کوکی‌ها الزامی است.',
   invalid_credentials: 'ایمیل یا رمز عبور نادرست است.',
   account_locked: 'حساب شما به دلیل تلاش‌های ناموفق موقتاً قفل شده است.',
@@ -35,6 +36,9 @@ const ERROR_MESSAGES_FA: Record<string, string> = {
   storage_unconfigured: 'فضای ذخیره‌سازی فایل روی سرور پیکربندی نشده است.',
   duplicate_neighborhood: 'محله‌ای با این نام قبلاً ثبت شده است.',
   neighborhood_in_use: 'این محله به یک یا چند آرایشگاه متصل است؛ ابتدا آن را غیرفعال کنید یا محله سالن‌ها را تغییر دهید.',
+  salon_archived: 'این آرایشگاه در حال حاضر بایگانی شده و امکان ثبت نوبت جدید ندارد.',
+  invalid_transition: 'تغییر وضعیت به مرحله انتخاب‌شده مجاز نیست.',
+  rejection_reason_required: 'ثبت دلیل لغو یا رد سفارش الزامی است.',
 };
 
 export async function apiFetch<T>(
@@ -177,6 +181,15 @@ export interface CookieConsentState {
   acceptedAt: string;
 }
 
+export interface SalonMembershipInfo {
+  salonId: string;
+  salonSlug: string;
+  salonName: string;
+  isArchived: boolean;
+  roles: SalonMemberRole[];
+  barberProfileId: string | null;
+}
+
 export interface AuthUser {
   id: string;
   email: string | null;
@@ -185,9 +198,11 @@ export interface AuthUser {
   role: UserRole;
   salon_id: string | null;
   salon_name?: string | null;
+  avatar_url?: string;
   email_verified_at: string | null;
   totp_enabled: boolean;
   permissions: string[];
+  salon_memberships?: SalonMembershipInfo[];
   created_at?: string | null;
   last_login_at?: string | null;
   password_changed_at?: string | null;
@@ -213,9 +228,48 @@ export interface PageControlEntry {
   message?: string;
 }
 
+export type ButtonThemePreset = 'luxury_gold' | 'modern_cobalt' | 'classic_emerald';
+
+export interface SiteTestimonialItem {
+  id: string;
+  author: string;
+  neighborhood: string;
+  text: string;
+}
+
+export interface SiteAppearanceConfig {
+  buttonThemePreset: ButtonThemePreset;
+  showAmbientGlow: boolean;
+  hideSiteLogo: boolean;
+  brandTagline: string;
+  heroEyebrow: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  heroPrimaryCtaLabel: string;
+  heroSecondaryCtaLabel: string;
+  showHeroQuickSearch: boolean;
+  showHeroFeaturedCard: boolean;
+  showQuickLaunchers: boolean;
+  showShowcaseTabs: boolean;
+  showTestimonials: boolean;
+  storeHeroTitle: string;
+  storeHeroSubtitle: string;
+  storeTelegramPaymentLabel: string;
+  footerDescription: string;
+  footerCopyright: string;
+  showSupportTelegram: boolean;
+  showStoreBot: boolean;
+  showInstagram: boolean;
+  showBale: boolean;
+  showEitaa: boolean;
+  showRubika: boolean;
+  testimonials: SiteTestimonialItem[];
+}
+
 export interface SiteSettings {
   platformName: string;
   cityLabel: string;
+  siteLogoUrl?: string;
   supportTelegram: string;
   storeBotHandle: string;
   supportEmail: string;
@@ -231,6 +285,7 @@ export interface SiteSettings {
   maintenanceMode?: boolean;
   maintenanceMessage?: string;
   pageStates?: Partial<Record<SitePageKey, PageControlEntry>>;
+  appearance: SiteAppearanceConfig;
 }
 
 export interface IntegrationItem {
@@ -247,6 +302,7 @@ export interface NeighborhoodItem {
   lng: number;
   sortOrder?: number;
   isActive: boolean;
+  cityType?: 'shiraz_neighborhood' | 'nearby_city';
 }
 
 export interface CartItem {
@@ -254,6 +310,7 @@ export interface CartItem {
   slug: string;
   name: string;
   unitPrice: number;
+  originalPrice?: number;
   quantity: number;
   lineTotal: number;
   supplyType: 'warehouse' | 'partner';
@@ -301,6 +358,14 @@ export interface MyAppointmentRow {
   created_at: string;
 }
 
+export type OrderLifecycleStage =
+  | 'pending'
+  | 'confirmed'
+  | 'preparing'
+  | 'shipped'
+  | 'delivered'
+  | 'canceled';
+
 export interface StoreOrderRow {
   id: string;
   order_code: string;
@@ -323,8 +388,44 @@ export interface StoreOrderRow {
   delivery_method: DeliveryMethod;
   channel: string;
   payment_status: string;
-  status: 'pending' | 'confirmed' | 'shipped' | 'delivered' | 'canceled';
+  status: OrderLifecycleStage;
   tracking_note: string | null;
+  tracking_code_post?: string | null;
+  rejection_reason?: string | null;
+  status_history_json?: string;
+  created_at: string;
+}
+
+export interface OrderStatusEvent {
+  id: string;
+  order_id: string;
+  from_status: string | null;
+  to_status: string;
+  actor_role: string;
+  note: string;
+  created_at: string;
+}
+
+export interface UserAddressItem {
+  id: string;
+  title: string;
+  recipient_name: string;
+  phone: string;
+  neighborhood: string;
+  full_address: string;
+  postal_code: string | null;
+  is_default: number;
+  created_at: string;
+}
+
+export interface SavedSalonItem {
+  salon_id: string;
+  slug: string;
+  name: string;
+  neighborhood: string;
+  rating: number;
+  cover_image_key: string | null;
+  logo_image_key: string | null;
   created_at: string;
 }
 
@@ -421,6 +522,18 @@ export interface AdminDashboardPayload {
 }
 
 export interface BarberDashboardPayload {
+  accessibleSalons?: {
+    id: string;
+    slug: string;
+    name: string;
+    roles: SalonMemberRole[];
+    isArchived: boolean;
+  }[];
+  membershipRole?: {
+    roles: SalonMemberRole[];
+    isManager: boolean;
+    barberProfileId: string | null;
+  };
   salon: Record<string, unknown>;
   services: {
     id: string;
@@ -428,13 +541,16 @@ export interface BarberDashboardPayload {
     name: string;
     duration_mins: number;
     price: number;
+    image_key?: string;
   }[];
   barbers: {
     id: string;
+    user_id?: string | null;
     initial: string;
     name: string;
     experience_years: number;
     specialty: string;
+    avatar_image_key?: string;
   }[];
   workingHours: {
     id: string;
@@ -483,6 +599,7 @@ export interface OwnerDashboardPayload {
   stats: {
     usersByRole: { role: string; cnt: number }[];
     salonsByStatus: { status: string; cnt: number }[];
+    archivedSalonsCount?: number;
     appointmentsByStatus: { status: string; cnt: number }[];
     orders: {
       count: number;
@@ -491,6 +608,7 @@ export interface OwnerDashboardPayload {
       seller_payout: number;
     };
     telegramUpdatesCount: number;
+    defaultCommissionRate?: number;
   };
   admins: {
     id: string;
@@ -529,6 +647,50 @@ export interface OwnerDashboardPayload {
     username: string | null;
     first_name: string | null;
     linked_user_id: string | null;
+    created_at: string;
+  }[];
+  topSalons?: {
+    id: string;
+    slug: string;
+    name: string;
+    neighborhood: string;
+    status: string;
+    is_archived: number;
+    is_verified: number;
+    rating: number;
+    appointment_count: number;
+  }[];
+  revenueTrend?: {
+    day: string;
+    order_count: number;
+    gross: number;
+    net_platform: number;
+  }[];
+  recentOrders?: StoreOrderRow[];
+  salonsOverview?: {
+    id: string;
+    slug: string;
+    name: string;
+    neighborhood: string;
+    status: string;
+    is_archived: number;
+    archived_at?: string | null;
+    is_verified: number;
+    is_open: number;
+    phone: string;
+    owner_user_id: string | null;
+    created_at: string;
+  }[];
+  customersOverview?: {
+    id: string;
+    email: string | null;
+    phone: string | null;
+    full_name: string;
+    role: UserRole;
+    salon_id: string | null;
+    is_active: number;
+    totp_enabled: number;
+    last_login_at: string | null;
     created_at: string;
   }[];
 }

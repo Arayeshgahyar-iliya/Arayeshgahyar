@@ -7,8 +7,9 @@ import { PaginationControls } from '../components/PaginationControls';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
-import { IMAGES, formatToman, toFaDigits } from '../data/mockData';
+import { formatToman, toFaDigits } from '../data/mockData';
 import { buildSalonDetailUrl } from '../lib/routes';
+import { resolveSiteLogo } from '../lib/telegram';
 
 const SALONS_PER_PAGE = 6;
 const USER_COORDS: [number, number] = [29.631, 52.505];
@@ -40,15 +41,16 @@ function escapeHtml(text: string): string {
 function buildPinHtml(shortLabel: string, isActive: boolean): string {
   const safeLabel = escapeHtml(shortLabel || 'آرایشگاه');
   if (isActive) {
-    return `<div style="background:#19e6e6;color:#002020;border:2px solid #f4f6f8;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 4px 14px rgba(25,230,230,0.45);font-family:Estedad,Vazirmatn,sans-serif;">${safeLabel}</div>`;
+    return `<div style="background:#e5c158;color:#140f04;border:2px solid #f4f6f8;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 4px 14px rgba(229,193,88,0.45);font-family:Estedad,Vazirmatn,sans-serif;">${safeLabel}</div>`;
   }
-  return `<div style="background:#0a2530;color:#eaf6f8;border:1px solid #1f4552;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,0.4);font-family:Estedad,Vazirmatn,sans-serif;">${safeLabel}</div>`;
+  return `<div style="background:#0c131c;color:#eaf2f7;border:1px solid #253647;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,0.45);font-family:Estedad,Vazirmatn,sans-serif;">${safeLabel}</div>`;
 }
 
 export function SalonsPage() {
   const [searchParams] = useSearchParams();
   const {
     salons,
+    neighborhoods,
     neighborhoodOptions,
     siteSettings,
     bootstrapLoading,
@@ -57,6 +59,16 @@ export function SalonsPage() {
     featureFlags,
     openNavigation,
   } = useApp();
+
+  const neighborhoodLabelMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const n of neighborhoods) {
+      if (n.name) {
+        map.set(n.name, n.cityType === 'nearby_city' ? `${n.name} (شهر جدید)` : n.name);
+      }
+    }
+    return map;
+  }, [neighborhoods]);
 
   const initialNeighborhood = searchParams.get('neighborhood') || 'all';
   const initialService = searchParams.get('service') || 'all';
@@ -364,11 +376,13 @@ export function SalonsPage() {
         <section className="flex flex-col gap-gutter-md mb-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
             <div className="flex items-center gap-3">
-              <SafeImage
-                src={IMAGES.logo}
-                alt="لوگوی آرایشگاه‌یار"
-                className="w-12 h-12 rounded-full object-cover border border-primary/50 shadow-[0_0_16px_rgba(25,230,230,0.18)] shrink-0"
-              />
+              {!siteSettings.appearance.hideSiteLogo && (
+                <SafeImage
+                  src={resolveSiteLogo(siteSettings)}
+                  alt="لوگوی آرایشگاه‌یار"
+                  className="w-12 h-12 rounded-full object-cover border border-gold-verified/50 shadow-[0_0_16px_rgba(229,193,88,0.16)] shrink-0"
+                />
+              )}
               <div>
                 <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
                   آرایشگاه‌های شیراز
@@ -505,7 +519,7 @@ export function SalonsPage() {
               <option value="all">همه محله‌ها</option>
               {neighborhoodOptions.map((nh) => (
                 <option key={nh} value={nh}>
-                  {nh}
+                  {neighborhoodLabelMap.get(nh) || nh}
                 </option>
               ))}
             </select>
@@ -671,7 +685,7 @@ export function SalonsPage() {
                           <div className="flex items-start justify-between gap-2 mb-1">
                             <h2 className="font-title text-title-lg text-pearl">{salon.name}</h2>
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-surface-container-high border border-outline text-pearl font-label text-label-md tabular-nums shrink-0">
-                              <span className="material-symbols-outlined text-label-md text-primary" aria-hidden="true">
+                              <span className="material-symbols-outlined text-label-md text-gold-verified" aria-hidden="true">
                                 star
                               </span>
                               {salon.ratingFa} ({toFaDigits(salon.reviewCount)} نظر)
@@ -686,19 +700,19 @@ export function SalonsPage() {
                             </span>
                             <span
                               className={`inline-flex items-center gap-1.5 font-label text-label-md tabular-nums ${
-                                salon.isOpen ? 'text-primary' : 'text-error'
+                                salon.isOpen ? 'text-[#34d399]' : 'text-error'
                               }`}
                             >
-                              <span className={`w-2 h-2 rounded-full ${salon.isOpen ? 'bg-primary' : 'bg-error'}`} />
+                              <span className={`w-2 h-2 rounded-full ${salon.isOpen ? 'bg-[#34d399]' : 'bg-error'}`} />
                               {salon.isOpen ? 'اکنون باز است' : 'اکنون بسته است'} • {salon.hoursLabel}
                             </span>
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 pt-3 border-t border-outline-variant">
+                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-3 border-t border-outline-variant">
                           <Link
                             to={buildSalonDetailUrl(salon.id)}
-                            className="flex-1 min-h-[44px] px-4 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md inline-flex items-center justify-center whitespace-nowrap shadow-[0_6px_18px_rgba(25,230,230,0.2)]"
+                            className="btn-cta-gold w-full sm:flex-1 min-h-[44px] px-4 py-2 rounded-xl font-label text-label-md inline-flex items-center justify-center text-center leading-snug"
                           >
                             مشاهده خدمات و رزرو نوبت
                           </Link>
@@ -712,7 +726,7 @@ export function SalonsPage() {
                                 lng: salon.lng,
                               })
                             }
-                            className="min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-secondary hover:text-primary hover:border-primary inline-flex items-center justify-center font-label text-label-md whitespace-nowrap"
+                            className="w-full sm:w-auto min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-secondary hover:text-primary hover:border-primary inline-flex items-center justify-center font-label text-label-md"
                           >
                             مسیریابی
                           </button>
@@ -908,7 +922,7 @@ export function SalonsPage() {
                 <option value="all">همه محله‌ها</option>
                 {neighborhoodOptions.map((nh) => (
                   <option key={nh} value={nh}>
-                    {nh}
+                    {neighborhoodLabelMap.get(nh) || nh}
                   </option>
                 ))}
               </select>

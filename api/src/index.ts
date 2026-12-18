@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { buildAdminRoutes } from './routes/admin';
 import { buildAuthRoutes } from './routes/auth';
 import { buildBarberRoutes } from './routes/barber';
+import { buildMediaRoutes } from './routes/media';
 import { buildOwnerRoutes } from './routes/owner';
 import { buildPublicRoutes } from './routes/public';
 import { buildTelegramRoutes } from './routes/telegram';
@@ -14,6 +15,7 @@ app.use('*', csrfOriginGuard);
 app.use('*', attachAuthContext);
 
 app.route('/auth', buildAuthRoutes());
+app.route('/media', buildMediaRoutes());
 app.route('/barber', buildBarberRoutes());
 app.route('/admin', buildAdminRoutes());
 app.route('/owner', buildOwnerRoutes());

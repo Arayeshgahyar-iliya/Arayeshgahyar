@@ -5,9 +5,9 @@ import { Layout } from '../components/Layout';
 import { PasswordInput } from '../components/PasswordInput';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
-import { IMAGES } from '../data/mockData';
 import { apiFetch, type AuthUser, type BotProtectionPayload, type UserRole } from '../lib/api';
 import { PORTAL_ROUTES } from '../lib/routes';
+import { resolveSiteLogo } from '../lib/telegram';
 
 type ViewMode = 'signin' | 'register' | 'forgot' | 'guest';
 type SignInMethod = 'password' | 'otp';
@@ -43,6 +43,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
     cookieConsent,
     saveCookieConsent,
     securityConfig,
+    siteSettings,
   } = useApp();
 
   const returnTo = (location.state as { from?: string } | null)?.from;
@@ -463,8 +464,9 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
   };
 
   const legalConsentRow = (
-    <label className="flex items-start gap-2.5 cursor-pointer select-none px-1 py-1">
+    <div className="flex items-start gap-2.5 px-1 py-1">
       <input
+        id="login-legal-consent"
         type="checkbox"
         required
         checked={acceptedPolicies}
@@ -472,9 +474,9 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
           setAcceptedPolicies(e.target.checked);
           if (e.target.checked) setErrorMsg(null);
         }}
-        className="mt-1 w-4 h-4 accent-[#19e6e6] rounded shrink-0"
+        className="mt-1 w-4 h-4 accent-[#19e6e6] rounded shrink-0 cursor-pointer"
       />
-      <span className="font-body text-body-sm text-on-surface-variant leading-relaxed">
+      <div className="font-body text-body-sm text-on-surface-variant leading-relaxed">
         <button
           type="button"
           onClick={() => openLegalModal('terms')}
@@ -506,9 +508,11 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
         >
           قوانین پرداخت
         </button>
-        را مطالعه کرده و می‌پذیرم.
-      </span>
-    </label>
+        <label htmlFor="login-legal-consent" className="cursor-pointer select-none">
+          را مطالعه کرده و می‌پذیرم.
+        </label>
+      </div>
+    </div>
   );
 
   const headingText = challengeToken
@@ -536,11 +540,13 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
       <main className="flex-1 max-w-lg w-full mx-auto px-3 sm:px-gutter-md py-6 sm:py-10 lg:py-16 flex flex-col justify-center">
         {authUser ? (
           <section className="bg-surface-container/90 backdrop-blur-md border border-primary/40 rounded-2xl p-5 sm:p-gutter-xl flex flex-col gap-5 text-center items-center shadow-2xl">
-            <SafeImage
-              src={IMAGES.logo}
-              alt="لوگوی آرایشگاه‌یار"
-              className="w-16 h-16 rounded-full object-cover border border-primary/50"
-            />
+            {!siteSettings.appearance.hideSiteLogo && (
+              <SafeImage
+                src={resolveSiteLogo(siteSettings)}
+                alt="لوگوی آرایشگاه‌یار"
+                className="w-16 h-16 rounded-full object-cover border border-gold-verified/50"
+              />
+            )}
             <div className="flex flex-col gap-1.5">
               <span className="inline-block self-center px-3 py-0.5 rounded-full bg-primary/15 text-primary font-label text-label-sm">
                 {ROLE_LABEL_FA[authUser.role]}
@@ -588,11 +594,13 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
         ) : needsOwnerSetup ? (
           <section className="bg-surface-container/90 backdrop-blur-md border border-primary/50 rounded-2xl p-5 sm:p-gutter-xl flex flex-col gap-5 shadow-2xl">
             <div className="flex items-center gap-3">
-              <SafeImage
-                src={IMAGES.logo}
-                alt="لوگوی آرایشگاه‌یار"
-                className="w-12 h-12 rounded-full object-cover border border-primary/50 shrink-0"
-              />
+              {!siteSettings.appearance.hideSiteLogo && (
+                <SafeImage
+                  src={resolveSiteLogo(siteSettings)}
+                  alt="لوگوی آرایشگاه‌یار"
+                  className="w-12 h-12 rounded-full object-cover border border-gold-verified/50 shrink-0"
+                />
+              )}
               <div>
                 <span className="inline-block px-2.5 py-0.5 rounded-full bg-primary/15 text-primary font-label text-label-sm mb-1">
                   راه‌اندازی اولیه
@@ -672,7 +680,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
               <button
                 type="submit"
                 disabled={loading}
-                className="btn-press min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60"
+                className="btn-cta-primary btn-press min-h-[48px] px-6 rounded-xl font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60"
               >
                 {loading ? 'در حال ثبت...' : 'ساخت حساب مالک و ورود'}
               </button>
@@ -681,11 +689,13 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
         ) : (
           <section className="bg-surface-container/90 backdrop-blur-md border border-outline/80 rounded-2xl p-4 sm:p-8 flex flex-col gap-5 shadow-2xl">
             <div className="flex items-center gap-3.5">
-              <SafeImage
-                src={IMAGES.logo}
-                alt="لوگوی آرایشگاه‌یار"
-                className="w-12 h-12 rounded-full object-cover border border-primary/50 shrink-0"
-              />
+              {!siteSettings.appearance.hideSiteLogo && (
+                <SafeImage
+                  src={resolveSiteLogo(siteSettings)}
+                  alt="لوگوی آرایشگاه‌یار"
+                  className="w-12 h-12 rounded-full object-cover border border-gold-verified/50 shrink-0"
+                />
+              )}
               <div>
                 <h1 className="font-headline text-headline-sm text-pearl">{headingText}</h1>
                 <p className="font-body text-body-sm text-on-surface-variant mt-0.5">{subtitleText}</p>
@@ -859,7 +869,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     <button
                       type="submit"
                       disabled={loading}
-                      className="btn-press min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60"
+                      className="btn-cta-primary btn-press min-h-[48px] px-6 rounded-xl font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60"
                     >
                       {loading ? 'در حال بررسی...' : 'ورود به حساب'}
                     </button>
@@ -868,7 +878,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                   <form onSubmit={handleRequestEmailOtp} className="flex flex-col gap-4">
                     {securityConfig?.emailOtpReady === false && (
                       <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant font-label text-label-sm">
-                        ارسال کد ایمیل در سرور اصلی نیازمند تنظیم سرویس ایمیل در پنل کلودفلر است.
+                        ورود با کد یک‌بارمصرف ایمیل در حال حاضر فعال نیست؛ لطفاً با رمز عبور وارد شوید.
                       </div>
                     )}
                     <div className="flex flex-col gap-1.5">
@@ -1143,7 +1153,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="btn-press min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60"
+                  className="btn-cta-primary btn-press min-h-[48px] px-6 rounded-xl font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60"
                 >
                   {loading ? 'در حال ساخت حساب...' : 'ثبت‌نام و ورود'}
                 </button>
@@ -1181,7 +1191,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                 </div>
                 {legalConsentRow}
                 <BotProtectionWidget onChange={setBotPayload} resetKey={botResetKey} compact />
-                <div className="flex items-center gap-3">
+                <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
                   <button
                     type="button"
                     onClick={() => switchView('signin')}
@@ -1192,7 +1202,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="btn-press flex-1 min-h-[46px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg disabled:opacity-60"
+                    className="btn-cta-primary btn-press flex-1 min-h-[46px] px-6 rounded-xl font-label text-label-lg disabled:opacity-60"
                   >
                     {loading ? 'در حال آماده‌سازی...' : 'ادامه به‌عنوان مهمان'}
                   </button>

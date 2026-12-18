@@ -220,10 +220,10 @@ const MIME_MAP: Record<string, string> = {
 };
 
 const STATIC_HTML_CSP_STRICT =
-  "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: blob: https://lh3.googleusercontent.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
+  "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: blob: https://challenges.cloudflare.com https://lh3.googleusercontent.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; child-src https://challenges.cloudflare.com; frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'";
 
 const STATIC_HTML_CSP_PREVIEW =
-  "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: blob: https://lh3.googleusercontent.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; frame-ancestors 'self' https://aistudio.google.com https://*.google.com https://*.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'";
+  "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com; font-src 'self' https://cdn.jsdelivr.net https://fonts.gstatic.com; img-src 'self' data: blob: https://challenges.cloudflare.com https://lh3.googleusercontent.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org; connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; child-src https://challenges.cloudflare.com; frame-ancestors 'self' https://aistudio.google.com https://*.google.com https://*.googleusercontent.com; object-src 'none'; base-uri 'self'; form-action 'self'";
 
 function isPreviewOrLocalHost(hostHeader: string | undefined): boolean {
   const host = (hostHeader || '').toLowerCase();
@@ -384,7 +384,7 @@ async function main() {
           OTP_PEPPER: process.env.OTP_PEPPER || DEV_FALLBACK_PEPPER,
           TOTP_ENCRYPTION_KEY: process.env.TOTP_ENCRYPTION_KEY || DEV_FALLBACK_PEPPER,
           R2_SIGNED_URL_SECRET: process.env.R2_SIGNED_URL_SECRET || DEV_FALLBACK_PEPPER,
-          TURNSTILE_SITE_KEY: process.env.TURNSTILE_SITE_KEY,
+          TURNSTILE_SITE_KEY: process.env.TURNSTILE_SITE_KEY || '0x4AAAAAAGyij5MlJMhNwZa6',
           TURNSTILE_SECRET_KEY: process.env.TURNSTILE_SECRET_KEY,
           SMS_ENABLED: process.env.SMS_ENABLED || 'false',
           EMAIL_ENABLED: process.env.EMAIL_ENABLED || 'false',

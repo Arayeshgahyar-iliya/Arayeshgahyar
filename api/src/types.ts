@@ -2,27 +2,50 @@ import type { Context } from 'hono';
 import type { D1DatabaseLike, KVNamespaceLike, R2BucketLike } from './db/client';
 
 export type UserRole = 'customer' | 'barber' | 'admin' | 'owner';
+export type SalonMemberRole = 'salon_owner' | 'salon_manager' | 'barber' | 'seller';
 export type DeliveryMethod = 'city_courier' | 'salon_pickup';
 
 export const ADMIN_PERMISSIONS = [
+  'salons.view',
+  'salons.create',
+  'salons.edit',
+  'salons.archive',
+  'salons.verify',
+  'salons.manage',
+  'barbers.assign',
+  'barbers.manage',
+  'appointments.view',
+  'appointments.manage',
   'products.view',
   'products.create',
   'products.edit',
   'products.delete',
   'orders.view',
   'orders.manage',
+  'customers.manage',
   'reviews.moderate',
-  'salons.manage',
-  'appointments.manage',
   'complaints.manage',
   'notifications.send',
   'reports.view',
+  'audit.view',
+  'commissions.manage',
+  'flags.manage',
+  'pages.manage',
   'integrations.manage',
   'settings.manage',
   'users.manage',
 ] as const;
 
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number] | '*';
+
+export interface SalonMembershipInfo {
+  salonId: string;
+  salonSlug: string;
+  salonName: string;
+  isArchived: boolean;
+  roles: SalonMemberRole[];
+  barberProfileId: string | null;
+}
 
 export type Env = {
   DB: D1DatabaseLike;
@@ -59,6 +82,7 @@ export interface AuthUser {
   full_name: string;
   role: UserRole;
   salon_id: string | null;
+  avatar_url?: string;
   email_verified_at: string | null;
   totp_enabled: boolean;
   created_at?: string;
@@ -68,6 +92,7 @@ export interface AuthUser {
   session_id: string;
   totp_verified: boolean;
   permissions: string[];
+  salon_memberships?: SalonMembershipInfo[];
 }
 
 export type AppVariables = {

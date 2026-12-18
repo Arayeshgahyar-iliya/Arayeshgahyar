@@ -7,8 +7,9 @@ import { PlatformLogo } from '../components/PlatformLogo';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
-import { formatToman, IMAGES, Product, STORE_CATEGORIES, toFaDigits } from '../data/mockData';
-import type { BotProtectionPayload, DeliveryMethod } from '../lib/api';
+import { formatToman, Product, STORE_CATEGORIES, toFaDigits } from '../data/mockData';
+import { apiFetch, type BotProtectionPayload, type DeliveryMethod, type UserAddressItem } from '../lib/api';
+import { resolveSiteLogo, resolveTelegramBotUrl } from '../lib/telegram';
 
 const PRODUCTS_PER_PAGE = 8;
 
@@ -49,6 +50,7 @@ export default function StorePage() {
   const [createdOrderCode, setCreatedOrderCode] = useState<string | null>(null);
   const [botPayload, setBotPayload] = useState<BotProtectionPayload>({});
   const [botResetKey, setBotResetKey] = useState(0);
+  const [savedAddresses, setSavedAddresses] = useState<UserAddressItem[]>([]);
 
   useEffect(() => {
     if (authUser) {
@@ -56,6 +58,27 @@ export default function StorePage() {
       setOrdPhone((prev) => prev || authUser.phone || '');
     }
   }, [authUser]);
+
+  useEffect(() => {
+    if (!authUser || !orderingProduct) return;
+    let active = true;
+    void apiFetch<{ addresses: UserAddressItem[] }>('/api/v1/my/addresses')
+      .then((res) => {
+        if (!active) return;
+        const list = res.addresses || [];
+        setSavedAddresses(list);
+        const def = list.find((a) => a.is_default === 1) || list[0];
+        if (def && !ordAddr) {
+          setOrdName(def.recipient_name || authUser.full_name || '');
+          setOrdPhone(def.phone || authUser.phone || '');
+          setOrdAddr(`${def.neighborhood}، ${def.full_address}`);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [authUser, orderingProduct]);
 
   const warehouseCount = useMemo(
     () => products.filter((p) => p.supplyType === 'warehouse').length,
@@ -154,6 +177,9 @@ export default function StorePage() {
     }
   };
 
+  const appearance = siteSettings.appearance;
+  const telegramLabel = appearance.storeTelegramPaymentLabel || 'پرداخت محصول در ربات تلگرام';
+
   return (
     <Layout>
       <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-12 flex flex-col gap-gutter-xl">
@@ -161,17 +187,20 @@ export default function StorePage() {
         <section className="relative overflow-hidden rounded-xl bg-surface-container-low border border-outline p-gutter-lg md:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex flex-col gap-2">
             <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
-              فروشگاه تخصصی آرایشگاه‌یار
+              {appearance.storeHeroTitle || 'فروشگاه تخصصی آرایشگاه‌یار'}
             </h1>
             <p className="font-body text-body-md text-on-surface-variant max-w-prose">
-              تهیه کالاهای مراقبتی و اصلاح از انبار مرکزی با ارسال مستقیم یا از سالن‌های تأییدشده شیراز
+              {appearance.storeHeroSubtitle ||
+                'تهیه کالاهای مراقبتی و اصلاح از انبار مرکزی با ارسال مستقیم یا از سالن‌های تأییدشده شیراز'}
             </p>
           </div>
-          <SafeImage
-            src={IMAGES.logo}
-            alt="لوگوی فروشگاه آرایشگاه‌یار"
-            className="w-16 h-16 md:w-20 md:h-20 rounded-full object-cover border border-primary/50 shadow-[0_0_24px_rgba(25,230,230,0.2)] shrink-0"
-          />
+          {!appearance.hideSiteLogo && (
+            <SafeImage
+              src={resolveSiteLogo(siteSettings)}
+              alt="لوگوی فروشگاه آرایشگاه‌یار"
+              className="w-16 h-16 md:w-20 md:h-20 rounded-full object-cover border border-gold-verified/50 shadow-[0_0_24px_rgba(229,193,88,0.16)] shrink-0"
+            />
+          )}
         </section>
 
         {featureFlags.store === false ? (
@@ -241,7 +270,7 @@ export default function StorePage() {
                     onClick={() => setSupplyFilter(tab.id)}
                     className={`min-h-[40px] px-4 py-2 rounded-xl font-label text-label-md inline-flex items-center whitespace-nowrap ${
                       active
-                        ? 'bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary shadow-[0_4px_14px_rgba(25,230,230,0.2)]'
+                        ? 'btn-cta-emerald'
                         : 'bg-surface-container/65 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
                     }`}
                   >
@@ -362,19 +391,38 @@ export default function StorePage() {
                               )}
                             </Link>
                             <div className="p-gutter-md flex flex-col gap-2">
-                              <span className="font-label text-label-sm text-on-surface-variant">
-                                {product.category}
-                              </span>
+                              <div className="flex items-center justify-between gap-2 text-label-sm text-on-surface-variant font-label">
+                                <span>{product.category}</span>
+                                {product.sku && (
+                                  <span dir="ltr" className="tabular-nums opacity-80">
+                                    {product.sku}
+                                  </span>
+                                )}
+                              </div>
                               <Link
                                 to={`/product/${product.id}`}
                                 className="font-title text-title-md text-pearl hover:text-primary transition-colors"
                               >
                                 {product.name}
                               </Link>
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-label text-label-lg text-primary tabular-nums">
-                                  {formatToman(product.price)}
-                                </span>
+                              <div className="flex items-center justify-between gap-2 flex-wrap">
+                                <div className="flex flex-col">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-label text-label-lg text-primary tabular-nums">
+                                      {formatToman(product.price)}
+                                    </span>
+                                    {Boolean(product.discountPercent && product.discountPercent > 0) && (
+                                      <span className="font-label text-label-sm text-[#32C48D] tabular-nums">
+                                        {toFaDigits(product.discountPercent!)}٪ تخفیف
+                                      </span>
+                                    )}
+                                  </div>
+                                  {Boolean(product.originalPrice && product.originalPrice > product.price) && (
+                                    <span className="font-label text-label-sm text-on-surface-variant line-through tabular-nums">
+                                      {formatToman(product.originalPrice!)}
+                                    </span>
+                                  )}
+                                </div>
                                 {!outOfStock && (
                                   <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
                                     موجودی: {toFaDigits(product.stockQty ?? 0)}
@@ -400,7 +448,7 @@ export default function StorePage() {
                               type="button"
                               disabled={outOfStock || addingId === product.id}
                               onClick={() => void handleAddToCart(product)}
-                              className="min-h-[44px] rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md flex items-center justify-center disabled:opacity-50 whitespace-nowrap"
+                              className="btn-cta-emerald min-h-[44px] rounded-xl font-label text-label-md flex items-center justify-center disabled:opacity-50 whitespace-nowrap"
                             >
                               <span>
                                 {outOfStock
@@ -410,10 +458,22 @@ export default function StorePage() {
                                     : 'افزودن به سبد خرید'}
                               </span>
                             </button>
+                            <a
+                              href={resolveTelegramBotUrl(
+                                siteSettings,
+                                `پرداخت محصول: ${product.name} (${formatToman(product.price)})`
+                              )}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn-cta-telegram min-h-[42px] py-2 px-3 rounded-xl font-label text-label-sm flex items-center justify-center gap-1.5 text-center leading-snug"
+                            >
+                              <PlatformLogo platform="telegram" size="xs" />
+                              <span>{telegramLabel}</span>
+                            </a>
                             <div className="grid grid-cols-2 gap-2">
                               <Link
                                 to={`/product/${product.id}`}
-                                className="min-h-[40px] rounded-xl bg-surface-container-low/80 border border-outline/70 text-pearl font-label text-label-sm flex items-center justify-center hover:border-primary whitespace-nowrap"
+                                className="btn-cta-glass min-h-[40px] rounded-xl font-label text-label-sm flex items-center justify-center whitespace-nowrap"
                               >
                                 مشخصات و بررسی
                               </Link>
@@ -426,20 +486,11 @@ export default function StorePage() {
                                   setOrdError(null);
                                   setCreatedOrderCode(null);
                                 }}
-                                className="min-h-[40px] rounded-xl bg-surface-container-low/80 border border-primary/35 text-primary font-label text-label-sm flex items-center justify-center hover:bg-primary/10 disabled:opacity-50 whitespace-nowrap"
+                                className="min-h-[40px] rounded-xl bg-surface-container-low/80 border border-[#34d399]/35 text-[#34d399] font-label text-label-sm flex items-center justify-center hover:bg-[#10b981]/12 disabled:opacity-50 whitespace-nowrap"
                               >
                                 سفارش سریع
                               </button>
                             </div>
-                            <a
-                              href={siteSettings.storeBotHandle}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="min-h-[34px] rounded-lg text-on-surface-variant font-label text-label-sm flex items-center justify-center gap-1.5 hover:text-primary hover:bg-surface-container-low/60 whitespace-nowrap"
-                            >
-                              <PlatformLogo platform="telegram" size="xs" />
-                              <span>سفارش از ربات تلگرام</span>
-                            </a>
                           </div>
                         </article>
                       );
@@ -481,7 +532,7 @@ export default function StorePage() {
             aria-modal="true"
             aria-label="ثبت سفارش آنلاین کالا"
           >
-            <div className="w-full max-w-md bg-surface-container border border-outline rounded-xl p-gutter-lg flex flex-col gap-4">
+            <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-surface-container border border-outline rounded-xl p-4 sm:p-gutter-lg flex flex-col gap-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-title text-title-lg text-pearl">
                   {createdOrderCode ? 'سفارش شما ثبت شد' : 'ثبت سفارش آنلاین'}
@@ -511,7 +562,7 @@ export default function StorePage() {
                       {ordError}
                     </div>
                   )}
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <input
                       type="text"
                       required
@@ -530,7 +581,7 @@ export default function StorePage() {
                       className="min-h-[42px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
                     />
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <input
                       type="number"
                       min={1}
@@ -561,6 +612,27 @@ export default function StorePage() {
                       </option>
                     </select>
                   </div>
+                  {authUser && savedAddresses.length > 0 && ordMethod === 'city_courier' && (
+                    <div className="flex flex-col gap-1.5">
+                      <span className="font-label text-label-sm text-on-surface-variant">انتخاب از نشانی‌های ذخیره‌شده:</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {savedAddresses.map((addr) => (
+                          <button
+                            key={addr.id}
+                            type="button"
+                            onClick={() => {
+                              setOrdName(addr.recipient_name || ordName);
+                              setOrdPhone(addr.phone || ordPhone);
+                              setOrdAddr(`${addr.neighborhood}، ${addr.full_address}`);
+                            }}
+                            className="min-h-[36px] px-3 rounded-lg bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary"
+                          >
+                            {addr.title} · {addr.neighborhood}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <input
                     type="text"
                     required={ordMethod === 'city_courier'}
@@ -587,7 +659,7 @@ export default function StorePage() {
                   <button
                     type="submit"
                     disabled={ordLoading}
-                    className="min-h-[46px] rounded-full bg-primary text-on-primary font-label text-label-lg mt-1 disabled:opacity-50"
+                    className="btn-cta-emerald min-h-[46px] rounded-xl font-label text-label-lg mt-1 disabled:opacity-50"
                   >
                     {ordLoading
                       ? 'در حال ثبت سفارش...'
@@ -599,25 +671,37 @@ export default function StorePage() {
                   <p className="font-body text-body-md text-on-surface">کد پیگیری سفارش شما:</p>
                   <span
                     dir="ltr"
-                    className="px-4 py-1.5 rounded-full bg-primary/15 border border-primary/50 font-title text-title-lg text-primary tabular-nums"
+                    className="px-4 py-1.5 rounded-full bg-[#10b981]/15 border border-[#34d399]/50 font-title text-title-lg text-[#34d399] tabular-nums"
                   >
                     {createdOrderCode}
                   </span>
                   <p className="font-label text-label-sm text-on-surface-variant">
                     سفارش شما با محاسبه قیمت رسمی سرور ثبت شد و برای {orderingProduct.sellerName} ارسال گردید.
                   </p>
-                  <div className="flex items-center gap-2 pt-2 w-full">
+                  <a
+                    href={resolveTelegramBotUrl(
+                      siteSettings,
+                      `پرداخت سفارش ${createdOrderCode} - ${orderingProduct.name} (${toFaDigits(ordQty)} عدد - ${formatToman(orderingProduct.price * ordQty)})`
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-cta-telegram w-full min-h-[46px] py-2.5 px-4 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug"
+                  >
+                    <PlatformLogo platform="telegram" size="xs" />
+                    <span>{telegramLabel}</span>
+                  </a>
+                  <div className="flex items-center gap-2 pt-1 w-full">
                     <Link
                       to="/account"
                       onClick={() => setOrderingProduct(null)}
-                      className="flex-1 min-h-[42px] rounded-full bg-primary text-on-primary font-label text-label-md flex items-center justify-center"
+                      className="btn-cta-glass flex-1 min-h-[42px] rounded-xl font-label text-label-md flex items-center justify-center"
                     >
                       پیگیری در حساب من
                     </Link>
                     <button
                       type="button"
                       onClick={() => setOrderingProduct(null)}
-                      className="min-h-[42px] px-4 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md"
+                      className="min-h-[42px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md"
                     >
                       بستن
                     </button>

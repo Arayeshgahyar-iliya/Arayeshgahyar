@@ -2,9 +2,10 @@ import type { MiddlewareHandler } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
 import { hashSessionToken, hashWithPepper, newSessionToken, timingSafeEqualStr } from './auth';
 import { newUlid, nowUtcIso } from './db/client';
+import { getUserSalonMemberships } from './db/salonAccess';
 import type { AppContext, AppVariables, AuthUser, Env, UserRole } from './types';
 
-export const CURRENT_POLICY_VERSION = '2026-12-v1';
+export const CURRENT_POLICY_VERSION = '2026-12-v2';
 
 export const SITE_PAGE_KEYS = [
   'home',
@@ -99,6 +100,178 @@ export function normalizeDigits(input: string): string {
     .trim();
 }
 
+export type ButtonThemePreset = 'luxury_gold' | 'modern_cobalt' | 'classic_emerald';
+
+export interface SiteTestimonialItem {
+  id: string;
+  author: string;
+  neighborhood: string;
+  text: string;
+}
+
+export interface SiteAppearanceConfig {
+  buttonThemePreset: ButtonThemePreset;
+  showAmbientGlow: boolean;
+  hideSiteLogo: boolean;
+  brandTagline: string;
+  heroEyebrow: string;
+  heroTitle: string;
+  heroSubtitle: string;
+  heroPrimaryCtaLabel: string;
+  heroSecondaryCtaLabel: string;
+  showHeroQuickSearch: boolean;
+  showHeroFeaturedCard: boolean;
+  showQuickLaunchers: boolean;
+  showShowcaseTabs: boolean;
+  showTestimonials: boolean;
+  storeHeroTitle: string;
+  storeHeroSubtitle: string;
+  storeTelegramPaymentLabel: string;
+  footerDescription: string;
+  footerCopyright: string;
+  showSupportTelegram: boolean;
+  showStoreBot: boolean;
+  showInstagram: boolean;
+  showBale: boolean;
+  showEitaa: boolean;
+  showRubika: boolean;
+  testimonials: SiteTestimonialItem[];
+}
+
+export const DEFAULT_SITE_APPEARANCE: SiteAppearanceConfig = {
+  buttonThemePreset: 'luxury_gold',
+  showAmbientGlow: true,
+  hideSiteLogo: false,
+  brandTagline: 'نوبت‌دهی تخصصی شیراز',
+  heroEyebrow: 'آرایشگاه‌یار • استاندارد شفاف خدمات آرایشی شیراز',
+  heroTitle: 'رزرو آرایشگاه‌های تأییدشده شیراز در یک لحظه',
+  heroSubtitle:
+    'نوبت‌دهی آنلاین بدون تماس تلفنی، قیمت‌های شفاف و خرید محصولات تخصصی اصلاح در سراسر محله‌های شیراز',
+  heroPrimaryCtaLabel: 'رزرو آنلاین نوبت',
+  heroSecondaryCtaLabel: 'مشاهده آرایشگاه‌ها',
+  showHeroQuickSearch: true,
+  showHeroFeaturedCard: true,
+  showQuickLaunchers: true,
+  showShowcaseTabs: true,
+  showTestimonials: true,
+  storeHeroTitle: 'فروشگاه تخصصی محصولات مراقبتی و اصلاح',
+  storeHeroSubtitle:
+    'عرضه مستقیم از انبار مرکزی آرایشگاه‌یار و سالن‌های همکار شیراز • پرداخت مطمئن و هماهنگی مستقیم از طریق ربات تلگرام',
+  storeTelegramPaymentLabel: 'پرداخت محصول در ربات تلگرام',
+  footerDescription:
+    'مرجع تخصصی مقایسه تعرفه، رزرو آنلاین نوبت و فروشگاه محصولات مراقبتی در آرایشگاه‌های تأییدشده شیراز.',
+  footerCopyright: '© ۱۴۰۵ آرایشگاه‌یار — تمامی حقوق محفوظ است.',
+  showSupportTelegram: true,
+  showStoreBot: true,
+  showInstagram: true,
+  showBale: true,
+  showEitaa: true,
+  showRubika: true,
+  testimonials: [
+    {
+      id: 't-1',
+      author: 'امیرحسین مرادی',
+      neighborhood: 'معالی‌آباد',
+      text: 'ساعت نوبتم دقیقاً سر وقت انجام شد و تعرفه‌ها هم هیچ تفاوتی با قیمت داخل سایت نداشت.',
+    },
+    {
+      id: 't-2',
+      author: 'سینا قاسمی',
+      neighborhood: 'فرهنگ‌شهر',
+      text: 'رزرو آنلاین با استادکار دلخواه خیلی راحت بود و محصول مراقبتی رو هم با پیک تحویل گرفتم.',
+    },
+    {
+      id: 't-3',
+      author: 'پویا زارع',
+      neighborhood: 'ستارخان',
+      text: 'نشان تأیید آرایشگاه‌یار خیال آدم رو بابت بهداشت ابزار و اصالت سالن راحت می‌کنه.',
+    },
+  ],
+};
+
+function cleanStr(val: unknown, fallback: string, maxLen = 220): string {
+  if (typeof val !== 'string') return fallback;
+  return val.trim().slice(0, maxLen);
+}
+
+export function normalizeAppearanceInput(raw: unknown): SiteAppearanceConfig {
+  const base = DEFAULT_SITE_APPEARANCE;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ...base, testimonials: base.testimonials.map((t) => ({ ...t })) };
+  }
+  const obj = raw as Record<string, unknown>;
+  const presetRaw = obj.buttonThemePreset;
+  const buttonThemePreset: ButtonThemePreset =
+    presetRaw === 'modern_cobalt' || presetRaw === 'classic_emerald' || presetRaw === 'luxury_gold'
+      ? presetRaw
+      : base.buttonThemePreset;
+
+  let testimonials: SiteTestimonialItem[] = base.testimonials.map((t) => ({ ...t }));
+  if (Array.isArray(obj.testimonials)) {
+    testimonials = obj.testimonials
+      .slice(0, 12)
+      .map((item, idx) => {
+        if (!item || typeof item !== 'object') return null;
+        const rec = item as Record<string, unknown>;
+        const author = cleanStr(rec.author, '', 60);
+        const neighborhood = cleanStr(rec.neighborhood, '', 60);
+        const text = cleanStr(rec.text, '', 320);
+        if (!author || !text) return null;
+        const id = cleanStr(rec.id, `t-${idx + 1}`, 40) || `t-${idx + 1}`;
+        return { id, author, neighborhood: neighborhood || 'شیراز', text };
+      })
+      .filter((x): x is SiteTestimonialItem => x !== null);
+  }
+
+  return {
+    buttonThemePreset,
+    showAmbientGlow: typeof obj.showAmbientGlow === 'boolean' ? obj.showAmbientGlow : base.showAmbientGlow,
+    hideSiteLogo: typeof obj.hideSiteLogo === 'boolean' ? obj.hideSiteLogo : base.hideSiteLogo,
+    brandTagline: cleanStr(obj.brandTagline, base.brandTagline, 80),
+    heroEyebrow: cleanStr(obj.heroEyebrow, base.heroEyebrow, 120),
+    heroTitle: cleanStr(obj.heroTitle, base.heroTitle, 140),
+    heroSubtitle: cleanStr(obj.heroSubtitle, base.heroSubtitle, 320),
+    heroPrimaryCtaLabel: cleanStr(obj.heroPrimaryCtaLabel, base.heroPrimaryCtaLabel, 60),
+    heroSecondaryCtaLabel: cleanStr(obj.heroSecondaryCtaLabel, base.heroSecondaryCtaLabel, 60),
+    showHeroQuickSearch:
+      typeof obj.showHeroQuickSearch === 'boolean' ? obj.showHeroQuickSearch : base.showHeroQuickSearch,
+    showHeroFeaturedCard:
+      typeof obj.showHeroFeaturedCard === 'boolean' ? obj.showHeroFeaturedCard : base.showHeroFeaturedCard,
+    showQuickLaunchers:
+      typeof obj.showQuickLaunchers === 'boolean' ? obj.showQuickLaunchers : base.showQuickLaunchers,
+    showShowcaseTabs: typeof obj.showShowcaseTabs === 'boolean' ? obj.showShowcaseTabs : base.showShowcaseTabs,
+    showTestimonials: typeof obj.showTestimonials === 'boolean' ? obj.showTestimonials : base.showTestimonials,
+    storeHeroTitle: cleanStr(obj.storeHeroTitle, base.storeHeroTitle, 140),
+    storeHeroSubtitle: cleanStr(obj.storeHeroSubtitle, base.storeHeroSubtitle, 320),
+    storeTelegramPaymentLabel: cleanStr(
+      obj.storeTelegramPaymentLabel,
+      base.storeTelegramPaymentLabel,
+      70
+    ),
+    footerDescription: cleanStr(obj.footerDescription, base.footerDescription, 280),
+    footerCopyright: cleanStr(obj.footerCopyright, base.footerCopyright, 120),
+    showSupportTelegram:
+      typeof obj.showSupportTelegram === 'boolean' ? obj.showSupportTelegram : base.showSupportTelegram,
+    showStoreBot: typeof obj.showStoreBot === 'boolean' ? obj.showStoreBot : base.showStoreBot,
+    showInstagram: typeof obj.showInstagram === 'boolean' ? obj.showInstagram : base.showInstagram,
+    showBale: typeof obj.showBale === 'boolean' ? obj.showBale : base.showBale,
+    showEitaa: typeof obj.showEitaa === 'boolean' ? obj.showEitaa : base.showEitaa,
+    showRubika: typeof obj.showRubika === 'boolean' ? obj.showRubika : base.showRubika,
+    testimonials,
+  };
+}
+
+export function parseAppearanceJson(raw: unknown): SiteAppearanceConfig {
+  if (typeof raw !== 'string' || !raw.trim() || raw.trim() === '{}') {
+    return normalizeAppearanceInput(null);
+  }
+  try {
+    return normalizeAppearanceInput(JSON.parse(raw));
+  } catch {
+    return normalizeAppearanceInput(null);
+  }
+}
+
 export function sanitizeHttpUrl(raw: unknown, fallback: string): string {
   const val = String(raw ?? '').trim();
   if (!val) return fallback;
@@ -113,6 +286,21 @@ export function sanitizeHttpUrl(raw: unknown, fallback: string): string {
   }
 }
 
+export function sanitizeOptionalHttpUrl(raw: unknown): string | null {
+  if (raw === undefined || raw === null) return null;
+  const val = String(raw).trim();
+  if (!val) return '';
+  try {
+    const parsed = new URL(val);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return '';
+  } catch {
+    return '';
+  }
+}
+
 export function maskEmailForLog(email: string): string {
   const clean = email.trim().toLowerCase();
   const atIdx = clean.indexOf('@');
@@ -120,27 +308,16 @@ export function maskEmailForLog(email: string): string {
   return `${clean[0]}***${clean.slice(atIdx)}`;
 }
 
+export const DEFAULT_TURNSTILE_SITE_KEY = '0x4AAAAAAGyij5MlJMhNwZa6';
+
 export function getBotProtectionConfig(env: Env): {
   mode: 'turnstile' | 'click_verify';
   turnstileSiteKey: string | null;
 } {
-  const siteKey = (env.TURNSTILE_SITE_KEY || '').trim();
-  const secretKey = (env.TURNSTILE_SECRET_KEY || '').trim();
-  const hasRealTurnstile =
-    siteKey.length >= 10 &&
-    secretKey.length >= 10 &&
-    !siteKey.startsWith('1x0000') &&
-    !secretKey.startsWith('1x0000');
-
-  if (hasRealTurnstile) {
-    return {
-      mode: 'turnstile',
-      turnstileSiteKey: siteKey,
-    };
-  }
+  const siteKey = (env.TURNSTILE_SITE_KEY || '').trim() || DEFAULT_TURNSTILE_SITE_KEY;
   return {
-    mode: 'click_verify',
-    turnstileSiteKey: null,
+    mode: 'turnstile',
+    turnstileSiteKey: siteKey,
   };
 }
 
@@ -161,7 +338,7 @@ export async function generateSecurityChallenge(c: AppContext): Promise<{
   policyVersion: string;
 }> {
   const cfg = getBotProtectionConfig(c.env);
-  if (cfg.mode === 'turnstile') {
+  if (c.env.ENVIRONMENT === 'production') {
     return {
       mode: 'turnstile',
       turnstileSiteKey: cfg.turnstileSiteKey,
@@ -179,8 +356,8 @@ export async function generateSecurityChallenge(c: AppContext): Promise<{
   const sig = await hashWithPepper(payload, c.env.SESSION_PEPPER);
 
   return {
-    mode: 'click_verify',
-    turnstileSiteKey: null,
+    mode: 'turnstile',
+    turnstileSiteKey: cfg.turnstileSiteKey,
     challengeToken: `${payload}.${sig}`,
     powSalt,
     powPrefix: '000',
@@ -339,10 +516,11 @@ export async function verifyTurnstile(c: AppContext, token: string | undefined):
   const secret = (c.env.TURNSTILE_SECRET_KEY || '').trim();
   if (!secret || !token || token.length < 10) return false;
   try {
+    const cfIp = c.req.header('CF-Connecting-IP')?.trim();
     const form = new URLSearchParams({
       secret,
       response: token,
-      remoteip: getClientIp(c),
+      ...(cfIp ? { remoteip: cfIp } : {}),
     });
     const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST',
@@ -359,16 +537,45 @@ export async function verifyBotProtection(
   c: AppContext,
   body: Record<string, unknown> | null
 ): Promise<boolean> {
-  const cfg = getBotProtectionConfig(c.env);
-  if (cfg.mode === 'turnstile') {
-    if (body?.hp_website && String(body.hp_website).trim().length > 0) return false;
-    const token = body?.turnstile_token ? String(body.turnstile_token) : undefined;
-    return verifyTurnstile(c, token);
+  if (body?.hp_website && String(body.hp_website).trim().length > 0) return false;
+
+  const secretKey = (c.env.TURNSTILE_SECRET_KEY || '').trim();
+  const hasRealSecret = secretKey.length >= 10 && !secretKey.startsWith('1x0000');
+  const token = body?.turnstile_token ? String(body.turnstile_token).trim() : undefined;
+
+  if (hasRealSecret) {
+    if (token) {
+      if (c.env.ENVIRONMENT !== 'production' && token.startsWith('XXXX.DUMMY.TOKEN.XXXX')) {
+        return true;
+      }
+      return verifyTurnstile(c, token);
+    }
+    if (c.env.ENVIRONMENT !== 'production' && body?.captcha_token && body?.pow_nonce) {
+      return verifySecurityChallenge(
+        c,
+        String(body.captcha_token),
+        String(body.pow_nonce),
+        body?.hp_website ? String(body.hp_website) : undefined
+      );
+    }
+    return false;
   }
-  const challengeToken = body?.captcha_token ? String(body.captcha_token) : undefined;
-  const powNonce = body?.pow_nonce ? String(body.pow_nonce) : undefined;
-  const honeypot = body?.hp_website ? String(body.hp_website) : undefined;
-  return verifySecurityChallenge(c, challengeToken, powNonce, honeypot);
+
+  // Without TURNSTILE_SECRET_KEY in production, fail closed!
+  if (c.env.ENVIRONMENT === 'production') {
+    return false;
+  }
+
+  // Local development / preview / test harness support
+  if (body?.captcha_token && body?.pow_nonce) {
+    return verifySecurityChallenge(
+      c,
+      String(body.captcha_token),
+      String(body.pow_nonce),
+      body?.hp_website ? String(body.hp_website) : undefined
+    );
+  }
+  return Boolean(token && token.length >= 10);
 }
 
 export async function recordUserConsent(
@@ -514,7 +721,20 @@ export async function resolveAuthSession(c: AppContext): Promise<AuthUser | null
 
   if (!row) return null;
 
-  const permissions = await getUserPermissions(c, row.id, row.role);
+  const [permissions, memberships] = await Promise.all([
+    getUserPermissions(c, row.id, row.role),
+    getUserSalonMemberships(c.env.DB, row.id),
+  ]);
+
+  let avatarUrl = '';
+  try {
+    const av = await c.env.DB.prepare(`SELECT COALESCE(avatar_url, '') AS avatar_url FROM users WHERE id = ?`)
+      .bind(row.id)
+      .first<{ avatar_url: string }>();
+    avatarUrl = av?.avatar_url ?? '';
+  } catch {
+    avatarUrl = '';
+  }
 
   // Throttle last_seen_at updates to once per 60 seconds to avoid write amplification on read requests
   const lastSeenMs = row.last_seen_at ? Date.parse(row.last_seen_at) : 0;
@@ -531,6 +751,7 @@ export async function resolveAuthSession(c: AppContext): Promise<AuthUser | null
     full_name: row.full_name,
     role: row.role,
     salon_id: row.salon_id,
+    avatar_url: avatarUrl,
     email_verified_at: row.email_verified_at,
     totp_enabled: row.totp_enabled === 1,
     created_at: row.created_at,
@@ -540,6 +761,7 @@ export async function resolveAuthSession(c: AppContext): Promise<AuthUser | null
     session_id: row.session_id,
     totp_verified: row.totp_verified === 1,
     permissions,
+    salon_memberships: memberships,
   };
 }
 
@@ -710,8 +932,33 @@ export function requireRole(
   };
 }
 
+const LEGACY_PERM_IMPLICATIONS: Record<string, string[]> = {
+  'salons.view': ['salons.manage', 'salons.create', 'salons.edit', 'salons.archive', 'salons.verify'],
+  'salons.create': ['salons.manage'],
+  'salons.edit': ['salons.manage'],
+  'salons.archive': ['salons.manage'],
+  'salons.verify': ['salons.manage'],
+  'barbers.assign': ['salons.manage'],
+  'barbers.manage': ['salons.manage'],
+  'appointments.view': ['appointments.manage'],
+  'orders.view': ['orders.manage'],
+  'customers.manage': ['users.manage'],
+  'pages.manage': ['settings.manage'],
+  'commissions.manage': ['settings.manage'],
+  'flags.manage': ['settings.manage'],
+  'audit.view': ['reports.view'],
+};
+
+export function hasEffectivePermission(user: AuthUser, permission: string): boolean {
+  if (user.role === 'owner' || user.permissions.includes('*')) return true;
+  if (user.role !== 'admin') return false;
+  if (user.permissions.includes(permission)) return true;
+  const aliases = LEGACY_PERM_IMPLICATIONS[permission] ?? [];
+  return aliases.some((alias) => user.permissions.includes(alias));
+}
+
 export function requirePermission(
-  permission: string
+  ...permissions: string[]
 ): MiddlewareHandler<{ Bindings: Env; Variables: AppVariables }> {
   return async (c, next) => {
     const user = c.get('authUser');
@@ -728,13 +975,56 @@ export function requirePermission(
     if (user.role !== 'admin') {
       return c.json({ error: 'forbidden', message: 'دسترسی غیرمجاز.' }, 403);
     }
-    if (!user.permissions.includes('*') && !user.permissions.includes(permission)) {
+    const granted = permissions.some((p) => hasEffectivePermission(user, p));
+    if (!granted) {
       return c.json(
-        { error: 'missing_permission', permission, message: 'مجوز لازم برای این عملیات را ندارید.' },
+        {
+          error: 'missing_permission',
+          permission: permissions[0],
+          message: 'مجوز لازم برای این عملیات را ندارید.',
+        },
         403
       );
     }
     await next();
+  };
+}
+
+export function requireAnyAdminPermission(): MiddlewareHandler<{ Bindings: Env; Variables: AppVariables }> {
+  return async (c, next) => {
+    const user = c.get('authUser');
+    if (!user) {
+      return c.json({ error: 'unauthorized', message: 'احراز هویت الزامی است.' }, 401);
+    }
+    if (user.totp_enabled && !user.totp_verified) {
+      return c.json({ error: '2fa_required', message: 'تأیید ورود دو مرحله‌ای برای این نشست الزامی است.' }, 401);
+    }
+    if (user.role === 'owner') {
+      await next();
+      return;
+    }
+    if (user.role !== 'admin' || user.permissions.length === 0) {
+      return c.json({ error: 'forbidden', message: 'دسترسی مدیریتی برای این حساب تعریف نشده است.' }, 403);
+    }
+    await next();
+  };
+}
+
+export function requireSalonPortalAccess(): MiddlewareHandler<{ Bindings: Env; Variables: AppVariables }> {
+  return async (c, next) => {
+    const user = c.get('authUser');
+    if (!user) {
+      return c.json({ error: 'unauthorized', message: 'لطفاً وارد حساب کاربری خود شوید.' }, 401);
+    }
+    if (user.totp_enabled && !user.totp_verified) {
+      return c.json({ error: '2fa_required', message: 'تأیید ورود دو مرحله‌ای برای این نشست الزامی است.' }, 401);
+    }
+    const hasMembership = (user.salon_memberships?.length ?? 0) > 0;
+    if (['barber', 'admin', 'owner'].includes(user.role) || hasMembership || Boolean(user.salon_id)) {
+      await next();
+      return;
+    }
+    return c.json({ error: 'forbidden', message: 'شما مجوز دسترسی به پنل سالن یا آرایشگر را ندارید.' }, 403);
   };
 }
 

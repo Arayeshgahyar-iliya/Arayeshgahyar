@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
-import { IMAGES } from '../data/mockData';
+import { useApp } from '../context/AppContext';
+import { resolveSiteLogo } from '../lib/telegram';
 
 type VerifiedTab = 'steps' | 'benefits' | 'commitment';
 
 export default function VerifiedPage() {
+  const { siteSettings } = useApp();
   const [activeTab, setActiveTab] = useState<VerifiedTab>('steps');
 
   return (
@@ -25,16 +27,16 @@ export default function VerifiedPage() {
             <p className="font-body text-body-lg text-on-surface-variant max-w-prose text-pretty">
               در آرایشگاه‌یار هیچ مرکزی بدون راستی‌آزمایی مدارک صنفی و بهداشتی نمایش داده نمی‌شود. نشان «آرایشگاه تأییدشده» یعنی هویت سالن و تعرفه خدمات آن بررسی و تأیید شده است.
             </p>
-            <div className="flex flex-wrap gap-3 pt-1">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 pt-1">
               <Link
                 to="/partner-register"
-                className="min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md inline-flex items-center whitespace-nowrap"
+                className="btn-cta-indigo w-full sm:w-auto min-h-[48px] px-6 py-2.5 rounded-xl font-label text-label-md inline-flex items-center justify-center text-center leading-snug"
               >
                 درخواست دریافت نشان و ثبت آرایشگاه
               </Link>
               <Link
                 to="/salons"
-                className="min-h-[48px] px-6 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-md inline-flex items-center hover:border-primary whitespace-nowrap"
+                className="btn-cta-primary w-full sm:w-auto min-h-[48px] px-6 py-2.5 rounded-xl font-label text-label-md inline-flex items-center justify-center text-center leading-snug"
               >
                 مشاهده سالن‌های تأییدشده
               </Link>
@@ -42,14 +44,16 @@ export default function VerifiedPage() {
           </div>
 
           <div className="lg:col-span-5 flex justify-center">
-            <div className="relative w-full max-w-sm rounded-xl bg-surface-container/80 backdrop-blur-md border border-primary/50 p-7 flex flex-col items-center text-center gap-3 shadow-2xl">
-              <div className="w-24 h-24 rounded-full bg-primary/15 border-2 border-primary p-1.5 flex items-center justify-center shadow-[0_0_40px_rgba(25,230,230,0.3)]">
-                <SafeImage
-                  src={IMAGES.logo}
-                  alt="لوگوی رسمی آرایشگاه‌یار"
-                  className="w-full h-full rounded-full object-cover"
-                />
-              </div>
+            <div className="relative w-full max-w-sm rounded-xl bg-surface-container/80 backdrop-blur-md border border-gold-verified/45 p-7 flex flex-col items-center text-center gap-3 shadow-2xl">
+              {!siteSettings.appearance.hideSiteLogo && (
+                <div className="w-24 h-24 rounded-full bg-gold-verified/10 border-2 border-gold-verified/60 p-1.5 flex items-center justify-center shadow-[0_0_40px_rgba(229,193,88,0.2)]">
+                  <SafeImage
+                    src={resolveSiteLogo(siteSettings)}
+                    alt="لوگوی رسمی آرایشگاه‌یار"
+                    className="w-full h-full rounded-full object-cover"
+                  />
+                </div>
+              )}
               <VerifiedBadge className="px-4 py-1.5 text-label-lg" />
               <p className="font-body text-body-md text-on-surface-variant">
                 نشان رسمی اعتبارسنجی آرایشگاه‌یار در شیراز
@@ -72,7 +76,7 @@ export default function VerifiedPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex-1 min-h-[46px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center whitespace-nowrap transition-colors ${
+                className={`flex-1 min-h-[46px] px-4 py-2 rounded-xl font-label text-label-md inline-flex items-center justify-center text-center leading-snug transition-colors ${
                   activeTab === tab.id
                     ? 'bg-primary text-on-primary shadow-[0_4px_14px_rgba(25,230,230,0.2)]'
                     : 'text-on-surface-variant hover:text-pearl'
@@ -157,7 +161,7 @@ export default function VerifiedPage() {
               </p>
               <Link
                 to="/partner-register"
-                className="mt-2 min-h-[48px] px-7 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md inline-flex items-center whitespace-nowrap"
+                className="btn-cta-indigo mt-2 w-full sm:w-auto min-h-[48px] px-7 py-2.5 rounded-xl font-label text-label-md inline-flex items-center justify-center text-center leading-snug"
               >
                 شروع ثبت‌نام و ارسال مدارک آرایشگاه
               </Link>

@@ -5,13 +5,14 @@ import { Layout } from '../components/Layout';
 import { PlatformLogo } from '../components/PlatformLogo';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
-import { IMAGES, toFaDigits } from '../data/mockData';
+import { toFaDigits } from '../data/mockData';
 import {
   apiFetch,
   formatJalaliDateTime,
   type BotProtectionPayload,
   type ComplaintTrackResult,
 } from '../lib/api';
+import { resolveSiteLogo, resolveTelegramBotUrl } from '../lib/telegram';
 
 type MsgType = 'complaint' | 'review' | 'feedback';
 type PageMode = 'submit' | 'track';
@@ -210,12 +211,14 @@ export default function ComplaintsPage() {
               شکایت، نظر یا پیشنهادی دارید؟ اینجا ثبت کنید تا بررسی شود.
             </p>
           </div>
-          <div className="bg-surface-container/80 backdrop-blur-md border border-primary/40 rounded-lg p-gutter-md max-w-xs flex items-center gap-3">
-            <SafeImage
-              src={IMAGES.logo}
-              alt="لوگوی آرایشگاه‌یار"
-              className="w-11 h-11 rounded-full object-cover border border-primary/50 shrink-0"
-            />
+          <div className="bg-surface-container/80 backdrop-blur-md border border-gold-verified/40 rounded-lg p-gutter-md max-w-xs flex items-center gap-3">
+            {!siteSettings.appearance.hideSiteLogo && (
+              <SafeImage
+                src={resolveSiteLogo(siteSettings)}
+                alt="لوگوی آرایشگاه‌یار"
+                className="w-11 h-11 rounded-full object-cover border border-gold-verified/50 shrink-0"
+              />
+            )}
             <p className="font-label text-label-md text-pearl">
               شکایات و نظرات با احترام و بی‌طرفانه بررسی می‌شوند.
             </p>
@@ -224,11 +227,11 @@ export default function ComplaintsPage() {
 
         {/* Top Page Mode Switch: Submit vs Track */}
         <section className="flex flex-col gap-3">
-          <div className="flex flex-wrap gap-2 p-1.5 rounded-xl bg-surface-container border border-outline-variant">
+          <div className="flex flex-col sm:flex-row gap-2 p-1.5 rounded-xl bg-surface-container border border-outline-variant">
             <button
               type="button"
               onClick={() => setPageMode('submit')}
-              className={`flex-1 min-h-[46px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center transition-colors whitespace-nowrap ${
+              className={`flex-1 min-h-[46px] px-4 py-2 rounded-xl font-label text-label-md inline-flex items-center justify-center text-center leading-snug transition-colors ${
                 pageMode === 'submit'
                   ? 'bg-primary text-on-primary shadow-[0_4px_14px_rgba(25,230,230,0.2)]'
                   : 'text-on-surface-variant hover:text-pearl'
@@ -239,7 +242,7 @@ export default function ComplaintsPage() {
             <button
               type="button"
               onClick={() => setPageMode('track')}
-              className={`flex-1 min-h-[46px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center transition-colors whitespace-nowrap ${
+              className={`flex-1 min-h-[46px] px-4 py-2 rounded-xl font-label text-label-md inline-flex items-center justify-center text-center leading-snug transition-colors ${
                 pageMode === 'track'
                   ? 'bg-primary text-on-primary shadow-[0_4px_14px_rgba(25,230,230,0.2)]'
                   : 'text-on-surface-variant hover:text-pearl'
@@ -491,7 +494,7 @@ export default function ComplaintsPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="self-start min-h-[48px] px-8 rounded-full bg-primary text-on-primary font-label text-label-lg disabled:opacity-50"
+                  className="btn-cta-primary w-full sm:w-auto sm:self-start min-h-[48px] px-8 rounded-xl font-label text-label-lg disabled:opacity-50"
                 >
                   {submitting ? 'در حال ثبت...' : 'ثبت شکایت'}
                 </button>
@@ -620,7 +623,7 @@ export default function ComplaintsPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="self-start min-h-[48px] px-8 rounded-full bg-primary text-on-primary font-label text-label-lg disabled:opacity-50"
+                  className="btn-cta-primary w-full sm:w-auto sm:self-start min-h-[48px] px-8 rounded-xl font-label text-label-lg disabled:opacity-50"
                 >
                   {submitting ? 'در حال ثبت...' : 'ثبت نظر'}
                 </button>
@@ -697,7 +700,7 @@ export default function ComplaintsPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="self-start min-h-[48px] px-8 rounded-xl bg-primary text-on-primary font-label text-label-lg disabled:opacity-50"
+                  className="btn-cta-primary w-full sm:w-auto sm:self-start min-h-[48px] px-8 rounded-xl font-label text-label-lg disabled:opacity-50"
                 >
                   {submitting ? 'در حال ارسال...' : 'ارسال پیشنهاد به پشتیبانی'}
                 </button>
@@ -894,24 +897,30 @@ export default function ComplaintsPage() {
               بررسی بی‌طرفانه، حفظ محرمانگی اطلاعات شما و اینکه پرداخت پول هرگز باعث حذف یا تغییر نظر و شکایت واقعی نمی‌شود.
             </p>
             <div className="flex flex-wrap gap-2 pt-2">
-              <a
-                href={siteSettings.supportTelegram}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-full bg-surface-container border border-outline text-label-sm text-primary inline-flex items-center gap-1.5 hover:border-primary"
-              >
-                <PlatformLogo platform="telegram" size="xs" />
-                <span>تلگرام</span>
-              </a>
-              <a
-                href={siteSettings.storeBotHandle}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-3 py-1.5 rounded-full bg-surface-container border border-outline text-label-sm text-primary inline-flex items-center gap-1.5 hover:border-primary"
-              >
-                <PlatformLogo platform="telegram" size="xs" />
-                <span>ربات تلگرام</span>
-              </a>
+              {siteSettings.appearance.showSupportTelegram !== false &&
+                Boolean(siteSettings.supportTelegram?.trim()) && (
+                  <a
+                    href={siteSettings.supportTelegram}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-full bg-surface-container border border-outline text-label-sm text-primary inline-flex items-center gap-1.5 hover:border-primary"
+                  >
+                    <PlatformLogo platform="telegram" size="xs" />
+                    <span>تلگرام</span>
+                  </a>
+                )}
+              {siteSettings.appearance.showStoreBot !== false &&
+                Boolean(siteSettings.storeBotHandle?.trim()) && (
+                  <a
+                    href={resolveTelegramBotUrl(siteSettings)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-cta-telegram px-3 py-1.5 rounded-full text-label-sm inline-flex items-center gap-1.5"
+                  >
+                    <PlatformLogo platform="telegram" size="xs" />
+                    <span>ربات تلگرام</span>
+                  </a>
+                )}
             </div>
           </div>
         </section>

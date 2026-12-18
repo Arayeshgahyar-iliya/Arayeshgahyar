@@ -34,6 +34,7 @@ export interface BarberItem {
   name: string;
   experienceYears: number;
   specialty: string;
+  avatarImageKey?: string;
 }
 
 export interface SalonReview {
@@ -77,6 +78,7 @@ export interface Salon {
   distanceKm: number;
   telegramHandle: string;
   image: string;
+  logoImageKey?: string;
   gallery: { src: string; alt: string }[];
   services: ServiceItem[];
   barbers: BarberItem[];
@@ -88,9 +90,13 @@ export interface Product {
   id: string;
   dbId?: string;
   slug?: string;
+  sku?: string;
   name: string;
   category: string;
   price: number;
+  originalPrice?: number;
+  discountPrice?: number | null;
+  discountPercent?: number;
   supplyType: 'warehouse' | 'partner';
   commissionRate: number;
   sellerId: string;

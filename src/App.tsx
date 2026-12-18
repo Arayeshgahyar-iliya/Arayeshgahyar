@@ -325,6 +325,16 @@ export function App() {
                 }
               />
               <Route
+                path="/salon-panel"
+                element={
+                  <ProtectedRoute roles={['barber', 'admin', 'owner']}>
+                    <PageGate pageKey="barber_panel">
+                      <BarberPanelPage />
+                    </PageGate>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
                 path={PORTAL_ROUTES.admin}
                 element={
                   <ProtectedRoute roles={['admin', 'owner']}>

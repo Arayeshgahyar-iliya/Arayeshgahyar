@@ -3,8 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { PageControlsManager } from '../components/PageControlsManager';
 import { PasswordInput } from '../components/PasswordInput';
 import { SafeImage } from '../components/SafeImage';
+import { SiteAppearanceManager } from '../components/SiteAppearanceManager';
 import { useApp } from '../context/AppContext';
-import { formatToman, IMAGES, toFaDigits } from '../data/mockData';
+import { formatToman, toFaDigits } from '../data/mockData';
 import {
   ADMIN_ROLE_PRESETS,
   detectAdminPreset,
@@ -20,17 +21,29 @@ import {
   type OwnerDashboardPayload,
 } from '../lib/api';
 import { PORTAL_ROUTES } from '../lib/routes';
+import { resolveSiteLogo } from '../lib/telegram';
 
-type OwnerSectionId = 'overview' | 'admins' | 'pages' | 'flags' | 'integrations' | 'ledger' | 'audit';
+type OwnerSectionId =
+  | 'overview'
+  | 'admins'
+  | 'supervision'
+  | 'appearance'
+  | 'pages'
+  | 'flags'
+  | 'integrations'
+  | 'ledger'
+  | 'audit';
 
-const OWNER_NAV: { id: OwnerSectionId; label: string; icon: string }[] = [
-  { id: 'overview', label: 'نمای کلی و سلامت سیستم', icon: 'shield_person' },
-  { id: 'admins', label: 'مدیران و سطح دسترسی', icon: 'admin_panel_settings' },
-  { id: 'pages', label: 'مدیریت صفحات سایت', icon: 'web_asset' },
-  { id: 'flags', label: 'امکانات و کلیدهای سایت', icon: 'toggle_on' },
-  { id: 'integrations', label: 'درگاه‌ها و سرویس‌های خارجی', icon: 'hub' },
-  { id: 'ledger', label: 'دفتر کل مالی و کمیسیون', icon: 'account_balance' },
-  { id: 'audit', label: 'گزارش فعالیت‌ها و تلگرام', icon: 'history' },
+const OWNER_NAV: { id: OwnerSectionId; label: string; shortLabel: string; icon: string }[] = [
+  { id: 'overview', label: 'نمای کلی و سلامت سیستم', shortLabel: 'نمای کلی', icon: 'shield_person' },
+  { id: 'admins', label: 'مدیران و سطح دسترسی', shortLabel: 'مدیران', icon: 'admin_panel_settings' },
+  { id: 'supervision', label: 'نظارت سالن‌ها، کاربران و سفارش‌ها', shortLabel: 'نظارت کل', icon: 'monitoring' },
+  { id: 'appearance', label: 'ظاهر، لوگو و لینک‌های سایت', shortLabel: 'ظاهر سایت', icon: 'palette' },
+  { id: 'pages', label: 'مدیریت صفحات سایت', shortLabel: 'صفحات', icon: 'web_asset' },
+  { id: 'flags', label: 'امکانات و کلیدهای سایت', shortLabel: 'امکانات', icon: 'toggle_on' },
+  { id: 'integrations', label: 'درگاه‌ها و سرویس‌های خارجی', shortLabel: 'درگاه‌ها', icon: 'hub' },
+  { id: 'ledger', label: 'دفتر کل مالی و کمیسیون', shortLabel: 'مالی', icon: 'account_balance' },
+  { id: 'audit', label: 'گزارش فعالیت‌ها و تلگرام', shortLabel: 'گزارش‌ها', icon: 'history' },
 ];
 
 const ROLE_LABELS_FA: Record<string, string> = {
@@ -38,13 +51,25 @@ const ROLE_LABELS_FA: Record<string, string> = {
   admin: 'مدیر',
   barber: 'آرایشگر همکار',
   customer: 'مشتری',
+  system: 'سیستم',
+  anonymous: 'ناشناس',
 };
 
 const SALON_STATUS_FA: Record<string, string> = {
+  active: 'تأییدشده و فعال',
   approved: 'تأییدشده و فعال',
   pending: 'در انتظار تأیید',
   suspended: 'معلق‌شده',
   rejected: 'ردشده',
+};
+
+const ORDER_STAGE_FA: Record<string, string> = {
+  pending: 'در انتظار تأیید',
+  confirmed: 'تأییدشده',
+  preparing: 'در حال آماده‌سازی',
+  shipped: 'ارسال‌شده',
+  delivered: 'تحویل‌شده',
+  canceled: 'لغوشده',
 };
 
 const APPT_STATUS_FA: Record<string, string> = {
@@ -226,7 +251,7 @@ function PermissionMatrixEditor({
 export default function OwnerPanelPage() {
   const { section } = useParams<{ section?: string }>();
   const navigate = useNavigate();
-  const { authUser, refreshBootstrap, logout } = useApp();
+  const { authUser, siteSettings, refreshBootstrap, logout } = useApp();
 
   const activeSection: OwnerSectionId = OWNER_NAV.some((item) => item.id === section)
     ? (section as OwnerSectionId)
@@ -237,6 +262,21 @@ export default function OwnerPanelPage() {
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  // Commission state
+  const [commissionRateInput, setCommissionRateInput] = useState<number>(12);
+  const [applyToExistingPartner, setApplyToExistingPartner] = useState(false);
+  const [savingCommission, setSavingCommission] = useState(false);
+
+  // Supervision filters
+  const [supervisionTab, setSupervisionTab] = useState<'salons' | 'users' | 'orders'>('salons');
+  const [supervisionQuery, setSupervisionQuery] = useState('');
+
+  // Audit filters
+  const [auditQuery, setAuditQuery] = useState('');
+  const [auditRoleFilter, setAuditRoleFilter] = useState('');
+  const [filteredAuditLogs, setFilteredAuditLogs] = useState<OwnerDashboardPayload['auditLogs'] | null>(null);
 
   // Admin filters
   const [adminSearch, setAdminSearch] = useState('');
@@ -267,6 +307,8 @@ export default function OwnerPanelPage() {
         apiFetch<AdminDashboardPayload>('/api/v1/admin/dashboard').catch(() => null),
       ]);
       setData(ownerRes);
+      setCommissionRateInput(ownerRes.stats.defaultCommissionRate ?? 12);
+      setFilteredAuditLogs(null);
       if (adminRes?.ledger) {
         setLedgerRows(adminRes.ledger);
       }
@@ -414,6 +456,43 @@ export default function OwnerPanelPage() {
     }
   };
 
+  const handleSaveCommission = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingCommission(true);
+    setErrorMsg(null);
+    try {
+      await apiFetch('/api/v1/owner/commission', {
+        method: 'PUT',
+        body: JSON.stringify({
+          defaultCommissionRate: commissionRateInput,
+          applyToExistingPartnerProducts: applyToExistingPartner,
+        }),
+      });
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      showToast('نرخ کمیسیون پلتفرم با موفقیت ذخیره شد.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ذخیره نرخ کمیسیون ناموفق بود.');
+    } finally {
+      setSavingCommission(false);
+    }
+  };
+
+  const handleSearchAuditLogs = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setErrorMsg(null);
+    try {
+      const qs = new URLSearchParams();
+      if (auditQuery.trim()) qs.set('q', auditQuery.trim());
+      if (auditRoleFilter) qs.set('actorRole', auditRoleFilter);
+      const res = await apiFetch<{ auditLogs: OwnerDashboardPayload['auditLogs'] }>(
+        `/api/v1/owner/audit-logs?${qs.toString()}`
+      );
+      setFilteredAuditLogs(res.auditLogs);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'خطا در جست‌وجوی گزارش فعالیت‌ها.');
+    }
+  };
+
   const totalUsers = useMemo(
     () => data?.stats.usersByRole.reduce((s, r) => s + Number(r.cnt || 0), 0) ?? 0,
     [data]
@@ -464,9 +543,9 @@ export default function OwnerPanelPage() {
           <div className="flex items-center gap-3 min-w-0">
             <Link to="/" className="flex items-center gap-2.5 font-title text-title-md text-pearl shrink-0">
               <SafeImage
-                src={IMAGES.logo}
+                src={resolveSiteLogo(siteSettings)}
                 alt="لوگوی آرایشگاه‌یار"
-                className="w-9 h-9 rounded-full object-cover border border-primary/50 shrink-0"
+                className="w-9 h-9 rounded-full object-cover border border-gold-verified/50 shrink-0"
               />
               <span>آرایشگاه‌یار</span>
             </Link>
@@ -743,7 +822,7 @@ export default function OwnerPanelPage() {
                     </div>
                   </div>
 
-                  {/* Role / Status breakdowns */}
+                  {/* Role / Status breakdowns & Top Salons + Revenue Trend */}
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
                     <div className="bg-surface-container border border-outline-variant rounded-xl p-4 flex flex-col gap-2">
                       <h2 className="font-title text-title-md text-pearl">کاربران به تفکیک نقش</h2>
@@ -766,6 +845,14 @@ export default function OwnerPanelPage() {
                           <span className="text-primary tabular-nums">{toFaDigits(s.cnt)}</span>
                         </div>
                       ))}
+                      {(data.stats.archivedSalonsCount ?? 0) > 0 && (
+                        <div className="flex justify-between text-label-md pt-1 border-t border-outline-variant/60">
+                          <span className="text-on-surface-variant">بایگانی‌شده</span>
+                          <span className="text-[#F4B860] tabular-nums">
+                            {toFaDigits(data.stats.archivedSalonsCount ?? 0)}
+                          </span>
+                        </div>
+                      )}
                     </div>
                     <div className="bg-surface-container border border-outline-variant rounded-xl p-4 flex flex-col gap-2">
                       <h2 className="font-title text-title-md text-pearl">وضعیت نوبت‌ها</h2>
@@ -779,6 +866,269 @@ export default function OwnerPanelPage() {
                       ))}
                     </div>
                   </div>
+
+                  {/* Top Salons & Revenue Trend */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-gutter-md">
+                    <div className="bg-surface-container border border-outline-variant rounded-xl p-4 flex flex-col gap-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="font-title text-title-md text-pearl">پرمراجعه‌ترین آرایشگاه‌ها</h2>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`${PORTAL_ROUTES.owner}/supervision`)}
+                          className="font-label text-label-sm text-primary hover:underline"
+                        >
+                          مشاهده همه
+                        </button>
+                      </div>
+                      {!data.topSalons?.length ? (
+                        <p className="text-body-sm text-on-surface-variant">اطلاعاتی ثبت نشده است.</p>
+                      ) : (
+                        <div className="flex flex-col gap-2">
+                          {data.topSalons.slice(0, 5).map((s) => (
+                            <div
+                              key={s.id}
+                              className="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant/60 flex items-center justify-between gap-2"
+                            >
+                              <div className="min-w-0">
+                                <p className="font-label text-label-md text-pearl truncate">
+                                  {s.name} {s.is_archived === 1 ? '· بایگانی‌شده' : ''}
+                                </p>
+                                <p className="font-label text-label-sm text-on-surface-variant">
+                                  {s.neighborhood} · امتیاز {toFaDigits(s.rating)}
+                                </p>
+                              </div>
+                              <span className="font-label text-label-sm text-primary tabular-nums shrink-0">
+                                {toFaDigits(s.appointment_count)} نوبت
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="bg-surface-container border border-outline-variant rounded-xl p-4 flex flex-col gap-3">
+                      <h2 className="font-title text-title-md text-pearl">روند فروش روزانه</h2>
+                      {!data.revenueTrend?.length ? (
+                        <p className="text-body-sm text-on-surface-variant">هنوز سفارشی برای نمایش روند فروش ثبت نشده است.</p>
+                      ) : (
+                        <div className="flex flex-col gap-2">
+                          {(() => {
+                            const maxGross = Math.max(
+                              1,
+                              ...data.revenueTrend.map((d) => Number(d.gross || 0))
+                            );
+                            return data.revenueTrend.slice(0, 6).map((row) => {
+                              const pct = Math.max(6, Math.round((Number(row.gross || 0) / maxGross) * 100));
+                              return (
+                                <div key={row.day} className="flex flex-col gap-1">
+                                  <div className="flex items-center justify-between text-label-sm tabular-nums">
+                                    <span className="text-on-surface-variant" dir="ltr">
+                                      {row.day}
+                                    </span>
+                                    <span className="text-pearl">
+                                      {toFaDigits(row.order_count)} سفارش · {formatToman(row.gross)}
+                                    </span>
+                                  </div>
+                                  <div className="h-2 rounded-full bg-surface-container-low overflow-hidden">
+                                    <div
+                                      className="h-full bg-primary rounded-full"
+                                      style={{ width: `${pct}%` }}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            });
+                          })()}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </section>
+              )}
+
+              {/* SUPERVISION: SALONS, USERS & ORDERS */}
+              {activeSection === 'supervision' && (
+                <section className="flex flex-col gap-gutter-md">
+                  <div className="flex items-center justify-between flex-wrap gap-3">
+                    <div>
+                      <h1 className="font-headline text-headline-md text-pearl">
+                        نظارت بر آرایشگاه‌ها، کاربران و سفارش‌ها
+                      </h1>
+                      <p className="font-body text-body-md text-on-surface-variant mt-0.5">
+                        مشاهده وضعیت سالن‌های فعال و بایگانی‌شده، کاربران ثبت‌نامی و سفارش‌های جاری
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {(
+                        [
+                          { id: 'salons', label: `آرایشگاه‌ها (${toFaDigits(data.salonsOverview?.length ?? 0)})` },
+                          { id: 'users', label: `کاربران (${toFaDigits(data.customersOverview?.length ?? 0)})` },
+                          { id: 'orders', label: `سفارش‌ها (${toFaDigits(data.recentOrders?.length ?? 0)})` },
+                        ] as const
+                      ).map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setSupervisionTab(tab.id)}
+                          className={`min-h-[40px] px-4 rounded-xl font-label text-label-sm border transition-colors ${
+                            supervisionTab === tab.id
+                              ? 'bg-primary text-on-primary border-primary'
+                              : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <input
+                    type="search"
+                    value={supervisionQuery}
+                    onChange={(e) => setSupervisionQuery(e.target.value)}
+                    placeholder="جست‌وجو در نام، محله، شماره تماس یا کد سفارش..."
+                    className="w-full min-h-[44px] px-3.5 bg-surface-container border border-outline-variant rounded-xl text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                  />
+
+                  {supervisionTab === 'salons' && (
+                    <div className="bg-surface-container border border-outline-variant rounded-xl overflow-x-auto">
+                      <table className="w-full text-right text-body-md">
+                        <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm">
+                          <tr>
+                            <th className="p-3">نام آرایشگاه</th>
+                            <th className="p-3">محله</th>
+                            <th className="p-3">تلفن</th>
+                            <th className="p-3">وضعیت</th>
+                            <th className="p-3">نشان تایید</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-outline-variant">
+                          {(data.salonsOverview ?? [])
+                            .filter((s) => {
+                              const q = supervisionQuery.trim().toLowerCase();
+                              if (!q) return true;
+                              return (
+                                s.name.toLowerCase().includes(q) ||
+                                s.neighborhood.toLowerCase().includes(q) ||
+                                (s.phone ?? '').includes(q)
+                              );
+                            })
+                            .map((s) => (
+                              <tr key={s.id}>
+                                <td className="p-3 text-pearl font-label text-label-md">
+                                  {s.name}
+                                  {s.is_archived === 1 && (
+                                    <span className="mr-2 text-label-sm text-[#F4B860]">· بایگانی‌شده</span>
+                                  )}
+                                </td>
+                                <td className="p-3 text-on-surface-variant">{s.neighborhood}</td>
+                                <td className="p-3 text-on-surface-variant tabular-nums" dir="ltr">
+                                  {s.phone || '—'}
+                                </td>
+                                <td className="p-3 text-primary">
+                                  {s.is_archived === 1 ? 'بایگانی‌شده' : SALON_STATUS_FA[s.status] || s.status}
+                                </td>
+                                <td className="p-3 text-on-surface-variant">
+                                  {s.is_verified === 1 ? 'تأیید طلایی' : 'معمولی'}
+                                </td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {supervisionTab === 'users' && (
+                    <div className="bg-surface-container border border-outline-variant rounded-xl overflow-x-auto">
+                      <table className="w-full text-right text-body-md">
+                        <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm">
+                          <tr>
+                            <th className="p-3">نام و نام خانوادگی</th>
+                            <th className="p-3">نقش</th>
+                            <th className="p-3">شماره تماس</th>
+                            <th className="p-3">ایمیل</th>
+                            <th className="p-3">وضعیت</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-outline-variant">
+                          {(data.customersOverview ?? [])
+                            .filter((u) => {
+                              const q = supervisionQuery.trim().toLowerCase();
+                              if (!q) return true;
+                              return (
+                                u.full_name.toLowerCase().includes(q) ||
+                                (u.email ?? '').toLowerCase().includes(q) ||
+                                (u.phone ?? '').includes(q)
+                              );
+                            })
+                            .map((u) => (
+                              <tr key={u.id}>
+                                <td className="p-3 text-pearl">{u.full_name}</td>
+                                <td className="p-3 text-primary">{ROLE_LABELS_FA[u.role] || u.role}</td>
+                                <td className="p-3 text-on-surface-variant tabular-nums" dir="ltr">
+                                  {u.phone || '—'}
+                                </td>
+                                <td className="p-3 text-on-surface-variant" dir="ltr">
+                                  {u.email || '—'}
+                                </td>
+                                <td className="p-3">
+                                  <span className={u.is_active === 1 ? 'text-[#32C48D]' : 'text-[#EF6A75]'}>
+                                    {u.is_active === 1 ? 'فعال' : 'غیرفعال'}
+                                  </span>
+                                </td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+
+                  {supervisionTab === 'orders' && (
+                    <div className="bg-surface-container border border-outline-variant rounded-xl overflow-x-auto">
+                      <table className="w-full text-right text-body-md">
+                        <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm">
+                          <tr>
+                            <th className="p-3">کد سفارش</th>
+                            <th className="p-3">محصول و فروشنده</th>
+                            <th className="p-3">مشتری</th>
+                            <th className="p-3">مبلغ</th>
+                            <th className="p-3">مرحله سفارش</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-outline-variant tabular-nums">
+                          {(data.recentOrders ?? [])
+                            .filter((o) => {
+                              const q = supervisionQuery.trim().toLowerCase();
+                              if (!q) return true;
+                              return (
+                                o.order_code.toLowerCase().includes(q) ||
+                                o.product_name.toLowerCase().includes(q) ||
+                                o.customer_name.toLowerCase().includes(q) ||
+                                o.seller_name.toLowerCase().includes(q)
+                              );
+                            })
+                            .map((o) => (
+                              <tr key={o.id}>
+                                <td className="p-3 text-primary font-label" dir="ltr">
+                                  {o.order_code}
+                                </td>
+                                <td className="p-3 text-pearl">
+                                  {o.product_name} ({toFaDigits(o.quantity)}) · {o.seller_name}
+                                </td>
+                                <td className="p-3 text-on-surface-variant">
+                                  {o.customer_name} · {o.customer_phone}
+                                </td>
+                                <td className="p-3 text-pearl">{formatToman(o.total_price)}</td>
+                                <td className="p-3 text-primary">
+                                  {ORDER_STAGE_FA[o.status] || o.status}
+                                  {o.tracking_code_post ? ` · کد رهگیری: ${o.tracking_code_post}` : ''}
+                                </td>
+                              </tr>
+                            ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </section>
               )}
 
@@ -997,7 +1347,12 @@ export default function OwnerPanelPage() {
                 </section>
               )}
 
-              {/* 3. SITE PAGES ENABLE / DISABLE & MAINTENANCE */}
+              {/* 3. SITE APPEARANCE, LOGO, THEME & LINKS */}
+              {activeSection === 'appearance' && (
+                <SiteAppearanceManager onSaved={showToast} />
+              )}
+
+              {/* 4. SITE PAGES ENABLE / DISABLE & MAINTENANCE */}
               {activeSection === 'pages' && (
                 <PageControlsManager endpoint="/api/v1/owner/page-controls" onSaved={showToast} />
               )}
@@ -1107,12 +1462,54 @@ export default function OwnerPanelPage() {
                 </section>
               )}
 
-              {/* 6. FINANCIAL LEDGER */}
+              {/* 6. FINANCIAL LEDGER & COMMISSIONS */}
               {activeSection === 'ledger' && (
                 <section className="flex flex-col gap-gutter-md">
                   <h1 className="font-headline text-headline-md text-pearl">
-                    دفتر کل مالی و تسویه کمیسیون‌ها
+                    دفتر کل مالی و تنظیم نرخ کمیسیون
                   </h1>
+
+                  <form
+                    onSubmit={handleSaveCommission}
+                    className="bg-surface-container border border-primary/35 rounded-xl p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4"
+                  >
+                    <div className="flex-1 flex flex-col gap-2">
+                      <label htmlFor="owner-comm-rate" className="font-title text-title-md text-pearl">
+                        نرخ پیش‌فرض کمیسیون فروش همکاران (درصد)
+                      </label>
+                      <div className="flex items-center gap-3 flex-wrap">
+                        <input
+                          id="owner-comm-rate"
+                          type="number"
+                          min={0}
+                          max={50}
+                          value={commissionRateInput}
+                          onChange={(e) => setCommissionRateInput(Math.max(0, Math.min(50, Number(e.target.value) || 0)))}
+                          className="w-28 min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-lg text-pearl tabular-nums focus:border-primary focus:outline-none"
+                        />
+                        <span className="font-label text-label-md text-primary tabular-nums">
+                          {toFaDigits(commissionRateInput)}٪ سهم پلتفرم
+                        </span>
+                      </div>
+                      <label className="inline-flex items-center gap-2 text-label-sm text-on-surface-variant cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={applyToExistingPartner}
+                          onChange={(e) => setApplyToExistingPartner(e.target.checked)}
+                          className="w-4 h-4 accent-[#19e6e6] rounded"
+                        />
+                        <span>اعمال هم‌زمان روی همه محصولات فعال آرایشگاه‌های همکار</span>
+                      </label>
+                    </div>
+                    <button
+                      type="submit"
+                      disabled={savingCommission}
+                      className="min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md shrink-0 disabled:opacity-50"
+                    >
+                      {savingCommission ? 'در حال ذخیره...' : 'ذخیره نرخ کمیسیون'}
+                    </button>
+                  </form>
+
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
                     <div className="bg-surface-container border border-outline-variant rounded-xl p-4">
                       <span className="text-label-sm text-on-surface-variant">مجموع فروش</span>
@@ -1174,6 +1571,35 @@ export default function OwnerPanelPage() {
                       {toFaDigits(data.telegramUsers.length)} کاربر تلگرام
                     </span>
                   </div>
+
+                  <form onSubmit={handleSearchAuditLogs} className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="search"
+                      value={auditQuery}
+                      onChange={(e) => setAuditQuery(e.target.value)}
+                      placeholder="جست‌وجو در عملیات، شناسه هدف یا جزئیات..."
+                      className="flex-1 min-h-[44px] px-3.5 bg-surface-container border border-outline-variant rounded-xl text-pearl font-body text-body-md focus:border-primary focus:outline-none"
+                    />
+                    <select
+                      value={auditRoleFilter}
+                      onChange={(e) => setAuditRoleFilter(e.target.value)}
+                      className="min-h-[44px] px-3.5 bg-surface-container border border-outline-variant rounded-xl text-pearl font-label text-label-sm focus:border-primary focus:outline-none"
+                    >
+                      <option value="">همه نقش‌ها</option>
+                      <option value="owner">مالک اصلی</option>
+                      <option value="admin">مدیر</option>
+                      <option value="barber">آرایشگر همکار</option>
+                      <option value="customer">مشتری</option>
+                      <option value="system">سیستم</option>
+                    </select>
+                    <button
+                      type="submit"
+                      className="min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-sm shrink-0"
+                    >
+                      فیلتر گزارش‌ها
+                    </button>
+                  </form>
+
                   <div className="bg-surface-container border border-outline-variant rounded-xl overflow-x-auto">
                     <table className="w-full text-right text-body-md">
                       <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm">
@@ -1186,7 +1612,7 @@ export default function OwnerPanelPage() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-outline-variant">
-                        {data.auditLogs.map((log) => (
+                        {(filteredAuditLogs ?? data.auditLogs).map((log) => (
                           <tr key={log.id}>
                             <td className="p-3 text-primary font-label text-label-sm" dir="ltr">
                               {log.action}
@@ -1395,13 +1821,69 @@ export default function OwnerPanelPage() {
         </div>
       )}
 
+      {/* Mobile Slide-Up Menu Drawer */}
+      {mobileMenuOpen && (
+        <div
+          className="lg:hidden fixed inset-0 z-50 bg-surface/80 backdrop-blur-sm flex items-end"
+          role="dialog"
+          aria-modal="true"
+          aria-label="فهرست کامل بخش‌های پنل مالک"
+          onClick={() => setMobileMenuOpen(false)}
+        >
+          <div
+            className="w-full bg-surface-container border-t border-outline rounded-t-2xl p-4 flex flex-col gap-2 max-h-[80vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-outline-variant">
+              <span className="font-title text-title-md text-pearl">بخش‌های کنسول مالک</span>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                className="min-h-[44px] px-3 rounded-xl text-on-surface-variant hover:text-pearl"
+              >
+                بستن
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {OWNER_NAV.map((item) => {
+                const active = activeSection === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      navigate(
+                        item.id === 'overview'
+                          ? PORTAL_ROUTES.owner
+                          : `${PORTAL_ROUTES.owner}/${item.id}`
+                      );
+                    }}
+                    className={`min-h-[46px] px-3 rounded-xl font-label text-label-sm flex items-center gap-2 text-right border ${
+                      active
+                        ? 'bg-primary/15 border-primary text-primary'
+                        : 'bg-surface-container-low border-outline-variant text-pearl'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-title-sm shrink-0" aria-hidden="true">
+                      {item.icon}
+                    </span>
+                    <span className="truncate">{item.shortLabel}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Mobile Bottom Nav */}
       <nav
         aria-label="منوی پنل مالک"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/90 backdrop-blur-md border-t border-outline overflow-x-auto"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/95 backdrop-blur-md border-t border-outline"
       >
-        <div className="flex items-center justify-around min-w-max px-2 h-16 gap-2">
-          {OWNER_NAV.map((item) => {
+        <div className="grid grid-cols-5 h-16 px-1 gap-1 items-center">
+          {OWNER_NAV.slice(0, 4).map((item) => {
             const active = activeSection === item.id;
             return (
               <button
@@ -1414,17 +1896,31 @@ export default function OwnerPanelPage() {
                       : `${PORTAL_ROUTES.owner}/${item.id}`
                   )
                 }
-                className={`px-3 py-1.5 rounded-xl font-label text-label-sm inline-flex items-center gap-1 whitespace-nowrap ${
+                className={`min-h-[44px] px-1 rounded-xl font-label text-[11px] flex flex-col items-center justify-center gap-0.5 ${
                   active ? 'text-primary bg-primary/15' : 'text-on-surface-variant'
                 }`}
               >
                 <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
                   {item.icon}
                 </span>
-                <span>{item.label}</span>
+                <span className="truncate max-w-full">{item.shortLabel}</span>
               </button>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className={`min-h-[44px] px-1 rounded-xl font-label text-[11px] flex flex-col items-center justify-center gap-0.5 ${
+              OWNER_NAV.slice(4).some((i) => i.id === activeSection)
+                ? 'text-primary bg-primary/15'
+                : 'text-on-surface-variant'
+            }`}
+          >
+            <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
+              apps
+            </span>
+            <span>سایر</span>
+          </button>
         </div>
       </nav>
     </div>

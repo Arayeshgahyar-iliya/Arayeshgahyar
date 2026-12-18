@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
-import type { BotProtectionPayload, DeliveryMethod } from '../lib/api';
+import { apiFetch, type BotProtectionPayload, type DeliveryMethod, type UserAddressItem } from '../lib/api';
+import { resolveTelegramBotUrl } from '../lib/telegram';
 import { BotProtectionWidget } from './BotProtectionWidget';
+import { PlatformLogo } from './PlatformLogo';
 import { SafeImage } from './SafeImage';
 
 export function CartDrawer() {
@@ -18,6 +20,7 @@ export function CartDrawer() {
     featureFlags,
     openLegalModal,
     securityConfig,
+    siteSettings,
   } = useApp();
 
   const [customerName, setCustomerName] = useState('');
@@ -29,6 +32,7 @@ export function CartDrawer() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [botPayload, setBotPayload] = useState<BotProtectionPayload>({});
   const [botResetKey, setBotResetKey] = useState(0);
+  const [savedAddresses, setSavedAddresses] = useState<UserAddressItem[]>([]);
   const [successInfo, setSuccessInfo] = useState<{
     orderCodes: string[];
     groupCode: string;
@@ -41,6 +45,27 @@ export function CartDrawer() {
       if (!customerPhone && authUser.phone) setCustomerPhone(authUser.phone);
     }
   }, [authUser, customerName, customerPhone]);
+
+  useEffect(() => {
+    if (!cartDrawerOpen || !authUser) return;
+    let active = true;
+    void apiFetch<{ addresses: UserAddressItem[] }>('/api/v1/my/addresses')
+      .then((res) => {
+        if (!active) return;
+        const list = res.addresses || [];
+        setSavedAddresses(list);
+        const def = list.find((a) => a.is_default === 1) || list[0];
+        if (def && !deliveryAddress) {
+          setCustomerName(def.recipient_name || authUser.full_name || '');
+          setCustomerPhone(def.phone || authUser.phone || '');
+          setDeliveryAddress(`${def.neighborhood}، ${def.full_address}`);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [cartDrawerOpen, authUser]);
 
   useEffect(() => {
     if (!cartDrawerOpen) return;
@@ -123,9 +148,9 @@ export function CartDrawer() {
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-gutter-lg flex flex-col gap-4">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-gutter-lg flex flex-col gap-4">
           {successInfo ? (
-            <div className="bg-primary/10 border border-primary/40 rounded-xl p-gutter-lg flex flex-col gap-3">
+            <div className="bg-primary/10 border border-primary/40 rounded-xl p-4 sm:p-gutter-lg flex flex-col gap-3">
               <div className="flex items-center gap-2 text-primary">
                 <span className="material-symbols-outlined" aria-hidden="true">
                   check_circle
@@ -138,17 +163,29 @@ export function CartDrawer() {
               <p className="font-body text-body-md text-on-surface-variant">
                 کدهای پیگیری: <span dir="ltr">{successInfo.orderCodes.join(' , ')}</span>
               </p>
-              <p className="font-label text-label-md text-primary tabular-nums">
-                مبلغ کل: {formatToman(successInfo.totalAmount)} (تسویه هنگام تحویل یا هماهنگی ارسال)
+              <p className="font-label text-label-md text-[#34d399] tabular-nums">
+                مبلغ کل: {formatToman(successInfo.totalAmount)} (قابل پرداخت در ربات تلگرام یا هنگام تحویل)
               </p>
-              <div className="flex flex-wrap gap-2 pt-2">
+              <div className="flex flex-col gap-2 pt-2">
+                <a
+                  href={resolveTelegramBotUrl(
+                    siteSettings,
+                    `پرداخت سفارش ${successInfo.groupCode} (${successInfo.orderCodes.join('، ')}) - مبلغ ${formatToman(successInfo.totalAmount)}`
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="btn-cta-telegram min-h-[44px] py-2.5 px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center gap-2 text-center leading-snug"
+                >
+                  <PlatformLogo platform="telegram" size="xs" />
+                  <span>{siteSettings.appearance.storeTelegramPaymentLabel || 'پرداخت محصول در ربات تلگرام'}</span>
+                </a>
                 <Link
                   to="/account"
                   onClick={() => {
                     setSuccessInfo(null);
                     closeCartDrawer();
                   }}
-                  className="min-h-[40px] px-4 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center"
+                  className="btn-cta-glass min-h-[40px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center"
                 >
                   مشاهده سفارش‌های من
                 </Link>
@@ -349,6 +386,27 @@ export function CartDrawer() {
                       تحویل حضوری
                     </button>
                   </div>
+                  {authUser && savedAddresses.length > 0 && deliveryMethod === 'city_courier' && (
+                    <div className="flex flex-col gap-1.5">
+                      <span className="font-label text-label-sm text-on-surface-variant">انتخاب سریع نشانی ذخیره‌شده:</span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {savedAddresses.map((addr) => (
+                          <button
+                            key={addr.id}
+                            type="button"
+                            onClick={() => {
+                              setCustomerName(addr.recipient_name || customerName);
+                              setCustomerPhone(addr.phone || customerPhone);
+                              setDeliveryAddress(`${addr.neighborhood}، ${addr.full_address}`);
+                            }}
+                            className="min-h-[36px] px-3 rounded-lg bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary"
+                          >
+                            {addr.title} · {addr.neighborhood}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <div className="flex flex-col gap-1">
                     <label htmlFor="cart-address" className="font-label text-label-sm text-on-surface">
                       {deliveryMethod === 'salon_pickup'
@@ -392,10 +450,22 @@ export function CartDrawer() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="min-h-[46px] rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg disabled:opacity-60"
+                    className="btn-cta-emerald min-h-[46px] rounded-xl font-label text-label-lg disabled:opacity-60"
                   >
                     {submitting ? 'در حال ثبت سفارش...' : 'ثبت نهایی سفارش'}
                   </button>
+                  <a
+                    href={resolveTelegramBotUrl(
+                      siteSettings,
+                      `پرداخت سبد خرید (${cart.items.map((i) => `${i.name} × ${i.quantity}`).join('، ')}) - مبلغ ${formatToman(totalPreview)}`
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-cta-telegram min-h-[44px] py-2.5 px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center gap-2 text-center leading-snug"
+                  >
+                    <PlatformLogo platform="telegram" size="xs" />
+                    <span>{siteSettings.appearance.storeTelegramPaymentLabel || 'پرداخت محصول در ربات تلگرام'}</span>
+                  </a>
                 </form>
               )}
             </>
