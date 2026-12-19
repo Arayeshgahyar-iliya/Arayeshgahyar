@@ -4,6 +4,7 @@ import { hashWithPepper, sha256Hex, timingSafeEqualStr } from '../auth';
 import { bookTimeSlotAtomic } from '../db/bookingRepo';
 import { newUlid, nowUtcIso } from '../db/client';
 import { recordOrderStatusEvent } from '../db/salonAccess';
+import { previewSalonByClaimCode, redeemSalonClaimCode } from '../db/salonClaim';
 import {
   CURRENT_POLICY_VERSION,
   DEFAULT_MAINTENANCE_MESSAGE,
@@ -1932,6 +1933,53 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     return c.json({ ok: true });
   });
 
+  router.post('/my/notifications/read-all', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const now = nowUtcIso();
+    await c.env.DB.prepare(
+      `UPDATE notifications SET status = 'read', read_at = ? WHERE user_id = ? AND status != 'read'`
+    )
+      .bind(now, user.id)
+      .run();
+    return c.json({ ok: true });
+  });
+
+  // Customer Submitted Reviews History
+  router.get('/my/reviews', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const rows = await c.env.DB.prepare(
+      `SELECT r.id, r.salon_id, s.slug AS salon_slug, s.name AS salon_name,
+              r.rating, r.comment, r.salon_reply, r.salon_replied_at,
+              r.moderation_status, r.created_at
+       FROM reviews r
+       LEFT JOIN salons s ON s.id = r.salon_id
+       WHERE r.user_id = ? AND r.deleted_at IS NULL
+       ORDER BY r.created_at DESC
+       LIMIT 50`
+    )
+      .bind(user.id)
+      .all();
+    return c.json({ reviews: rows.results });
+  });
+
+  // Customer Submitted Complaints / Feedback History
+  router.get('/my/complaints', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const phone = (user.phone || '').trim();
+    const rows = await c.env.DB.prepare(
+      `SELECT id, tracking_code, type, salon_name, topic, description,
+              status, admin_reply, created_at, updated_at
+       FROM complaints
+       WHERE deleted_at IS NULL
+         AND (sender_user_id = ? OR (? != '' AND sender_phone = ?))
+       ORDER BY created_at DESC
+       LIMIT 50`
+    )
+      .bind(user.id, phone, phone)
+      .all();
+    return c.json({ complaints: rows.results });
+  });
+
   // Customer Profile update (preserves email & role)
   router.patch('/my/profile', requireAuth(), async (c: AppContext) => {
     const user = c.get('authUser')!;
@@ -2116,6 +2164,67 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       .bind(id, user.id)
       .run();
     return c.json({ ok: true });
+  });
+
+  // Preview a salon using a unique single-use owner claim code (works before login)
+  router.post('/salons/claim/preview', async (c: AppContext) => {
+    const ip = getClientIp(c);
+    const allowed = await checkRateLimit(c, 'salon_claim_preview', ip, 20, 600);
+    if (!allowed) {
+      return c.json(
+        { error: 'rate_limited', message: 'تعداد تلاش‌ها زیاد است. چند دقیقه بعد دوباره امتحان کنید.' },
+        429
+      );
+    }
+
+    const body = await readJsonBody(c);
+    const result = await previewSalonByClaimCode(c.env.DB, c.env, body?.code);
+    if (!result.ok) {
+      return c.json({ error: result.code, message: result.message }, result.status);
+    }
+    return c.json(result);
+  });
+
+  // Redeem a unique salon claim code and activate salon ownership for the logged-in user
+  router.post('/salons/claim', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const ip = getClientIp(c);
+    const allowed = await checkRateLimit(c, 'salon_claim_redeem', `${user.id}:${ip}`, 10, 600);
+    if (!allowed) {
+      return c.json(
+        { error: 'rate_limited', message: 'تعداد تلاش‌ها زیاد است. چند دقیقه بعد دوباره امتحان کنید.' },
+        429
+      );
+    }
+
+    const body = await readJsonBody(c);
+    const result = await redeemSalonClaimCode(c.env.DB, c.env, {
+      user,
+      rawCode: body?.code,
+      acceptedRules: body?.acceptedRules === true,
+    });
+    if (!result.ok) {
+      return c.json({ error: result.code, message: result.message }, result.status);
+    }
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'SALON_CLAIMED_BY_CODE',
+      targetType: 'salons',
+      targetId: result.salonId,
+      metadata: {
+        claimCodeId: result.claimCodeId,
+        salonName: result.salonName,
+      },
+    });
+
+    return c.json({
+      ok: true,
+      salonId: result.salonId,
+      salonSlug: result.salonSlug,
+      salonName: result.salonName,
+    });
   });
 
   return router;

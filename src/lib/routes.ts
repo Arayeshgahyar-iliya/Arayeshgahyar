@@ -24,6 +24,8 @@ export const ROUTES = {
   register: '/register',
   forgotPassword: '/forgot-password',
   account: '/account',
+  claimSalon: '/claim',
+  claimSalonWithCode: '/claim/:code',
 } as const;
 
 export const PORTAL_ROUTES = {
@@ -62,4 +64,8 @@ export function buildProductDetailUrl(productId: string): string {
 
 export function buildLegalUrl(tab?: 'terms' | 'privacy' | 'payment' | 'complaints'): string {
   return tab ? `${ROUTES.legal}/${encodeURIComponent(tab)}` : ROUTES.legal;
+}
+
+export function buildClaimSalonUrl(code?: string): string {
+  return code ? `${ROUTES.claimSalon}/${encodeURIComponent(code)}` : ROUTES.claimSalon;
 }

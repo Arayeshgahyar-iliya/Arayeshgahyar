@@ -35,6 +35,7 @@ export interface BotProtectionWidgetProps {
 const DEFAULT_TURNSTILE_SITE_KEY = '0x4AAAAAAGyij5MlJMhNwZa6';
 const TURNSTILE_PREVIEW_SITE_KEY = '1x00000000000000000000AA';
 const TURNSTILE_NORMAL_WIDTH = 300;
+const SCRIPT_TIMEOUT_MS = 10000;
 
 function isPreviewOrLocalHostname(hostname: string): boolean {
   const host = hostname.trim().toLowerCase();
@@ -56,7 +57,7 @@ function isPreviewOrLocalHostname(hostname: string): boolean {
 
 let turnstileScriptPromise: Promise<void> | null = null;
 
-function loadTurnstileScript(): Promise<void> {
+export function preloadTurnstileScript(): Promise<void> {
   if (typeof window === 'undefined') return Promise.resolve();
   if (window.turnstile) return Promise.resolve();
   if (turnstileScriptPromise) return turnstileScriptPromise;
@@ -77,9 +78,18 @@ function loadTurnstileScript(): Promise<void> {
     }
 
     let settled = false;
+    let pollId: number | null = null;
+    const clearPoll = () => {
+      if (pollId !== null) {
+        window.clearInterval(pollId);
+        pollId = null;
+      }
+    };
+
     const timeoutId = window.setTimeout(() => {
       if (settled) return;
       settled = true;
+      clearPoll();
       turnstileScriptPromise = null;
       document
         .querySelectorAll<HTMLScriptElement>('script[data-ay-turnstile="true"]')
@@ -87,11 +97,12 @@ function loadTurnstileScript(): Promise<void> {
           if (n.dataset.loaded !== 'true') n.remove();
         });
       reject(new Error('turnstile_timeout'));
-    }, 12000);
+    }, SCRIPT_TIMEOUT_MS);
 
     const finishSuccess = () => {
       if (settled) return;
       settled = true;
+      clearPoll();
       window.clearTimeout(timeoutId);
       resolve();
     };
@@ -99,6 +110,7 @@ function loadTurnstileScript(): Promise<void> {
     const finishError = () => {
       if (settled) return;
       settled = true;
+      clearPoll();
       window.clearTimeout(timeoutId);
       turnstileScriptPromise = null;
       document
@@ -130,15 +142,13 @@ function loadTurnstileScript(): Promise<void> {
         return;
       }
       let checks = 0;
-      const poll = window.setInterval(() => {
+      pollId = window.setInterval(() => {
         if (window.turnstile) {
-          window.clearInterval(poll);
           finishSuccess();
         } else if (checks++ > 40) {
-          window.clearInterval(poll);
           finishError();
         }
-      }, 60);
+      }, 50);
     };
     script.onerror = finishError;
     document.head.appendChild(script);
@@ -146,6 +156,8 @@ function loadTurnstileScript(): Promise<void> {
 
   return turnstileScriptPromise;
 }
+
+type WidgetStatus = 'loading' | 'ready' | 'verified' | 'error';
 
 export function BotProtectionWidget({
   onChange,
@@ -165,20 +177,27 @@ export function BotProtectionWidget({
 
   const prevResetKeyRef = useRef(resetKey);
   const [forcePreviewTestKey, setForcePreviewTestKey] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
+  const [widgetStatus, setWidgetStatus] = useState<WidgetStatus>('loading');
   const [scale, setScale] = useState(1);
 
-  const configuredKey =
-    (securityConfig?.turnstileSiteKey || '').trim() || DEFAULT_TURNSTILE_SITE_KEY;
   const isPreviewHost =
     typeof window !== 'undefined' && isPreviewOrLocalHostname(window.location.hostname);
+
+  // Stabilize initial site key so async bootstrap resolving to the same key never destroys the live widget
+  const rawConfiguredKey = (securityConfig?.turnstileSiteKey || '').trim();
+  const [stableSiteKey] = useState<string>(() => rawConfiguredKey || DEFAULT_TURNSTILE_SITE_KEY);
+  const resolvedConfiguredKey =
+    rawConfiguredKey && rawConfiguredKey !== stableSiteKey ? rawConfiguredKey : stableSiteKey;
+
   const siteKey =
-    forcePreviewTestKey || isPreviewHost ? TURNSTILE_PREVIEW_SITE_KEY : configuredKey;
+    forcePreviewTestKey || isPreviewHost ? TURNSTILE_PREVIEW_SITE_KEY : resolvedConfiguredKey;
 
   useEffect(() => {
     const updateScale = () => {
       const available = wrapperRef.current?.clientWidth || 0;
       if (available > 0 && available < TURNSTILE_NORMAL_WIDTH) {
-        setScale(Math.max(0.8, Number((available / (TURNSTILE_NORMAL_WIDTH + 2)).toFixed(3))));
+        setScale(Math.max(0.8, Number((available / (TURNSTILE_NORMAL_WIDTH + 4)).toFixed(3))));
       } else {
         setScale(1);
       }
@@ -199,8 +218,15 @@ export function BotProtectionWidget({
 
   useEffect(() => {
     let cancelled = false;
+    setWidgetStatus('loading');
 
-    void loadTurnstileScript()
+    const stallTimer = window.setTimeout(() => {
+      if (!cancelled) {
+        setWidgetStatus((prev) => (prev === 'loading' ? 'error' : prev));
+      }
+    }, SCRIPT_TIMEOUT_MS + 1500);
+
+    void preloadTurnstileScript()
       .then(() => {
         if (cancelled || !containerRef.current || !window.turnstile) return;
 
@@ -221,15 +247,21 @@ export function BotProtectionWidget({
             language: 'fa',
             size: 'normal',
             callback: (token: string) => {
+              if (cancelled) return;
+              window.clearTimeout(stallTimer);
+              setWidgetStatus('verified');
               onChangeRef.current({
                 turnstile_token: token,
                 hp_website: honeypotRef.current,
               });
             },
             'expired-callback': () => {
+              if (cancelled) return;
+              setWidgetStatus('ready');
               onChangeRef.current({ hp_website: honeypotRef.current });
             },
             'error-callback': (errorCode?: string | number) => {
+              if (cancelled) return;
               onChangeRef.current({ hp_website: honeypotRef.current });
               const codeStr = errorCode !== undefined ? String(errorCode) : '';
               if (
@@ -240,19 +272,26 @@ export function BotProtectionWidget({
                 setForcePreviewTestKey(true);
                 return true;
               }
+              setWidgetStatus('error');
               return true;
             },
           });
+          // Mark widget mounted so the placeholder clears cleanly as soon as iframe attaches
+          window.clearTimeout(stallTimer);
+          setWidgetStatus('ready');
         } catch {
-          // ignore render failure cleanly without rendering fallback UI text
+          setWidgetStatus('error');
         }
       })
       .catch(() => {
-        // ignore script load interruption cleanly without rendering extra messages
+        if (!cancelled) {
+          setWidgetStatus('error');
+        }
       });
 
     return () => {
       cancelled = true;
+      window.clearTimeout(stallTimer);
       if (widgetIdRef.current && window.turnstile?.remove) {
         try {
           window.turnstile.remove(widgetIdRef.current);
@@ -262,7 +301,7 @@ export function BotProtectionWidget({
         widgetIdRef.current = null;
       }
     };
-  }, [siteKey, isPreviewHost]);
+  }, [siteKey, isPreviewHost, retryCount]);
 
   useEffect(() => {
     if (prevResetKeyRef.current === resetKey) return;
@@ -271,14 +310,21 @@ export function BotProtectionWidget({
     if (resetKey > 0 && widgetIdRef.current && window.turnstile?.reset) {
       try {
         window.turnstile.reset(widgetIdRef.current);
+        setWidgetStatus('ready');
       } catch {
-        // ignore
+        setRetryCount((c) => c + 1);
       }
     }
   }, [resetKey]);
 
+  const handleRetry = () => {
+    turnstileScriptPromise = null;
+    onChangeRef.current({ hp_website: honeypotRef.current });
+    setRetryCount((c) => c + 1);
+  };
+
   return (
-    <div ref={wrapperRef} className="w-full flex flex-col items-center justify-center">
+    <div ref={wrapperRef} className="w-full flex flex-col items-center justify-center gap-2">
       {/* Hidden anti-spam trap field (invisible to real users) */}
       <div className="sr-only" aria-hidden="true">
         <label htmlFor={honeypotId}>وب‌سایت</label>
@@ -299,14 +345,43 @@ export function BotProtectionWidget({
       </div>
 
       <div
-        ref={containerRef}
-        dir="ltr"
-        style={{
-          width: `${TURNSTILE_NORMAL_WIDTH}px`,
-          ...(scale < 1 ? { zoom: scale } : {}),
-        }}
-        className="min-h-[65px] mx-auto flex items-center justify-center"
-      />
+        className="relative w-full min-h-[68px] flex items-center justify-center overflow-hidden"
+        style={scale < 1 ? { height: `${Math.ceil(68 * scale)}px` } : undefined}
+      >
+        <div
+          ref={containerRef}
+          dir="ltr"
+          style={{
+            width: `${TURNSTILE_NORMAL_WIDTH}px`,
+            ...(scale < 1 ? { transform: `scale(${scale})`, transformOrigin: 'center center' } : {}),
+          }}
+          className={`min-h-[65px] mx-auto flex items-center justify-center transition-opacity ${
+            widgetStatus === 'error' ? 'opacity-0 pointer-events-none absolute' : 'opacity-100'
+          }`}
+        />
+
+        {widgetStatus === 'loading' && (
+          <div className="absolute inset-0 flex items-center justify-center gap-2 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant font-label text-label-sm px-3 max-w-[300px] mx-auto h-[65px]">
+            <span className="w-4 h-4 rounded-full border-2 border-primary border-t-transparent animate-spin shrink-0" />
+            <span>در حال آماده‌سازی بررسی امنیتی...</span>
+          </div>
+        )}
+
+        {widgetStatus === 'error' && (
+          <div className="w-full max-w-[300px] min-h-[65px] px-3 py-2 rounded-xl bg-surface-container-low border border-outline flex items-center justify-between gap-2.5">
+            <span className="font-body text-body-sm text-on-surface-variant leading-snug">
+              بارگذاری بررسی امنیتی طول کشید.
+            </span>
+            <button
+              type="button"
+              onClick={handleRetry}
+              className="min-h-[36px] px-3 rounded-lg bg-primary/15 border border-primary/45 text-primary font-label text-label-sm shrink-0 hover:bg-primary hover:text-on-primary transition-colors"
+            >
+              تلاش مجدد
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

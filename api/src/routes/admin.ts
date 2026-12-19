@@ -2,6 +2,12 @@ import { Hono } from 'hono';
 import { signDocumentToken, timingSafeEqualStr } from '../auth';
 import { newUlid, nowUtcIso } from '../db/client';
 import { recordOrderStatusEvent } from '../db/salonAccess';
+import { deleteSalonSafely } from '../db/salonDeletion';
+import {
+  createSalonClaimCode,
+  listSalonClaimCodes,
+  revokeSalonClaimCode,
+} from '../db/salonClaim';
 import {
   DEFAULT_MAINTENANCE_MESSAGE,
   DEFAULT_SITE_APPEARANCE,
@@ -476,17 +482,133 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
 
     await c.env.DB.batch(stmts);
 
+    let claimInvite = null;
+    if (!validOwnerId && body?.generateClaimCode !== false) {
+      try {
+        claimInvite = await createSalonClaimCode(c.env.DB, c.env, {
+          salonId: id,
+          createdByUserId: user.id,
+          targetPhone: typeof body?.ownerPhone === 'string' ? body.ownerPhone : '',
+          recipientNote: typeof body?.ownerNote === 'string' ? body.ownerNote : '',
+          expiresInDays: Number(body?.claimExpiresInDays) || 14,
+        });
+      } catch {
+        claimInvite = null;
+      }
+    }
+
     await writeAuditLog(c, {
       actorUserId: user.id,
       actorRole: user.role,
       action: 'ADMIN_SALON_CREATED',
       targetType: 'salons',
       targetId: id,
-      metadata: { lat, lng, neighborhood, genderTarget, ownerUserId: validOwnerId },
+      metadata: {
+        lat,
+        lng,
+        neighborhood,
+        genderTarget,
+        ownerUserId: validOwnerId,
+        claimCodeGenerated: Boolean(claimInvite),
+      },
     });
 
-    return c.json({ id, slug, lat, lng }, 201);
+    return c.json({ id, slug, lat, lng, claimInvite }, 201);
   });
+
+  // List claim codes for a salon
+  router.get(
+    '/salons/:id/claim-codes',
+    requirePermission('salons.edit', 'salons.create', 'salons.manage'),
+    async (c: AppContext) => {
+      const id = c.req.param('id') ?? '';
+      const salon = await c.env.DB.prepare(
+        `SELECT id, name FROM salons WHERE (id = ? OR slug = ?) AND deleted_at IS NULL`
+      )
+        .bind(id, id)
+        .first<{ id: string; name: string }>();
+      if (!salon) return c.json({ error: 'not_found', message: 'آرایشگاه یافت نشد.' }, 404);
+
+      const claimCodes = await listSalonClaimCodes(c.env.DB, salon.id);
+      return c.json({ salonId: salon.id, salonName: salon.name, claimCodes });
+    }
+  );
+
+  // Create or rotate unique claim code for a salon
+  router.post(
+    '/salons/:id/claim-code',
+    requirePermission('salons.edit', 'salons.create', 'salons.manage'),
+    async (c: AppContext) => {
+      const user = c.get('authUser')!;
+      const id = c.req.param('id') ?? '';
+      const body = await readJsonBody(c);
+
+      const salon = await c.env.DB.prepare(
+        `SELECT id, name FROM salons WHERE (id = ? OR slug = ?) AND deleted_at IS NULL`
+      )
+        .bind(id, id)
+        .first<{ id: string; name: string }>();
+      if (!salon) return c.json({ error: 'not_found', message: 'آرایشگاه یافت نشد.' }, 404);
+
+      const invite = await createSalonClaimCode(c.env.DB, c.env, {
+        salonId: salon.id,
+        createdByUserId: user.id,
+        targetPhone: typeof body?.targetPhone === 'string' ? body.targetPhone : '',
+        recipientNote: typeof body?.recipientNote === 'string' ? body.recipientNote : '',
+        expiresInDays: Number(body?.expiresInDays) || 14,
+      });
+
+      await writeAuditLog(c, {
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: 'ADMIN_SALON_CLAIM_CODE_CREATED',
+        targetType: 'salons',
+        targetId: salon.id,
+        metadata: {
+          claimCodeId: invite.id,
+          codeHint: invite.codeHint,
+          phoneLocked: Boolean(invite.targetPhone),
+          expiresAt: invite.expiresAt,
+        },
+      });
+
+      return c.json({ salonId: salon.id, salonName: salon.name, claimInvite: invite }, 201);
+    }
+  );
+
+  // Revoke an active claim code
+  router.delete(
+    '/salons/:id/claim-codes/:codeId',
+    requirePermission('salons.edit', 'salons.create', 'salons.manage'),
+    async (c: AppContext) => {
+      const user = c.get('authUser')!;
+      const id = c.req.param('id') ?? '';
+      const codeId = c.req.param('codeId') ?? '';
+
+      const salon = await c.env.DB.prepare(
+        `SELECT id FROM salons WHERE (id = ? OR slug = ?) AND deleted_at IS NULL`
+      )
+        .bind(id, id)
+        .first<{ id: string }>();
+      if (!salon) return c.json({ error: 'not_found', message: 'آرایشگاه یافت نشد.' }, 404);
+
+      const revoked = await revokeSalonClaimCode(c.env.DB, salon.id, codeId);
+      if (!revoked) {
+        return c.json({ error: 'not_found', message: 'کد فعال یافت نشد یا قبلاً استفاده/ابطال شده است.' }, 404);
+      }
+
+      await writeAuditLog(c, {
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: 'ADMIN_SALON_CLAIM_CODE_REVOKED',
+        targetType: 'salons',
+        targetId: salon.id,
+        metadata: { claimCodeId: codeId },
+      });
+
+      return c.json({ ok: true });
+    }
+  );
 
   // Update Salon
   router.patch('/salons/:id', requirePermission('salons.edit', 'salons.manage', 'salons.verify'), async (c: AppContext) => {
@@ -637,6 +759,39 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     });
 
     return c.json({ ok: true, isArchived: false });
+  });
+
+  // Delete Salon (soft-delete removes from entire site & all panels; permanent delete allowed for Owner when no linked records exist)
+  router.delete('/salons/:id', requirePermission('salons.archive', 'salons.manage'), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const id = c.req.param('id') ?? '';
+    const requestedMode = c.req.query('mode') === 'permanent' ? 'permanent' : 'soft';
+
+    if (requestedMode === 'permanent' && user.role !== 'owner') {
+      return c.json(
+        { error: 'owner_only', message: 'حذف دائمی کامل از پایگاه داده فقط برای مالک اصلی مجاز است.' },
+        403
+      );
+    }
+
+    const result = await deleteSalonSafely(c.env.DB, id, requestedMode);
+    if (!result.ok) {
+      return c.json(
+        { error: result.code, message: result.message, ...(result.counts ? { counts: result.counts } : {}) },
+        result.code === 'not_found' ? 404 : 409
+      );
+    }
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: result.mode === 'permanent' ? 'ADMIN_SALON_DELETED_PERMANENT' : 'ADMIN_SALON_DELETED',
+      targetType: 'salons',
+      targetId: result.salonId,
+      metadata: { name: result.salonName, mode: result.mode },
+    });
+
+    return c.json(result);
   });
 
   // Assign Salon Owner (links registered user as owner of salon)

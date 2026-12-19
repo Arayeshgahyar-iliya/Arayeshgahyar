@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { BotProtectionWidget } from '../components/BotProtectionWidget';
+import { BotProtectionWidget, preloadTurnstileScript } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
 import { PasswordInput } from '../components/PasswordInput';
 import { SafeImage } from '../components/SafeImage';
@@ -46,7 +46,10 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
     siteSettings,
   } = useApp();
 
-  const returnTo = (location.state as { from?: string } | null)?.from;
+  const nextParam = searchParams.get('next');
+  const safeNextParam =
+    nextParam && nextParam.startsWith('/') && !nextParam.startsWith('//') ? nextParam : undefined;
+  const returnTo = (location.state as { from?: string } | null)?.from || safeNextParam;
   const queryMode = searchParams.get('mode');
   const resolvedInitialView: ViewMode =
     queryMode === 'register' || queryMode === 'forgot' || queryMode === 'guest' || queryMode === 'signin'
@@ -96,6 +99,10 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
   const [acceptedPolicies, setAcceptedPolicies] = useState(() => Boolean(cookieConsent?.accepted));
   const [botPayload, setBotPayload] = useState<BotProtectionPayload>({});
   const [botResetKey, setBotResetKey] = useState(0);
+
+  useEffect(() => {
+    void preloadTurnstileScript().catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     const modeParam = searchParams.get('mode');

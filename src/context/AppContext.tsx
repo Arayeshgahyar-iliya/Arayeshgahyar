@@ -217,6 +217,7 @@ interface AppContextValue {
   unreadNotificationCount: number;
   refreshNotifications: () => Promise<void>;
   markNotificationRead: (id: string) => Promise<void>;
+  markAllNotificationsRead: () => Promise<void>;
 
   navTarget: NavigationTarget | null;
   openNavigation: (target: NavigationTarget) => void;
@@ -433,6 +434,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     );
   }, []);
 
+  const markAllNotificationsRead = useCallback(async () => {
+    await apiFetch('/api/v1/my/notifications/read-all', {
+      method: 'POST',
+    });
+    const now = new Date().toISOString();
+    setNotifications((prev) =>
+      prev.map((n) => (n.status === 'read' ? n : { ...n, status: 'read', read_at: now }))
+    );
+  }, []);
+
   const unreadNotificationCount = notifications.filter((n) => n.status !== 'read').length;
 
   const openNavigation = useCallback((target: NavigationTarget) => setNavTarget(target), []);
@@ -538,6 +549,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         unreadNotificationCount,
         refreshNotifications,
         markNotificationRead,
+        markAllNotificationsRead,
         navTarget,
         openNavigation,
         closeNavigation,

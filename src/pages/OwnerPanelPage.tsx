@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { AdminSalonDetailModal } from '../components/dashboard/admin/AdminSalonDetailModal';
 import { PageControlsManager } from '../components/PageControlsManager';
 import { PasswordInput } from '../components/PasswordInput';
 import { SafeImage } from '../components/SafeImage';
 import { SiteAppearanceManager } from '../components/SiteAppearanceManager';
 import { useApp } from '../context/AppContext';
-import { formatToman, toFaDigits } from '../data/mockData';
+import { formatToman, SHIRAZ_NEIGHBORHOODS, toFaDigits } from '../data/mockData';
 import {
   ADMIN_ROLE_PRESETS,
   detectAdminPreset,
@@ -34,16 +35,30 @@ type OwnerSectionId =
   | 'ledger'
   | 'audit';
 
-const OWNER_NAV: { id: OwnerSectionId; label: string; shortLabel: string; icon: string }[] = [
-  { id: 'overview', label: 'نمای کلی و سلامت سیستم', shortLabel: 'نمای کلی', icon: 'shield_person' },
-  { id: 'admins', label: 'مدیران و سطح دسترسی', shortLabel: 'مدیران', icon: 'admin_panel_settings' },
-  { id: 'supervision', label: 'نظارت سالن‌ها، کاربران و سفارش‌ها', shortLabel: 'نظارت کل', icon: 'monitoring' },
-  { id: 'appearance', label: 'ظاهر، لوگو و لینک‌های سایت', shortLabel: 'ظاهر سایت', icon: 'palette' },
-  { id: 'pages', label: 'مدیریت صفحات سایت', shortLabel: 'صفحات', icon: 'web_asset' },
-  { id: 'flags', label: 'امکانات و کلیدهای سایت', shortLabel: 'امکانات', icon: 'toggle_on' },
-  { id: 'integrations', label: 'درگاه‌ها و سرویس‌های خارجی', shortLabel: 'درگاه‌ها', icon: 'hub' },
-  { id: 'ledger', label: 'دفتر کل مالی و کمیسیون', shortLabel: 'مالی', icon: 'account_balance' },
-  { id: 'audit', label: 'گزارش فعالیت‌ها و تلگرام', shortLabel: 'گزارش‌ها', icon: 'history' },
+type OwnerNavCategory = 'core' | 'site' | 'governance';
+
+const OWNER_NAV_GROUPS: { id: OwnerNavCategory; title: string }[] = [
+  { id: 'core', title: 'مدیریت کل و نظارت' },
+  { id: 'site', title: 'تنظیمات و ظاهر سایت' },
+  { id: 'governance', title: 'مدیران، مالی و امنیت' },
+];
+
+const OWNER_NAV: {
+  id: OwnerSectionId;
+  category: OwnerNavCategory;
+  label: string;
+  shortLabel: string;
+  icon: string;
+}[] = [
+  { id: 'overview', category: 'core', label: 'نمای کلی و سلامت سیستم', shortLabel: 'نمای کلی', icon: 'shield_person' },
+  { id: 'supervision', category: 'core', label: 'مدیریت سالن‌ها، کاربران و سفارش‌ها', shortLabel: 'سالن‌ها', icon: 'monitoring' },
+  { id: 'appearance', category: 'site', label: 'ظاهر، لوگو و لینک‌های سایت', shortLabel: 'ظاهر سایت', icon: 'palette' },
+  { id: 'pages', category: 'site', label: 'مدیریت صفحات سایت', shortLabel: 'صفحات', icon: 'web_asset' },
+  { id: 'flags', category: 'site', label: 'امکانات و کلیدهای سایت', shortLabel: 'امکانات', icon: 'toggle_on' },
+  { id: 'admins', category: 'governance', label: 'مدیران و سطح دسترسی', shortLabel: 'مدیران', icon: 'admin_panel_settings' },
+  { id: 'ledger', category: 'governance', label: 'دفتر کل مالی و کمیسیون', shortLabel: 'مالی', icon: 'account_balance' },
+  { id: 'integrations', category: 'governance', label: 'درگاه‌ها و سرویس‌های خارجی', shortLabel: 'درگاه‌ها', icon: 'hub' },
+  { id: 'audit', category: 'governance', label: 'گزارش فعالیت‌ها و تلگرام', shortLabel: 'گزارش‌ها', icon: 'history' },
 ];
 
 const ROLE_LABELS_FA: Record<string, string> = {
@@ -251,7 +266,7 @@ function PermissionMatrixEditor({
 export default function OwnerPanelPage() {
   const { section } = useParams<{ section?: string }>();
   const navigate = useNavigate();
-  const { authUser, siteSettings, refreshBootstrap, logout } = useApp();
+  const { authUser, siteSettings, neighborhoodOptions, refreshBootstrap, logout } = useApp();
 
   const activeSection: OwnerSectionId = OWNER_NAV.some((item) => item.id === section)
     ? (section as OwnerSectionId)
@@ -269,9 +284,13 @@ export default function OwnerPanelPage() {
   const [applyToExistingPartner, setApplyToExistingPartner] = useState(false);
   const [savingCommission, setSavingCommission] = useState(false);
 
-  // Supervision filters
+  // Supervision filters & actions
   const [supervisionTab, setSupervisionTab] = useState<'salons' | 'users' | 'orders'>('salons');
   const [supervisionQuery, setSupervisionQuery] = useState('');
+  const [detailSalonId, setDetailSalonId] = useState<string | null>(null);
+  const [confirmDeleteSalonId, setConfirmDeleteSalonId] = useState<string | null>(null);
+  const [busySalonId, setBusySalonId] = useState<string | null>(null);
+  const [busyUserId, setBusyUserId] = useState<string | null>(null);
 
   // Audit filters
   const [auditQuery, setAuditQuery] = useState('');
@@ -493,6 +512,81 @@ export default function OwnerPanelPage() {
     }
   };
 
+  const handleToggleSalonOpen = async (salonId: string, currentlyOpen: boolean) => {
+    setBusySalonId(salonId);
+    setErrorMsg(null);
+    try {
+      await apiFetch(`/api/v1/admin/salons/${encodeURIComponent(salonId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isOpen: !currentlyOpen }),
+      });
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      showToast(currentlyOpen ? 'وضعیت سالن روی بسته تنظیم شد.' : 'وضعیت سالن روی باز تنظیم شد.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'تغییر وضعیت سالن انجام نشد.');
+    } finally {
+      setBusySalonId(null);
+    }
+  };
+
+  const handleToggleSalonArchive = async (salonId: string, currentlyArchived: boolean) => {
+    setBusySalonId(salonId);
+    setErrorMsg(null);
+    try {
+      await apiFetch(
+        `/api/v1/admin/salons/${encodeURIComponent(salonId)}/${currentlyArchived ? 'restore' : 'archive'}`,
+        { method: 'POST' }
+      );
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      showToast(
+        currentlyArchived
+          ? 'آرایشگاه از بایگانی خارج شد و دوباره در سایت نمایش داده می‌شود.'
+          : 'آرایشگاه بایگانی شد و از نمایش عمومی مخفی گردید.'
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'تغییر وضعیت بایگانی انجام نشد.');
+    } finally {
+      setBusySalonId(null);
+    }
+  };
+
+  const handleDeleteSalon = async (salonId: string, mode: 'soft' | 'permanent') => {
+    setBusySalonId(salonId);
+    setErrorMsg(null);
+    try {
+      await apiFetch(`/api/v1/owner/salons/${encodeURIComponent(salonId)}?mode=${mode}`, {
+        method: 'DELETE',
+      });
+      setConfirmDeleteSalonId(null);
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      showToast(
+        mode === 'permanent'
+          ? 'آرایشگاه به‌صورت کامل و دائمی از پایگاه داده حذف شد.'
+          : 'آرایشگاه با موفقیت از سایت و فهرست‌های مدیریت حذف شد.'
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'حذف آرایشگاه انجام نشد.');
+    } finally {
+      setBusySalonId(null);
+    }
+  };
+
+  const handleToggleUserActive = async (userId: string) => {
+    setBusyUserId(userId);
+    setErrorMsg(null);
+    try {
+      await apiFetch(`/api/v1/admin/users/${encodeURIComponent(userId)}/toggle-active`, {
+        method: 'PATCH',
+      });
+      await loadDashboard();
+      showToast('وضعیت فعالیت حساب کاربر تغییر یافت.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'تغییر وضعیت کاربر ناموفق بود.');
+    } finally {
+      setBusyUserId(null);
+    }
+  };
+
   const totalUsers = useMemo(
     () => data?.stats.usersByRole.reduce((s, r) => s + Number(r.cnt || 0), 0) ?? 0,
     [data]
@@ -579,49 +673,61 @@ export default function OwnerPanelPage() {
       </header>
 
       <div className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-6 grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
-        <aside className="hidden lg:flex lg:col-span-3 flex-col gap-1.5 bg-surface-container-low border border-outline-variant rounded-2xl p-3 sticky top-24">
-          <div className="px-3 py-2.5 border-b border-outline-variant mb-1">
+        <aside className="hidden lg:flex lg:col-span-3 flex-col gap-3 bg-surface-container-low border border-outline-variant rounded-2xl p-3 sticky top-24">
+          <div className="px-3 py-2 border-b border-outline-variant">
             <p className="font-title text-title-md text-pearl truncate">مالک اصلی سیستم</p>
             <p className="font-label text-label-sm text-primary truncate">کنترل کامل بخش‌ها و مدیران</p>
           </div>
-          {OWNER_NAV.map((item) => {
-            const active = activeSection === item.id;
-            const badgeCount =
-              item.id === 'admins'
-                ? data?.admins.length
-                : item.id === 'flags'
-                  ? data?.featureFlags.filter((f) => f.is_enabled === 1).length
-                  : undefined;
-
+          {OWNER_NAV_GROUPS.map((group) => {
+            const items = OWNER_NAV.filter((n) => n.category === group.id);
             return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() =>
-                  navigate(
-                    item.id === 'overview'
-                      ? PORTAL_ROUTES.owner
-                      : `${PORTAL_ROUTES.owner}/${item.id}`
-                  )
-                }
-                className={`min-h-[44px] px-3.5 rounded-xl font-label text-label-md flex items-center justify-between gap-2 text-right transition-colors ${
-                  active
-                    ? 'bg-primary/15 text-primary border border-primary/35'
-                    : 'border border-transparent text-on-surface-variant hover:bg-surface-container hover:text-pearl'
-                }`}
-              >
-                <span className="inline-flex items-center gap-2.5 truncate">
-                  <span className="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">
-                    {item.icon}
-                  </span>
-                  <span className="truncate">{item.label}</span>
+              <div key={group.id} className="flex flex-col gap-1">
+                <span className="px-3 pt-1 pb-0.5 font-label text-label-sm text-on-surface-variant">
+                  {group.title}
                 </span>
-                {typeof badgeCount === 'number' && (
-                  <span className="font-label text-label-sm tabular-nums text-primary">
-                    {toFaDigits(badgeCount)}
-                  </span>
-                )}
-              </button>
+                {items.map((item) => {
+                  const active = activeSection === item.id;
+                  const badgeCount =
+                    item.id === 'admins'
+                      ? data?.admins.length
+                      : item.id === 'supervision'
+                        ? data?.salonsOverview?.length
+                        : item.id === 'flags'
+                          ? data?.featureFlags.filter((f) => f.is_enabled === 1).length
+                          : undefined;
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() =>
+                        navigate(
+                          item.id === 'overview'
+                            ? PORTAL_ROUTES.owner
+                            : `${PORTAL_ROUTES.owner}/${item.id}`
+                        )
+                      }
+                      className={`min-h-[42px] px-3 rounded-xl font-label text-label-md flex items-center justify-between gap-2 text-right transition-colors ${
+                        active
+                          ? 'bg-primary/15 text-primary border border-primary/35'
+                          : 'border border-transparent text-on-surface-variant hover:bg-surface-container hover:text-pearl'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2.5 truncate">
+                        <span className="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">
+                          {item.icon}
+                        </span>
+                        <span className="truncate">{item.shortLabel}</span>
+                      </span>
+                      {typeof badgeCount === 'number' && (
+                        <span className="font-label text-label-sm tabular-nums text-primary shrink-0">
+                          {toFaDigits(badgeCount)}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             );
           })}
         </aside>
@@ -955,16 +1061,16 @@ export default function OwnerPanelPage() {
                 </section>
               )}
 
-              {/* SUPERVISION: SALONS, USERS & ORDERS */}
+              {/* SUPERVISION: ACTIONABLE SALONS, USERS & ORDERS */}
               {activeSection === 'supervision' && (
                 <section className="flex flex-col gap-gutter-md">
                   <div className="flex items-center justify-between flex-wrap gap-3">
                     <div>
                       <h1 className="font-headline text-headline-md text-pearl">
-                        نظارت بر آرایشگاه‌ها، کاربران و سفارش‌ها
+                        مدیریت و نظارت آرایشگاه‌ها، کاربران و سفارش‌ها
                       </h1>
                       <p className="font-body text-body-md text-on-surface-variant mt-0.5">
-                        مشاهده وضعیت سالن‌های فعال و بایگانی‌شده، کاربران ثبت‌نامی و سفارش‌های جاری
+                        ویرایش پرونده سالن، بایگانی، حذف سالن‌های اشتباه، فعال‌سازی کاربران و پیگیری سفارش‌ها
                       </p>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
@@ -979,7 +1085,7 @@ export default function OwnerPanelPage() {
                           key={tab.id}
                           type="button"
                           onClick={() => setSupervisionTab(tab.id)}
-                          className={`min-h-[40px] px-4 rounded-xl font-label text-label-sm border transition-colors ${
+                          className={`min-h-[40px] px-4 rounded-xl font-label text-label-sm border whitespace-nowrap transition-colors ${
                             supervisionTab === tab.id
                               ? 'bg-primary text-on-primary border-primary'
                               : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
@@ -988,6 +1094,12 @@ export default function OwnerPanelPage() {
                           {tab.label}
                         </button>
                       ))}
+                      <Link
+                        to={`${PORTAL_ROUTES.admin}/salons`}
+                        className="min-h-[40px] px-4 rounded-xl bg-surface-container-low border border-primary/40 text-primary font-label text-label-sm inline-flex items-center whitespace-nowrap hover:bg-primary hover:text-on-primary transition-colors"
+                      >
+                        افزودن سالن روی نقشه
+                      </Link>
                     </div>
                   </div>
 
@@ -999,145 +1111,318 @@ export default function OwnerPanelPage() {
                     className="w-full min-h-[44px] px-3.5 bg-surface-container border border-outline-variant rounded-xl text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                   />
 
-                  {supervisionTab === 'salons' && (
-                    <div className="bg-surface-container border border-outline-variant rounded-xl overflow-x-auto">
-                      <table className="w-full text-right text-body-md">
-                        <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm">
-                          <tr>
-                            <th className="p-3">نام آرایشگاه</th>
-                            <th className="p-3">محله</th>
-                            <th className="p-3">تلفن</th>
-                            <th className="p-3">وضعیت</th>
-                            <th className="p-3">نشان تایید</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-outline-variant">
-                          {(data.salonsOverview ?? [])
-                            .filter((s) => {
-                              const q = supervisionQuery.trim().toLowerCase();
-                              if (!q) return true;
-                              return (
-                                s.name.toLowerCase().includes(q) ||
-                                s.neighborhood.toLowerCase().includes(q) ||
-                                (s.phone ?? '').includes(q)
-                              );
-                            })
-                            .map((s) => (
-                              <tr key={s.id}>
-                                <td className="p-3 text-pearl font-label text-label-md">
-                                  {s.name}
-                                  {s.is_archived === 1 && (
-                                    <span className="mr-2 text-label-sm text-[#F4B860]">· بایگانی‌شده</span>
+                  {supervisionTab === 'salons' && (() => {
+                    const filteredSalons = (data.salonsOverview ?? []).filter((s) => {
+                      const q = supervisionQuery.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        s.name.toLowerCase().includes(q) ||
+                        s.neighborhood.toLowerCase().includes(q) ||
+                        (s.phone ?? '').includes(q)
+                      );
+                    });
+
+                    if (filteredSalons.length === 0) {
+                      return (
+                        <div className="bg-surface-container border border-outline-variant rounded-xl p-8 text-center text-on-surface-variant">
+                          آرایشگاهی مطابق جست‌وجوی شما یافت نشد.
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div className="flex flex-col gap-3">
+                        {filteredSalons.map((s) => {
+                          const isArchived = s.is_archived === 1;
+                          const isOpen = s.is_open === 1;
+                          const isConfirming = confirmDeleteSalonId === s.id;
+                          const busy = busySalonId === s.id;
+                          return (
+                            <article
+                              key={s.id}
+                              className={`bg-surface-container border rounded-xl p-4 flex flex-col gap-3 ${
+                                isArchived ? 'border-[#F4B860]/45' : 'border-outline-variant'
+                              }`}
+                            >
+                              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                                <div className="min-w-0">
+                                  <h2 className="font-title text-title-md text-pearl truncate">
+                                    {s.name}
+                                  </h2>
+                                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 font-label text-label-sm text-on-surface-variant mt-0.5">
+                                    <span>{s.neighborhood}</span>
+                                    <span aria-hidden="true">·</span>
+                                    <span className={isArchived ? 'text-[#F4B860]' : 'text-primary'}>
+                                      {isArchived ? 'بایگانی‌شده' : SALON_STATUS_FA[s.status] || s.status}
+                                    </span>
+                                    <span aria-hidden="true">·</span>
+                                    <span>{s.is_verified === 1 ? 'تأیید طلایی' : 'معمولی'}</span>
+                                    {s.phone && (
+                                      <>
+                                        <span aria-hidden="true">·</span>
+                                        <span dir="ltr" className="tabular-nums">
+                                          {s.phone}
+                                        </span>
+                                      </>
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => setDetailSalonId(s.id)}
+                                    className="min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap"
+                                  >
+                                    پرونده و ویرایش
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void handleToggleSalonOpen(s.id, isOpen)}
+                                    className={`min-h-[38px] px-3 rounded-xl border font-label text-label-sm whitespace-nowrap ${
+                                      isOpen
+                                        ? 'border-outline text-pearl bg-surface-container-low'
+                                        : 'border-error/40 text-error bg-error/10'
+                                    }`}
+                                  >
+                                    {isOpen ? 'باز' : 'بسته'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void handleToggleSalonArchive(s.id, isArchived)}
+                                    className="min-h-[38px] px-3 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface font-label text-label-sm hover:border-primary whitespace-nowrap"
+                                  >
+                                    {isArchived ? 'بازگردانی' : 'بایگانی'}
+                                  </button>
+                                  {!isConfirming && (
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => setConfirmDeleteSalonId(s.id)}
+                                      className="min-h-[38px] px-3 rounded-xl bg-surface-container-low border border-error/40 text-error font-label text-label-sm hover:bg-error/10 whitespace-nowrap"
+                                    >
+                                      حذف
+                                    </button>
                                   )}
-                                </td>
-                                <td className="p-3 text-on-surface-variant">{s.neighborhood}</td>
-                                <td className="p-3 text-on-surface-variant tabular-nums" dir="ltr">
-                                  {s.phone || '—'}
-                                </td>
-                                <td className="p-3 text-primary">
-                                  {s.is_archived === 1 ? 'بایگانی‌شده' : SALON_STATUS_FA[s.status] || s.status}
-                                </td>
-                                <td className="p-3 text-on-surface-variant">
-                                  {s.is_verified === 1 ? 'تأیید طلایی' : 'معمولی'}
-                                </td>
-                              </tr>
-                            ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+                                </div>
+                              </div>
 
-                  {supervisionTab === 'users' && (
-                    <div className="bg-surface-container border border-outline-variant rounded-xl overflow-x-auto">
-                      <table className="w-full text-right text-body-md">
-                        <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm">
-                          <tr>
-                            <th className="p-3">نام و نام خانوادگی</th>
-                            <th className="p-3">نقش</th>
-                            <th className="p-3">شماره تماس</th>
-                            <th className="p-3">ایمیل</th>
-                            <th className="p-3">وضعیت</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-outline-variant">
-                          {(data.customersOverview ?? [])
-                            .filter((u) => {
-                              const q = supervisionQuery.trim().toLowerCase();
-                              if (!q) return true;
-                              return (
-                                u.full_name.toLowerCase().includes(q) ||
-                                (u.email ?? '').toLowerCase().includes(q) ||
-                                (u.phone ?? '').includes(q)
-                              );
-                            })
-                            .map((u) => (
-                              <tr key={u.id}>
-                                <td className="p-3 text-pearl">{u.full_name}</td>
-                                <td className="p-3 text-primary">{ROLE_LABELS_FA[u.role] || u.role}</td>
-                                <td className="p-3 text-on-surface-variant tabular-nums" dir="ltr">
-                                  {u.phone || '—'}
-                                </td>
-                                <td className="p-3 text-on-surface-variant" dir="ltr">
-                                  {u.email || '—'}
-                                </td>
-                                <td className="p-3">
-                                  <span className={u.is_active === 1 ? 'text-[#32C48D]' : 'text-[#EF6A75]'}>
-                                    {u.is_active === 1 ? 'فعال' : 'غیرفعال'}
+                              {isConfirming && (
+                                <div className="pt-3 border-t border-error/25 flex flex-wrap items-center justify-between gap-2">
+                                  <span className="font-label text-label-sm text-pearl">
+                                    روش حذف «{s.name}» را انتخاب کنید:
                                   </span>
-                                </td>
-                              </tr>
-                            ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => void handleDeleteSalon(s.id, 'soft')}
+                                      className="min-h-[38px] px-3.5 rounded-xl bg-error text-on-primary font-label text-label-sm disabled:opacity-50"
+                                    >
+                                      حذف از سایت
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => void handleDeleteSalon(s.id, 'permanent')}
+                                      className="min-h-[38px] px-3.5 rounded-xl bg-surface-container-low border border-error text-error font-label text-label-sm hover:bg-error/15 disabled:opacity-50"
+                                    >
+                                      پاک‌سازی دائمی
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={busy}
+                                      onClick={() => setConfirmDeleteSalonId(null)}
+                                      className="min-h-[38px] px-3.5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
+                                    >
+                                      انصراف
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </article>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
 
-                  {supervisionTab === 'orders' && (
-                    <div className="bg-surface-container border border-outline-variant rounded-xl overflow-x-auto">
-                      <table className="w-full text-right text-body-md">
-                        <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm">
-                          <tr>
-                            <th className="p-3">کد سفارش</th>
-                            <th className="p-3">محصول و فروشنده</th>
-                            <th className="p-3">مشتری</th>
-                            <th className="p-3">مبلغ</th>
-                            <th className="p-3">مرحله سفارش</th>
-                          </tr>
-                        </thead>
-                        <tbody className="divide-y divide-outline-variant tabular-nums">
-                          {(data.recentOrders ?? [])
-                            .filter((o) => {
-                              const q = supervisionQuery.trim().toLowerCase();
-                              if (!q) return true;
-                              return (
-                                o.order_code.toLowerCase().includes(q) ||
-                                o.product_name.toLowerCase().includes(q) ||
-                                o.customer_name.toLowerCase().includes(q) ||
-                                o.seller_name.toLowerCase().includes(q)
-                              );
-                            })
-                            .map((o) => (
-                              <tr key={o.id}>
-                                <td className="p-3 text-primary font-label" dir="ltr">
-                                  {o.order_code}
-                                </td>
-                                <td className="p-3 text-pearl">
-                                  {o.product_name} ({toFaDigits(o.quantity)}) · {o.seller_name}
-                                </td>
-                                <td className="p-3 text-on-surface-variant">
-                                  {o.customer_name} · {o.customer_phone}
-                                </td>
-                                <td className="p-3 text-pearl">{formatToman(o.total_price)}</td>
-                                <td className="p-3 text-primary">
-                                  {ORDER_STAGE_FA[o.status] || o.status}
-                                  {o.tracking_code_post ? ` · کد رهگیری: ${o.tracking_code_post}` : ''}
-                                </td>
+                  {supervisionTab === 'users' && (() => {
+                    const filteredUsers = (data.customersOverview ?? []).filter((u) => {
+                      const q = supervisionQuery.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        u.full_name.toLowerCase().includes(q) ||
+                        (u.email ?? '').toLowerCase().includes(q) ||
+                        (u.phone ?? '').includes(q)
+                      );
+                    });
+
+                    return (
+                      <>
+                        {/* Mobile cards */}
+                        <div className="flex flex-col gap-2.5 md:hidden">
+                          {filteredUsers.map((u) => (
+                            <article
+                              key={u.id}
+                              className="bg-surface-container border border-outline-variant rounded-xl p-3.5 flex items-center justify-between gap-3"
+                            >
+                              <div className="min-w-0">
+                                <p className="font-title text-title-sm text-pearl truncate">{u.full_name}</p>
+                                <p className="font-label text-label-sm text-on-surface-variant truncate">
+                                  {ROLE_LABELS_FA[u.role] || u.role} · {u.phone || u.email || '—'}
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={busyUserId === u.id}
+                                onClick={() => void handleToggleUserActive(u.id)}
+                                className={`min-h-[36px] px-3 rounded-xl border font-label text-label-sm shrink-0 whitespace-nowrap ${
+                                  u.is_active === 1
+                                    ? 'border-outline text-on-surface bg-surface-container-low'
+                                    : 'border-primary/45 text-primary bg-primary/10'
+                                }`}
+                              >
+                                {u.is_active === 1 ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
+                              </button>
+                            </article>
+                          ))}
+                        </div>
+
+                        {/* Desktop table */}
+                        <div className="hidden md:block bg-surface-container border border-outline-variant rounded-xl overflow-x-auto">
+                          <table className="w-full text-right text-body-md">
+                            <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm">
+                              <tr>
+                                <th className="p-3">نام و نام خانوادگی</th>
+                                <th className="p-3">نقش</th>
+                                <th className="p-3">شماره تماس</th>
+                                <th className="p-3">ایمیل</th>
+                                <th className="p-3">وضعیت</th>
+                                <th className="p-3">مدیریت</th>
                               </tr>
-                            ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
+                            </thead>
+                            <tbody className="divide-y divide-outline-variant">
+                              {filteredUsers.map((u) => (
+                                <tr key={u.id}>
+                                  <td className="p-3 text-pearl">{u.full_name}</td>
+                                  <td className="p-3 text-primary">{ROLE_LABELS_FA[u.role] || u.role}</td>
+                                  <td className="p-3 text-on-surface-variant tabular-nums" dir="ltr">
+                                    {u.phone || '—'}
+                                  </td>
+                                  <td className="p-3 text-on-surface-variant" dir="ltr">
+                                    {u.email || '—'}
+                                  </td>
+                                  <td className="p-3">
+                                    <span className={u.is_active === 1 ? 'text-[#32C48D]' : 'text-[#EF6A75]'}>
+                                      {u.is_active === 1 ? 'فعال' : 'غیرفعال'}
+                                    </span>
+                                  </td>
+                                  <td className="p-3">
+                                    <button
+                                      type="button"
+                                      disabled={busyUserId === u.id}
+                                      onClick={() => void handleToggleUserActive(u.id)}
+                                      className="min-h-[34px] px-3 rounded-lg bg-surface-container-low border border-outline-variant text-pearl font-label text-label-sm hover:border-primary whitespace-nowrap"
+                                    >
+                                      {u.is_active === 1 ? 'مسدود / غیرفعال' : 'فعال کردن'}
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </>
+                    );
+                  })()}
+
+                  {supervisionTab === 'orders' && (() => {
+                    const filteredOrders = (data.recentOrders ?? []).filter((o) => {
+                      const q = supervisionQuery.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        o.order_code.toLowerCase().includes(q) ||
+                        o.product_name.toLowerCase().includes(q) ||
+                        o.customer_name.toLowerCase().includes(q) ||
+                        o.seller_name.toLowerCase().includes(q)
+                      );
+                    });
+
+                    return (
+                      <div className="flex flex-col gap-3">
+                        <div className="flex justify-end">
+                          <Link
+                            to={`${PORTAL_ROUTES.admin}/orders`}
+                            className="min-h-[38px] px-4 rounded-xl bg-surface-container border border-primary/40 text-primary font-label text-label-sm inline-flex items-center hover:bg-primary hover:text-on-primary transition-colors"
+                          >
+                            تغییر وضعیت سفارش‌ها در پنل مدیریت
+                          </Link>
+                        </div>
+                        {/* Mobile cards */}
+                        <div className="flex flex-col gap-2.5 md:hidden">
+                          {filteredOrders.map((o) => (
+                            <article
+                              key={o.id}
+                              className="bg-surface-container border border-outline-variant rounded-xl p-3.5 flex flex-col gap-1.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-label text-label-sm text-primary" dir="ltr">
+                                  {o.order_code}
+                                </span>
+                                <span className="font-label text-label-sm text-pearl tabular-nums">
+                                  {formatToman(o.total_price)}
+                                </span>
+                              </div>
+                              <p className="font-title text-title-sm text-pearl">
+                                {o.product_name} ({toFaDigits(o.quantity)})
+                              </p>
+                              <p className="font-label text-label-sm text-on-surface-variant">
+                                {o.customer_name} · {ORDER_STAGE_FA[o.status] || o.status}
+                              </p>
+                            </article>
+                          ))}
+                        </div>
+                        {/* Desktop table */}
+                        <div className="hidden md:block bg-surface-container border border-outline-variant rounded-xl overflow-x-auto">
+                          <table className="w-full text-right text-body-md">
+                            <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm">
+                              <tr>
+                                <th className="p-3">کد سفارش</th>
+                                <th className="p-3">محصول و فروشنده</th>
+                                <th className="p-3">مشتری</th>
+                                <th className="p-3">مبلغ</th>
+                                <th className="p-3">مرحله سفارش</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-outline-variant tabular-nums">
+                              {filteredOrders.map((o) => (
+                                <tr key={o.id}>
+                                  <td className="p-3 text-primary font-label" dir="ltr">
+                                    {o.order_code}
+                                  </td>
+                                  <td className="p-3 text-pearl">
+                                    {o.product_name} ({toFaDigits(o.quantity)}) · {o.seller_name}
+                                  </td>
+                                  <td className="p-3 text-on-surface-variant">
+                                    {o.customer_name} · {o.customer_phone}
+                                  </td>
+                                  <td className="p-3 text-pearl">{formatToman(o.total_price)}</td>
+                                  <td className="p-3 text-primary">
+                                    {ORDER_STAGE_FA[o.status] || o.status}
+                                    {o.tracking_code_post ? ` · کد رهگیری: ${o.tracking_code_post}` : ''}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </section>
               )}
 
@@ -1830,7 +2115,30 @@ export default function OwnerPanelPage() {
         </div>
       )}
 
-      {/* Mobile Slide-Up Menu Drawer */}
+      {/* Salon Detail Modal directly inside Owner Panel */}
+      {detailSalonId && (
+        <AdminSalonDetailModal
+          salonId={detailSalonId}
+          neighborhoodNames={neighborhoodOptions.length > 0 ? neighborhoodOptions : [...SHIRAZ_NEIGHBORHOODS]}
+          canEdit
+          canArchive
+          canVerify
+          canAssignBarbers
+          canDelete
+          isOwner
+          onClose={() => setDetailSalonId(null)}
+          onChanged={(msg) => {
+            showToast(msg);
+            void Promise.all([loadDashboard(), refreshBootstrap()]);
+          }}
+          onDeleted={(msg) => {
+            showToast(msg);
+            void Promise.all([loadDashboard(), refreshBootstrap()]);
+          }}
+        />
+      )}
+
+      {/* Mobile Slide-Up Menu Drawer (Categorized) */}
       {mobileMenuOpen && (
         <div
           className="lg:hidden fixed inset-0 z-50 bg-surface/80 backdrop-blur-sm flex items-end"
@@ -1840,7 +2148,7 @@ export default function OwnerPanelPage() {
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="w-full bg-surface-container border-t border-outline rounded-t-2xl p-4 flex flex-col gap-2 max-h-[80vh] overflow-y-auto"
+            className="w-full bg-surface-container border-t border-outline rounded-t-2xl p-4 flex flex-col gap-3 max-h-[82vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-2 border-b border-outline-variant">
@@ -1853,35 +2161,42 @@ export default function OwnerPanelPage() {
                 بستن
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {OWNER_NAV.map((item) => {
-                const active = activeSection === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      navigate(
-                        item.id === 'overview'
-                          ? PORTAL_ROUTES.owner
-                          : `${PORTAL_ROUTES.owner}/${item.id}`
-                      );
-                    }}
-                    className={`min-h-[46px] px-3 rounded-xl font-label text-label-sm flex items-center gap-2 text-right border ${
-                      active
-                        ? 'bg-primary/15 border-primary text-primary'
-                        : 'bg-surface-container-low border-outline-variant text-pearl'
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-title-sm shrink-0" aria-hidden="true">
-                      {item.icon}
-                    </span>
-                    <span className="truncate">{item.shortLabel}</span>
-                  </button>
-                );
-              })}
-            </div>
+            {OWNER_NAV_GROUPS.map((group) => (
+              <div key={group.id} className="flex flex-col gap-1.5">
+                <span className="font-label text-label-sm text-on-surface-variant px-1">
+                  {group.title}
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  {OWNER_NAV.filter((n) => n.category === group.id).map((item) => {
+                    const active = activeSection === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setMobileMenuOpen(false);
+                          navigate(
+                            item.id === 'overview'
+                              ? PORTAL_ROUTES.owner
+                              : `${PORTAL_ROUTES.owner}/${item.id}`
+                          );
+                        }}
+                        className={`min-h-[46px] px-3 rounded-xl font-label text-label-sm flex items-center gap-2 text-right border ${
+                          active
+                            ? 'bg-primary/15 border-primary text-primary'
+                            : 'bg-surface-container-low border-outline-variant text-pearl'
+                        }`}
+                      >
+                        <span className="material-symbols-outlined text-title-sm shrink-0" aria-hidden="true">
+                          {item.icon}
+                        </span>
+                        <span className="truncate">{item.shortLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       )}

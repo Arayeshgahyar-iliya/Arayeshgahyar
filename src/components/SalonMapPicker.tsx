@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useApp } from '../context/AppContext';
@@ -8,6 +8,7 @@ import {
   SHIRAZ_NEIGHBORHOOD_COORDS,
   isValidIranCoords,
 } from '../data/shirazCoords';
+import { createFastTileLayer, FAST_MAP_OPTIONS, type MapStyleMode } from '../lib/mapTiles';
 
 export { DEFAULT_SHIRAZ_COORDS, SHIRAZ_NEIGHBORHOOD_COORDS, isValidIranCoords };
 
@@ -29,9 +30,14 @@ export function SalonMapPicker({
   const { neighborhoodCoords } = useApp();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
   const markerRef = useRef<L.Marker | null>(null);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+
+  const [mapStyle, setMapStyle] = useState<MapStyleMode>('dark_fast');
+  const [tilesLoading, setTilesLoading] = useState(true);
+  const tileErrorsRef = useRef(0);
 
   const safeLat = isValidIranCoords(lat, lng) ? lat : DEFAULT_SHIRAZ_COORDS[0];
   const safeLng = isValidIranCoords(lat, lng) ? lng : DEFAULT_SHIRAZ_COORDS[1];
@@ -43,15 +49,24 @@ export function SalonMapPicker({
     let map: L.Map | null = null;
     try {
       map = L.map(el, {
+        ...FAST_MAP_OPTIONS,
         center: [safeLat, safeLng],
         zoom: 14,
         zoomControl: true,
       });
 
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap',
-        maxZoom: 19,
-      }).addTo(map);
+      const layer = createFastTileLayer('dark_fast');
+      layer.on('loading', () => setTilesLoading(true));
+      layer.on('load', () => setTilesLoading(false));
+      layer.on('tileerror', () => {
+        tileErrorsRef.current += 1;
+        if (tileErrorsRef.current >= 4) {
+          tileErrorsRef.current = 0;
+          setMapStyle('persian_osm');
+        }
+      });
+      layer.addTo(map);
+      tileLayerRef.current = layer;
 
       const pinIcon = L.divIcon({
         className: 'custom-salon-picker-pin',
@@ -89,7 +104,7 @@ export function SalonMapPicker({
         } catch {
           // Ignore layout timing errors
         }
-      }, 200);
+      }, 150);
 
       let ro: ResizeObserver | null = null;
       if (typeof ResizeObserver !== 'undefined') {
@@ -112,6 +127,7 @@ export function SalonMapPicker({
           // Ignore teardown errors
         }
         mapRef.current = null;
+        tileLayerRef.current = null;
         markerRef.current = null;
       };
     } catch {
@@ -120,6 +136,21 @@ export function SalonMapPicker({
     // Mount once per modal/editor lifecycle; external coordinate changes sync in the effect below
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Swap tile provider cleanly when user toggles style or fallback triggers
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current);
+    }
+    setTilesLoading(true);
+    const nextLayer = createFastTileLayer(mapStyle);
+    nextLayer.on('loading', () => setTilesLoading(true));
+    nextLayer.on('load', () => setTilesLoading(false));
+    nextLayer.addTo(map);
+    tileLayerRef.current = nextLayer;
+  }, [mapStyle]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -156,19 +187,34 @@ export function SalonMapPicker({
           </span>
           <span>انتخاب موقعیت دقیق روی نقشه شیراز (کلیک یا جابه‌جایی نشانگر)</span>
         </span>
-        {neighborhood && hasNeighborhoodCoords && (
+        <div className="flex items-center gap-1.5 flex-wrap">
           <button
             type="button"
-            onClick={() => jumpToNeighborhood(neighborhood)}
-            className="px-2.5 py-1 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-sm hover:bg-primary hover:text-on-primary transition-colors"
+            onClick={() => setMapStyle((prev) => (prev === 'dark_fast' ? 'persian_osm' : 'dark_fast'))}
+            className="px-2.5 py-1 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary transition-colors"
           >
-            مرکز محله {neighborhood}
+            {mapStyle === 'dark_fast' ? 'نمایش نام فارسی معابر' : 'حالت تاریک سریع'}
           </button>
-        )}
+          {neighborhood && hasNeighborhoodCoords && (
+            <button
+              type="button"
+              onClick={() => jumpToNeighborhood(neighborhood)}
+              className="px-2.5 py-1 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-sm hover:bg-primary hover:text-on-primary transition-colors"
+            >
+              مرکز محله {neighborhood}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className={`relative w-full ${heightClass} rounded-md overflow-hidden border border-outline bg-surface`}>
         <div ref={containerRef} className="w-full h-full z-0" />
+        {tilesLoading && (
+          <div className="absolute top-2.5 left-2.5 z-[400] px-2.5 py-1 rounded-full bg-surface-container/90 border border-outline text-on-surface-variant font-label text-[11px] flex items-center gap-1.5 pointer-events-none">
+            <span className="w-3 h-3 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+            <span>در حال بارگذاری نقشه...</span>
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-2 items-center">

@@ -1,5 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import {
+  AdminSalonClaimInviteCard,
+  type ClaimInviteData,
+} from '../components/dashboard/admin/AdminSalonClaimInviteCard';
 import { AdminSalonDetailModal } from '../components/dashboard/admin/AdminSalonDetailModal';
 import { MediaUploader } from '../components/MediaUploader';
 import { PageControlsManager } from '../components/PageControlsManager';
@@ -51,13 +55,32 @@ const ADMIN_NAV: { id: AdminSectionId; label: string; icon: string; perm: string
   { id: 'bookings', label: 'مدیریت نوبت‌ها', icon: 'calendar_month', perm: 'appointments.manage' },
   { id: 'orders', label: 'مدیریت سفارشات', icon: 'local_shipping', perm: 'orders.manage' },
   { id: 'store', label: 'مدیریت فروشگاه', icon: 'shopping_bag', perm: 'products.edit' },
+  { id: 'reports', label: 'آمار و محله‌ها', icon: 'bar_chart', perm: 'reports.view' },
+  { id: 'users', label: 'کاربران و آرایشگران', icon: 'group', perm: 'users.manage' },
   { id: 'complaints', label: 'شکایات و نظرات', icon: 'gavel', perm: 'complaints.manage' },
   { id: 'messages', label: 'پیام‌های تماس', icon: 'mail', perm: 'complaints.manage' },
-  { id: 'users', label: 'کاربران و آرایشگران', icon: 'group', perm: 'users.manage' },
-  { id: 'reports', label: 'آمار و محله‌ها', icon: 'bar_chart', perm: 'reports.view' },
   { id: 'content', label: 'محتوا و اطلاعیه‌ها', icon: 'campaign', perm: 'notifications.send' },
   { id: 'pages', label: 'مدیریت صفحات و به‌روزرسانی', icon: 'web_asset', perm: 'settings.manage' },
   { id: 'settings', label: 'ظاهر، لوگو و لینک‌های سایت', icon: 'palette', perm: 'settings.manage' },
+];
+
+const ADMIN_NAV_GROUPS: { title: string; ids: AdminSectionId[] }[] = [
+  {
+    title: 'مدیریت مجموعه و عملیات',
+    ids: ['overview', 'salons', 'partners', 'bookings'],
+  },
+  {
+    title: 'فروشگاه و گزارش‌ها',
+    ids: ['orders', 'store', 'reports'],
+  },
+  {
+    title: 'کاربران و پشتیبانی',
+    ids: ['users', 'complaints', 'messages'],
+  },
+  {
+    title: 'ظاهر، محتوا و کنترل صفحات',
+    ids: ['content', 'pages', 'settings'],
+  },
 ];
 
 const PUBLIC_SITE_PAGES = [
@@ -151,7 +174,10 @@ export default function AdminPanelPage() {
 
   // Salons state
   const [salonQuery, setSalonQuery] = useState('');
+  const [salonStatusFilter, setSalonStatusFilter] = useState<'all' | 'active' | 'archived'>('all');
   const [detailSalonId, setDetailSalonId] = useState<string | null>(null);
+  const [confirmDeleteSalonId, setConfirmDeleteSalonId] = useState<string | null>(null);
+  const [busySalonId, setBusySalonId] = useState<string | null>(null);
   const [editingSalonId, setEditingSalonId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
   const [editNh, setEditNh] = useState(SHIRAZ_NEIGHBORHOODS[0]);
@@ -177,6 +203,12 @@ export default function AdminPanelPage() {
   const [newSalonVerified, setNewSalonVerified] = useState(true);
   const [newSalonLat, setNewSalonLat] = useState<number>(SHIRAZ_NEIGHBORHOOD_COORDS[SHIRAZ_NEIGHBORHOODS[0]][0]);
   const [newSalonLng, setNewSalonLng] = useState<number>(SHIRAZ_NEIGHBORHOOD_COORDS[SHIRAZ_NEIGHBORHOODS[0]][1]);
+  const [newSalonOwnerPhone, setNewSalonOwnerPhone] = useState('');
+  const [newSalonOwnerNote, setNewSalonOwnerNote] = useState('');
+  const [createdClaimModal, setCreatedClaimModal] = useState<{
+    salonName: string;
+    invite: ClaimInviteData;
+  } | null>(null);
 
   // Neighborhoods manager state
   const [neighborhoodsOpen, setNeighborhoodsOpen] = useState(false);
@@ -310,16 +342,39 @@ export default function AdminPanelPage() {
   const openComplaintsCount = complaints.filter((c) => c.status !== 'resolved').length;
   const unreadMessagesCount = contactMessages.filter((m) => Number(m.is_read) !== 1).length;
 
+  const canDeleteSalons =
+    authUser?.role === 'owner' ||
+    hasPermission('salons.archive') ||
+    hasPermission('salons.manage');
+  const isOwnerUser = authUser?.role === 'owner';
+
+  const visibleNavGroups = useMemo(
+    () =>
+      ADMIN_NAV_GROUPS.map((group) => ({
+        title: group.title,
+        items: group.ids
+          .map((id) => visibleNav.find((item) => item.id === id))
+          .filter((item): item is (typeof ADMIN_NAV)[number] => Boolean(item)),
+      })).filter((group) => group.items.length > 0),
+    [visibleNav]
+  );
+
   const filteredSalons = useMemo(() => {
     const q = salonQuery.trim().toLowerCase();
-    if (!q) return salons;
-    return salons.filter(
-      (s) =>
+    return salons.filter((s) => {
+      const archived = Number(s.is_archived ?? 0) === 1;
+      const matchesStatus =
+        salonStatusFilter === 'all' ||
+        (salonStatusFilter === 'active' && !archived) ||
+        (salonStatusFilter === 'archived' && archived);
+      const matchesQuery =
+        !q ||
         String(s.name).toLowerCase().includes(q) ||
         String(s.neighborhood).toLowerCase().includes(q) ||
-        String(s.address).toLowerCase().includes(q)
-    );
-  }, [salons, salonQuery]);
+        String(s.address).toLowerCase().includes(q);
+      return matchesStatus && matchesQuery;
+    });
+  }, [salons, salonQuery, salonStatusFilter]);
 
   const filteredBookings = useMemo(() => {
     const q = bookingQuery.trim().toLowerCase();
@@ -408,6 +463,7 @@ export default function AdminPanelPage() {
 
   // Action Handlers
   const handleToggleSalonOpen = async (id: string, currentlyOpen: boolean) => {
+    setBusySalonId(id);
     try {
       await apiFetch(`/api/v1/admin/salons/${id}`, {
         method: 'PATCH',
@@ -417,6 +473,48 @@ export default function AdminPanelPage() {
       showToast('وضعیت باز/بسته سالن تغییر کرد.');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'تغییر وضعیت ناموفق بود.');
+    } finally {
+      setBusySalonId(null);
+    }
+  };
+
+  const handleToggleSalonArchive = async (id: string, currentlyArchived: boolean) => {
+    setBusySalonId(id);
+    setErrorMsg(null);
+    try {
+      await apiFetch(`/api/v1/admin/salons/${encodeURIComponent(id)}/archive`, {
+        method: 'PATCH',
+        body: JSON.stringify({ archived: !currentlyArchived }),
+      });
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      showToast(currentlyArchived ? 'آرایشگاه از بایگانی خارج شد.' : 'آرایشگاه بایگانی شد.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'تغییر وضعیت بایگانی ناموفق بود.');
+    } finally {
+      setBusySalonId(null);
+    }
+  };
+
+  const handleDeleteSalon = async (id: string, mode: 'soft' | 'permanent') => {
+    setBusySalonId(id);
+    setErrorMsg(null);
+    try {
+      await apiFetch(
+        `/api/v1/admin/salons/${encodeURIComponent(id)}${mode === 'permanent' ? '?mode=permanent' : ''}`,
+        { method: 'DELETE' }
+      );
+      setConfirmDeleteSalonId(null);
+      if (editingSalonId === id) setEditingSalonId(null);
+      await Promise.all([loadDashboard(), refreshBootstrap()]);
+      showToast(
+        mode === 'permanent'
+          ? 'آرایشگاه بدون سوابق به‌طور کامل و دائمی پاک شد.'
+          : 'آرایشگاه با حفظ سوابق مالی و نوبت‌ها از سایت حذف شد.'
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'حذف آرایشگاه انجام نشد.');
+    } finally {
+      setBusySalonId(null);
     }
   };
 
@@ -448,11 +546,16 @@ export default function AdminPanelPage() {
 
   const handleCreateSalon = async (e: React.FormEvent) => {
     e.preventDefault();
+    const createdName = newSalonName.trim();
     try {
-      await apiFetch('/api/v1/admin/salons', {
+      const res = await apiFetch<{
+        id: string;
+        slug: string;
+        claimInvite?: ClaimInviteData | null;
+      }>('/api/v1/admin/salons', {
         method: 'POST',
         body: JSON.stringify({
-          name: newSalonName.trim(),
+          name: createdName,
           neighborhood: newSalonNh,
           address: newSalonAddr.trim(),
           basePrice: parseInt(newSalonPrice, 10) || 180000,
@@ -463,6 +566,9 @@ export default function AdminPanelPage() {
           isVerified: newSalonVerified,
           lat: newSalonLat,
           lng: newSalonLng,
+          ownerPhone: newSalonOwnerPhone.trim(),
+          ownerNote: newSalonOwnerNote.trim(),
+          generateClaimCode: true,
         }),
       });
       setAddSalonOpen(false);
@@ -470,10 +576,15 @@ export default function AdminPanelPage() {
       setNewSalonAddr('');
       setNewSalonPhone('');
       setNewSalonTg('');
+      setNewSalonOwnerPhone('');
+      setNewSalonOwnerNote('');
       setNewSalonGender('men');
       setNewSalonVerified(true);
       await Promise.all([loadDashboard(), refreshBootstrap()]);
-      showToast('آرایشگاه جدید با موقعیت دقیق روی نقشه شیراز ثبت و منتشر شد.');
+      if (res.claimInvite) {
+        setCreatedClaimModal({ salonName: createdName, invite: res.claimInvite });
+      }
+      showToast('آرایشگاه جدید ثبت شد و کد اختصاصی تحویل به مالک آماده است.');
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'ثبت آرایشگاه ناموفق بود.');
     }
@@ -803,50 +914,57 @@ export default function AdminPanelPage() {
 
       <div className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-6 grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
         {/* Sidebar */}
-        <aside className="hidden lg:flex lg:col-span-3 flex-col gap-1 bg-surface-container-low border border-outline-variant rounded-xl p-3 sticky top-24">
-          {visibleNav.map((item) => {
-            const active = activeSection === item.id;
-            const badge =
-              item.id === 'partners'
-                ? pendingPartnersCount
-                : item.id === 'orders'
-                  ? pendingOrdersCount
-                  : item.id === 'complaints'
-                    ? openComplaintsCount
-                    : item.id === 'messages'
-                      ? unreadMessagesCount
-                      : 0;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() =>
-                  navigate(
-                    item.id === 'overview'
-                      ? PORTAL_ROUTES.admin
-                      : `${PORTAL_ROUTES.admin}/${item.id}`
-                  )
-                }
-                className={`min-h-[42px] px-3.5 rounded-md font-label text-label-md flex items-center justify-between gap-2 text-right transition-colors ${
-                  active
-                    ? 'bg-primary/15 text-primary'
-                    : 'text-on-surface-variant hover:bg-surface-container hover:text-pearl'
-                }`}
-              >
-                <span className="inline-flex items-center gap-2.5 truncate">
-                  <span className="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">
-                    {item.icon}
-                  </span>
-                  <span className="truncate">{item.label}</span>
-                </span>
-                {badge > 0 && (
-                  <span className="px-2 py-0.5 rounded-full bg-primary text-on-primary font-label text-label-sm tabular-nums">
-                    {toFaDigits(badge)}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+        <aside className="hidden lg:flex lg:col-span-3 flex-col gap-3 bg-surface-container-low border border-outline-variant rounded-xl p-3 sticky top-24">
+          {visibleNavGroups.map((group) => (
+            <div key={group.title} className="flex flex-col gap-1">
+              <span className="px-3 pt-1 pb-0.5 font-label text-[11px] text-on-surface-variant">
+                {group.title}
+              </span>
+              {group.items.map((item) => {
+                const active = activeSection === item.id;
+                const badge =
+                  item.id === 'partners'
+                    ? pendingPartnersCount
+                    : item.id === 'orders'
+                      ? pendingOrdersCount
+                      : item.id === 'complaints'
+                        ? openComplaintsCount
+                        : item.id === 'messages'
+                          ? unreadMessagesCount
+                          : 0;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() =>
+                      navigate(
+                        item.id === 'overview'
+                          ? PORTAL_ROUTES.admin
+                          : `${PORTAL_ROUTES.admin}/${item.id}`
+                      )
+                    }
+                    className={`min-h-[42px] px-3.5 rounded-md font-label text-label-md flex items-center justify-between gap-2 text-right transition-colors ${
+                      active
+                        ? 'bg-primary/15 text-primary'
+                        : 'text-on-surface-variant hover:bg-surface-container hover:text-pearl'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2.5 truncate">
+                      <span className="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">
+                        {item.icon}
+                      </span>
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {badge > 0 && (
+                      <span className="px-2 py-0.5 rounded-full bg-primary text-on-primary font-label text-label-sm tabular-nums">
+                        {toFaDigits(badge)}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </aside>
 
         {/* Main Content */}
@@ -985,20 +1103,57 @@ export default function AdminPanelPage() {
                       </button>
                     </div>
                   </div>
-                  <input
-                    type="search"
-                    placeholder="جست‌وجوی نام یا محله..."
-                    value={salonQuery}
-                    onChange={(e) => setSalonQuery(e.target.value)}
-                    className="min-h-[44px] px-3.5 bg-surface-container border border-outline-variant rounded-md text-on-surface"
-                  />
+                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                    <input
+                      type="search"
+                      placeholder="جست‌وجوی نام، محله یا نشانی..."
+                      value={salonQuery}
+                      onChange={(e) => setSalonQuery(e.target.value)}
+                      className="flex-1 min-h-[44px] px-3.5 bg-surface-container border border-outline-variant rounded-xl text-on-surface"
+                    />
+                    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
+                      {(
+                        [
+                          { id: 'all', label: `همه (${toFaDigits(salons.length)})` },
+                          {
+                            id: 'active',
+                            label: `فعال (${toFaDigits(salons.filter((s) => Number(s.is_archived ?? 0) !== 1).length)})`,
+                          },
+                          {
+                            id: 'archived',
+                            label: `بایگانی (${toFaDigits(salons.filter((s) => Number(s.is_archived ?? 0) === 1).length)})`,
+                          },
+                        ] as const
+                      ).map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setSalonStatusFilter(f.id)}
+                          className={`min-h-[42px] px-3.5 rounded-xl font-label text-label-sm border whitespace-nowrap shrink-0 transition-colors ${
+                            salonStatusFilter === f.id
+                              ? 'bg-primary text-on-primary border-primary'
+                              : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   <div className="flex flex-col gap-3">
-                    {filteredSalons.map((s) => {
+                    {filteredSalons.length === 0 ? (
+                      <div className="bg-surface-container border border-outline-variant rounded-xl p-8 text-center text-on-surface-variant font-body text-body-md">
+                        آرایشگاهی مطابق فیلتر فعلی یافت نشد.
+                      </div>
+                    ) : (
+                      filteredSalons.map((s) => {
                       const sid = String(s.id);
                       const isOpen = Number(s.is_open) === 1;
                       const isVerified = Number(s.is_verified) === 1;
                       const isArchived = Number(s.is_archived ?? 0) === 1;
                       const editing = editingSalonId === sid;
+                      const isBusy = busySalonId === sid;
+                      const isConfirmingDelete = confirmDeleteSalonId === sid;
                       const sLat = Number(s.lat);
                       const sLng = Number(s.lng);
                       const targetLabel =
@@ -1010,12 +1165,12 @@ export default function AdminPanelPage() {
                       return (
                         <article
                           key={sid}
-                          className={`bg-surface-container border rounded-lg p-4 flex flex-col gap-3 ${
-                            isArchived ? 'border-[#F4B860]/45 opacity-80' : 'border-outline-variant'
+                          className={`bg-surface-container border rounded-xl p-4 flex flex-col gap-3 ${
+                            isArchived ? 'border-[#F4B860]/45 opacity-85' : 'border-outline-variant'
                           }`}
                         >
-                          <div className="flex items-center justify-between flex-wrap gap-2">
-                            <div className="flex items-center gap-2 flex-wrap">
+                          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+                            <div className="flex items-center gap-2 flex-wrap min-w-0">
                               <h2 className="font-title text-title-md text-pearl">{String(s.name)}</h2>
                               {isVerified && <VerifiedBadge compact />}
                               {isArchived && (
@@ -1029,14 +1184,15 @@ export default function AdminPanelPage() {
                               <button
                                 type="button"
                                 onClick={() => setDetailSalonId(sid)}
-                                className="min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary/45 text-primary font-label text-label-sm hover:bg-primary hover:text-on-primary transition-colors"
+                                className="min-h-[40px] px-3.5 rounded-xl bg-primary/15 border border-primary/45 text-primary font-label text-label-sm hover:bg-primary hover:text-on-primary transition-colors"
                               >
-                                پرونده کامل، آرایشگران و تصاویر
+                                پرونده کامل و ویرایش
                               </button>
                               <button
                                 type="button"
+                                disabled={isBusy}
                                 onClick={() => void handleToggleSalonOpen(sid, isOpen)}
-                                className={`min-h-[38px] px-3 rounded-xl font-label text-label-sm ${
+                                className={`min-h-[40px] px-3 rounded-xl font-label text-label-sm disabled:opacity-50 ${
                                   isOpen ? 'bg-primary/15 text-primary' : 'bg-error/15 text-error'
                                 }`}
                               >
@@ -1070,12 +1226,68 @@ export default function AdminPanelPage() {
                                     );
                                   }
                                 }}
-                                className="min-h-[38px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
+                                className="min-h-[40px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
                               >
                                 {editing ? 'بستن' : 'ویرایش سریع'}
                               </button>
+                              {canDeleteSalons && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => void handleToggleSalonArchive(sid, isArchived)}
+                                    className="min-h-[40px] px-3 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-pearl font-label text-label-sm disabled:opacity-50"
+                                  >
+                                    {isArchived ? 'بازگردانی' : 'بایگانی'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => setConfirmDeleteSalonId(isConfirmingDelete ? null : sid)}
+                                    className="min-h-[40px] px-3 rounded-xl bg-error/10 border border-error/40 text-error font-label text-label-sm hover:bg-error/20 disabled:opacity-50"
+                                  >
+                                    حذف
+                                  </button>
+                                </>
+                              )}
                             </div>
                           </div>
+                          {isConfirmingDelete && (
+                            <div className="p-3 rounded-xl bg-error/10 border border-error/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                              <p className="font-body text-body-sm text-pearl">
+                                آرایشگاه «{String(s.name)}» از سایت حذف شود؟
+                                {isOwnerUser && ' اگر این سالن هیچ نوبت یا سفارشی نداشته باشد، می‌توانید آن را کاملاً پاک کنید.'}
+                              </p>
+                              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => void handleDeleteSalon(sid, 'soft')}
+                                  className="min-h-[38px] px-3.5 rounded-xl bg-error text-white font-label text-label-sm disabled:opacity-50"
+                                >
+                                  حذف از سایت
+                                </button>
+                                {isOwnerUser && (
+                                  <button
+                                    type="button"
+                                    disabled={isBusy}
+                                    onClick={() => void handleDeleteSalon(sid, 'permanent')}
+                                    className="min-h-[38px] px-3.5 rounded-xl bg-surface-container border border-error text-error font-label text-label-sm disabled:opacity-50"
+                                  >
+                                    پاک‌سازی دائمی
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={isBusy}
+                                  onClick={() => setConfirmDeleteSalonId(null)}
+                                  className="min-h-[38px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
+                                >
+                                  انصراف
+                                </button>
+                              </div>
+                            </div>
+                          )}
                           <p className="text-body-md text-on-surface-variant">
                             پایه قیمت: {formatToman(Number(s.base_price))} • ساعت کاری: {String(s.hours_label)} •{' '}
                             {String(s.address)}
@@ -1196,7 +1408,8 @@ export default function AdminPanelPage() {
                           )}
                         </article>
                       );
-                    })}
+                    })
+                    )}
                   </div>
                 </section>
               )}
@@ -2173,6 +2386,32 @@ export default function AdminPanelPage() {
               }}
             />
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-surface-container-low border border-outline-variant">
+              <div className="sm:col-span-2 flex flex-col gap-0.5">
+                <span className="font-label text-label-sm text-primary">
+                  کد اختصاصی تحویل به صاحب آرایشگاه (خودکار ساخته می‌شود)
+                </span>
+                <span className="font-body text-body-sm text-on-surface-variant">
+                  بلافاصله پس از ثبت، یک کد یک‌بارمصرف و لینک مستقیم دریافت می‌کنید تا به صاحب سالن بدهید.
+                </span>
+              </div>
+              <input
+                type="tel"
+                dir="ltr"
+                value={newSalonOwnerPhone}
+                onChange={(e) => setNewSalonOwnerPhone(e.target.value)}
+                placeholder="موبایل صاحب سالن برای قفل کد (اختیاری)"
+                className="min-h-[42px] px-3 text-right bg-surface-container border border-outline-variant rounded-md text-on-surface tabular-nums"
+              />
+              <input
+                type="text"
+                value={newSalonOwnerNote}
+                onChange={(e) => setNewSalonOwnerNote(e.target.value)}
+                placeholder="یادداشت گیرنده، مثلاً آقای رضایی (اختیاری)"
+                className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-md text-on-surface"
+              />
+            </div>
+
             <label className="inline-flex items-center gap-2 cursor-pointer font-label text-label-sm text-pearl">
               <input
                 type="checkbox"
@@ -2199,6 +2438,24 @@ export default function AdminPanelPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+
+      {/* Newly Created Salon Claim Code Modal */}
+      {createdClaimModal && (
+        <div
+          className="fixed inset-0 z-50 bg-surface/80 backdrop-blur-sm flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="کد اختصاصی تحویل آرایشگاه"
+        >
+          <div className="w-full max-w-xl">
+            <AdminSalonClaimInviteCard
+              salonName={createdClaimModal.salonName}
+              invite={createdClaimModal.invite}
+              onClose={() => setCreatedClaimModal(null)}
+            />
+          </div>
         </div>
       )}
 
@@ -2567,8 +2824,15 @@ export default function AdminPanelPage() {
             hasPermission('barbers.manage') ||
             hasPermission('salons.manage')
           }
+          canDelete={canDeleteSalons}
+          isOwner={isOwnerUser}
           onClose={() => setDetailSalonId(null)}
           onChanged={(msg) => {
+            showToast(msg);
+            void Promise.all([loadDashboard(), refreshBootstrap()]);
+          }}
+          onDeleted={(msg) => {
+            setDetailSalonId(null);
             showToast(msg);
             void Promise.all([loadDashboard(), refreshBootstrap()]);
           }}
@@ -2598,34 +2862,43 @@ export default function AdminPanelPage() {
                 بستن
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-2">
-              {visibleNav.map((item) => {
-                const active = activeSection === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    onClick={() => {
-                      setMobileMenuOpen(false);
-                      navigate(
-                        item.id === 'overview'
-                          ? PORTAL_ROUTES.admin
-                          : `${PORTAL_ROUTES.admin}/${item.id}`
+            <div className="flex flex-col gap-4">
+              {visibleNavGroups.map((group) => (
+                <div key={group.title} className="flex flex-col gap-2">
+                  <span className="font-label text-label-sm text-on-surface-variant px-1">
+                    {group.title}
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {group.items.map((item) => {
+                      const active = activeSection === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => {
+                            setMobileMenuOpen(false);
+                            navigate(
+                              item.id === 'overview'
+                                ? PORTAL_ROUTES.admin
+                                : `${PORTAL_ROUTES.admin}/${item.id}`
+                            );
+                          }}
+                          className={`min-h-[46px] px-3 rounded-xl font-label text-label-sm flex items-center gap-2 text-right border ${
+                            active
+                              ? 'bg-primary/15 border-primary text-primary'
+                              : 'bg-surface-container-low border-outline-variant text-pearl'
+                          }`}
+                        >
+                          <span className="material-symbols-outlined text-title-sm shrink-0" aria-hidden="true">
+                            {item.icon}
+                          </span>
+                          <span className="truncate">{item.label}</span>
+                        </button>
                       );
-                    }}
-                    className={`min-h-[46px] px-3 rounded-xl font-label text-label-sm flex items-center gap-2 text-right border ${
-                      active
-                        ? 'bg-primary/15 border-primary text-primary'
-                        : 'bg-surface-container-low border-outline-variant text-pearl'
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-title-sm shrink-0" aria-hidden="true">
-                      {item.icon}
-                    </span>
-                    <span className="truncate">{item.label}</span>
-                  </button>
-                );
-              })}
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>

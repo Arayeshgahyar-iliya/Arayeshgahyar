@@ -39,6 +39,15 @@ const ERROR_MESSAGES_FA: Record<string, string> = {
   salon_archived: 'این آرایشگاه در حال حاضر بایگانی شده و امکان ثبت نوبت جدید ندارد.',
   invalid_transition: 'تغییر وضعیت به مرحله انتخاب‌شده مجاز نیست.',
   rejection_reason_required: 'ثبت دلیل لغو یا رد سفارش الزامی است.',
+  salon_has_records:
+    'این آرایشگاه دارای سوابق نوبت، سفارش یا محصول است و برای حفظ سوابق، می‌توانید از حذف از سایت استفاده کنید.',
+  owner_only: 'این عملیات فقط توسط مالک اصلی پلتفرم قابل انجام است.',
+  invalid_claim_code: 'فرمت کد اختصاصی آرایشگاه معتبر نیست.',
+  claim_code_not_found: 'کد واردشده معتبر نیست یا آرایشگاه مرتبط حذف شده است.',
+  claim_code_used: 'این کد اختصاصی قبلاً استفاده شده و غیرفعال است.',
+  claim_code_revoked: 'این کد توسط مدیریت ابطال شده است.',
+  claim_code_expired: 'مهلت استفاده از این کد به پایان رسیده است.',
+  claim_phone_mismatch: 'این کد فقط با شماره موبایل ثبت‌شده توسط مدیریت قابل فعال‌سازی است.',
   db_migration_required:
     'ساختار پایگاه داده سرور هنوز به‌روزرسانی نشده است. لطفاً ابتدا مهاجرت‌های جدید پایگاه داده را روی سرور اجرا کنید.',
 };
@@ -450,6 +459,32 @@ export interface NotificationItem {
   status: 'sent' | 'read';
   read_at: string | null;
   created_at: string;
+}
+
+export interface MyReviewItem {
+  id: string;
+  salon_id: string;
+  salon_slug: string | null;
+  salon_name: string | null;
+  rating: number;
+  comment: string;
+  salon_reply: string | null;
+  salon_replied_at: string | null;
+  moderation_status: 'pending' | 'approved' | 'rejected';
+  created_at: string;
+}
+
+export interface MyComplaintItem {
+  id: string;
+  tracking_code: string;
+  type: 'complaint' | 'review' | 'feedback';
+  salon_name: string;
+  topic: string;
+  description: string;
+  status: 'new' | 'investigating' | 'resolved';
+  admin_reply: string | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface ComplaintTrackResult {

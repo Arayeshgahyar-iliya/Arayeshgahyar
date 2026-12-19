@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { hashPassword } from '../auth';
 import { newUlid, nowUtcIso } from '../db/client';
+import { deleteSalonSafely } from '../db/salonDeletion';
 import {
   CURRENT_POLICY_VERSION,
   DEFAULT_MAINTENANCE_MESSAGE,
@@ -532,6 +533,32 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       maintenanceMessage,
       pageStates,
     });
+  });
+
+  // Owner Delete Salon (supports safe soft-delete or permanent hard-delete if no historical records exist)
+  router.delete('/salons/:id', async (c: AppContext) => {
+    const owner = c.get('authUser')!;
+    const id = c.req.param('id') ?? '';
+    const mode = c.req.query('mode') === 'permanent' ? 'permanent' : 'soft';
+
+    const result = await deleteSalonSafely(c.env.DB, id, mode);
+    if (!result.ok) {
+      return c.json(
+        { error: result.code, message: result.message, ...(result.counts ? { counts: result.counts } : {}) },
+        result.code === 'not_found' ? 404 : 409
+      );
+    }
+
+    await writeAuditLog(c, {
+      actorUserId: owner.id,
+      actorRole: 'owner',
+      action: result.mode === 'permanent' ? 'OWNER_SALON_DELETED_PERMANENT' : 'OWNER_SALON_DELETED',
+      targetType: 'salons',
+      targetId: result.salonId,
+      metadata: { name: result.salonName, mode: result.mode },
+    });
+
+    return c.json(result);
   });
 
   return router;

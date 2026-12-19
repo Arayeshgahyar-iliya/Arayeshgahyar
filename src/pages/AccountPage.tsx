@@ -13,6 +13,8 @@ import {
   formatJalaliTime,
   getJalaliDayKey,
   type MyAppointmentRow,
+  type MyComplaintItem,
+  type MyReviewItem,
   type OrderStatusEvent,
   type SavedSalonItem,
   type StoreOrderRow,
@@ -28,6 +30,7 @@ type AccountTab =
   | 'profile'
   | 'bookings'
   | 'orders'
+  | 'activity'
   | 'saved'
   | 'addresses'
   | 'notifications'
@@ -59,6 +62,7 @@ export function AccountPage() {
     notifications,
     unreadNotificationCount,
     markNotificationRead,
+    markAllNotificationsRead,
     neighborhoods,
     siteSettings,
   } = useApp();
@@ -66,11 +70,16 @@ export function AccountPage() {
   const [activeTab, setActiveTab] = useState<AccountTab>(() => (authUser ? 'profile' : 'bookings'));
   const [bookingsPage, setBookingsPage] = useState(1);
   const [ordersPage, setOrdersPage] = useState(1);
+  const [bookingStatusFilter, setBookingStatusFilter] = useState<'all' | 'active' | 'completed' | 'closed'>('all');
+  const [orderStatusFilter, setOrderStatusFilter] = useState<'all' | 'active' | 'delivered' | 'canceled'>('all');
   const [bookings, setBookings] = useState<MyAppointmentRow[]>([]);
   const [orders, setOrders] = useState<StoreOrderRow[]>([]);
+  const [myReviews, setMyReviews] = useState<MyReviewItem[]>([]);
+  const [myComplaints, setMyComplaints] = useState<MyComplaintItem[]>([]);
   const [savedSalons, setSavedSalons] = useState<SavedSalonItem[]>([]);
   const [addresses, setAddresses] = useState<UserAddressItem[]>([]);
   const [sessions, setSessions] = useState<UserSessionItem[]>([]);
+  const [markingAllRead, setMarkingAllRead] = useState(false);
   const [loadingData, setLoadingData] = useState(true);
   const [savingAction, setSavingAction] = useState(false);
   const [busyBookingId, setBusyBookingId] = useState<string | null>(null);
@@ -145,6 +154,7 @@ export function AccountPage() {
       setAddrPhone((prev) => prev || authUser.phone || '');
     } else if (
       activeTab === 'profile' ||
+      activeTab === 'activity' ||
       activeTab === 'saved' ||
       activeTab === 'addresses' ||
       activeTab === 'notifications' ||
@@ -164,18 +174,24 @@ export function AccountPage() {
       setBookings(bRes.appointments || []);
       setOrders(oRes.orders || []);
       if (authUser) {
-        const [sRes, savedRes, addrRes] = await Promise.all([
+        const [sRes, savedRes, addrRes, revRes, cmpRes] = await Promise.all([
           apiFetch<{ sessions: UserSessionItem[] }>('/api/v1/auth/sessions'),
           apiFetch<{ savedSalons: SavedSalonItem[] }>('/api/v1/my/saved-salons'),
           apiFetch<{ addresses: UserAddressItem[] }>('/api/v1/my/addresses'),
+          apiFetch<{ reviews: MyReviewItem[] }>('/api/v1/my/reviews').catch(() => ({ reviews: [] })),
+          apiFetch<{ complaints: MyComplaintItem[] }>('/api/v1/my/complaints').catch(() => ({ complaints: [] })),
         ]);
         setSessions(sRes.sessions || []);
         setSavedSalons(savedRes.savedSalons || []);
         setAddresses(addrRes.addresses || []);
+        setMyReviews(revRes.reviews || []);
+        setMyComplaints(cmpRes.complaints || []);
       } else {
         setSavedSalons([]);
         setAddresses([]);
         setSessions([]);
+        setMyReviews([]);
+        setMyComplaints([]);
       }
     } catch {
       // Keep UI usable
@@ -636,6 +652,45 @@ export function AccountPage() {
     }
   };
 
+  const handleCopyCode = async (code: string, label: string) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(code);
+      }
+      setFeedback(`${label} در حافظه کپی شد: ${code}`);
+    } catch {
+      setErrorMsg('کپی خودکار در این مرورگر پشتیبانی نمی‌شود.');
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    if (markingAllRead || unreadNotificationCount === 0) return;
+    setMarkingAllRead(true);
+    setErrorMsg(null);
+    try {
+      await markAllNotificationsRead();
+      setFeedback('همه اعلان‌ها به‌عنوان خوانده‌شده علامت خوردند.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'به‌روزرسانی اعلان‌ها انجام نشد.');
+    } finally {
+      setMarkingAllRead(false);
+    }
+  };
+
+  const filteredBookings = bookings.filter((appt) => {
+    if (bookingStatusFilter === 'all') return true;
+    if (bookingStatusFilter === 'active') return ['pending', 'approved', 'upcoming'].includes(appt.status);
+    if (bookingStatusFilter === 'completed') return appt.status === 'completed';
+    return ['canceled', 'cancelled', 'rejected'].includes(appt.status);
+  });
+
+  const filteredOrders = orders.filter((ord) => {
+    if (orderStatusFilter === 'all') return true;
+    if (orderStatusFilter === 'active') return ['pending', 'confirmed', 'paid', 'preparing', 'shipped'].includes(ord.status);
+    if (orderStatusFilter === 'delivered') return ord.status === 'delivered';
+    return ['canceled', 'cancelled'].includes(ord.status);
+  });
+
   return (
     <Layout>
       <main className="flex-1 max-w-6xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-12 flex flex-col gap-6">
@@ -745,7 +800,21 @@ export function AccountPage() {
           </section>
         )}
 
-        <div className="flex flex-wrap gap-2">
+        {authUser && authUser.role === 'customer' && (
+          <div className="bg-surface-container-low border border-outline-variant rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <span className="font-body text-body-sm text-on-surface-variant">
+              صاحب آرایشگاه هستید و از مدیریت کد اختصاصی دریافت کرده‌اید؟ با وارد کردن کد، پنل سالن شما فعال می‌شود.
+            </span>
+            <Link
+              to="/claim"
+              className="min-h-[38px] px-4 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center justify-center shrink-0 hover:bg-primary hover:text-on-primary transition-colors"
+            >
+              فعال‌سازی با کد اختصاصی
+            </Link>
+          </div>
+        )}
+
+        <div className="flex flex-nowrap overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible gap-2">
           {(
             [
               ...(authUser ? [{ id: 'profile' as const, label: 'مشخصات و تصویر حساب' }] : []),
@@ -753,6 +822,10 @@ export function AccountPage() {
               { id: 'orders' as const, label: `سفارش‌ها (${toFaDigits(orders.length)})` },
               ...(authUser
                 ? [
+                    {
+                      id: 'activity' as const,
+                      label: `نظرات و شکایات (${toFaDigits(myReviews.length + myComplaints.length)})`,
+                    },
                     { id: 'saved' as const, label: `ذخیره‌شده‌ها (${toFaDigits(savedSalons.length)})` },
                     { id: 'addresses' as const, label: `نشانی‌ها (${toFaDigits(addresses.length)})` },
                     {
@@ -772,7 +845,7 @@ export function AccountPage() {
                 setFeedback(null);
                 setErrorMsg(null);
               }}
-              className={`btn-press min-h-[44px] px-4 rounded-xl font-label text-label-md border transition-colors ${
+              className={`btn-press min-h-[44px] px-4 rounded-xl font-label text-label-md border whitespace-nowrap shrink-0 transition-colors ${
                 activeTab === t.id
                   ? 'bg-primary text-on-primary border-primary'
                   : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
@@ -1024,13 +1097,52 @@ export function AccountPage() {
         {activeTab === 'bookings' && (
           <section className="flex flex-col gap-3">
             <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant font-body text-body-md text-on-surface-variant">
-              وضعیت نوبت‌های شما اینجا نمایش داده می‌شود. پس از انجام کار می‌توانید به سالن امتیاز دهید و نظر بنویسید.
+              وضعیت نوبت‌های شما اینجا نمایش داده می‌شود. پس از انجام کار می‌توانید به سالن امتیاز دهید و نظر بنویسید یا دوباره همان سالن را رزرو کنید.
             </div>
+            {bookings.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                {(
+                  [
+                    { id: 'all', label: `همه (${toFaDigits(bookings.length)})` },
+                    {
+                      id: 'active',
+                      label: `پیش‌رو (${toFaDigits(bookings.filter((b) => ['pending', 'approved', 'upcoming'].includes(b.status)).length)})`,
+                    },
+                    {
+                      id: 'completed',
+                      label: `انجام‌شده (${toFaDigits(bookings.filter((b) => b.status === 'completed').length)})`,
+                    },
+                    {
+                      id: 'closed',
+                      label: `لغو/رد (${toFaDigits(bookings.filter((b) => ['canceled', 'cancelled', 'rejected'].includes(b.status)).length)})`,
+                    },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => {
+                      setBookingStatusFilter(f.id);
+                      setBookingsPage(1);
+                    }}
+                    className={`min-h-[40px] px-3.5 rounded-xl font-label text-label-sm border whitespace-nowrap shrink-0 transition-colors ${
+                      bookingStatusFilter === f.id
+                        ? 'bg-primary text-on-primary border-primary'
+                        : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            )}
             {loadingData ? (
               <div className="p-6 text-on-surface-variant">در حال بارگذاری نوبت‌ها...</div>
-            ) : bookings.length === 0 ? (
+            ) : filteredBookings.length === 0 ? (
               <div className="bg-surface-container border border-outline-variant rounded-2xl p-8 text-center flex flex-col items-center gap-3">
-                <p className="font-title text-title-md text-pearl">هنوز نوبتی ثبت نکرده‌اید</p>
+                <p className="font-title text-title-md text-pearl">
+                  {bookings.length === 0 ? 'هنوز نوبتی ثبت نکرده‌اید' : 'نوبتی در این دسته یافت نشد'}
+                </p>
                 <Link
                   to="/booking"
                   className="btn-press min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center"
@@ -1040,7 +1152,7 @@ export function AccountPage() {
               </div>
             ) : (
               <>
-                {bookings.slice((bookingsPage - 1) * 4, bookingsPage * 4).map((appt) => (
+                {filteredBookings.slice((bookingsPage - 1) * 4, bookingsPage * 4).map((appt) => (
                   <article
                     key={appt.id}
                     className="bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-3"
@@ -1100,6 +1212,18 @@ export function AccountPage() {
                           ثبت نظر و امتیاز
                         </button>
                       )}
+                      <Link
+                        to={`/booking?salon=${encodeURIComponent(appt.salon_id)}`}
+                        className="btn-press min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm inline-flex items-center hover:border-primary"
+                      >
+                        رزرو مجدد
+                      </Link>
+                      <Link
+                        to={buildSalonDetailUrl(appt.salon_id)}
+                        className="btn-press min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-pearl font-label text-label-sm inline-flex items-center"
+                      >
+                        مشاهده سالن
+                      </Link>
                     </div>
 
                     {reviewApptId === appt.id && (
@@ -1159,7 +1283,7 @@ export function AccountPage() {
                     )}
                   </article>
                 ))}
-                {bookings.length > 4 && (
+                {filteredBookings.length > 4 && (
                   <div className="flex items-center justify-between gap-2 pt-2">
                     <button
                       type="button"
@@ -1170,12 +1294,12 @@ export function AccountPage() {
                       صفحه قبل
                     </button>
                     <span className="font-label text-label-md text-on-surface-variant tabular-nums">
-                      صفحه {toFaDigits(bookingsPage)} از {toFaDigits(Math.ceil(bookings.length / 4))}
+                      صفحه {toFaDigits(bookingsPage)} از {toFaDigits(Math.ceil(filteredBookings.length / 4))}
                     </span>
                     <button
                       type="button"
-                      disabled={bookingsPage >= Math.ceil(bookings.length / 4)}
-                      onClick={() => setBookingsPage((p) => Math.min(Math.ceil(bookings.length / 4), p + 1))}
+                      disabled={bookingsPage >= Math.ceil(filteredBookings.length / 4)}
+                      onClick={() => setBookingsPage((p) => Math.min(Math.ceil(filteredBookings.length / 4), p + 1))}
                       className="min-h-[42px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-md disabled:opacity-40"
                     >
                       صفحه بعد
@@ -1192,9 +1316,48 @@ export function AccountPage() {
             <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant font-body text-body-md text-on-surface-variant">
               وضعیت آماده‌سازی و ارسال سفارش‌های فروشگاه شما در این بخش دیده می‌شود.
             </div>
-            {orders.length === 0 ? (
+            {orders.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                {(
+                  [
+                    { id: 'all', label: `همه (${toFaDigits(orders.length)})` },
+                    {
+                      id: 'active',
+                      label: `در حال پردازش (${toFaDigits(orders.filter((o) => ['pending', 'confirmed', 'paid', 'preparing', 'shipped'].includes(o.status)).length)})`,
+                    },
+                    {
+                      id: 'delivered',
+                      label: `تحویل‌شده (${toFaDigits(orders.filter((o) => o.status === 'delivered').length)})`,
+                    },
+                    {
+                      id: 'canceled',
+                      label: `لغوشده (${toFaDigits(orders.filter((o) => ['canceled', 'cancelled'].includes(o.status)).length)})`,
+                    },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => {
+                      setOrderStatusFilter(f.id);
+                      setOrdersPage(1);
+                    }}
+                    className={`min-h-[40px] px-3.5 rounded-xl font-label text-label-sm border whitespace-nowrap shrink-0 transition-colors ${
+                      orderStatusFilter === f.id
+                        ? 'bg-primary text-on-primary border-primary'
+                        : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {filteredOrders.length === 0 ? (
               <div className="bg-surface-container border border-outline-variant rounded-2xl p-8 text-center flex flex-col items-center gap-3">
-                <p className="font-title text-title-md text-pearl">سفارشی ثبت نشده است</p>
+                <p className="font-title text-title-md text-pearl">
+                  {orders.length === 0 ? 'سفارشی ثبت نشده است' : 'سفارشی در این دسته یافت نشد'}
+                </p>
                 <Link
                   to="/store"
                   className="btn-press min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center"
@@ -1204,7 +1367,7 @@ export function AccountPage() {
               </div>
             ) : (
               <>
-                {orders.slice((ordersPage - 1) * 4, ordersPage * 4).map((ord) => (
+                {filteredOrders.slice((ordersPage - 1) * 4, ordersPage * 4).map((ord) => (
                   <article
                     key={ord.id}
                     className="bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-2"
@@ -1262,6 +1425,13 @@ export function AccountPage() {
                       >
                         پیگیری مراحل سفارش
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyCode(ord.order_code, 'کد سفارش')}
+                        className="btn-press min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-pearl font-label text-label-sm"
+                      >
+                        کپی کد سفارش
+                      </button>
                       {['pending', 'confirmed', 'preparing'].includes(ord.status) && (
                         <button
                           type="button"
@@ -1275,7 +1445,7 @@ export function AccountPage() {
                     </div>
                   </article>
                 ))}
-                {orders.length > 4 && (
+                {filteredOrders.length > 4 && (
                   <div className="flex items-center justify-between gap-2 pt-2">
                     <button
                       type="button"
@@ -1286,12 +1456,12 @@ export function AccountPage() {
                       صفحه قبل
                     </button>
                     <span className="font-label text-label-md text-on-surface-variant tabular-nums">
-                      صفحه {toFaDigits(ordersPage)} از {toFaDigits(Math.ceil(orders.length / 4))}
+                      صفحه {toFaDigits(ordersPage)} از {toFaDigits(Math.ceil(filteredOrders.length / 4))}
                     </span>
                     <button
                       type="button"
-                      disabled={ordersPage >= Math.ceil(orders.length / 4)}
-                      onClick={() => setOrdersPage((p) => Math.min(Math.ceil(orders.length / 4), p + 1))}
+                      disabled={ordersPage >= Math.ceil(filteredOrders.length / 4)}
+                      onClick={() => setOrdersPage((p) => Math.min(Math.ceil(filteredOrders.length / 4), p + 1))}
                       className="min-h-[44px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-md disabled:opacity-40"
                     >
                       صفحه بعد
@@ -1300,6 +1470,147 @@ export function AccountPage() {
                 )}
               </>
             )}
+          </section>
+        )}
+
+        {activeTab === 'activity' && authUser && (
+          <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* My Reviews */}
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-title text-title-lg text-pearl">
+                  نظرات ثبت‌شده من ({toFaDigits(myReviews.length)})
+                </h2>
+                <Link
+                  to="/salons"
+                  className="font-label text-label-sm text-primary hover:underline"
+                >
+                  مرور آرایشگاه‌ها
+                </Link>
+              </div>
+              {myReviews.length === 0 ? (
+                <div className="bg-surface-container border border-outline-variant rounded-2xl p-6 text-center text-on-surface-variant font-body text-body-md">
+                  هنوز نظری ثبت نکرده‌اید. پس از انجام نوبت می‌توانید امتیاز و تجربه خود را بنویسید.
+                </div>
+              ) : (
+                myReviews.map((rev) => (
+                  <article
+                    key={rev.id}
+                    className="bg-surface-container border border-outline-variant rounded-2xl p-4 flex flex-col gap-2"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <Link
+                        to={buildSalonDetailUrl(rev.salon_slug || rev.salon_id)}
+                        className="font-title text-title-md text-pearl hover:text-primary"
+                      >
+                        {rev.salon_name}
+                      </Link>
+                      <span className="font-label text-label-sm text-gold-verified tabular-nums">
+                        {toFaDigits(rev.rating)} از ۵ ستاره
+                      </span>
+                    </div>
+                    <p className="font-body text-body-md text-on-surface">{rev.comment}</p>
+                    <div className="flex items-center justify-between gap-2 flex-wrap text-label-sm text-on-surface-variant tabular-nums">
+                      <span>{formatJalaliDateTime(rev.created_at)}</span>
+                      <span
+                        className={
+                          rev.moderation_status === 'approved'
+                            ? 'text-[#32C48D]'
+                            : rev.moderation_status === 'rejected'
+                              ? 'text-error'
+                              : 'text-[#F4B860]'
+                        }
+                      >
+                        {rev.moderation_status === 'approved'
+                          ? 'منتشرشده'
+                          : rev.moderation_status === 'rejected'
+                            ? 'ردشده توسط ناظر'
+                            : 'در انتظار تأیید'}
+                      </span>
+                    </div>
+                    {rev.salon_reply && (
+                      <div className="mt-1 p-3 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-1">
+                        <span className="font-label text-label-sm text-primary">پاسخ آرایشگاه:</span>
+                        <p className="font-body text-body-sm text-on-surface-variant">{rev.salon_reply}</p>
+                      </div>
+                    )}
+                  </article>
+                ))
+              )}
+            </div>
+
+            {/* My Complaints */}
+            <div className="flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-title text-title-lg text-pearl">
+                  شکایات و پیگیری‌ها ({toFaDigits(myComplaints.length)})
+                </h2>
+                <Link
+                  to="/complaints"
+                  className="font-label text-label-sm text-primary hover:underline"
+                >
+                  ثبت شکایت جدید
+                </Link>
+              </div>
+              {myComplaints.length === 0 ? (
+                <div className="bg-surface-container border border-outline-variant rounded-2xl p-6 text-center text-on-surface-variant font-body text-body-md">
+                  هیچ پرونده شکایتی برای حساب شما ثبت نشده است.
+                </div>
+              ) : (
+                myComplaints.map((cmp) => (
+                  <article
+                    key={cmp.id}
+                    className="bg-surface-container border border-outline-variant rounded-2xl p-4 flex flex-col gap-2"
+                  >
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="font-label text-label-sm text-primary" dir="ltr">
+                        {cmp.tracking_code}
+                      </span>
+                      <span
+                        className={`font-label text-label-sm ${
+                          cmp.status === 'resolved'
+                            ? 'text-[#32C48D]'
+                            : cmp.status === 'investigating'
+                              ? 'text-[#F4B860]'
+                              : 'text-on-surface-variant'
+                        }`}
+                      >
+                        {cmp.status === 'resolved'
+                          ? 'پاسخ‌داده‌شده و مختومه'
+                          : cmp.status === 'investigating'
+                            ? 'در حال بررسی'
+                            : 'ثبت‌شده'}
+                      </span>
+                    </div>
+                    <h3 className="font-title text-title-md text-pearl">{cmp.topic}</h3>
+                    {cmp.salon_name && (
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        سالن مرتبط: {cmp.salon_name}
+                      </span>
+                    )}
+                    <p className="font-body text-body-md text-on-surface-variant">{cmp.description}</p>
+                    {cmp.admin_reply && (
+                      <div className="mt-1 p-3 rounded-xl bg-primary/10 border border-primary/35 flex flex-col gap-1">
+                        <span className="font-label text-label-sm text-primary">پاسخ پشتیبانی:</span>
+                        <p className="font-body text-body-sm text-pearl">{cmp.admin_reply}</p>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between gap-2 pt-2 border-t border-outline-variant flex-wrap">
+                      <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
+                        {formatJalaliDateTime(cmp.created_at)}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyCode(cmp.tracking_code, 'کد پیگیری شکایت')}
+                        className="min-h-[38px] px-3 rounded-xl bg-surface-container-low border border-outline-variant text-pearl font-label text-label-sm hover:border-primary"
+                      >
+                        کپی کد پیگیری
+                      </button>
+                    </div>
+                  </article>
+                ))
+              )}
+            </div>
           </section>
         )}
 
@@ -1553,6 +1864,21 @@ export function AccountPage() {
 
         {activeTab === 'notifications' && authUser && (
           <section className="flex flex-col gap-3">
+            {unreadNotificationCount > 0 && (
+              <div className="flex items-center justify-between gap-2 flex-wrap bg-surface-container-low border border-outline-variant rounded-xl px-4 py-3">
+                <span className="font-label text-label-md text-on-surface-variant tabular-nums">
+                  {toFaDigits(unreadNotificationCount)} اعلان خوانده‌نشده دارید.
+                </span>
+                <button
+                  type="button"
+                  disabled={markingAllRead}
+                  onClick={() => void handleMarkAllRead()}
+                  className="btn-press min-h-[40px] px-4 rounded-xl bg-primary/15 border border-primary/45 text-primary font-label text-label-sm disabled:opacity-50"
+                >
+                  {markingAllRead ? 'در حال ثبت...' : 'علامت‌گذاری همه به‌عنوان خوانده‌شده'}
+                </button>
+              </div>
+            )}
             {notifications.length === 0 ? (
               <div className="bg-surface-container border border-outline-variant rounded-2xl p-8 text-center text-on-surface-variant">
                 اعلانی وجود ندارد.

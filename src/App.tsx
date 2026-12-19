@@ -60,6 +60,7 @@ const LegalPage = lazyWithRetry(() => import('./pages/LegalPage'));
 const AccountPage = lazyWithRetry(() =>
   import('./pages/AccountPage').then((m) => ({ default: m.AccountPage }))
 );
+const ClaimSalonPage = lazyWithRetry(() => import('./pages/ClaimSalonPage'));
 const NotFoundPage = lazyWithRetry(() => import('./pages/NotFoundPage'));
 
 // Privileged management bundles isolated so public visitors never download Barber/Admin/Owner JS code
@@ -314,6 +315,9 @@ export function App() {
                   </PageGate>
                 }
               />
+              <Route path={ROUTES.claimSalon} element={<ClaimSalonPage />} />
+              <Route path={ROUTES.claimSalonWithCode} element={<ClaimSalonPage />} />
+              <Route path="/claim-salon" element={<ClaimSalonPage />} />
               <Route
                 path={PORTAL_ROUTES.barber}
                 element={

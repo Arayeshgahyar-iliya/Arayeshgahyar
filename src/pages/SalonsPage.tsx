@@ -7,6 +7,7 @@ import { PaginationControls } from '../components/PaginationControls';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
+import { createFastTileLayer, FAST_MAP_OPTIONS, type MapStyleMode } from '../lib/mapTiles';
 import { formatToman, toFaDigits } from '../data/mockData';
 import { buildSalonDetailUrl } from '../lib/routes';
 import { resolveSiteLogo } from '../lib/telegram';
@@ -113,6 +114,10 @@ export function SalonsPage() {
   }, [mobileFilterOpen]);
 
   const [selectedPinId, setSelectedPinId] = useState<string>('');
+  const [mapStyle, setMapStyle] = useState<MapStyleMode>('dark_fast');
+  const [tilesLoading, setTilesLoading] = useState(true);
+  const tileLayerRef = useRef<L.TileLayer | null>(null);
+  const tileErrorsRef = useRef(0);
   const listTopRef = useRef<HTMLDivElement | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapInstanceRef = useRef<L.Map | null>(null);
@@ -220,15 +225,24 @@ export function SalonsPage() {
         : SHIRAZ_CENTER;
 
       map = L.map(mapContainerRef.current, {
+        ...FAST_MAP_OPTIONS,
         center: initialCoords,
         zoom: 13,
         zoomControl: false,
       });
 
-      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap',
-        maxZoom: 19,
-      }).addTo(map);
+      const layer = createFastTileLayer('dark_fast');
+      layer.on('loading', () => setTilesLoading(true));
+      layer.on('load', () => setTilesLoading(false));
+      layer.on('tileerror', () => {
+        tileErrorsRef.current += 1;
+        if (tileErrorsRef.current >= 4) {
+          tileErrorsRef.current = 0;
+          setMapStyle('persian_osm');
+        }
+      });
+      layer.addTo(map);
+      tileLayerRef.current = layer;
 
       L.circleMarker(USER_COORDS, {
         radius: 7,
@@ -294,6 +308,7 @@ export function SalonsPage() {
           // Ignore teardown errors
         }
         mapInstanceRef.current = null;
+        tileLayerRef.current = null;
         markersRef.current = {};
         routeRef.current = null;
       };
@@ -302,6 +317,20 @@ export function SalonsPage() {
       return undefined;
     }
   }, [salons]);
+
+  useEffect(() => {
+    const map = mapInstanceRef.current;
+    if (!map) return;
+    if (tileLayerRef.current) {
+      map.removeLayer(tileLayerRef.current);
+    }
+    setTilesLoading(true);
+    const nextLayer = createFastTileLayer(mapStyle);
+    nextLayer.on('loading', () => setTilesLoading(true));
+    nextLayer.on('load', () => setTilesLoading(false));
+    nextLayer.addTo(map);
+    tileLayerRef.current = nextLayer;
+  }, [mapStyle]);
 
   useEffect(() => {
     const map = mapInstanceRef.current;
@@ -779,6 +808,21 @@ export function SalonsPage() {
 
               <div className="relative h-[480px] bg-surface overflow-hidden">
                 <div ref={mapContainerRef} className="w-full h-full z-0" />
+
+                {tilesLoading && (
+                  <div className="absolute bottom-3 right-3 z-[400] px-3 py-1.5 rounded-full bg-surface-container/90 backdrop-blur-md border border-outline text-on-surface-variant font-label text-[11px] flex items-center gap-1.5 pointer-events-none">
+                    <span className="w-3 h-3 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+                    <span>در حال بارگذاری نقشه...</span>
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => setMapStyle((prev) => (prev === 'dark_fast' ? 'persian_osm' : 'dark_fast'))}
+                  className="absolute bottom-3 left-3 z-[400] min-h-[34px] px-3 rounded-full bg-surface-container/92 backdrop-blur-md border border-outline text-pearl font-label text-[11px] hover:border-primary shadow-lg transition-colors"
+                >
+                  {mapStyle === 'dark_fast' ? 'نام فارسی معابر' : 'نقشه تاریک سریع'}
+                </button>
 
                 {selectedSalon && (
                   <>

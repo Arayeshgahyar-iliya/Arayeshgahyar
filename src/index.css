@@ -402,6 +402,10 @@ input, select, textarea {
 }
 
 .leaflet-tile-pane {
+  will-change: transform;
+}
+
+.ay-osm-dark-tiles {
   filter: invert(92%) hue-rotate(180deg) brightness(90%) contrast(94%) saturate(65%);
 }
 

@@ -2,7 +2,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { MediaUploader } from '../../MediaUploader';
 import { DEFAULT_SHIRAZ_COORDS, SalonMapPicker, isValidIranCoords } from '../../SalonMapPicker';
 import { formatToman, toFaDigits } from '../../../data/mockData';
-import { apiFetch } from '../../../lib/api';
+import {
+  AdminSalonClaimInviteCard,
+  type ClaimInviteData,
+} from './AdminSalonClaimInviteCard';
+import { formatJalaliDateTime, apiFetch } from '../../../lib/api';
 
 interface AdminSalonDetailModalProps {
   salonId: string;
@@ -11,8 +15,11 @@ interface AdminSalonDetailModalProps {
   canArchive: boolean;
   canVerify: boolean;
   canAssignBarbers: boolean;
+  canDelete?: boolean;
+  isOwner?: boolean;
   onClose: () => void;
   onChanged: (msg: string) => void;
+  onDeleted?: (msg: string) => void;
 }
 
 const WEEKDAYS_FA = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'];
@@ -70,14 +77,39 @@ export function AdminSalonDetailModal({
   canArchive,
   canVerify,
   canAssignBarbers,
+  canDelete = canArchive,
+  isOwner = false,
   onClose,
   onChanged,
+  onDeleted,
 }: AdminSalonDetailModalProps) {
-  const [tab, setTab] = useState<'info' | 'media' | 'barbers' | 'services'>('info');
+  const [tab, setTab] = useState<'info' | 'media' | 'barbers' | 'services' | 'claim'>('info');
   const [detail, setDetail] = useState<SalonDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  // Claim code management state
+  const [claimCodes, setClaimCodes] = useState<
+    {
+      id: string;
+      code_hint: string;
+      target_phone_masked: string;
+      recipient_note: string;
+      status: 'active' | 'claimed' | 'revoked' | 'expired';
+      expires_at: string;
+      created_at: string;
+      claimed_at: string | null;
+      claimed_by_name: string | null;
+      claimed_by_phone: string | null;
+    }[]
+  >([]);
+  const [loadingClaimCodes, setLoadingClaimCodes] = useState(false);
+  const [freshInvite, setFreshInvite] = useState<ClaimInviteData | null>(null);
+  const [claimTargetPhone, setClaimTargetPhone] = useState('');
+  const [claimRecipientNote, setClaimRecipientNote] = useState('');
+  const [claimExpiryDays, setClaimExpiryDays] = useState('14');
 
   // Info form state
   const [name, setName] = useState('');
@@ -241,6 +273,32 @@ export function AdminSalonDetailModal({
       );
     } catch (e) {
       setErr(e instanceof Error ? e.message : 'تغییر وضعیت بایگانی انجام نشد.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteSalon = async (mode: 'soft' | 'permanent') => {
+    setBusy(true);
+    setErr('');
+    try {
+      await apiFetch(
+        `/api/v1/admin/salons/${encodeURIComponent(salonId)}?mode=${mode}`,
+        { method: 'DELETE' }
+      );
+      const msg =
+        mode === 'permanent'
+          ? 'آرایشگاه به‌طور کامل و دائمی از پایگاه داده حذف شد.'
+          : 'آرایشگاه با موفقیت از سایت و فهرست‌های مدیریت حذف شد.';
+      setConfirmDeleteOpen(false);
+      if (onDeleted) {
+        onDeleted(msg);
+      } else {
+        onChanged(msg);
+      }
+      onClose();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'حذف آرایشگاه انجام نشد.');
     } finally {
       setBusy(false);
     }
@@ -417,12 +475,24 @@ export function AdminSalonDetailModal({
               { id: 'media', label: 'لوگو، کاور و گالری' },
               { id: 'barbers', label: `آرایشگران و مالک (${toFaDigits(detail?.barbers.length ?? 0)})` },
               { id: 'services', label: `خدمات و ساعات کاری (${toFaDigits(detail?.services.length ?? 0)})` },
+              ...(canEdit ? [{ id: 'claim' as const, label: 'کد واگذاری به مالک' }] : []),
             ] as const
           ).map((t) => (
             <button
               key={t.id}
               type="button"
-              onClick={() => setTab(t.id)}
+              onClick={() => {
+                setTab(t.id);
+                if (t.id === 'claim') {
+                  setLoadingClaimCodes(true);
+                  void apiFetch<{
+                    claimCodes: typeof claimCodes;
+                  }>(`/api/v1/admin/salons/${encodeURIComponent(salonId)}/claim-codes`)
+                    .then((res) => setClaimCodes(res.claimCodes || []))
+                    .catch((e) => setErr(e instanceof Error ? e.message : 'دریافت فهرست کدها ناموفق بود.'))
+                    .finally(() => setLoadingClaimCodes(false));
+                }
+              }}
               className={`min-h-[40px] px-4 rounded-xl font-label text-label-sm border ${
                 tab === t.id
                   ? 'bg-primary text-on-primary border-primary'
@@ -579,6 +649,65 @@ export function AdminSalonDetailModal({
                     >
                       {busy ? 'در حال ذخیره...' : 'ذخیره تغییرات مشخصات و نقشه'}
                     </button>
+                  </div>
+                )}
+
+                {canDelete && (
+                  <div className="mt-2 p-4 rounded-xl bg-error/5 border border-error/30 flex flex-col gap-3">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <h3 className="font-title text-title-md text-error">حذف آرایشگاه</h3>
+                        <p className="font-body text-body-sm text-on-surface-variant">
+                          اگر این سالن اشتباهی ثبت شده یا دیگر فعالیت ندارد، می‌توانید آن را به‌طور کامل از سایت حذف کنید.
+                        </p>
+                      </div>
+                      {!confirmDeleteOpen && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => setConfirmDeleteOpen(true)}
+                          className="min-h-[42px] px-4 rounded-xl bg-surface-container-low border border-error/50 text-error font-label text-label-sm hover:bg-error/10 shrink-0 whitespace-nowrap"
+                        >
+                          حذف این آرایشگاه
+                        </button>
+                      )}
+                    </div>
+
+                    {confirmDeleteOpen && (
+                      <div className="pt-3 border-t border-error/25 flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-label text-label-sm text-pearl">
+                          لطفاً نوع حذف را تأیید کنید:
+                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleDeleteSalon('soft')}
+                            className="min-h-[40px] px-4 rounded-xl bg-error text-on-primary font-label text-label-sm disabled:opacity-50"
+                          >
+                            حذف از سایت و فهرست‌ها
+                          </button>
+                          {isOwner && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleDeleteSalon('permanent')}
+                              className="min-h-[40px] px-4 rounded-xl bg-surface-container-low border border-error text-error font-label text-label-sm hover:bg-error/15 disabled:opacity-50"
+                            >
+                              پاک‌سازی دائمی (بدون سابقه)
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => setConfirmDeleteOpen(false)}
+                            className="min-h-[40px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm"
+                          >
+                            انصراف
+                          </button>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </form>
@@ -858,6 +987,179 @@ export function AdminSalonDetailModal({
                       </div>
                     ))}
                   </div>
+                </div>
+              </div>
+            )}
+
+            {tab === 'claim' && canEdit && (
+              <div className="flex flex-col gap-4">
+                <div className="rounded-xl bg-surface-container-low border border-outline-variant p-4 flex flex-col gap-3">
+                  <div>
+                    <h3 className="font-title text-title-md text-pearl">صدور کد اختصاصی واگذاری آرایشگاه</h3>
+                    <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                      با صدور کد جدید، کدهای قبلی استفاده‌نشده به‌طور خودکار ابطال می‌شوند. پس از استفاده، کد دیگر اعتبار ندارد و مالک وارد پنل تکمیل سالن می‌شود.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <input
+                      type="tel"
+                      dir="ltr"
+                      value={claimTargetPhone}
+                      onChange={(e) => setClaimTargetPhone(e.target.value)}
+                      placeholder="موبایل صاحب سالن (اختیاری)"
+                      className="min-h-[42px] px-3 text-right rounded-xl bg-surface-container border border-outline-variant text-pearl tabular-nums"
+                    />
+                    <input
+                      type="text"
+                      value={claimRecipientNote}
+                      onChange={(e) => setClaimRecipientNote(e.target.value)}
+                      placeholder="یادداشت گیرنده (اختیاری)"
+                      className="min-h-[42px] px-3 rounded-xl bg-surface-container border border-outline-variant text-pearl"
+                    />
+                    <select
+                      value={claimExpiryDays}
+                      onChange={(e) => setClaimExpiryDays(e.target.value)}
+                      className="min-h-[42px] px-3 rounded-xl bg-surface-container border border-outline-variant text-pearl"
+                    >
+                      <option value="7">اعتبار ۷ روزه</option>
+                      <option value="14">اعتبار ۱۴ روزه</option>
+                      <option value="30">اعتبار ۳۰ روزه</option>
+                      <option value="90">اعتبار ۹۰ روزه</option>
+                    </select>
+                  </div>
+                  <div>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        setErr('');
+                        try {
+                          const res = await apiFetch<{ claimInvite: ClaimInviteData }>(
+                            `/api/v1/admin/salons/${encodeURIComponent(salonId)}/claim-code`,
+                            {
+                              method: 'POST',
+                              body: JSON.stringify({
+                                targetPhone: claimTargetPhone.trim(),
+                                recipientNote: claimRecipientNote.trim(),
+                                expiresInDays: Number(claimExpiryDays) || 14,
+                              }),
+                            }
+                          );
+                          setFreshInvite(res.claimInvite);
+                          setClaimTargetPhone('');
+                          setClaimRecipientNote('');
+                          const list = await apiFetch<{ claimCodes: typeof claimCodes }>(
+                            `/api/v1/admin/salons/${encodeURIComponent(salonId)}/claim-codes`
+                          );
+                          setClaimCodes(list.claimCodes || []);
+                          onChanged('کد اختصاصی جدید صادر شد.');
+                        } catch (e) {
+                          setErr(e instanceof Error ? e.message : 'صدور کد جدید ناموفق بود.');
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                      className="min-h-[42px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-50"
+                    >
+                      {busy ? 'در حال صدور...' : 'ساخت کد یک‌بارمصرف جدید'}
+                    </button>
+                  </div>
+                </div>
+
+                {freshInvite && (
+                  <AdminSalonClaimInviteCard
+                    salonName={String(detail?.salon?.name || 'آرایشگاه')}
+                    invite={freshInvite}
+                  />
+                )}
+
+                <div className="flex flex-col gap-2">
+                  <h4 className="font-title text-title-sm text-pearl">سابقه کدهای صادرشده</h4>
+                  {loadingClaimCodes ? (
+                    <div className="text-on-surface-variant font-body text-body-sm py-3">
+                      در حال دریافت سابقه...
+                    </div>
+                  ) : claimCodes.length === 0 ? (
+                    <div className="rounded-xl bg-surface-container-low border border-outline-variant p-4 text-center text-on-surface-variant font-body text-body-sm">
+                      هنوز کدی برای این آرایشگاه صادر نشده است.
+                    </div>
+                  ) : (
+                    claimCodes.map((cc) => (
+                      <div
+                        key={cc.id}
+                        className="rounded-xl bg-surface-container-low border border-outline-variant p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                      >
+                        <div className="flex flex-col gap-0.5 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span dir="ltr" className="font-label text-label-md text-pearl tabular-nums">
+                              {cc.code_hint}
+                            </span>
+                            <span
+                              className={`font-label text-label-sm ${
+                                cc.status === 'active'
+                                  ? 'text-primary'
+                                  : cc.status === 'claimed'
+                                    ? 'text-[#32C48D]'
+                                    : cc.status === 'expired'
+                                      ? 'text-[#F4B860]'
+                                      : 'text-on-surface-variant'
+                              }`}
+                            >
+                              {cc.status === 'active'
+                                ? 'فعال'
+                                : cc.status === 'claimed'
+                                  ? 'تحویل‌داده‌شده'
+                                  : cc.status === 'expired'
+                                    ? 'منقضی‌شده'
+                                    : 'ابطال‌شده'}
+                            </span>
+                          </div>
+                          <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                            اعتبار تا: {formatJalaliDateTime(cc.expires_at)}
+                            {cc.target_phone_masked ? ` · قفل شماره: ${cc.target_phone_masked}` : ''}
+                            {cc.recipient_note ? ` · ${cc.recipient_note}` : ''}
+                          </span>
+                          {cc.claimed_by_name && (
+                            <span className="font-label text-label-sm text-[#32C48D]">
+                              فعال‌شده توسط: {cc.claimed_by_name}
+                              {cc.claimed_by_phone ? ` (${cc.claimed_by_phone})` : ''}
+                              {cc.claimed_at ? ` · ${formatJalaliDateTime(cc.claimed_at)}` : ''}
+                            </span>
+                          )}
+                        </div>
+                        {cc.status === 'active' && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={async () => {
+                              setBusy(true);
+                              setErr('');
+                              try {
+                                await apiFetch(
+                                  `/api/v1/admin/salons/${encodeURIComponent(salonId)}/claim-codes/${encodeURIComponent(cc.id)}`,
+                                  { method: 'DELETE' }
+                                );
+                                setClaimCodes((prev) =>
+                                  prev.map((row) =>
+                                    row.id === cc.id ? { ...row, status: 'revoked' } : row
+                                  )
+                                );
+                                onChanged('کد اختصاصی با موفقیت ابطال شد.');
+                              } catch (e) {
+                                setErr(e instanceof Error ? e.message : 'ابطال کد ناموفق بود.');
+                              } finally {
+                                setBusy(false);
+                              }
+                            }}
+                            className="min-h-[36px] px-3 rounded-xl bg-error/10 border border-error/40 text-error font-label text-label-sm shrink-0 hover:bg-error/20"
+                          >
+                            ابطال کد
+                          </button>
+                        )}
+                      </div>
+                    ))
+                  )}
                 </div>
               </div>
             )}

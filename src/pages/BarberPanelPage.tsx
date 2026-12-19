@@ -782,6 +782,75 @@ export default function BarberPanelPage() {
             <div className="h-72 rounded-xl bg-surface-container border border-outline-variant animate-pulse" />
           ) : data ? (
             <>
+              {/* Guided Onboarding Checklist for Salon Owners / Managers */}
+              {isManager && (() => {
+                const salonRec = data.salon || {};
+                const hasLogoOrCover = Boolean(
+                  String(salonRec.logo_image_key || '').trim() ||
+                    String(salonRec.cover_image_key || '').trim()
+                );
+                const hasContactAndDesc = Boolean(
+                  String(salonRec.phone || '').trim() &&
+                    String(salonRec.description || '').trim().length >= 10
+                );
+                const hasBarbers = (data.barbers?.length ?? 0) >= 1;
+                const hasServices = (data.services?.length ?? 0) >= 2;
+                const hasSlots = (data.slots?.length ?? 0) >= 1;
+
+                const steps: { id: string; label: string; done: boolean; tab: PanelTab }[] = [
+                  { id: 'media', label: 'بارگذاری لوگو یا عکس سالن', done: hasLogoOrCover, tab: 'profile' },
+                  { id: 'desc', label: 'تکمیل تلفن و توضیحات معرفی', done: hasContactAndDesc, tab: 'profile' },
+                  { id: 'barbers', label: 'ثبت آرایشگران و اعضای تیم', done: hasBarbers, tab: 'team' },
+                  { id: 'services', label: 'تعریف خدمات و تعرفه‌ها', done: hasServices, tab: 'services' },
+                  { id: 'slots', label: 'باز کردن بازه‌های زمانی رزرو', done: hasSlots, tab: 'slots' },
+                ];
+                const completed = steps.filter((s) => s.done).length;
+                if (completed === steps.length) return null;
+                const pct = Math.round((completed / steps.length) * 100);
+                return (
+                  <section className="bg-surface-container border border-primary/40 rounded-xl p-4 sm:p-5 flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h2 className="font-title text-title-md text-pearl">
+                          چک‌لیست تکمیل و آماده‌سازی آرایشگاه
+                        </h2>
+                        <p className="font-body text-body-sm text-on-surface-variant">
+                          با تکمیل این مراحل، صفحه سالن شما حرفه‌ای‌تر دیده می‌شود و مشتریان راحت‌تر نوبت می‌گیرند.
+                        </p>
+                      </div>
+                      <span className="font-label text-label-md text-primary tabular-nums">
+                        {toFaDigits(completed)} از {toFaDigits(steps.length)} ({toFaDigits(pct)}٪)
+                      </span>
+                    </div>
+                    <div className="w-full h-2 rounded-full bg-surface-container-low overflow-hidden">
+                      <div
+                        className="h-full bg-primary transition-all duration-300"
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                      {steps.map((step) => (
+                        <button
+                          key={step.id}
+                          type="button"
+                          onClick={() => setActiveTab(step.tab)}
+                          className={`min-h-[42px] px-3 rounded-xl border font-label text-label-sm flex items-center gap-2 text-right transition-colors ${
+                            step.done
+                              ? 'bg-primary/10 border-primary/35 text-primary'
+                              : 'bg-surface-container-low border-outline-variant text-pearl hover:border-primary'
+                          }`}
+                        >
+                          <span className="material-symbols-outlined text-title-sm shrink-0" aria-hidden="true">
+                            {step.done ? 'check_circle' : 'radio_button_unchecked'}
+                          </span>
+                          <span className="truncate">{step.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                );
+              })()}
+
               {/* Regular barber self-avatar quick uploader when not manager */}
               {!isManager && data.membershipRole?.barberProfileId && activeTab === 'appointments' && (
                 <div className="bg-surface-container border border-outline-variant rounded-lg p-4">
