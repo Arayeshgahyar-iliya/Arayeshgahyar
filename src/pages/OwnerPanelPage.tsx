@@ -290,6 +290,7 @@ export default function OwnerPanelPage() {
   // Supervision filters & actions
   const [supervisionTab, setSupervisionTab] = useState<'salons' | 'users' | 'orders'>('salons');
   const [supervisionQuery, setSupervisionQuery] = useState('');
+  const [userEmailFilter, setUserEmailFilter] = useState<'all' | 'verified' | 'unverified' | 'missing'>('all');
   const [detailSalonId, setDetailSalonId] = useState<string | null>(null);
   const [confirmDeleteSalonId, setConfirmDeleteSalonId] = useState<string | null>(null);
   const [busySalonId, setBusySalonId] = useState<string | null>(null);
@@ -1254,7 +1255,14 @@ export default function OwnerPanelPage() {
                   })()}
 
                   {supervisionTab === 'users' && (() => {
-                    const filteredUsers = (data.customersOverview ?? []).filter((u) => {
+                    const allUsers = data.customersOverview ?? [];
+                    const verifiedCount = allUsers.filter((u) => Boolean(u.email && u.email_verified_at)).length;
+                    const unverifiedCount = allUsers.filter((u) => Boolean(u.email && !u.email_verified_at)).length;
+                    const missingCount = allUsers.filter((u) => !u.email).length;
+                    const filteredUsers = allUsers.filter((u) => {
+                      if (userEmailFilter === 'verified' && (!u.email || !u.email_verified_at)) return false;
+                      if (userEmailFilter === 'unverified' && (!u.email || Boolean(u.email_verified_at))) return false;
+                      if (userEmailFilter === 'missing' && Boolean(u.email)) return false;
                       const q = supervisionQuery.trim().toLowerCase();
                       if (!q) return true;
                       return (
@@ -1266,6 +1274,31 @@ export default function OwnerPanelPage() {
 
                     return (
                       <>
+                        <div className="flex flex-wrap gap-2 items-center">
+                          <span className="font-label text-label-sm text-on-surface-variant ml-1">وضعیت ایمیل:</span>
+                          {(
+                            [
+                              { id: 'all', label: `همه (${toFaDigits(allUsers.length)})` },
+                              { id: 'verified', label: `تأییدشده (${toFaDigits(verifiedCount)})` },
+                              { id: 'unverified', label: `تأییدنشده (${toFaDigits(unverifiedCount)})` },
+                              { id: 'missing', label: `بدون ایمیل (${toFaDigits(missingCount)})` },
+                            ] as const
+                          ).map((f) => (
+                            <button
+                              key={f.id}
+                              type="button"
+                              onClick={() => setUserEmailFilter(f.id)}
+                              className={`min-h-[34px] px-3.5 rounded-xl border font-label text-label-sm ${
+                                userEmailFilter === f.id
+                                  ? 'bg-primary/20 text-primary border-primary'
+                                  : 'bg-surface-container border-outline-variant text-on-surface-variant hover:border-primary'
+                              }`}
+                            >
+                              {f.label}
+                            </button>
+                          ))}
+                        </div>
+
                         {/* Mobile cards */}
                         <div className="flex flex-col gap-2.5 md:hidden">
                           {filteredUsers.map((u) => (
@@ -1273,11 +1306,26 @@ export default function OwnerPanelPage() {
                               key={u.id}
                               className="bg-surface-container border border-outline-variant rounded-xl p-3.5 flex items-center justify-between gap-3"
                             >
-                              <div className="min-w-0">
+                              <div className="min-w-0 flex flex-col gap-1">
                                 <p className="font-title text-title-sm text-pearl truncate">{u.full_name}</p>
                                 <p className="font-label text-label-sm text-on-surface-variant truncate">
                                   {ROLE_LABELS_FA[u.role] || u.role} · {u.phone || u.email || '—'}
                                 </p>
+                                <span
+                                  className={`self-start font-label text-label-sm px-2 py-0.5 rounded-md border ${
+                                    !u.email
+                                      ? 'bg-surface-container-low border-outline-variant text-on-surface-variant'
+                                      : u.email_verified_at
+                                        ? 'bg-[#32C48D]/15 border-[#32C48D]/40 text-[#32C48D]'
+                                        : 'bg-[#F4B860]/15 border-[#F4B860]/40 text-[#F4B860]'
+                                  }`}
+                                >
+                                  {!u.email
+                                    ? 'بدون ایمیل'
+                                    : u.email_verified_at
+                                      ? 'ایمیل تأییدشده'
+                                      : 'ایمیل تأییدنشده'}
+                                </span>
                               </div>
                               <button
                                 type="button"
@@ -1303,7 +1351,7 @@ export default function OwnerPanelPage() {
                                 <th className="p-3">نام و نام خانوادگی</th>
                                 <th className="p-3">نقش</th>
                                 <th className="p-3">شماره تماس</th>
-                                <th className="p-3">ایمیل</th>
+                                <th className="p-3">ایمیل و تأیید</th>
                                 <th className="p-3">وضعیت</th>
                                 <th className="p-3">مدیریت</th>
                               </tr>
@@ -1316,8 +1364,27 @@ export default function OwnerPanelPage() {
                                   <td className="p-3 text-on-surface-variant tabular-nums" dir="ltr">
                                     {u.phone || '—'}
                                   </td>
-                                  <td className="p-3 text-on-surface-variant" dir="ltr">
-                                    {u.email || '—'}
+                                  <td className="p-3">
+                                    <div className="flex flex-col gap-0.5 items-start">
+                                      <span className="text-on-surface-variant" dir="ltr">
+                                        {u.email || '—'}
+                                      </span>
+                                      <span
+                                        className={`font-label text-label-sm ${
+                                          !u.email
+                                            ? 'text-on-surface-variant'
+                                            : u.email_verified_at
+                                              ? 'text-[#32C48D]'
+                                              : 'text-[#F4B860]'
+                                        }`}
+                                      >
+                                        {!u.email
+                                          ? 'ثبت‌نشده'
+                                          : u.email_verified_at
+                                            ? 'تأییدشده'
+                                            : 'تأییدنشده'}
+                                      </span>
+                                    </div>
                                   </td>
                                   <td className="p-3">
                                     <span className={u.is_active === 1 ? 'text-[#32C48D]' : 'text-[#EF6A75]'}>

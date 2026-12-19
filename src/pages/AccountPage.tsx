@@ -54,6 +54,13 @@ const ORDER_STATUS_FA: Record<string, string> = {
   cancelled: 'لغوشده',
 };
 
+const normalizeOtpDigits = (raw: string): string =>
+  raw
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/\D/g, '')
+    .slice(0, 6);
+
 export function AccountPage() {
   const {
     authUser,
@@ -127,7 +134,12 @@ export function AccountPage() {
   const [devEmailChangeHint, setDevEmailChangeHint] = useState<string | null>(null);
 
   // Password change state
+  const [pwChangeMode, setPwChangeMode] = useState<'password' | 'email_otp'>('password');
   const [currentPassword, setCurrentPassword] = useState('');
+  const [pwChangeOtpSent, setPwChangeOtpSent] = useState(false);
+  const [pwChangeOtpCode, setPwChangeOtpCode] = useState('');
+  const [pwChangeOtpBusy, setPwChangeOtpBusy] = useState(false);
+  const [devPwChangeHint, setDevPwChangeHint] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
 
@@ -289,6 +301,34 @@ export function AccountPage() {
     }
   };
 
+  const handleRequestPwChangeOtp = async () => {
+    if (pwChangeOtpBusy) return;
+    setErrorMsg(null);
+    setFeedback(null);
+    setPwChangeOtpBusy(true);
+    try {
+      const res = await apiFetch<{
+        ok: boolean;
+        emailSent?: boolean;
+        devVerificationHint?: string;
+      }>('/api/v1/auth/password/change-request-code', {
+        method: 'POST',
+      });
+      setPwChangeOtpSent(true);
+      setPwChangeOtpCode('');
+      setDevPwChangeHint(res.devVerificationHint || null);
+      setFeedback(
+        res.devVerificationHint
+          ? 'کد تغییر رمز عبور در محیط توسعه صادر شد.'
+          : 'کد ۶ رقمی تغییر رمز عبور به ایمیل شما ارسال شد. پوشه ورودی یا هرزنامه را بررسی کنید.'
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ارسال کد تغییر رمز عبور انجام نشد.');
+    } finally {
+      setPwChangeOtpBusy(false);
+    }
+  };
+
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
@@ -297,16 +337,30 @@ export function AccountPage() {
       setErrorMsg('رمز عبور جدید و تکرار آن یکسان نیستند.');
       return;
     }
+    if (pwChangeMode === 'email_otp' && pwChangeOtpCode.length !== 6) {
+      setErrorMsg('لطفاً کد تأیید ۶ رقمی ارسال‌شده به ایمیل خود را وارد کنید.');
+      return;
+    }
     setSavingAction(true);
     try {
       await apiFetch('/api/v1/auth/password/change', {
         method: 'POST',
-        body: JSON.stringify({
-          current_password: currentPassword,
-          new_password: newPassword,
-        }),
+        body: JSON.stringify(
+          pwChangeMode === 'email_otp'
+            ? {
+                verification_code: normalizeOtpDigits(pwChangeOtpCode),
+                new_password: newPassword,
+              }
+            : {
+                current_password: currentPassword,
+                new_password: newPassword,
+              }
+        ),
       });
       setCurrentPassword('');
+      setPwChangeOtpSent(false);
+      setPwChangeOtpCode('');
+      setDevPwChangeHint(null);
       setNewPassword('');
       setConfirmNewPassword('');
       await Promise.all([refreshAuth(), loadAccountData()]);
@@ -867,28 +921,24 @@ export function AccountPage() {
               />
             </div>
 
-            {/* Full Account Metadata */}
+            {/* Category 1: Identity & Contact Overview */}
             <div className="lg:col-span-2 bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-4">
-              <h2 className="font-title text-title-lg text-pearl">اطلاعات ثبت‌شده حساب کاربری</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <h2 className="font-title text-title-lg text-pearl">اطلاعات هویتی و حساب</h2>
+                  <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                    مشخصات پایه حساب، نقش کاربری و وضعیت تأیید قوانین در سامانه
+                  </p>
+                </div>
+                <span className="font-label text-label-sm text-primary px-3 py-1 rounded-lg bg-primary/10 border border-primary/30">
+                  {ROLE_LABEL_FA[authUser.role]}
+                  {authUser.salon_name ? ` · ${authUser.salon_name}` : ''}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
                 <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-1">
                   <span className="font-label text-label-sm text-on-surface-variant">نام و نام خانوادگی</span>
                   <span className="font-body text-body-md text-pearl">{authUser.full_name}</span>
-                </div>
-                <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">ایمیل فعلی</span>
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-body text-body-md text-pearl truncate" dir="ltr">
-                      {authUser.email || '—'}
-                    </span>
-                    <span
-                      className={`font-label text-label-sm shrink-0 ${
-                        authUser.email_verified_at ? 'text-[#32C48D]' : 'text-[#F4B860]'
-                      }`}
-                    >
-                      {authUser.email_verified_at ? 'تأییدشده' : 'تأییدنشده'}
-                    </span>
-                  </div>
                 </div>
                 <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-1">
                   <span className="font-label text-label-sm text-on-surface-variant">شماره موبایل</span>
@@ -897,28 +947,9 @@ export function AccountPage() {
                   </span>
                 </div>
                 <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">نوع حساب و نقش</span>
-                  <span className="font-body text-body-md text-pearl">
-                    {ROLE_LABEL_FA[authUser.role]}
-                    {authUser.salon_name ? ` — ${authUser.salon_name}` : ''}
-                  </span>
-                </div>
-                <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-1">
                   <span className="font-label text-label-sm text-on-surface-variant">تاریخ عضویت</span>
                   <span className="font-body text-body-md text-pearl tabular-nums">
                     {formatJalaliDateTime(authUser.created_at)}
-                  </span>
-                </div>
-                <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">آخرین ورود</span>
-                  <span className="font-body text-body-md text-pearl tabular-nums">
-                    {formatJalaliDateTime(authUser.last_login_at)}
-                  </span>
-                </div>
-                <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-1">
-                  <span className="font-label text-label-sm text-on-surface-variant">آخرین تغییر رمز عبور</span>
-                  <span className="font-body text-body-md text-pearl tabular-nums">
-                    {formatJalaliDateTime(authUser.password_changed_at)}
                   </span>
                 </div>
                 <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-1">
@@ -930,7 +961,7 @@ export function AccountPage() {
               </div>
             </div>
 
-            {/* Edit Name & Phone */}
+            {/* Category 2: Edit Name & Phone */}
             <form
               onSubmit={handleUpdateProfile}
               className="bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-4"
@@ -980,102 +1011,184 @@ export function AccountPage() {
               </button>
             </form>
 
-            {/* Change Email */}
-            <div className="bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-4">
-              <div>
-                <h2 className="font-title text-title-md text-pearl">تغییر نشانی ایمیل</h2>
-                <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-                  برای تغییر ایمیل، ابتدا کد تأیید ۶ رقمی به نشانی جدید ارسال و تأیید می‌شود.
-                </p>
+            {/* Category 3: Unified Email Verification & Management */}
+            <div
+              id="account-email-section"
+              className="bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-4"
+            >
+              <div className="flex items-start justify-between gap-2 flex-wrap">
+                <div>
+                  <h2 className="font-title text-title-md text-pearl">مدیریت و تأیید ایمیل</h2>
+                  <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                    ایمیل برای ورود یک‌بارمصرف، تأیید حساب، تغییر رمز عبور و بازیابی دسترسی استفاده می‌شود.
+                  </p>
+                </div>
+                <span
+                  className={`font-label text-label-sm px-2.5 py-1 rounded-lg border shrink-0 ${
+                    !authUser.email
+                      ? 'bg-surface-container-low border-outline-variant text-on-surface-variant'
+                      : authUser.email_verified_at
+                        ? 'bg-[#32C48D]/15 border-[#32C48D]/40 text-[#32C48D]'
+                        : 'bg-[#F4B860]/15 border-[#F4B860]/40 text-[#F4B860]'
+                  }`}
+                >
+                  {!authUser.email
+                    ? 'ثبت‌نشده'
+                    : authUser.email_verified_at
+                      ? 'تأییدشده'
+                      : 'در انتظار تأیید'}
+                </span>
               </div>
-              {!emailChangeSentTo ? (
-                <form onSubmit={handleRequestEmailChange} className="flex flex-col gap-3.5">
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="new-email-input" className="font-label text-label-md text-on-surface">
-                      ایمیل جدید
-                    </label>
-                    <input
-                      id="new-email-input"
-                      type="email"
-                      required
-                      dir="ltr"
-                      value={newEmailInput}
-                      onChange={(e) => setNewEmailInput(e.target.value)}
-                      placeholder="name@example.com"
-                      className="min-h-[46px] px-3.5 text-right bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="email-change-pass" className="font-label text-label-md text-on-surface">
-                      رمز عبور فعلی (برای تأیید هویت)
-                    </label>
-                    <PasswordInput
-                      id="email-change-pass"
-                      required
-                      autoComplete="current-password"
-                      value={emailChangePassword}
-                      onChange={(e) => setEmailChangePassword(e.target.value)}
-                      placeholder="رمز عبور فعلی خود را وارد کنید"
-                      inputClassName="rounded-xl"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={savingAction}
-                    className="btn-press self-start min-h-[44px] px-5 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-md disabled:opacity-60"
-                  >
-                    {savingAction ? 'در حال ارسال...' : 'ارسال کد تأیید به ایمیل جدید'}
-                  </button>
-                </form>
-              ) : (
-                <form onSubmit={handleConfirmEmailChange} className="flex flex-col gap-3.5">
-                  <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface-variant">
-                    کد ۶ رقمی به <strong dir="ltr" className="text-pearl">{emailChangeSentTo}</strong> ارسال شد.
-                  </div>
-                  {devEmailChangeHint && (
-                    <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/40 text-primary font-label text-label-md tabular-nums">
-                      کد آزمایشی محیط توسعه: <strong dir="ltr">{devEmailChangeHint}</strong>
+
+              {/* Current Email Verification Sub-box */}
+              <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-3">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <span className="font-label text-label-sm text-on-surface-variant">نشانی ایمیل فعلی</span>
+                  <span className="font-body text-body-md text-pearl" dir="ltr">
+                    {authUser.email || '—'}
+                  </span>
+                </div>
+                {authUser.email && !authUser.email_verified_at && (
+                  <div className="flex flex-col gap-2.5 pt-2 border-t border-outline-variant">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <span className="font-body text-body-sm text-[#F4B860]">
+                        برای فعال‌شدن کامل امکانات امنیتی، کد تأیید ایمیل خود را ثبت کنید.
+                      </span>
+                      <button
+                        type="button"
+                        disabled={emailActionBusy}
+                        onClick={() => void handleSendEmailOtp()}
+                        className="btn-press min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm disabled:opacity-60"
+                      >
+                        {emailActionBusy ? 'در حال ارسال...' : 'ارسال کد تأیید'}
+                      </button>
                     </div>
-                  )}
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="confirm-new-email-code" className="font-label text-label-md text-on-surface">
-                      کد تأیید ۶ رقمی
-                    </label>
-                    <input
-                      id="confirm-new-email-code"
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={6}
-                      required
-                      dir="ltr"
-                      value={emailChangeCode}
-                      onChange={(e) => setEmailChangeCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="123456"
-                      className="min-h-[46px] px-3.5 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-title-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
-                    />
+                    {devEmailHint && (
+                      <p className="text-label-sm text-primary tabular-nums">
+                        کد آزمایشی: <strong dir="ltr">{devEmailHint}</strong>
+                      </p>
+                    )}
+                    <form onSubmit={handleVerifyEmail} className="flex gap-2">
+                      <input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        required
+                        dir="ltr"
+                        value={emailCode}
+                        onChange={(e) => setEmailCode(normalizeOtpDigits(e.target.value))}
+                        placeholder="کد ۶ رقمی"
+                        className="flex-1 min-h-[42px] px-3 text-center bg-surface-container border border-outline rounded-xl text-on-surface font-body text-body-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={emailActionBusy || emailCode.length !== 6}
+                        className="btn-press min-h-[42px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
+                      >
+                        تأیید ایمیل
+                      </button>
+                    </form>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEmailChangeSentTo(null);
-                        setEmailChangeCode('');
-                        setDevEmailChangeHint(null);
-                      }}
-                      className="btn-press min-h-[42px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
-                    >
-                      انصراف
-                    </button>
+                )}
+              </div>
+
+              {/* Change Email Sub-box */}
+              <div className="flex flex-col gap-3 pt-1 border-t border-outline-variant">
+                <div>
+                  <h3 className="font-title text-title-sm text-pearl">تغییر نشانی ایمیل</h3>
+                  <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                    کد تأیید ۶ رقمی به نشانی جدید ارسال می‌شود و فقط پس از تأیید کد، ایمیل جایگزین خواهد شد.
+                  </p>
+                </div>
+                {!emailChangeSentTo ? (
+                  <form onSubmit={handleRequestEmailChange} className="flex flex-col gap-3">
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="new-email-input" className="font-label text-label-sm text-on-surface">
+                        ایمیل جدید
+                      </label>
+                      <input
+                        id="new-email-input"
+                        type="email"
+                        required
+                        dir="ltr"
+                        value={newEmailInput}
+                        onChange={(e) => setNewEmailInput(e.target.value)}
+                        placeholder="name@example.com"
+                        className="min-h-[44px] px-3.5 text-right bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="email-change-pass" className="font-label text-label-sm text-on-surface">
+                        رمز عبور فعلی (برای تأیید هویت)
+                      </label>
+                      <PasswordInput
+                        id="email-change-pass"
+                        required
+                        autoComplete="current-password"
+                        value={emailChangePassword}
+                        onChange={(e) => setEmailChangePassword(e.target.value)}
+                        placeholder="رمز عبور فعلی خود را وارد کنید"
+                        inputClassName="rounded-xl"
+                      />
+                    </div>
                     <button
                       type="submit"
-                      disabled={savingAction || emailChangeCode.length !== 6}
-                      className="btn-press min-h-[42px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
+                      disabled={savingAction}
+                      className="btn-press self-start min-h-[42px] px-4 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm disabled:opacity-60"
                     >
-                      {savingAction ? 'در حال ثبت...' : 'تأیید و تغییر ایمیل'}
+                      {savingAction ? 'در حال ارسال...' : 'ارسال کد تأیید به ایمیل جدید'}
                     </button>
-                  </div>
-                </form>
-              )}
+                  </form>
+                ) : (
+                  <form onSubmit={handleConfirmEmailChange} className="flex flex-col gap-3">
+                    <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface-variant">
+                      کد ۶ رقمی به <strong dir="ltr" className="text-pearl">{emailChangeSentTo}</strong> ارسال شد.
+                    </div>
+                    {devEmailChangeHint && (
+                      <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/40 text-primary font-label text-label-md tabular-nums">
+                        کد آزمایشی محیط توسعه: <strong dir="ltr">{devEmailChangeHint}</strong>
+                      </div>
+                    )}
+                    <div className="flex flex-col gap-1.5">
+                      <label htmlFor="confirm-new-email-code" className="font-label text-label-sm text-on-surface">
+                        کد تأیید ۶ رقمی
+                      </label>
+                      <input
+                        id="confirm-new-email-code"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        required
+                        dir="ltr"
+                        value={emailChangeCode}
+                        onChange={(e) => setEmailChangeCode(normalizeOtpDigits(e.target.value))}
+                        placeholder="123456"
+                        className="min-h-[44px] px-3.5 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-title-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEmailChangeSentTo(null);
+                          setEmailChangeCode('');
+                          setDevEmailChangeHint(null);
+                        }}
+                        className="btn-press min-h-[42px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
+                      >
+                        انصراف
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={savingAction || emailChangeCode.length !== 6}
+                        className="btn-press min-h-[42px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
+                      >
+                        {savingAction ? 'در حال ثبت...' : 'تأیید و تغییر ایمیل'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
             </div>
           </section>
         )}
@@ -1901,32 +2014,147 @@ export function AccountPage() {
 
         {activeTab === 'security' && authUser && (
           <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Change Password */}
+            {/* Security Snapshot */}
+            <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-1">
+                <span className="font-label text-label-sm text-on-surface-variant">وضعیت ایمیل</span>
+                <span
+                  className={`font-label text-label-md ${
+                    !authUser.email
+                      ? 'text-on-surface-variant'
+                      : authUser.email_verified_at
+                        ? 'text-[#32C48D]'
+                        : 'text-[#F4B860]'
+                  }`}
+                >
+                  {!authUser.email
+                    ? 'ثبت‌نشده'
+                    : authUser.email_verified_at
+                      ? 'تأییدشده'
+                      : 'نیاز به تأیید'}
+                </span>
+              </div>
+              <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-1">
+                <span className="font-label text-label-sm text-on-surface-variant">آخرین ورود</span>
+                <span className="font-body text-body-md text-pearl tabular-nums">
+                  {formatJalaliDateTime(authUser.last_login_at)}
+                </span>
+              </div>
+              <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-1">
+                <span className="font-label text-label-sm text-on-surface-variant">آخرین تغییر رمز عبور</span>
+                <span className="font-body text-body-md text-pearl tabular-nums">
+                  {formatJalaliDateTime(authUser.password_changed_at)}
+                </span>
+              </div>
+            </div>
+
+            {/* Change Password (Password OR Email OTP) */}
             <form
               onSubmit={handleChangePassword}
               className="md:col-span-2 bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-4"
             >
-              <div>
-                <h2 className="font-title text-title-md text-pearl">تغییر رمز عبور حساب</h2>
-                <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-                  حداقل {toFaDigits(minPasswordLen)} کاراکتر انتخاب کنید. پس از تغییر رمز، سایر دستگاه‌های متصل به‌طور خودکار خارج می‌شوند.
-                </p>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="sec-cur-pass" className="font-label text-label-sm text-on-surface">
-                    رمز عبور فعلی
-                  </label>
-                  <PasswordInput
-                    id="sec-cur-pass"
-                    required
-                    autoComplete="current-password"
-                    value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
-                    placeholder="رمز عبور فعلی"
-                    inputClassName="rounded-xl"
-                  />
+              <div className="flex items-start justify-between flex-wrap gap-3">
+                <div>
+                  <h2 className="font-title text-title-md text-pearl">تغییر رمز عبور حساب</h2>
+                  <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                    حداقل {toFaDigits(minPasswordLen)} کاراکتر انتخاب کنید. پس از تغییر رمز، سایر دستگاه‌های متصل به‌طور خودکار خارج می‌شوند.
+                  </p>
                 </div>
+                <div className="inline-flex p-1 rounded-xl bg-surface-container-low border border-outline-variant gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPwChangeMode('password');
+                      setErrorMsg(null);
+                    }}
+                    className={`min-h-[34px] px-3 rounded-lg font-label text-label-sm transition-colors ${
+                      pwChangeMode === 'password'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-on-surface-variant hover:text-pearl'
+                    }`}
+                  >
+                    با رمز فعلی
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!authUser.email}
+                    onClick={() => {
+                      setPwChangeMode('email_otp');
+                      setErrorMsg(null);
+                    }}
+                    className={`min-h-[34px] px-3 rounded-lg font-label text-label-sm transition-colors disabled:opacity-50 ${
+                      pwChangeMode === 'email_otp'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-on-surface-variant hover:text-pearl'
+                    }`}
+                  >
+                    با کد ایمیل
+                  </button>
+                </div>
+              </div>
+
+              {pwChangeMode === 'email_otp' && (
+                <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <span className="font-body text-body-sm text-on-surface-variant">
+                      ارسال کد ۶ رقمی یک‌بارمصرف به <strong dir="ltr" className="text-pearl">{authUser.email}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={pwChangeOtpBusy}
+                      onClick={() => void handleRequestPwChangeOtp()}
+                      className="btn-press min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm disabled:opacity-60"
+                    >
+                      {pwChangeOtpBusy
+                        ? 'در حال ارسال...'
+                        : pwChangeOtpSent
+                          ? 'ارسال مجدد کد'
+                          : 'ارسال کد به ایمیل'}
+                    </button>
+                  </div>
+                  {devPwChangeHint && (
+                    <p className="text-label-sm text-primary tabular-nums">
+                      کد آزمایشی تغییر رمز: <strong dir="ltr">{devPwChangeHint}</strong>
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {pwChangeMode === 'password' ? (
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="sec-cur-pass" className="font-label text-label-sm text-on-surface">
+                      رمز عبور فعلی
+                    </label>
+                    <PasswordInput
+                      id="sec-cur-pass"
+                      required
+                      autoComplete="current-password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder="رمز عبور فعلی"
+                      inputClassName="rounded-xl"
+                    />
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="sec-otp-code" className="font-label text-label-sm text-on-surface">
+                      کد ۶ رقمی ایمیل
+                    </label>
+                    <input
+                      id="sec-otp-code"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      required
+                      dir="ltr"
+                      value={pwChangeOtpCode}
+                      onChange={(e) => setPwChangeOtpCode(normalizeOtpDigits(e.target.value))}
+                      placeholder="123456"
+                      className="min-h-[46px] px-3.5 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-title-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                )}
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="sec-new-pass" className="font-label text-label-sm text-on-surface">
                     رمز عبور جدید
@@ -1960,7 +2188,7 @@ export function AccountPage() {
               </div>
               <button
                 type="submit"
-                disabled={savingAction}
+                disabled={savingAction || (pwChangeMode === 'email_otp' && pwChangeOtpCode.length !== 6)}
                 className="btn-press self-start min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
               >
                 {savingAction ? 'در حال ثبت...' : 'به‌روزرسانی رمز عبور'}
@@ -1969,15 +2197,28 @@ export function AccountPage() {
 
             {/* Current Email Verification */}
             <div className="bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-3">
-              <h2 className="font-title text-title-md text-pearl">تأیید ایمیل فعلی</h2>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h2 className="font-title text-title-md text-pearl">تأیید و مدیریت ایمیل</h2>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('profile')}
+                  className="font-label text-label-sm text-primary hover:underline"
+                >
+                  تغییر نشانی ایمیل
+                </button>
+              </div>
               {authUser.email_verified_at ? (
-                <p className="font-label text-label-md text-primary">
-                  ایمیل <span dir="ltr">({authUser.email})</span> تأیید شده است.
+                <p className="font-label text-label-md text-[#32C48D]">
+                  ایمیل <span dir="ltr">({authUser.email})</span> تأیید شده است و برای ورود یک‌بارمصرف و تغییر رمز آماده است.
+                </p>
+              ) : !authUser.email ? (
+                <p className="font-body text-body-md text-on-surface-variant">
+                  هنوز ایمیلی برای این حساب ثبت نشده است. از بخش مشخصات حساب می‌توانید ایمیل خود را اضافه کنید.
                 </p>
               ) : (
                 <>
                   <p className="font-body text-body-md text-on-surface-variant">
-                    ایمیل <span dir="ltr">{authUser.email}</span> هنوز تأیید نشده است.
+                    ایمیل <span dir="ltr" className="text-pearl">{authUser.email}</span> هنوز تأیید نشده است.
                   </p>
                   <button
                     type="button"
@@ -2000,16 +2241,18 @@ export function AccountPage() {
                       <input
                         id="verify-email-code"
                         type="text"
+                        inputMode="numeric"
+                        maxLength={6}
                         required
                         dir="ltr"
                         value={emailCode}
-                        onChange={(e) => setEmailCode(e.target.value)}
+                        onChange={(e) => setEmailCode(normalizeOtpDigits(e.target.value))}
                         placeholder="123456"
-                        className="flex-1 min-h-[42px] px-3 text-right bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                        className="flex-1 min-h-[42px] px-3 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
                       />
                       <button
                         type="submit"
-                        disabled={emailActionBusy}
+                        disabled={emailActionBusy || emailCode.length !== 6}
                         className="btn-press min-h-[42px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
                       >
                         تأیید
@@ -2025,7 +2268,7 @@ export function AccountPage() {
               <h2 className="font-title text-title-md text-pearl">ورود دو مرحله‌ای</h2>
               {authUser.totp_enabled ? (
                 <>
-                  <p className="font-label text-label-md text-primary">
+                  <p className="font-label text-label-md text-[#32C48D]">
                     ورود دو مرحله‌ای برای حساب شما فعال است.
                   </p>
                   <form onSubmit={handleDisable2FA} className="flex flex-col gap-2.5">
@@ -2065,16 +2308,18 @@ export function AccountPage() {
                       <input
                         id="totp-confirm-code"
                         type="text"
+                        inputMode="numeric"
+                        maxLength={6}
                         required
                         dir="ltr"
                         value={totpConfirmCode}
-                        onChange={(e) => setTotpConfirmCode(e.target.value)}
+                        onChange={(e) => setTotpConfirmCode(normalizeOtpDigits(e.target.value))}
                         placeholder="123456"
-                        className="flex-1 min-h-[42px] px-3 text-right bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                        className="flex-1 min-h-[42px] px-3 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
                       />
                       <button
                         type="submit"
-                        disabled={twoFaBusy}
+                        disabled={twoFaBusy || totpConfirmCode.length !== 6}
                         className="btn-press min-h-[42px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
                       >
                         {twoFaBusy ? '...' : 'فعال‌سازی'}

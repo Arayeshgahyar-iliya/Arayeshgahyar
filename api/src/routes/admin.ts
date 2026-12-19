@@ -153,12 +153,12 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
           : Promise.resolve({ results: [] }),
         canManageUsers
           ? c.env.DB.prepare(
-              `SELECT id, email, phone, full_name, role, salon_id, is_active, totp_enabled, last_login_at, created_at
+              `SELECT id, email, phone, full_name, role, salon_id, is_active, totp_enabled, email_verified_at, last_login_at, created_at
                FROM users WHERE role != 'owner' AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 200`
             ).all()
           : canNotify
             ? c.env.DB.prepare(
-                `SELECT id, NULL AS email, NULL AS phone, full_name, role, NULL AS salon_id, is_active, 0 AS totp_enabled, NULL AS last_login_at, created_at
+                `SELECT id, NULL AS email, NULL AS phone, full_name, role, NULL AS salon_id, is_active, 0 AS totp_enabled, NULL AS email_verified_at, NULL AS last_login_at, created_at
                  FROM users WHERE role != 'owner' AND is_active = 1 AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 200`
               ).all()
             : Promise.resolve({ results: [] }),

@@ -361,7 +361,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       `INSERT INTO auth_tokens (id, user_id, purpose, token_hash, target, expires_at)
        VALUES (?, ?, 'email_verify', ?, ?, ?)`
     )
-      .bind(newUlid(), id, tokenHash, email, new Date(Date.now() + 15 * 60_000).toISOString())
+      .bind(newUlid(), id, tokenHash, `verify:${email}`, new Date(Date.now() + 15 * 60_000).toISOString())
       .run();
 
     const guestId = c.get('guestSessionId') ?? getCookie(c, guestCookieName(c)) ?? null;
@@ -837,14 +837,16 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
     const tokenHash = await hashWithPepper(`email_login_otp:${user.id}:${code}`, otpPepper);
 
+    const loginTarget = `login:${email}`;
     await c.env.DB.batch([
       c.env.DB.prepare(
-        `UPDATE auth_tokens SET used_at = ? WHERE user_id = ? AND purpose = 'email_verify' AND used_at IS NULL`
-      ).bind(now, user.id),
+        `UPDATE auth_tokens SET used_at = ?
+         WHERE user_id = ? AND purpose = 'email_verify' AND target = ? AND used_at IS NULL`
+      ).bind(now, user.id, loginTarget),
       c.env.DB.prepare(
         `INSERT INTO auth_tokens (id, user_id, purpose, token_hash, target, expires_at)
          VALUES (?, ?, 'email_verify', ?, ?, ?)`
-      ).bind(newUlid(), user.id, tokenHash, email, new Date(Date.now() + 10 * 60_000).toISOString()),
+      ).bind(newUlid(), user.id, tokenHash, loginTarget, new Date(Date.now() + 10 * 60_000).toISOString()),
     ]);
 
     if (emailReady) {
@@ -944,11 +946,12 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
     const tokenHash = await hashWithPepper(`email_login_otp:${user.id}:${code}`, otpPepper);
 
+    const loginTarget = `login:${email}`;
     const tokenRow = await c.env.DB.prepare(
       `SELECT id FROM auth_tokens
-       WHERE user_id = ? AND purpose = 'email_verify' AND token_hash = ? AND used_at IS NULL AND expires_at > ?`
+       WHERE user_id = ? AND purpose = 'email_verify' AND (target = ? OR target = ?) AND token_hash = ? AND used_at IS NULL AND expires_at > ?`
     )
-      .bind(user.id, tokenHash, now)
+      .bind(user.id, loginTarget, email, tokenHash, now)
       .first<{ id: string }>();
 
     let consumed = false;
@@ -1060,69 +1063,118 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       );
     }
 
+    const userEmail = user.email.trim().toLowerCase();
+    const verifyTarget = `verify:${userEmail}`;
+    const now = nowUtcIso();
     const code = generateNumericOtp(6);
     const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
     const tokenHash = await hashWithPepper(`email_verify:${user.id}:${code}`, otpPepper);
 
-    await c.env.DB.prepare(
-      `INSERT INTO auth_tokens (id, user_id, purpose, token_hash, target, expires_at)
-       VALUES (?, ?, 'email_verify', ?, ?, ?)`
-    )
-      .bind(newUlid(), user.id, tokenHash, user.email, new Date(Date.now() + 15 * 60_000).toISOString())
-      .run();
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `UPDATE auth_tokens SET used_at = ?
+         WHERE user_id = ? AND purpose = 'email_verify' AND (target = ? OR target = ?) AND used_at IS NULL`
+      ).bind(now, user.id, verifyTarget, userEmail),
+      c.env.DB.prepare(
+        `INSERT INTO auth_tokens (id, user_id, purpose, token_hash, target, expires_at)
+         VALUES (?, ?, 'email_verify', ?, ?, ?)`
+      ).bind(newUlid(), user.id, tokenHash, verifyTarget, new Date(Date.now() + 15 * 60_000).toISOString()),
+    ]);
 
-    let emailSent = false;
-    let emailError: string | undefined;
     if (emailReady) {
       const res = await sendOtpEmail(c.env, {
-        to: user.email,
+        to: userEmail,
         recipientName: user.full_name,
         code,
         purpose: 'verify',
       });
-      emailSent = res.sent;
-      emailError = res.sent ? undefined : res.messageFa;
+      if (!res.sent) {
+        return c.json(
+          {
+            ok: false,
+            error: 'email_send_failed',
+            message: res.messageFa || 'ارسال ایمیل تأیید با خطا مواجه شد.',
+            emailSent: false,
+            emailIntegrationEnabled: true,
+            emailError: res.messageFa,
+          },
+          502
+        );
+      }
     }
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'EMAIL_VERIFY_CODE_REQUESTED',
+      targetType: 'users',
+      targetId: user.id,
+      metadata: { emailMasked: maskEmailForLog(userEmail) },
+    });
 
     return c.json({
       ok: true,
-      emailSent,
+      emailSent: emailReady,
       emailIntegrationEnabled: emailReady,
-      emailError,
       devVerificationHint: !emailReady && c.env.ENVIRONMENT !== 'production' ? code : undefined,
     });
   });
 
   router.post('/email/verify', requireAuth(), async (c: AppContext) => {
     const user = c.get('authUser')!;
+    if (!user.email) {
+      return c.json({ error: 'no_email', message: 'ایمیلی برای این حساب ثبت نشده است.' }, 400);
+    }
     const allowed = await checkRateLimit(c, 'email_verify', user.id, 5, 600);
-    if (!allowed) return c.json({ error: 'rate_limited', message: 'تعداد تلاش بیش از حد مجاز.' }, 429);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تعداد تلاش بیش از حد مجاز است.' }, 429);
 
     const body = await readJsonBody(c);
-    const code = String(body?.code ?? '').trim();
+    const code = normalizeDigits(String(body?.code ?? '')).replace(/\s+/g, '');
     if (!/^\d{6}$/.test(code)) {
       return c.json({ error: 'invalid_code', message: 'کد تأیید ۶ رقمی وارد کنید.' }, 400);
     }
 
+    const userEmail = user.email.trim().toLowerCase();
+    const verifyTarget = `verify:${userEmail}`;
     const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
     const tokenHash = await hashWithPepper(`email_verify:${user.id}:${code}`, otpPepper);
     const now = nowUtcIso();
 
     const row = await c.env.DB.prepare(
       `SELECT id FROM auth_tokens
-       WHERE user_id = ? AND purpose = 'email_verify' AND token_hash = ? AND used_at IS NULL AND expires_at > ?`
+       WHERE user_id = ? AND purpose = 'email_verify' AND (target = ? OR target = ?) AND token_hash = ? AND used_at IS NULL AND expires_at > ?`
     )
-      .bind(user.id, tokenHash, now)
+      .bind(user.id, verifyTarget, userEmail, tokenHash, now)
       .first<{ id: string }>();
 
-    if (!row) {
+    let consumed = false;
+    if (row) {
+      const upd = await c.env.DB.prepare(
+        `UPDATE auth_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL`
+      )
+        .bind(now, row.id)
+        .run();
+      consumed = (upd.meta?.changes ?? 0) === 1;
+    }
+
+    if (!consumed) {
       return c.json({ error: 'invalid_or_expired', message: 'کد واردشده نامعتبر یا منقضی شده است.' }, 400);
     }
 
-    await c.env.DB.batch([
-      c.env.DB.prepare(`UPDATE auth_tokens SET used_at = ? WHERE id = ?`).bind(now, row.id),
-      c.env.DB.prepare(`UPDATE users SET email_verified_at = ?, updated_at = ? WHERE id = ?`).bind(now, now, user.id),
-    ]);
+    await c.env.DB.prepare(
+      `UPDATE users SET email_verified_at = ?, updated_at = ? WHERE id = ?`
+    )
+      .bind(now, now, user.id)
+      .run();
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'EMAIL_VERIFIED',
+      targetType: 'users',
+      targetId: user.id,
+      metadata: { emailMasked: maskEmailForLog(userEmail) },
+    });
 
     return c.json({ ok: true, email_verified_at: now });
   });
@@ -1195,14 +1247,16 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
     const tokenHash = await hashWithPepper(`password_reset:${user.id}:${code}`, otpPepper);
 
+    const resetTarget = `reset:${email}`;
     await c.env.DB.batch([
       c.env.DB.prepare(
-        `UPDATE auth_tokens SET used_at = ? WHERE user_id = ? AND purpose = 'password_reset' AND used_at IS NULL`
-      ).bind(now, user.id),
+        `UPDATE auth_tokens SET used_at = ?
+         WHERE user_id = ? AND purpose = 'password_reset' AND (target = ? OR target = ?) AND used_at IS NULL`
+      ).bind(now, user.id, resetTarget, email),
       c.env.DB.prepare(
         `INSERT INTO auth_tokens (id, user_id, purpose, token_hash, target, expires_at)
          VALUES (?, ?, 'password_reset', ?, ?, ?)`
-      ).bind(newUlid(), user.id, tokenHash, email, new Date(Date.now() + 10 * 60_000).toISOString()),
+      ).bind(newUlid(), user.id, tokenHash, resetTarget, new Date(Date.now() + 10 * 60_000).toISOString()),
     ]);
 
     if (emailReady) {
@@ -1297,11 +1351,12 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
     const tokenHash = await hashWithPepper(`password_reset:${user.id}:${code}`, otpPepper);
 
+    const resetTarget = `reset:${email}`;
     const tokenRow = await c.env.DB.prepare(
       `SELECT id FROM auth_tokens
-       WHERE user_id = ? AND purpose = 'password_reset' AND token_hash = ? AND used_at IS NULL AND expires_at > ?`
+       WHERE user_id = ? AND purpose = 'password_reset' AND (target = ? OR target = ?) AND token_hash = ? AND used_at IS NULL AND expires_at > ?`
     )
-      .bind(user.id, tokenHash, now)
+      .bind(user.id, resetTarget, email, tokenHash, now)
       .first<{ id: string }>();
 
     let consumed = false;
@@ -1398,6 +1453,74 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     return c.json({ ok: true, full_name: fullName, phone: phoneRaw });
   });
 
+  router.post('/password/change-request-code', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    if (!user.email) {
+      return c.json({ error: 'no_email', message: 'برای دریافت کد، ابتدا یک ایمیل روی حساب خود ثبت کنید.' }, 400);
+    }
+
+    const allowed = await checkRateLimit(c, 'pw_change_otp', user.id, 3, 600);
+    if (!allowed) {
+      return c.json({ error: 'rate_limited', message: 'کد تغییر رمز به‌تازگی ارسال شده است؛ کمی بعد دوباره تلاش کنید.' }, 429);
+    }
+
+    const emailReady = isEmailOtpReady(c.env);
+    if (!emailReady && c.env.ENVIRONMENT === 'production') {
+      return c.json(
+        { error: 'email_unconfigured', message: 'سرویس ارسال ایمیل هنوز در سرور فعال نشده است؛ لطفاً با رمز فعلی تغییر دهید.' },
+        503
+      );
+    }
+
+    const userEmail = user.email.trim().toLowerCase();
+    const target = `pw_change:${userEmail}`;
+    const now = nowUtcIso();
+    const code = generateNumericOtp(6);
+    const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
+    const tokenHash = await hashWithPepper(`pw_change:${user.id}:${code}`, otpPepper);
+
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `UPDATE auth_tokens SET used_at = ?
+         WHERE user_id = ? AND purpose = 'password_reset' AND target = ? AND used_at IS NULL`
+      ).bind(now, user.id, target),
+      c.env.DB.prepare(
+        `INSERT INTO auth_tokens (id, user_id, purpose, token_hash, target, expires_at)
+         VALUES (?, ?, 'password_reset', ?, ?, ?)`
+      ).bind(newUlid(), user.id, tokenHash, target, new Date(Date.now() + 10 * 60_000).toISOString()),
+    ]);
+
+    if (emailReady) {
+      const sendRes = await sendOtpEmail(c.env, {
+        to: userEmail,
+        recipientName: user.full_name,
+        code,
+        purpose: 'password_change',
+      });
+      if (!sendRes.sent) {
+        return c.json(
+          { error: 'email_send_failed', message: sendRes.messageFa || 'ارسال ایمیل کد تغییر رمز انجام نشد.' },
+          502
+        );
+      }
+    }
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'PASSWORD_CHANGE_OTP_REQUESTED',
+      targetType: 'users',
+      targetId: user.id,
+      metadata: { emailMasked: maskEmailForLog(userEmail) },
+    });
+
+    return c.json({
+      ok: true,
+      emailSent: emailReady,
+      devVerificationHint: !emailReady && c.env.ENVIRONMENT !== 'production' ? code : undefined,
+    });
+  });
+
   router.post('/password/change', requireAuth(), async (c: AppContext) => {
     const user = c.get('authUser')!;
     const allowed = await checkRateLimit(c, 'pw_change', user.id, 5, 900);
@@ -1407,15 +1530,9 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
     const body = await readJsonBody(c);
     const currentPassword = String(body?.current_password ?? '');
+    const verificationCode = normalizeDigits(String(body?.verification_code ?? '')).replace(/\s+/g, '');
     const newPassword = String(body?.new_password ?? '');
-
-    const row = await c.env.DB.prepare(`SELECT password_hash FROM users WHERE id = ?`)
-      .bind(user.id)
-      .first<{ password_hash: string | null }>();
-
-    if (!row?.password_hash || !(await verifyPassword(currentPassword, row.password_hash))) {
-      return c.json({ error: 'invalid_password', message: 'رمز عبور فعلی نادرست است.' }, 401);
-    }
+    const now = nowUtcIso();
 
     const minLen = user.role === 'owner' || user.role === 'admin' ? 10 : 8;
     if (newPassword.length < minLen || newPassword.length > 128) {
@@ -1425,12 +1542,59 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       );
     }
 
-    const now = nowUtcIso();
+    let method: 'current_password' | 'email_otp' = 'current_password';
+    if (verificationCode) {
+      method = 'email_otp';
+      if (!user.email || !/^\d{6}$/.test(verificationCode)) {
+        return c.json({ error: 'invalid_code', message: 'کد تأیید ۶ رقمی ایمیل معتبر نیست.' }, 400);
+      }
+
+      const userEmail = user.email.trim().toLowerCase();
+      const target = `pw_change:${userEmail}`;
+      const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
+      const tokenHash = await hashWithPepper(`pw_change:${user.id}:${verificationCode}`, otpPepper);
+
+      const tokenRow = await c.env.DB.prepare(
+        `SELECT id FROM auth_tokens
+         WHERE user_id = ? AND purpose = 'password_reset' AND target = ? AND token_hash = ? AND used_at IS NULL AND expires_at > ?`
+      )
+        .bind(user.id, target, tokenHash, now)
+        .first<{ id: string }>();
+
+      let consumed = false;
+      if (tokenRow) {
+        const upd = await c.env.DB.prepare(
+          `UPDATE auth_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL`
+        )
+          .bind(now, tokenRow.id)
+          .run();
+        consumed = (upd.meta?.changes ?? 0) === 1;
+      }
+
+      if (!consumed) {
+        return c.json({ error: 'invalid_or_expired', message: 'کد تأیید ایمیل نادرست یا منقضی شده است.' }, 401);
+      }
+    } else {
+      const row = await c.env.DB.prepare(`SELECT password_hash FROM users WHERE id = ?`)
+        .bind(user.id)
+        .first<{ password_hash: string | null }>();
+
+      if (!row?.password_hash || !(await verifyPassword(currentPassword, row.password_hash))) {
+        return c.json({ error: 'invalid_password', message: 'رمز عبور فعلی نادرست است.' }, 401);
+      }
+    }
+
     const newHash = await hashPassword(newPassword);
     await c.env.DB.batch([
       c.env.DB.prepare(
-        `UPDATE users SET password_hash = ?, password_changed_at = ?, updated_at = ? WHERE id = ?`
-      ).bind(newHash, now, now, user.id),
+        method === 'email_otp'
+          ? `UPDATE users SET password_hash = ?, password_changed_at = ?, email_verified_at = COALESCE(email_verified_at, ?), updated_at = ? WHERE id = ?`
+          : `UPDATE users SET password_hash = ?, password_changed_at = ?, updated_at = ? WHERE id = ?`
+      ).bind(
+        ...(method === 'email_otp'
+          ? [newHash, now, now, now, user.id]
+          : [newHash, now, now, user.id])
+      ),
       c.env.DB.prepare(
         `UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id != ? AND revoked_at IS NULL`
       ).bind(now, user.id, user.session_id),
@@ -1442,9 +1606,14 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       action: 'PASSWORD_CHANGED',
       targetType: 'users',
       targetId: user.id,
+      metadata: { method },
     });
 
-    return c.json({ ok: true, password_changed_at: now });
+    return c.json({
+      ok: true,
+      password_changed_at: now,
+      email_verified_at: method === 'email_otp' ? (user.email_verified_at || now) : user.email_verified_at,
+    });
   });
 
   router.post('/email/change-request', requireAuth(), async (c: AppContext) => {
@@ -1518,6 +1687,15 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         );
       }
     }
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'EMAIL_CHANGE_REQUESTED',
+      targetType: 'users',
+      targetId: user.id,
+      metadata: { newEmailMasked: maskEmailForLog(newEmail) },
+    });
 
     return c.json({
       ok: true,

@@ -267,6 +267,8 @@ export default function AdminPanelPage() {
 
   // Users filter
   const [userRoleFilter, setUserRoleFilter] = useState<'all' | 'customer' | 'barber' | 'admin'>('all');
+  const [userEmailFilter, setUserEmailFilter] = useState<'all' | 'verified' | 'unverified' | 'missing'>('all');
+  const [userQuery, setUserQuery] = useState('');
 
   // Content & Notification broadcast state
   const [notifTitle, setNotifTitle] = useState('');
@@ -449,10 +451,33 @@ export default function AdminPanelPage() {
     return complaints.filter((c) => c.status === cmpFilter);
   }, [complaints, cmpFilter]);
 
+  const userEmailStats = useMemo(() => {
+    let verified = 0;
+    let unverified = 0;
+    let missing = 0;
+    for (const u of users) {
+      if (!u.email) missing += 1;
+      else if (u.email_verified_at) verified += 1;
+      else unverified += 1;
+    }
+    return { total: users.length, verified, unverified, missing };
+  }, [users]);
+
   const filteredUsers = useMemo(() => {
-    if (userRoleFilter === 'all') return users;
-    return users.filter((u) => u.role === userRoleFilter);
-  }, [users, userRoleFilter]);
+    const q = userQuery.trim().toLowerCase();
+    return users.filter((u) => {
+      if (userRoleFilter !== 'all' && u.role !== userRoleFilter) return false;
+      if (userEmailFilter === 'verified' && (!u.email || !u.email_verified_at)) return false;
+      if (userEmailFilter === 'unverified' && (!u.email || Boolean(u.email_verified_at))) return false;
+      if (userEmailFilter === 'missing' && Boolean(u.email)) return false;
+      if (!q) return true;
+      return (
+        u.full_name.toLowerCase().includes(q) ||
+        (u.email ?? '').toLowerCase().includes(q) ||
+        (u.phone ?? '').includes(q)
+      );
+    });
+  }, [users, userRoleFilter, userEmailFilter, userQuery]);
 
   const neighborhoodStats = useMemo(() => {
     const counts = new Map<string, number>();
@@ -2121,65 +2146,170 @@ export default function AdminPanelPage() {
               {/* 9. USERS MANAGEMENT */}
               {activeSection === 'users' && (
                 <section className="flex flex-col gap-gutter-md">
-                  <h1 className="font-headline text-headline-md text-pearl">مدیریت کاربران و آرایشگران</h1>
-                  <div className="flex flex-wrap gap-2">
-                    {(['all', 'customer', 'barber', 'admin'] as const).map((r) => (
-                      <button
-                        key={r}
-                        type="button"
-                        onClick={() => setUserRoleFilter(r)}
-                        className={`min-h-[36px] px-4 rounded-full border font-label text-label-sm ${
-                          userRoleFilter === r
-                            ? 'bg-primary text-on-primary border-primary'
-                            : 'bg-surface-container border-outline-variant text-pearl'
-                        }`}
-                      >
-                        {r === 'all'
-                          ? 'همه'
-                          : r === 'customer'
-                            ? 'مشتریان'
-                            : r === 'barber'
-                              ? 'آرایشگران'
-                              : 'مدیران'}
-                      </button>
-                    ))}
+                  <div>
+                    <h1 className="font-headline text-headline-md text-pearl">مدیریت کاربران و اطلاعات حساب</h1>
+                    <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                      دسته‌بندی کاربران بر اساس نقش و وضعیت تأیید ایمیل
+                    </p>
                   </div>
-                  <div className="flex flex-col gap-2.5">
-                    {filteredUsers.map((u) => (
-                      <article
-                        key={u.id}
-                        className="bg-surface-container border border-outline-variant rounded-lg p-4 flex items-center justify-between flex-wrap gap-3"
-                      >
-                        <div>
-                          <p className="font-title text-title-md text-pearl">{u.full_name}</p>
-                          <p className="font-label text-label-sm text-on-surface-variant">
-                            <span dir="ltr">{u.email || u.phone}</span> • نقش:{' '}
-                            {u.role === 'owner'
-                              ? 'مالک'
-                              : u.role === 'admin'
-                                ? 'مدیر'
-                                : u.role === 'barber'
-                                  ? 'آرایشگر'
-                                  : 'مشتری'}{' '}
-                            • {u.totp_enabled ? 'ورود دو مرحله‌ای فعال' : 'ورود دو مرحله‌ای غیرفعال'}
-                          </p>
-                        </div>
-                        {u.role !== 'owner' && (
-                          <button
-                            type="button"
-                            onClick={() => void handleToggleUserActive(u.id)}
-                            className={`min-h-[36px] px-4 rounded-full border font-label text-label-sm ${
-                              u.is_active === 1
-                                ? 'bg-surface-container-low border-error/40 text-error'
-                                : 'bg-primary/15 border-primary/40 text-primary'
-                            }`}
-                          >
-                            {u.is_active === 1 ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
-                          </button>
-                        )}
-                      </article>
-                    ))}
+
+                  {/* Summary Stats */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-0.5">
+                      <span className="font-label text-label-sm text-on-surface-variant">کل کاربران</span>
+                      <span className="font-title text-title-lg text-pearl tabular-nums">
+                        {toFaDigits(userEmailStats.total)}
+                      </span>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-surface-container border border-[#32C48D]/30 flex flex-col gap-0.5">
+                      <span className="font-label text-label-sm text-[#32C48D]">ایمیل تأییدشده</span>
+                      <span className="font-title text-title-lg text-pearl tabular-nums">
+                        {toFaDigits(userEmailStats.verified)}
+                      </span>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-surface-container border border-[#F4B860]/30 flex flex-col gap-0.5">
+                      <span className="font-label text-label-sm text-[#F4B860]">در انتظار تأیید ایمیل</span>
+                      <span className="font-title text-title-lg text-pearl tabular-nums">
+                        {toFaDigits(userEmailStats.unverified)}
+                      </span>
+                    </div>
+                    <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-0.5">
+                      <span className="font-label text-label-sm text-on-surface-variant">بدون ایمیل</span>
+                      <span className="font-title text-title-lg text-pearl tabular-nums">
+                        {toFaDigits(userEmailStats.missing)}
+                      </span>
+                    </div>
                   </div>
+
+                  <input
+                    type="search"
+                    value={userQuery}
+                    onChange={(e) => setUserQuery(e.target.value)}
+                    placeholder="جست‌وجو در نام، ایمیل یا شماره موبایل..."
+                    className="w-full min-h-[44px] px-3.5 bg-surface-container border border-outline-variant rounded-xl text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                  />
+
+                  <div className="flex flex-col gap-2">
+                    <div className="flex flex-wrap gap-2 items-center">
+                      <span className="font-label text-label-sm text-on-surface-variant ml-1">نقش:</span>
+                      {(['all', 'customer', 'barber', 'admin'] as const).map((r) => (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => setUserRoleFilter(r)}
+                          className={`min-h-[36px] px-4 rounded-xl border font-label text-label-sm ${
+                            userRoleFilter === r
+                              ? 'bg-primary text-on-primary border-primary'
+                              : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
+                          }`}
+                        >
+                          {r === 'all'
+                            ? 'همه'
+                            : r === 'customer'
+                              ? 'مشتریان'
+                              : r === 'barber'
+                                ? 'آرایشگران'
+                                : 'مدیران'}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap gap-2 items-center">
+                      <span className="font-label text-label-sm text-on-surface-variant ml-1">وضعیت ایمیل:</span>
+                      {(
+                        [
+                          { id: 'all', label: 'همه' },
+                          { id: 'verified', label: `تأییدشده (${toFaDigits(userEmailStats.verified)})` },
+                          { id: 'unverified', label: `تأییدنشده (${toFaDigits(userEmailStats.unverified)})` },
+                          { id: 'missing', label: `بدون ایمیل (${toFaDigits(userEmailStats.missing)})` },
+                        ] as const
+                      ).map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setUserEmailFilter(f.id)}
+                          className={`min-h-[34px] px-3.5 rounded-xl border font-label text-label-sm ${
+                            userEmailFilter === f.id
+                              ? 'bg-primary/20 text-primary border-primary'
+                              : 'bg-surface-container border-outline-variant text-on-surface-variant hover:border-primary'
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {filteredUsers.length === 0 ? (
+                    <div className="bg-surface-container border border-outline-variant rounded-xl p-8 text-center text-on-surface-variant">
+                      کاربری مطابق فیلترهای انتخاب‌شده یافت نشد.
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-2.5">
+                      {filteredUsers.map((u) => (
+                        <article
+                          key={u.id}
+                          className="bg-surface-container border border-outline-variant rounded-xl p-4 flex items-center justify-between flex-wrap gap-3"
+                        >
+                          <div className="flex flex-col gap-1 min-w-0">
+                            <div className="flex items-center flex-wrap gap-2">
+                              <p className="font-title text-title-md text-pearl">{u.full_name}</p>
+                              <span
+                                className={`font-label text-label-sm px-2 py-0.5 rounded-md border ${
+                                  !u.email
+                                    ? 'bg-surface-container-low border-outline-variant text-on-surface-variant'
+                                    : u.email_verified_at
+                                      ? 'bg-[#32C48D]/15 border-[#32C48D]/40 text-[#32C48D]'
+                                      : 'bg-[#F4B860]/15 border-[#F4B860]/40 text-[#F4B860]'
+                                }`}
+                              >
+                                {!u.email
+                                  ? 'بدون ایمیل'
+                                  : u.email_verified_at
+                                    ? 'ایمیل تأییدشده'
+                                    : 'ایمیل تأییدنشده'}
+                              </span>
+                              {u.totp_enabled === 1 && (
+                                <span className="font-label text-label-sm px-2 py-0.5 rounded-md bg-primary/15 border border-primary/35 text-primary">
+                                  دومرحله‌ای فعال
+                                </span>
+                              )}
+                            </div>
+                            <p className="font-label text-label-sm text-on-surface-variant flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                              {u.email && <span dir="ltr">{u.email}</span>}
+                              {u.phone && (
+                                <span dir="ltr" className="tabular-nums">
+                                  {u.phone}
+                                </span>
+                              )}
+                              <span>
+                                · نقش:{' '}
+                                {u.role === 'owner'
+                                  ? 'مالک'
+                                  : u.role === 'admin'
+                                    ? 'مدیر'
+                                    : u.role === 'barber'
+                                      ? 'آرایشگر'
+                                      : 'مشتری'}
+                              </span>
+                            </p>
+                          </div>
+                          {u.role !== 'owner' && (
+                            <button
+                              type="button"
+                              onClick={() => void handleToggleUserActive(u.id)}
+                              className={`min-h-[36px] px-4 rounded-xl border font-label text-label-sm shrink-0 ${
+                                u.is_active === 1
+                                  ? 'bg-surface-container-low border-error/40 text-error'
+                                  : 'bg-primary/15 border-primary/40 text-primary'
+                              }`}
+                            >
+                              {u.is_active === 1 ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
+                            </button>
+                          )}
+                        </article>
+                      ))}
+                    </div>
+                  )}
                 </section>
               )}
 

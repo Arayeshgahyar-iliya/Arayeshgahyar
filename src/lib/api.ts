@@ -539,6 +539,7 @@ export interface AdminDashboardPayload {
     salon_id: string | null;
     is_active: number;
     totp_enabled: number;
+    email_verified_at?: string | null;
     last_login_at: string | null;
     created_at: string;
   }[];
@@ -739,6 +740,7 @@ export interface OwnerDashboardPayload {
     salon_id: string | null;
     is_active: number;
     totp_enabled: number;
+    email_verified_at?: string | null;
     last_login_at: string | null;
     created_at: string;
   }[];

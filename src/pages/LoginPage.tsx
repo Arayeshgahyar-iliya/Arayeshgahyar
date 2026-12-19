@@ -938,7 +938,14 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                         dir="ltr"
                         autoComplete="one-time-code"
                         value={emailOtpCode}
-                        onChange={(e) => setEmailOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                        onChange={(e) => {
+                          const normalized = e.target.value
+                            .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+                            .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+                            .replace(/\D/g, '')
+                            .slice(0, 6);
+                          setEmailOtpCode(normalized);
+                        }}
                         placeholder="123456"
                         className="min-h-[48px] px-4 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-title-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
                       />

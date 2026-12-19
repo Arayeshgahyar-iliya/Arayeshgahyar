@@ -115,7 +115,7 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
            LIMIT 100`
         ).all(),
         c.env.DB.prepare(
-          `SELECT id, email, phone, full_name, role, salon_id, is_active, totp_enabled, last_login_at, created_at
+          `SELECT id, email, phone, full_name, role, salon_id, is_active, totp_enabled, email_verified_at, last_login_at, created_at
            FROM users
            WHERE deleted_at IS NULL AND role != 'owner'
            ORDER BY created_at DESC

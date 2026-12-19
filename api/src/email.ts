@@ -16,7 +16,7 @@ export interface SendOtpEmailParams {
   to: string;
   recipientName?: string;
   code: string;
-  purpose: 'login' | 'verify' | 'reset' | 'email_change';
+  purpose: 'login' | 'verify' | 'reset' | 'email_change' | 'password_change';
 }
 
 export interface SendOtpEmailResult {
@@ -78,9 +78,11 @@ function buildOtpEmailContent(params: SendOtpEmailParams): {
       ? 'ورود به حساب کاربری'
       : params.purpose === 'reset'
         ? 'بازیابی رمز عبور'
-        : params.purpose === 'email_change'
-          ? 'تغییر ایمیل حساب کاربری'
-          : 'تأیید آدرس ایمیل';
+        : params.purpose === 'password_change'
+          ? 'تغییر رمز عبور حساب کاربری'
+          : params.purpose === 'email_change'
+            ? 'تغییر ایمیل حساب کاربری'
+            : 'تأیید آدرس ایمیل';
   const subject = `کد ${actionLabel} در آرایشگاه‌یار`;
   const text = [
     `${safeName} سلام،`,
@@ -164,13 +166,51 @@ export async function sendOtpEmail(
       const raw = await res.text();
       if (raw.trim().startsWith('{')) {
         try {
-          const parsed = JSON.parse(raw) as { ok?: boolean };
+          const parsed = JSON.parse(raw) as {
+            ok?: boolean;
+            error?: unknown;
+            reason?: unknown;
+            message?: unknown;
+          };
           if (parsed.ok === false) {
+            const detail = [parsed.error, parsed.reason, parsed.message]
+              .filter((v): v is string => typeof v === 'string' && v.trim().length > 0)
+              .join(' ')
+              .toLowerCase();
+            let messageFa = 'سرویس ایمیل گوگل خطا برگرداند و پیام ارسال نشد.';
+            if (
+              detail.includes('secret') ||
+              detail.includes('unauth') ||
+              detail.includes('forbidden') ||
+              detail.includes('token') ||
+              detail.includes('mismatch') ||
+              detail.includes('401') ||
+              detail.includes('403')
+            ) {
+              messageFa =
+                'تأیید رمز مشترک اسکریپت گوگل ناموفق بود. رمز وب‌هوک ایمیل در تنظیمات سرور باید با رمز اسکریپت گوگل یکسان باشد.';
+            } else if (
+              detail.includes('quota') ||
+              detail.includes('limit') ||
+              detail.includes('exceeded') ||
+              detail.includes('too many')
+            ) {
+              messageFa = 'سهمیه ارسال ایمیل سرویس گوگل تکمیل شده است؛ کمی بعد دوباره تلاش کنید.';
+            } else if (
+              detail.includes('invalid email') ||
+              detail.includes('recipient') ||
+              detail.includes('address')
+            ) {
+              messageFa = 'نشانی ایمیل گیرنده معتبر نیست یا توسط سرویس ایمیل پذیرفته نشد.';
+            } else if (!detail) {
+              messageFa =
+                'تأیید رمز مشترک اسکریپت گوگل ناموفق بود. لطفاً تطابق رمز وب‌هوک ایمیل در سرور و اسکریپت گوگل را بررسی کنید.';
+            }
             return {
               sent: false,
               provider,
               reason: 'provider_error',
-              messageFa: 'تأیید رمز مشترک اسکریپت گوگل ناموفق بود.',
+              messageFa,
             };
           }
         } catch {
