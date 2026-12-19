@@ -341,7 +341,7 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
           .bind(salonId)
           .all(),
         c.env.DB.prepare(
-          `SELECT id, image_key, caption, sort_order
+          `SELECT id, image_key, alt_text, alt_text AS caption, sort_order
            FROM salon_gallery WHERE salon_id = ? AND deleted_at IS NULL ORDER BY sort_order ASC`
         )
           .bind(salonId)

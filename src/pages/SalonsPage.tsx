@@ -114,7 +114,7 @@ export function SalonsPage() {
   }, [mobileFilterOpen]);
 
   const [selectedPinId, setSelectedPinId] = useState<string>('');
-  const [mapStyle, setMapStyle] = useState<MapStyleMode>('dark_fast');
+  const [mapStyle, setMapStyle] = useState<MapStyleMode>('persian_osm');
   const [tilesLoading, setTilesLoading] = useState(true);
   const tileLayerRef = useRef<L.TileLayer | null>(null);
   const tileErrorsRef = useRef(0);
@@ -231,14 +231,14 @@ export function SalonsPage() {
         zoomControl: false,
       });
 
-      const layer = createFastTileLayer('dark_fast');
+      const layer = createFastTileLayer('persian_osm');
       layer.on('loading', () => setTilesLoading(true));
       layer.on('load', () => setTilesLoading(false));
       layer.on('tileerror', () => {
         tileErrorsRef.current += 1;
         if (tileErrorsRef.current >= 4) {
           tileErrorsRef.current = 0;
-          setMapStyle('persian_osm');
+          setMapStyle('dark_fast');
         }
       });
       layer.addTo(map);
@@ -818,10 +818,10 @@ export function SalonsPage() {
 
                 <button
                   type="button"
-                  onClick={() => setMapStyle((prev) => (prev === 'dark_fast' ? 'persian_osm' : 'dark_fast'))}
+                  onClick={() => setMapStyle((prev) => (prev === 'persian_osm' ? 'dark_fast' : 'persian_osm'))}
                   className="absolute bottom-3 left-3 z-[400] min-h-[34px] px-3 rounded-full bg-surface-container/92 backdrop-blur-md border border-outline text-pearl font-label text-[11px] hover:border-primary shadow-lg transition-colors"
                 >
-                  {mapStyle === 'dark_fast' ? 'نام فارسی معابر' : 'نقشه تاریک سریع'}
+                  {mapStyle === 'persian_osm' ? 'پس‌زمینه تاریک ساده' : 'نام فارسی معابر'}
                 </button>
 
                 {selectedSalon && (

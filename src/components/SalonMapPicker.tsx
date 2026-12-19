@@ -35,7 +35,7 @@ export function SalonMapPicker({
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
 
-  const [mapStyle, setMapStyle] = useState<MapStyleMode>('dark_fast');
+  const [mapStyle, setMapStyle] = useState<MapStyleMode>('persian_osm');
   const [tilesLoading, setTilesLoading] = useState(true);
   const tileErrorsRef = useRef(0);
 
@@ -55,14 +55,14 @@ export function SalonMapPicker({
         zoomControl: true,
       });
 
-      const layer = createFastTileLayer('dark_fast');
+      const layer = createFastTileLayer('persian_osm');
       layer.on('loading', () => setTilesLoading(true));
       layer.on('load', () => setTilesLoading(false));
       layer.on('tileerror', () => {
         tileErrorsRef.current += 1;
         if (tileErrorsRef.current >= 4) {
           tileErrorsRef.current = 0;
-          setMapStyle('persian_osm');
+          setMapStyle('dark_fast');
         }
       });
       layer.addTo(map);
@@ -190,10 +190,10 @@ export function SalonMapPicker({
         <div className="flex items-center gap-1.5 flex-wrap">
           <button
             type="button"
-            onClick={() => setMapStyle((prev) => (prev === 'dark_fast' ? 'persian_osm' : 'dark_fast'))}
+            onClick={() => setMapStyle((prev) => (prev === 'persian_osm' ? 'dark_fast' : 'persian_osm'))}
             className="px-2.5 py-1 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary transition-colors"
           >
-            {mapStyle === 'dark_fast' ? 'نمایش نام فارسی معابر' : 'حالت تاریک سریع'}
+            {mapStyle === 'persian_osm' ? 'پس‌زمینه تاریک ساده' : 'نام فارسی معابر'}
           </button>
           {neighborhood && hasNeighborhoodCoords && (
             <button
