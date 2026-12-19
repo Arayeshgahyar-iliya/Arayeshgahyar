@@ -35,10 +35,10 @@ migrations_dir = "migrations"
 # binding = "R2"
 # bucket_name = "arayeshgahyar-private"
 
-# Uncomment after creating KV namespace: `npx wrangler kv namespace create RATE_LIMIT_KV`
-# [[kv_namespaces]]
-# binding = "KV"
-# id = "YOUR_KV_NAMESPACE_ID"
+# Cloudflare KV namespace for shared edge rate limiting
+[[kv_namespaces]]
+binding = "KV"
+id = "ec6a7e10d7b64676944ee8d3d361e5dc"
 
 # Optional cron trigger for 20-minute appointment reminders (every 5 minutes)
 # [triggers]
