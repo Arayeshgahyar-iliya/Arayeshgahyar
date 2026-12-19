@@ -39,6 +39,8 @@ const ERROR_MESSAGES_FA: Record<string, string> = {
   salon_archived: 'این آرایشگاه در حال حاضر بایگانی شده و امکان ثبت نوبت جدید ندارد.',
   invalid_transition: 'تغییر وضعیت به مرحله انتخاب‌شده مجاز نیست.',
   rejection_reason_required: 'ثبت دلیل لغو یا رد سفارش الزامی است.',
+  db_migration_required:
+    'ساختار پایگاه داده سرور هنوز به‌روزرسانی نشده است. لطفاً ابتدا مهاجرت‌های جدید پایگاه داده را روی سرور اجرا کنید.',
 };
 
 export async function apiFetch<T>(

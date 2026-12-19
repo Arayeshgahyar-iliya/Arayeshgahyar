@@ -20,153 +20,169 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
   router.use('*', requireOwner());
 
   router.get('/dashboard', async (c: AppContext) => {
-    const [
-      userCounts,
-      salonCounts,
-      archivedSalonCount,
-      apptCounts,
-      orderStats,
-      adminsRes,
-      permsRes,
-      flagsRes,
-      integrationsRes,
-      auditRes,
-      telegramUsersRes,
-      telegramUpdatesRes,
-      settingsRow,
-      topSalonsRes,
-      revenueTrendRes,
-      recentOrdersRes,
-      salonsListRes,
-      usersListRes,
-    ] = await Promise.all([
-      c.env.DB.prepare(`SELECT role, COUNT(*) AS cnt FROM users WHERE deleted_at IS NULL GROUP BY role`).all(),
-      c.env.DB.prepare(
-        `SELECT status, COUNT(*) AS cnt FROM salons WHERE deleted_at IS NULL AND COALESCE(is_archived, 0) = 0 GROUP BY status`
-      ).all(),
-      c.env.DB.prepare(
-        `SELECT COUNT(*) AS cnt FROM salons WHERE deleted_at IS NULL AND COALESCE(is_archived, 0) = 1`
-      ).first<{ cnt: number }>(),
-      c.env.DB.prepare(`SELECT status, COUNT(*) AS cnt FROM appointments WHERE deleted_at IS NULL GROUP BY status`).all(),
-      c.env.DB.prepare(
-        `SELECT COUNT(*) AS count, COALESCE(SUM(total_price),0) AS gross,
-                COALESCE(SUM(platform_net_share),0) AS net_platform,
-                COALESCE(SUM(seller_payout),0) AS seller_payout
-         FROM store_orders
-         WHERE deleted_at IS NULL AND COALESCE(NULLIF(fulfillment_stage, ''), status) != 'canceled'`
-      ).first(),
-      c.env.DB.prepare(
-        `SELECT id, email, phone, full_name, role, is_active, totp_enabled, last_login_at, created_at
-         FROM users WHERE role = 'admin' AND deleted_at IS NULL ORDER BY created_at DESC`
-      ).all(),
-      c.env.DB.prepare(`SELECT user_id, permission, granted_at FROM admin_permissions`).all<{
-        user_id: string;
-        permission: string;
-        granted_at: string;
-      }>(),
-      c.env.DB.prepare(`SELECT * FROM feature_flags ORDER BY key ASC`).all(),
-      c.env.DB.prepare(`SELECT * FROM integrations ORDER BY provider ASC`).all(),
-      c.env.DB.prepare(`SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 100`).all(),
-      c.env.DB.prepare(`SELECT * FROM telegram_users ORDER BY created_at DESC LIMIT 50`).all(),
-      c.env.DB.prepare(`SELECT COUNT(*) AS cnt FROM telegram_updates`).first<{ cnt: number }>(),
-      c.env.DB.prepare(`SELECT default_commission_rate FROM site_settings WHERE id = 'default'`).first<{
-        default_commission_rate: number;
-      }>(),
-      c.env.DB.prepare(
-        `SELECT s.id, s.slug, s.name, s.neighborhood, s.status, COALESCE(s.is_archived, 0) AS is_archived,
-                s.is_verified, s.rating,
-                (SELECT COUNT(*) FROM appointments a WHERE a.salon_id = s.id AND a.deleted_at IS NULL) AS appointment_count
-         FROM salons s
-         WHERE s.deleted_at IS NULL
-         ORDER BY appointment_count DESC, s.rating DESC
-         LIMIT 8`
-      ).all(),
-      c.env.DB.prepare(
-        `SELECT substr(created_at, 1, 10) AS day,
-                COUNT(*) AS order_count,
-                COALESCE(SUM(total_price), 0) AS gross,
-                COALESCE(SUM(platform_net_share), 0) AS net_platform
-         FROM store_orders
-         WHERE deleted_at IS NULL AND COALESCE(NULLIF(fulfillment_stage, ''), status) != 'canceled'
-         GROUP BY substr(created_at, 1, 10)
-         ORDER BY day DESC
-         LIMIT 14`
-      ).all(),
-      c.env.DB.prepare(
-        `SELECT id, order_code, product_name, quantity, unit_price, total_price,
-                supply_type, commission_rate, commission_amount, platform_net_share, seller_payout,
-                seller_salon_id, seller_name, customer_name, customer_phone, delivery_address,
-                delivery_method, channel, payment_status,
-                COALESCE(NULLIF(fulfillment_stage, ''), status) AS status,
-                tracking_note, tracking_code_post, rejection_reason, created_at
-         FROM store_orders
-         WHERE deleted_at IS NULL
-         ORDER BY created_at DESC
-         LIMIT 60`
-      ).all(),
-      c.env.DB.prepare(
-        `SELECT id, slug, name, neighborhood, status, COALESCE(is_archived, 0) AS is_archived,
-                archived_at, is_verified, is_open, phone, owner_user_id, created_at
-         FROM salons
-         WHERE deleted_at IS NULL
-         ORDER BY COALESCE(is_archived, 0) ASC, created_at DESC
-         LIMIT 100`
-      ).all(),
-      c.env.DB.prepare(
-        `SELECT id, email, phone, full_name, role, salon_id, is_active, totp_enabled, last_login_at, created_at
-         FROM users
-         WHERE deleted_at IS NULL AND role != 'owner'
-         ORDER BY created_at DESC
-         LIMIT 100`
-      ).all(),
-    ]);
+    try {
+      const [
+        userCounts,
+        salonCounts,
+        archivedSalonCount,
+        apptCounts,
+        orderStats,
+        adminsRes,
+        permsRes,
+        flagsRes,
+        integrationsRes,
+        auditRes,
+        telegramUsersRes,
+        telegramUpdatesRes,
+        settingsRow,
+        topSalonsRes,
+        revenueTrendRes,
+        recentOrdersRes,
+        salonsListRes,
+        usersListRes,
+      ] = await Promise.all([
+        c.env.DB.prepare(`SELECT role, COUNT(*) AS cnt FROM users WHERE deleted_at IS NULL GROUP BY role`).all(),
+        c.env.DB.prepare(
+          `SELECT status, COUNT(*) AS cnt FROM salons WHERE deleted_at IS NULL AND COALESCE(is_archived, 0) = 0 GROUP BY status`
+        ).all(),
+        c.env.DB.prepare(
+          `SELECT COUNT(*) AS cnt FROM salons WHERE deleted_at IS NULL AND COALESCE(is_archived, 0) = 1`
+        ).first<{ cnt: number }>(),
+        c.env.DB.prepare(`SELECT status, COUNT(*) AS cnt FROM appointments WHERE deleted_at IS NULL GROUP BY status`).all(),
+        c.env.DB.prepare(
+          `SELECT COUNT(*) AS count, COALESCE(SUM(total_price),0) AS gross,
+                  COALESCE(SUM(platform_net_share),0) AS net_platform,
+                  COALESCE(SUM(seller_payout),0) AS seller_payout
+           FROM store_orders
+           WHERE deleted_at IS NULL AND COALESCE(NULLIF(fulfillment_stage, ''), status) != 'canceled'`
+        ).first(),
+        c.env.DB.prepare(
+          `SELECT id, email, phone, full_name, role, is_active, totp_enabled, last_login_at, created_at
+           FROM users WHERE role = 'admin' AND deleted_at IS NULL ORDER BY created_at DESC`
+        ).all(),
+        c.env.DB.prepare(`SELECT user_id, permission, granted_at FROM admin_permissions`).all<{
+          user_id: string;
+          permission: string;
+          granted_at: string;
+        }>(),
+        c.env.DB.prepare(`SELECT * FROM feature_flags ORDER BY key ASC`).all(),
+        c.env.DB.prepare(`SELECT * FROM integrations ORDER BY provider ASC`).all(),
+        c.env.DB.prepare(`SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 100`).all(),
+        c.env.DB.prepare(`SELECT * FROM telegram_users ORDER BY created_at DESC LIMIT 50`).all(),
+        c.env.DB.prepare(`SELECT COUNT(*) AS cnt FROM telegram_updates`).first<{ cnt: number }>(),
+        c.env.DB.prepare(`SELECT default_commission_rate FROM site_settings WHERE id = 'default'`).first<{
+          default_commission_rate: number;
+        }>(),
+        c.env.DB.prepare(
+          `SELECT s.id, s.slug, s.name, s.neighborhood, s.status, COALESCE(s.is_archived, 0) AS is_archived,
+                  s.is_verified, s.rating,
+                  (SELECT COUNT(*) FROM appointments a WHERE a.salon_id = s.id AND a.deleted_at IS NULL) AS appointment_count
+           FROM salons s
+           WHERE s.deleted_at IS NULL
+           ORDER BY appointment_count DESC, s.rating DESC
+           LIMIT 8`
+        ).all(),
+        c.env.DB.prepare(
+          `SELECT substr(created_at, 1, 10) AS day,
+                  COUNT(*) AS order_count,
+                  COALESCE(SUM(total_price), 0) AS gross,
+                  COALESCE(SUM(platform_net_share), 0) AS net_platform
+           FROM store_orders
+           WHERE deleted_at IS NULL AND COALESCE(NULLIF(fulfillment_stage, ''), status) != 'canceled'
+           GROUP BY substr(created_at, 1, 10)
+           ORDER BY day DESC
+           LIMIT 14`
+        ).all(),
+        c.env.DB.prepare(
+          `SELECT id, order_code, product_name, quantity, unit_price, total_price,
+                  supply_type, commission_rate, commission_amount, platform_net_share, seller_payout,
+                  seller_salon_id, seller_name, customer_name, customer_phone, delivery_address,
+                  delivery_method, channel, payment_status,
+                  COALESCE(NULLIF(fulfillment_stage, ''), status) AS status,
+                  tracking_note, tracking_code_post, rejection_reason, created_at
+           FROM store_orders
+           WHERE deleted_at IS NULL
+           ORDER BY created_at DESC
+           LIMIT 60`
+        ).all(),
+        c.env.DB.prepare(
+          `SELECT id, slug, name, neighborhood, status, COALESCE(is_archived, 0) AS is_archived,
+                  archived_at, is_verified, is_open, phone, owner_user_id, created_at
+           FROM salons
+           WHERE deleted_at IS NULL
+           ORDER BY COALESCE(is_archived, 0) ASC, created_at DESC
+           LIMIT 100`
+        ).all(),
+        c.env.DB.prepare(
+          `SELECT id, email, phone, full_name, role, salon_id, is_active, totp_enabled, last_login_at, created_at
+           FROM users
+           WHERE deleted_at IS NULL AND role != 'owner'
+           ORDER BY created_at DESC
+           LIMIT 100`
+        ).all(),
+      ]);
 
-    const permsByAdmin = new Map<string, string[]>();
-    for (const p of permsRes.results) {
-      const list = permsByAdmin.get(p.user_id) ?? [];
-      list.push(p.permission);
-      permsByAdmin.set(p.user_id, list);
+      const permsByAdmin = new Map<string, string[]>();
+      for (const p of permsRes.results) {
+        const list = permsByAdmin.get(p.user_id) ?? [];
+        list.push(p.permission);
+        permsByAdmin.set(p.user_id, list);
+      }
+
+      const admins = adminsRes.results.map((a) => ({
+        ...a,
+        permissions: permsByAdmin.get(String(a.id)) ?? [],
+      }));
+
+      const botCfg = getBotProtectionConfig(c.env);
+      return c.json({
+        health: {
+          dbOk: true,
+          r2Bound: Boolean(c.env.R2),
+          storageProvider: c.env.R2 ? 'r2' : 'd1',
+          storageReady: true,
+          kvBound: Boolean(c.env.KV),
+          environment: c.env.ENVIRONMENT,
+          botProtectionMode: botCfg.mode,
+          turnstileConfigured: botCfg.mode === 'turnstile',
+          policyVersion: CURRENT_POLICY_VERSION,
+          availablePermissions: ADMIN_PERMISSIONS,
+        },
+        stats: {
+          usersByRole: userCounts.results,
+          salonsByStatus: salonCounts.results,
+          archivedSalonsCount: Number(archivedSalonCount?.cnt ?? 0),
+          appointmentsByStatus: apptCounts.results,
+          orders: orderStats,
+          telegramUpdatesCount: telegramUpdatesRes?.cnt ?? 0,
+          defaultCommissionRate: Number(settingsRow?.default_commission_rate ?? 12),
+        },
+        admins,
+        featureFlags: flagsRes.results,
+        integrations: integrationsRes.results,
+        auditLogs: auditRes.results,
+        telegramUsers: telegramUsersRes.results,
+        topSalons: topSalonsRes.results,
+        revenueTrend: revenueTrendRes.results,
+        recentOrders: recentOrdersRes.results,
+        salonsOverview: salonsListRes.results,
+        customersOverview: usersListRes.results,
+      });
+    } catch (err) {
+      console.error('Owner dashboard error:', err);
+      const msg = err instanceof Error ? err.message : String(err);
+      if (/no such column|no such table/i.test(msg)) {
+        return c.json(
+          {
+            error: 'db_migration_required',
+            message:
+              'ساختار پایگاه داده سرور هنوز به‌روزرسانی نشده است. لطفاً ابتدا مهاجرت‌های جدید پایگاه داده را روی سرور اجرا کنید.',
+          },
+          500
+        );
+      }
+      throw err;
     }
-
-    const admins = adminsRes.results.map((a) => ({
-      ...a,
-      permissions: permsByAdmin.get(String(a.id)) ?? [],
-    }));
-
-    const botCfg = getBotProtectionConfig(c.env);
-    return c.json({
-      health: {
-        dbOk: true,
-        r2Bound: Boolean(c.env.R2),
-        storageProvider: c.env.R2 ? 'r2' : 'd1',
-        storageReady: true,
-        kvBound: Boolean(c.env.KV),
-        environment: c.env.ENVIRONMENT,
-        botProtectionMode: botCfg.mode,
-        turnstileConfigured: botCfg.mode === 'turnstile',
-        policyVersion: CURRENT_POLICY_VERSION,
-        availablePermissions: ADMIN_PERMISSIONS,
-      },
-      stats: {
-        usersByRole: userCounts.results,
-        salonsByStatus: salonCounts.results,
-        archivedSalonsCount: Number(archivedSalonCount?.cnt ?? 0),
-        appointmentsByStatus: apptCounts.results,
-        orders: orderStats,
-        telegramUpdatesCount: telegramUpdatesRes?.cnt ?? 0,
-        defaultCommissionRate: Number(settingsRow?.default_commission_rate ?? 12),
-      },
-      admins,
-      featureFlags: flagsRes.results,
-      integrations: integrationsRes.results,
-      auditLogs: auditRes.results,
-      telegramUsers: telegramUsersRes.results,
-      topSalons: topSalonsRes.results,
-      revenueTrend: revenueTrendRes.results,
-      recentOrders: recentOrdersRes.results,
-      salonsOverview: salonsListRes.results,
-      customersOverview: usersListRes.results,
-    });
   });
 
   // Update platform commission rate (0% to 50%)

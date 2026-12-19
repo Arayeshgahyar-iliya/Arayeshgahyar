@@ -633,8 +633,17 @@ export default function OwnerPanelPage() {
             </div>
           )}
           {errorMsg && (
-            <div className="p-3.5 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-md">
-              {errorMsg}
+            <div className="p-3.5 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-md flex flex-wrap items-center justify-between gap-3">
+              <span>{errorMsg}</span>
+              {!data && (
+                <button
+                  type="button"
+                  onClick={() => void loadDashboard()}
+                  className="min-h-[36px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary shrink-0"
+                >
+                  تلاش مجدد
+                </button>
+              )}
             </div>
           )}
 
