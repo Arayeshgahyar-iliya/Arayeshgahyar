@@ -285,6 +285,71 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     }
   );
 
+  // Full categorized barber directory across all salons (for Owner & authorized Admins)
+  router.get(
+    '/barbers',
+    requirePermission(
+      'salons.view',
+      'salons.edit',
+      'salons.manage',
+      'barbers.assign',
+      'barbers.manage',
+      'users.manage'
+    ),
+    async (c: AppContext) => {
+      const q = (c.req.query('q') ?? '').trim();
+      const binds: string[] = [];
+      let searchSql = '';
+      if (q.length >= 1) {
+        const like = `%${q}%`;
+        searchSql = `AND (
+          sb.name LIKE ? OR sb.specialty LIKE ? OR s.name LIKE ? OR s.neighborhood LIKE ?
+          OR COALESCE(u.phone, '') LIKE ? OR COALESCE(u.email, '') LIKE ?
+        )`;
+        binds.push(like, like, like, like, like, like);
+      }
+
+      const res = await c.env.DB.prepare(
+        `SELECT sb.id, sb.salon_id, sb.user_id, sb.initial, sb.name,
+                sb.experience_years, sb.specialty, sb.is_active,
+                COALESCE(sb.avatar_image_key, '') AS avatar_image_key,
+                sb.created_at,
+                s.slug AS salon_slug, s.name AS salon_name, s.neighborhood AS salon_neighborhood,
+                s.gender_target AS salon_gender_target, s.is_verified AS salon_is_verified,
+                COALESCE(s.is_archived, 0) AS salon_is_archived,
+                u.full_name AS user_full_name, u.phone AS user_phone, u.email AS user_email,
+                (
+                  SELECT sm.role FROM salon_memberships sm
+                  WHERE sm.salon_id = sb.salon_id AND sm.user_id = sb.user_id AND sm.is_active = 1
+                  ORDER BY CASE sm.role WHEN 'salon_owner' THEN 1 WHEN 'salon_manager' THEN 2 ELSE 3 END
+                  LIMIT 1
+                ) AS membership_role,
+                (
+                  SELECT COUNT(*) FROM appointments a
+                  WHERE a.salon_id = sb.salon_id AND a.barber_id = sb.id AND a.deleted_at IS NULL
+                ) AS total_appointments,
+                (
+                  SELECT COUNT(*) FROM appointments a
+                  WHERE a.salon_id = sb.salon_id AND a.barber_id = sb.id AND a.status = 'completed' AND a.deleted_at IS NULL
+                ) AS completed_appointments,
+                (
+                  SELECT COALESCE(SUM(a.price), 0) FROM appointments a
+                  WHERE a.salon_id = sb.salon_id AND a.barber_id = sb.id AND a.status = 'completed' AND a.deleted_at IS NULL
+                ) AS revenue_total
+         FROM salon_barbers sb
+         JOIN salons s ON s.id = sb.salon_id AND s.deleted_at IS NULL
+         LEFT JOIN users u ON u.id = sb.user_id AND u.deleted_at IS NULL
+         WHERE sb.deleted_at IS NULL ${searchSql}
+         ORDER BY COALESCE(s.is_archived, 0) ASC, s.name ASC, sb.is_active DESC, sb.name ASC
+         LIMIT 500`
+      )
+        .bind(...binds)
+        .all();
+
+      return c.json({ barbers: res.results || [] });
+    }
+  );
+
   // Full Salon Detail (barbers, memberships, services, working hours, media)
   router.get(
     '/salons/:id',

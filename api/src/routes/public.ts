@@ -427,32 +427,35 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
             )
           );
 
+    const parsedAppearance = settingsRow
+      ? parseAppearanceJson(settingsRow.appearance_json)
+      : null;
     const botCfg = getBotProtectionConfig(c.env);
     return c.json({
-      siteSettings: settingsRow
+      siteSettings: settingsRow && parsedAppearance
         ? {
             platformName: String(settingsRow.platform_name),
             cityLabel: String(settingsRow.city_label),
             siteLogoUrl: String(settingsRow.site_logo_url || '').trim(),
             supportTelegram:
               sanitizeOptionalSocialUrl(settingsRow.support_telegram, 'https://t.me') ||
-              'https://t.me/arayeshgahyar',
+              (parsedAppearance.showSupportTelegram !== false ? 'https://t.me/arayeshgahyar' : ''),
             storeBotHandle:
               sanitizeOptionalSocialUrl(settingsRow.store_bot_handle, 'https://t.me') ||
               'https://t.me/ArayeshgahyarStoreBot',
             supportEmail: '',
             instagramHandle:
               sanitizeOptionalSocialUrl(settingsRow.instagram_handle, 'https://instagram.com') ||
-              'https://instagram.com/arayeshgahyar',
+              (parsedAppearance.showInstagram !== false ? 'https://instagram.com/arayeshgahyar' : ''),
             baleHandle:
               sanitizeOptionalSocialUrl(settingsRow.bale_handle, 'https://ble.ir') ||
-              'https://ble.ir/arayeshgahyar',
+              (parsedAppearance.showBale !== false ? 'https://ble.ir/arayeshgahyar' : ''),
             eitaaHandle:
               sanitizeOptionalSocialUrl(settingsRow.eitaa_handle, 'https://eitaa.com') ||
-              'https://eitaa.com/arayeshgahyar',
+              (parsedAppearance.showEitaa !== false ? 'https://eitaa.com/arayeshgahyar' : ''),
             rubikaHandle:
               sanitizeOptionalSocialUrl(settingsRow.rubika_handle, 'https://rubika.ir') ||
-              'https://rubika.ir/arayeshgahyar',
+              (parsedAppearance.showRubika !== false ? 'https://rubika.ir/arayeshgahyar' : ''),
             freeRegistrationActive: Number(settingsRow.free_registration_active) === 1,
             womenSectionNotice: String(settingsRow.women_section_notice),
             announcementText: String(settingsRow.announcement_text),
@@ -462,7 +465,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
             maintenanceMessage:
               String(settingsRow.maintenance_message || '').trim() || DEFAULT_MAINTENANCE_MESSAGE,
             pageStates: parsePageStatesJson(settingsRow.page_states_json),
-            appearance: parseAppearanceJson(settingsRow.appearance_json),
+            appearance: parsedAppearance,
           }
         : null,
       featureFlags: flagsMap,
@@ -2174,19 +2177,30 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     return c.json({ ok: true });
   });
 
-  // Preview a salon using a unique single-use owner claim code (works before login)
+  // Preview a salon using a unique single-use owner claim code (protected against bots & brute force)
   router.post('/salons/claim/preview', async (c: AppContext) => {
     const ip = getClientIp(c);
-    const allowed = await checkRateLimit(c, 'salon_claim_preview', ip, 20, 600);
+    const allowed = await checkRateLimit(c, 'salon_claim_preview', ip, 8, 900);
     if (!allowed) {
       return c.json(
-        { error: 'rate_limited', message: 'تعداد تلاش‌ها زیاد است. چند دقیقه بعد دوباره امتحان کنید.' },
+        { error: 'rate_limited', message: 'تعداد تلاش‌های بررسی کد زیاد است. لطفاً ۱۵ دقیقه بعد دوباره امتحان کنید.' },
         429
       );
     }
 
     const body = await readJsonBody(c);
-    const result = await previewSalonByClaimCode(c.env.DB, c.env, body?.code);
+    const botOk = await verifyBotProtection(c, body);
+    if (!botOk) {
+      return c.json(
+        { error: 'bot_verification_failed', message: 'تأیید امنیتی ضد ربات انجام نشد. لطفاً دوباره تلاش کنید.' },
+        403
+      );
+    }
+
+    const authUser = c.get('authUser');
+    const result = await previewSalonByClaimCode(c.env.DB, c.env, body?.code, {
+      authenticated: Boolean(authUser),
+    });
     if (!result.ok) {
       return c.json({ error: result.code, message: result.message }, result.status);
     }
@@ -2197,21 +2211,38 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
   router.post('/salons/claim', requireAuth(), async (c: AppContext) => {
     const user = c.get('authUser')!;
     const ip = getClientIp(c);
-    const allowed = await checkRateLimit(c, 'salon_claim_redeem', `${user.id}:${ip}`, 10, 600);
+    const allowed = await checkRateLimit(c, 'salon_claim_redeem', `${user.id}:${ip}`, 5, 900);
     if (!allowed) {
       return c.json(
-        { error: 'rate_limited', message: 'تعداد تلاش‌ها زیاد است. چند دقیقه بعد دوباره امتحان کنید.' },
+        { error: 'rate_limited', message: 'تعداد تلاش‌های فعال‌سازی زیاد است. لطفاً ۱۵ دقیقه بعد دوباره امتحان کنید.' },
         429
       );
     }
 
     const body = await readJsonBody(c);
+    const botOk = await verifyBotProtection(c, body);
+    if (!botOk) {
+      return c.json(
+        { error: 'bot_verification_failed', message: 'تأیید امنیتی ضد ربات انجام نشد. لطفاً دوباره تلاش کنید.' },
+        403
+      );
+    }
+
     const result = await redeemSalonClaimCode(c.env.DB, c.env, {
       user,
       rawCode: body?.code,
       acceptedRules: body?.acceptedRules === true,
+      phoneConfirmLast4: typeof body?.phoneConfirmLast4 === 'string' ? body.phoneConfirmLast4 : '',
     });
     if (!result.ok) {
+      await writeAuditLog(c, {
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: 'SALON_CLAIM_FAILED',
+        targetType: 'salons',
+        targetId: 'unknown',
+        metadata: { reason: result.code, ip },
+      });
       return c.json({ error: result.code, message: result.message }, result.status);
     }
 
@@ -2224,6 +2255,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       metadata: {
         claimCodeId: result.claimCodeId,
         salonName: result.salonName,
+        ip,
       },
     });
 

@@ -134,7 +134,9 @@ export function AdminSalonClaimInviteCard({
 
       <p className="font-label text-label-sm text-on-surface-variant tabular-nums">
         اعتبار تا: {formatJalaliDateTime(invite.expiresAt)}
-        {invite.targetPhone ? ` · قفل‌شده روی شماره: ${invite.targetPhone}` : ' · بدون قفل شماره'}
+        {invite.targetPhone
+          ? ` · قفل امنیتی روی شماره: ${invite.targetPhone}`
+          : ' · بدون قفل شماره (توصیه می‌شود برای امنیت بیشتر شماره مالک ثبت شود)'}
         {invite.recipientNote ? ` · یادداشت: ${invite.recipientNote}` : ''}
       </p>
     </div>

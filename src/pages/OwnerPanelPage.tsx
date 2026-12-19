@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { AdminBarbersDirectoryPanel } from '../components/dashboard/admin/AdminBarbersDirectoryPanel';
 import { AdminSalonDetailModal } from '../components/dashboard/admin/AdminSalonDetailModal';
 import { PageControlsManager } from '../components/PageControlsManager';
 import { PasswordInput } from '../components/PasswordInput';
@@ -28,6 +29,7 @@ type OwnerSectionId =
   | 'overview'
   | 'admins'
   | 'supervision'
+  | 'barbers'
   | 'appearance'
   | 'pages'
   | 'flags'
@@ -52,6 +54,7 @@ const OWNER_NAV: {
 }[] = [
   { id: 'overview', category: 'core', label: 'نمای کلی و سلامت سیستم', shortLabel: 'نمای کلی', icon: 'shield_person' },
   { id: 'supervision', category: 'core', label: 'مدیریت سالن‌ها، کاربران و سفارش‌ها', shortLabel: 'سالن‌ها', icon: 'monitoring' },
+  { id: 'barbers', category: 'core', label: 'بانک دسته‌بندی‌شده آرایشگران', shortLabel: 'آرایشگران', icon: 'content_cut' },
   { id: 'appearance', category: 'site', label: 'ظاهر، لوگو و لینک‌های سایت', shortLabel: 'ظاهر سایت', icon: 'palette' },
   { id: 'pages', category: 'site', label: 'مدیریت صفحات سایت', shortLabel: 'صفحات', icon: 'web_asset' },
   { id: 'flags', category: 'site', label: 'امکانات و کلیدهای سایت', shortLabel: 'امکانات', icon: 'toggle_on' },
@@ -1424,6 +1427,11 @@ export default function OwnerPanelPage() {
                     );
                   })()}
                 </section>
+              )}
+
+              {/* 1.5. GROUPED & CATEGORIZED BARBERS DIRECTORY */}
+              {activeSection === 'barbers' && (
+                <AdminBarbersDirectoryPanel onOpenSalonDetail={(id) => setDetailSalonId(id)} />
               )}
 
               {/* 2. ADMINS & PERMISSIONS MATRIX */}

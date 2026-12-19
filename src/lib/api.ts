@@ -588,6 +588,18 @@ export interface BarberDashboardPayload {
     experience_years: number;
     specialty: string;
     avatar_image_key?: string;
+    is_active?: number;
+    created_at?: string;
+    user_full_name?: string | null;
+    user_phone?: string | null;
+    user_email?: string | null;
+    membership_role?: SalonMemberRole | null;
+    total_appointments?: number;
+    completed_appointments?: number;
+    active_appointments?: number;
+    cancelled_appointments?: number;
+    revenue_total?: number;
+    available_slots?: number;
   }[];
   workingHours: {
     id: string;

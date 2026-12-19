@@ -68,12 +68,54 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         )
           .bind(salonId)
           .all(),
-        c.env.DB.prepare(
-          `SELECT id, user_id, initial, name, experience_years, specialty, avatar_image_key
-           FROM salon_barbers WHERE salon_id = ? AND is_active = 1 AND deleted_at IS NULL ORDER BY created_at ASC`
-        )
-          .bind(salonId)
-          .all(),
+        ctx.isSalonManager
+          ? c.env.DB.prepare(
+              `SELECT sb.id, sb.user_id, sb.initial, sb.name, sb.experience_years, sb.specialty,
+                      sb.avatar_image_key, sb.is_active, sb.created_at,
+                      u.full_name AS user_full_name, u.phone AS user_phone, u.email AS user_email,
+                      (
+                        SELECT sm.role FROM salon_memberships sm
+                        WHERE sm.salon_id = sb.salon_id AND sm.user_id = sb.user_id AND sm.is_active = 1
+                        ORDER BY CASE sm.role WHEN 'salon_owner' THEN 1 WHEN 'salon_manager' THEN 2 ELSE 3 END
+                        LIMIT 1
+                      ) AS membership_role,
+                      (
+                        SELECT COUNT(*) FROM appointments a
+                        WHERE a.salon_id = sb.salon_id AND a.barber_id = sb.id AND a.deleted_at IS NULL
+                      ) AS total_appointments,
+                      (
+                        SELECT COUNT(*) FROM appointments a
+                        WHERE a.salon_id = sb.salon_id AND a.barber_id = sb.id AND a.status = 'completed' AND a.deleted_at IS NULL
+                      ) AS completed_appointments,
+                      (
+                        SELECT COUNT(*) FROM appointments a
+                        WHERE a.salon_id = sb.salon_id AND a.barber_id = sb.id AND a.status IN ('pending', 'confirmed') AND a.deleted_at IS NULL
+                      ) AS active_appointments,
+                      (
+                        SELECT COUNT(*) FROM appointments a
+                        WHERE a.salon_id = sb.salon_id AND a.barber_id = sb.id AND a.status = 'cancelled' AND a.deleted_at IS NULL
+                      ) AS cancelled_appointments,
+                      (
+                        SELECT COALESCE(SUM(a.price), 0) FROM appointments a
+                        WHERE a.salon_id = sb.salon_id AND a.barber_id = sb.id AND a.status = 'completed' AND a.deleted_at IS NULL
+                      ) AS revenue_total,
+                      (
+                        SELECT COUNT(*) FROM time_slots ts
+                        WHERE ts.salon_id = sb.salon_id AND ts.barber_id = sb.id AND ts.status = 'available' AND ts.deleted_at IS NULL
+                      ) AS available_slots
+               FROM salon_barbers sb
+               LEFT JOIN users u ON u.id = sb.user_id AND u.deleted_at IS NULL
+               WHERE sb.salon_id = ? AND sb.is_active = 1 AND sb.deleted_at IS NULL
+               ORDER BY sb.created_at ASC`
+            )
+              .bind(salonId)
+              .all()
+          : c.env.DB.prepare(
+              `SELECT id, user_id, initial, name, experience_years, specialty, avatar_image_key
+               FROM salon_barbers WHERE salon_id = ? AND is_active = 1 AND deleted_at IS NULL ORDER BY created_at ASC`
+            )
+              .bind(salonId)
+              .all(),
         c.env.DB.prepare(
           `SELECT id, weekday, open_time, close_time, is_closed
            FROM salon_working_hours WHERE salon_id = ? ORDER BY weekday ASC`

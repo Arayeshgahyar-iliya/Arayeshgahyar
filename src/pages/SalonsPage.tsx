@@ -7,6 +7,11 @@ import { PaginationControls } from '../components/PaginationControls';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
+import {
+  BARBER_CATEGORIES,
+  classifyBarberAllCategories,
+  type BarberCategoryId,
+} from '../lib/barberCategories';
 import { createFastTileLayer, FAST_MAP_OPTIONS, type MapStyleMode } from '../lib/mapTiles';
 import { formatToman, toFaDigits } from '../data/mockData';
 import { buildSalonDetailUrl } from '../lib/routes';
@@ -99,6 +104,7 @@ export function SalonsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [neighborhood, setNeighborhood] = useState(initialNeighborhood);
   const [serviceFilter, setServiceFilter] = useState(initialService);
+  const [barberCategory, setBarberCategory] = useState<'all' | BarberCategoryId>('all');
   const [maxPrice, setMaxPrice] = useState(600000);
 
   useEffect(() => {
@@ -152,7 +158,15 @@ export function SalonsPage() {
         !q ||
         (salon.name || '').includes(q) ||
         (salon.neighborhood || '').includes(q) ||
-        (salon.address || '').includes(q);
+        (salon.address || '').includes(q) ||
+        (salon.barbers || []).some(
+          (b) => (b.name || '').includes(q) || (b.specialty || '').includes(q)
+        );
+      const matchesBarberCat =
+        barberCategory === 'all' ||
+        (salon.barbers || []).some((b) =>
+          classifyBarberAllCategories(b.specialty).includes(barberCategory)
+        );
       const matchesNh = neighborhood === 'all' || salon.neighborhood === neighborhood;
       const matchesSvc =
         serviceFilter === 'all' || (salon.services || []).some((s) => s.name === serviceFilter);
@@ -163,6 +177,7 @@ export function SalonsPage() {
       return (
         matchesGender &&
         matchesQ &&
+        matchesBarberCat &&
         matchesNh &&
         matchesSvc &&
         matchesPrice &&
@@ -184,6 +199,7 @@ export function SalonsPage() {
     womenEnabled,
     genderTab,
     searchQuery,
+    barberCategory,
     neighborhood,
     serviceFilter,
     maxPrice,
@@ -206,6 +222,7 @@ export function SalonsPage() {
   }, [
     genderTab,
     searchQuery,
+    barberCategory,
     neighborhood,
     serviceFilter,
     maxPrice,
@@ -498,7 +515,7 @@ export function SalonsPage() {
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="جست‌وجوی نام آرایشگاه یا محله (مثلاً معالی‌آباد، قصردشت)..."
+                placeholder="جست‌وجوی نام آرایشگاه، نام آرایشگر، تخصص یا محله..."
                 className="w-full min-h-[48px] pr-10 pl-4 bg-surface-container-low border border-outline-variant rounded-md text-on-surface placeholder:text-on-surface-variant font-body text-body-md focus:border-primary focus:ring-1 focus:ring-primary"
               />
             </div>
@@ -526,6 +543,38 @@ export function SalonsPage() {
                 <option value="nearest">نزدیک‌ترین</option>
               </select>
             </div>
+          </div>
+
+          {/* Barber Specialty Category Filter Strip */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+            <button
+              type="button"
+              onClick={() => setBarberCategory('all')}
+              className={`shrink-0 min-h-[36px] px-3.5 rounded-full font-label text-label-sm border transition-colors ${
+                barberCategory === 'all'
+                  ? 'bg-primary text-on-primary border-primary'
+                  : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
+              }`}
+            >
+              همه تخصص‌ها
+            </button>
+            {BARBER_CATEGORIES.filter((c) => c.id !== 'general').map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setBarberCategory(cat.id)}
+                className={`shrink-0 min-h-[36px] px-3.5 rounded-full font-label text-label-sm border inline-flex items-center gap-1.5 transition-colors ${
+                  barberCategory === cat.id
+                    ? 'bg-primary text-on-primary border-primary'
+                    : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                  {cat.icon}
+                </span>
+                <span>{cat.label}</span>
+              </button>
+            ))}
           </div>
 
           {/* Active Filter Chips */}

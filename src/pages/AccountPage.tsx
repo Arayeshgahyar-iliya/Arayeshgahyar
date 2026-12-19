@@ -800,20 +800,6 @@ export function AccountPage() {
           </section>
         )}
 
-        {authUser && authUser.role === 'customer' && (
-          <div className="bg-surface-container-low border border-outline-variant rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <span className="font-body text-body-sm text-on-surface-variant">
-              صاحب آرایشگاه هستید و از مدیریت کد اختصاصی دریافت کرده‌اید؟ با وارد کردن کد، پنل سالن شما فعال می‌شود.
-            </span>
-            <Link
-              to="/claim"
-              className="min-h-[38px] px-4 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center justify-center shrink-0 hover:bg-primary hover:text-on-primary transition-colors"
-            >
-              فعال‌سازی با کد اختصاصی
-            </Link>
-          </div>
-        )}
-
         <div className="flex flex-nowrap overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible gap-2">
           {(
             [

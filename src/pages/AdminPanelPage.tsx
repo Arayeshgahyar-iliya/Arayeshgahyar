@@ -4,6 +4,7 @@ import {
   AdminSalonClaimInviteCard,
   type ClaimInviteData,
 } from '../components/dashboard/admin/AdminSalonClaimInviteCard';
+import { AdminBarbersDirectoryPanel } from '../components/dashboard/admin/AdminBarbersDirectoryPanel';
 import { AdminSalonDetailModal } from '../components/dashboard/admin/AdminSalonDetailModal';
 import { MediaUploader } from '../components/MediaUploader';
 import { PageControlsManager } from '../components/PageControlsManager';
@@ -36,6 +37,7 @@ import { resolveSiteLogo } from '../lib/telegram';
 export type AdminSectionId =
   | 'overview'
   | 'salons'
+  | 'barbers'
   | 'partners'
   | 'bookings'
   | 'orders'
@@ -51,6 +53,7 @@ export type AdminSectionId =
 const ADMIN_NAV: { id: AdminSectionId; label: string; icon: string; perm: string }[] = [
   { id: 'overview', label: 'داشبورد کل', icon: 'dashboard', perm: 'reports.view' },
   { id: 'salons', label: 'مدیریت آرایشگاه‌ها', icon: 'storefront', perm: 'salons.manage' },
+  { id: 'barbers', label: 'آرایشگران و کادر', icon: 'content_cut', perm: 'barbers.assign' },
   { id: 'partners', label: 'درخواست‌های همکاری', icon: 'verified_user', perm: 'salons.manage' },
   { id: 'bookings', label: 'مدیریت نوبت‌ها', icon: 'calendar_month', perm: 'appointments.manage' },
   { id: 'orders', label: 'مدیریت سفارشات', icon: 'local_shipping', perm: 'orders.manage' },
@@ -67,7 +70,7 @@ const ADMIN_NAV: { id: AdminSectionId; label: string; icon: string; perm: string
 const ADMIN_NAV_GROUPS: { title: string; ids: AdminSectionId[] }[] = [
   {
     title: 'مدیریت مجموعه و عملیات',
-    ids: ['overview', 'salons', 'partners', 'bookings'],
+    ids: ['overview', 'salons', 'barbers', 'partners', 'bookings'],
   },
   {
     title: 'فروشگاه و گزارش‌ها',
@@ -1426,6 +1429,11 @@ export default function AdminPanelPage() {
                     )}
                   </div>
                 </section>
+              )}
+
+              {/* 2.5. GROUPED & CATEGORIZED BARBERS DIRECTORY */}
+              {activeSection === 'barbers' && (
+                <AdminBarbersDirectoryPanel onOpenSalonDetail={(id) => setDetailSalonId(id)} />
               )}
 
               {/* 3. PARTNER APPLICATIONS + REAL SIGNED SECURE DOCS */}

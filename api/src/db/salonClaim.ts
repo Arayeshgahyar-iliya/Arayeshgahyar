@@ -5,7 +5,7 @@ import { normalizeDigits } from '../security';
 import type { AuthUser, Env } from '../types';
 
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const CODE_BODY_LEN = 8;
+const CODE_BODY_LEN = 12;
 
 function randomChars(len: number): string {
   const bytes = new Uint8Array(len);
@@ -19,22 +19,32 @@ function randomChars(len: number): string {
 
 export function generateRawClaimCode(): string {
   const raw = randomChars(CODE_BODY_LEN);
-  return `AY-${raw.slice(0, 4)}-${raw.slice(4, 8)}`;
+  return `AY-${raw.slice(0, 4)}-${raw.slice(4, 8)}-${raw.slice(8, 12)}`;
 }
 
 export function normalizeClaimCode(input: unknown): string {
   const normalized = normalizeDigits(String(input ?? ''))
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, '');
-  const stripped = normalized.startsWith('AY') && normalized.length === 10
-    ? normalized.slice(2)
-    : normalized;
-  if (stripped.length !== 8) return '';
-  return `AY-${stripped.slice(0, 4)}-${stripped.slice(4, 8)}`;
+  const stripped =
+    normalized.startsWith('AY') && (normalized.length === 10 || normalized.length === 14)
+      ? normalized.slice(2)
+      : normalized;
+  if (stripped.length === 12) {
+    return `AY-${stripped.slice(0, 4)}-${stripped.slice(4, 8)}-${stripped.slice(8, 12)}`;
+  }
+  if (stripped.length === 8) {
+    return `AY-${stripped.slice(0, 4)}-${stripped.slice(4, 8)}`;
+  }
+  return '';
 }
 
 export function makeCodeHint(formattedCode: string): string {
-  if (!formattedCode || formattedCode.length < 12) return 'AY-••••-••••';
+  if (!formattedCode) return 'AY-••••-••••-••••';
+  if (formattedCode.length >= 17) {
+    return `AY-${formattedCode.slice(3, 5)}••-••••-••${formattedCode.slice(15, 17)}`;
+  }
+  if (formattedCode.length < 12) return 'AY-••••-••••';
   return `AY-${formattedCode.slice(3, 5)}••-••${formattedCode.slice(10, 12)}`;
 }
 
@@ -214,7 +224,8 @@ export type ClaimPreviewResult =
 export async function previewSalonByClaimCode(
   db: D1DatabaseLike,
   env: Env,
-  rawInput: unknown
+  rawInput: unknown,
+  options?: { authenticated?: boolean }
 ): Promise<ClaimPreviewResult> {
   const code = normalizeClaimCode(rawInput);
   if (!code) {
@@ -222,7 +233,7 @@ export async function previewSalonByClaimCode(
       ok: false,
       status: 400,
       code: 'invalid_claim_code',
-      message: 'فرمت کد اختصاصی معتبر نیست. کد باید مشابه AY-ABCD-2345 باشد.',
+      message: 'فرمت کد اختصاصی معتبر نیست. کد باید مشابه AY-ABCD-2345-6789 باشد.',
     };
   }
 
@@ -293,6 +304,16 @@ export async function previewSalonByClaimCode(
     };
   }
 
+  const isAuth = Boolean(options?.authenticated);
+  if (row.owner_user_id) {
+    return {
+      ok: false,
+      status: 409,
+      code: 'salon_already_claimed',
+      message: 'این آرایشگاه هم‌اکنون دارای مالک فعال است. برای انتقال مالکیت با پشتیبانی یا مالک سایت تماس بگیرید.',
+    };
+  }
+
   return {
     ok: true,
     salon: {
@@ -300,7 +321,7 @@ export async function previewSalonByClaimCode(
       slug: row.slug,
       name: row.name,
       neighborhood: row.neighborhood,
-      address: row.address,
+      address: isAuth ? row.address : 'پس از ورود به حساب کاربری نمایش داده می‌شود',
       hoursLabel: row.hours_label,
       genderTarget: row.gender_target,
       logoUrl: row.logo_image_key || '',
@@ -308,7 +329,7 @@ export async function previewSalonByClaimCode(
     },
     codeHint: row.code_hint,
     expiresAt: row.expires_at,
-    recipientNote: row.recipient_note || '',
+    recipientNote: isAuth ? row.recipient_note || '' : '',
     phoneLocked: Boolean(row.target_phone),
     targetPhoneMasked: row.target_phone ? maskPhone(row.target_phone) : '',
   };
@@ -328,7 +349,12 @@ export type ClaimRedeemResult =
 export async function redeemSalonClaimCode(
   db: D1DatabaseLike,
   env: Env,
-  params: { user: AuthUser; rawCode: unknown; acceptedRules: boolean }
+  params: {
+    user: AuthUser;
+    rawCode: unknown;
+    acceptedRules: boolean;
+    phoneConfirmLast4?: string;
+  }
 ): Promise<ClaimRedeemResult> {
   if (!params.acceptedRules) {
     return {
@@ -353,7 +379,7 @@ export async function redeemSalonClaimCode(
   const row = await db
     .prepare(
       `SELECT cc.id, cc.salon_id, cc.target_phone, cc.status, cc.expires_at, cc.created_by_user_id,
-              s.slug, s.name, s.deleted_at
+              s.slug, s.name, s.owner_user_id, s.deleted_at
        FROM salon_claim_codes cc
        JOIN salons s ON s.id = cc.salon_id
        WHERE cc.code_hash = ?`
@@ -368,6 +394,7 @@ export async function redeemSalonClaimCode(
       created_by_user_id: string | null;
       slug: string;
       name: string;
+      owner_user_id: string | null;
       deleted_at: string | null;
     }>();
 
@@ -407,6 +434,15 @@ export async function redeemSalonClaimCode(
     };
   }
 
+  if (row.owner_user_id) {
+    return {
+      ok: false,
+      status: 409,
+      code: 'salon_already_claimed',
+      message: 'این آرایشگاه هم‌اکنون دارای مالک فعال است و کد قابل استفاده نیست.',
+    };
+  }
+
   if (row.target_phone) {
     const cleanTarget = normalizeDigits(row.target_phone).replace(/\D/g, '');
     const cleanUserPhone = normalizeDigits(params.user.phone || '').replace(/\D/g, '');
@@ -418,31 +454,59 @@ export async function redeemSalonClaimCode(
         message: 'این کد فقط برای شماره موبایل ثبت‌شده توسط مدیریت قابل فعال‌سازی است.',
       };
     }
+    const providedLast4 = normalizeDigits(params.phoneConfirmLast4 || '').replace(/\D/g, '');
+    if (cleanTarget.length >= 4 && providedLast4 !== cleanTarget.slice(-4)) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'phone_confirm_mismatch',
+        message: 'چهار رقم پایانی شماره موبایل تأییدشده صحیح نیست.',
+      };
+    }
   }
 
   const now = nowUtcIso();
+  const ownerGuardRes = await db
+    .prepare(
+      `UPDATE salons
+       SET owner_user_id = ?, updated_at = ?
+       WHERE id = ? AND (owner_user_id IS NULL OR owner_user_id = '')`
+    )
+    .bind(params.user.id, now, row.salon_id)
+    .run();
+
+  if ((ownerGuardRes.meta?.changes ?? 0) !== 1) {
+    return {
+      ok: false,
+      status: 409,
+      code: 'salon_already_claimed',
+      message: 'این آرایشگاه همین لحظه توسط مالک دیگری فعال شده است.',
+    };
+  }
+
   const markRes = await db
     .prepare(
       `UPDATE salon_claim_codes
        SET status = 'claimed', claimed_by_user_id = ?, claimed_at = ?
-       WHERE id = ? AND status = 'active'`
+       WHERE id = ? AND status = 'active' AND expires_at > ?`
     )
-    .bind(params.user.id, now, row.id)
+    .bind(params.user.id, now, row.id, now)
     .run();
 
   if ((markRes.meta?.changes ?? 0) !== 1) {
+    await db
+      .prepare(`UPDATE salons SET owner_user_id = NULL, updated_at = ? WHERE id = ? AND owner_user_id = ?`)
+      .bind(now, row.salon_id, params.user.id)
+      .run();
     return {
       ok: false,
       status: 409,
       code: 'claim_code_used',
-      message: 'این کد همین لحظه توسط درخواست دیگری استفاده شده است.',
+      message: 'این کد همین لحظه منقضی یا توسط درخواست دیگری استفاده شده است.',
     };
   }
 
   const stmts = [
-    db
-      .prepare(`UPDATE salons SET owner_user_id = ?, updated_at = ? WHERE id = ?`)
-      .bind(params.user.id, now, row.salon_id),
     db
       .prepare(
         `INSERT INTO salon_memberships (id, salon_id, user_id, role, is_active, granted_by, created_at, updated_at)
@@ -473,7 +537,18 @@ export async function redeemSalonClaimCode(
       ),
   ];
 
+  const notifyIds = new Set<string>();
   if (row.created_by_user_id && row.created_by_user_id !== params.user.id) {
+    notifyIds.add(row.created_by_user_id);
+  }
+  const ownersRes = await db
+    .prepare(`SELECT id FROM users WHERE role = 'owner' AND is_active = 1 AND deleted_at IS NULL`)
+    .all<{ id: string }>();
+  for (const o of ownersRes.results || []) {
+    if (o.id && o.id !== params.user.id) notifyIds.add(o.id);
+  }
+
+  for (const recipientId of notifyIds) {
     stmts.push(
       db
         .prepare(
@@ -482,9 +557,9 @@ export async function redeemSalonClaimCode(
         )
         .bind(
           newUlid(),
-          row.created_by_user_id,
-          `مالک «${row.name}» وارد پنل شد`,
-          `${params.user.full_name} (${params.user.phone || params.user.email || 'بدون شماره'}) با کد اختصاصی مالکیت این سالن را فعال کرد.`,
+          recipientId,
+          `مالک «${row.name}» با کد امنیتی وارد پنل شد`,
+          `${params.user.full_name} (${params.user.phone || params.user.email || 'بدون شماره'}) با کد یک‌بارمصرف مالکیت این سالن را فعال کرد.`,
           params.user.id
         )
     );
