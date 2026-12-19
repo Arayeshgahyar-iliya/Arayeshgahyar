@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import QRCode from 'qrcode';
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { MediaUploader } from '../components/MediaUploader';
@@ -60,6 +61,13 @@ const normalizeOtpDigits = (raw: string): string =>
     .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
     .replace(/\D/g, '')
     .slice(0, 6);
+
+const formatCountdownFa = (msLeft: number): string => {
+  const totalSec = Math.max(0, Math.ceil(msLeft / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return toFaDigits(`${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`);
+};
 
 export function AccountPage() {
   const {
@@ -152,11 +160,59 @@ export function AccountPage() {
   const [emailCode, setEmailCode] = useState('');
   const [devEmailHint, setDevEmailHint] = useState<string | null>(null);
 
+  // OTP countdown timer state (real timestamps so tab switching stays accurate)
+  const [nowTick, setNowTick] = useState(() => Date.now());
+  const [emailOtpCooldownUntil, setEmailOtpCooldownUntil] = useState<number>(0);
+  const [emailOtpExpiresAt, setEmailOtpExpiresAt] = useState<number>(0);
+  const [emailChangeCooldownUntil, setEmailChangeCooldownUntil] = useState<number>(0);
+  const [emailChangeExpiresAt, setEmailChangeExpiresAt] = useState<number>(0);
+  const [pwChangeOtpCooldownUntil, setPwChangeOtpCooldownUntil] = useState<number>(0);
+  const [pwChangeOtpExpiresAt, setPwChangeOtpExpiresAt] = useState<number>(0);
+
   // 2FA setup/disable state
   const [totpSetupData, setTotpSetupData] = useState<{ secret: string; otpauthUrl: string } | null>(null);
+  const [totpQrDataUrl, setTotpQrDataUrl] = useState<string | null>(null);
+  const [totpCopied, setTotpCopied] = useState(false);
   const [totpConfirmCode, setTotpConfirmCode] = useState('');
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [disablePassword, setDisablePassword] = useState('');
+
+  const hasActiveOtpTimer =
+    emailOtpCooldownUntil > nowTick ||
+    emailOtpExpiresAt > nowTick ||
+    emailChangeCooldownUntil > nowTick ||
+    emailChangeExpiresAt > nowTick ||
+    pwChangeOtpCooldownUntil > nowTick ||
+    pwChangeOtpExpiresAt > nowTick;
+
+  useEffect(() => {
+    if (!hasActiveOtpTimer) return;
+    const id = window.setInterval(() => setNowTick(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [hasActiveOtpTimer]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!totpSetupData?.otpauthUrl) {
+      setTotpQrDataUrl(null);
+      return;
+    }
+    QRCode.toDataURL(totpSetupData.otpauthUrl, {
+      width: 220,
+      margin: 2,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#030b10', light: '#ffffff' },
+    })
+      .then((url) => {
+        if (!cancelled) setTotpQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setTotpQrDataUrl(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [totpSetupData]);
 
   useEffect(() => {
     if (authUser) {
@@ -260,6 +316,10 @@ export function AccountPage() {
       });
       setEmailChangeSentTo(target);
       setEmailChangeCode('');
+      const ts = Date.now();
+      setNowTick(ts);
+      setEmailChangeCooldownUntil(ts + 60_000);
+      setEmailChangeExpiresAt(ts + 15 * 60_000);
       setDevEmailChangeHint(res.devVerificationHint || null);
       setFeedback(
         res.devVerificationHint
@@ -316,6 +376,10 @@ export function AccountPage() {
       });
       setPwChangeOtpSent(true);
       setPwChangeOtpCode('');
+      const ts = Date.now();
+      setNowTick(ts);
+      setPwChangeOtpCooldownUntil(ts + 60_000);
+      setPwChangeOtpExpiresAt(ts + 10 * 60_000);
       setDevPwChangeHint(res.devVerificationHint || null);
       setFeedback(
         res.devVerificationHint
@@ -584,6 +648,12 @@ export function AccountPage() {
       if (res.devVerificationHint) {
         setDevEmailHint(res.devVerificationHint);
       }
+      if (res.emailSent || res.devVerificationHint) {
+        const ts = Date.now();
+        setNowTick(ts);
+        setEmailOtpCooldownUntil(ts + 60_000);
+        setEmailOtpExpiresAt(ts + 15 * 60_000);
+      }
       if (res.emailSent) {
         setFeedback('کد ۶ رقمی تأیید به ایمیل شما ارسال شد. صندوق ورودی یا هرزنامه را بررسی کنید.');
       } else if (res.devVerificationHint) {
@@ -606,10 +676,12 @@ export function AccountPage() {
     try {
       await apiFetch('/api/v1/auth/email/verify', {
         method: 'POST',
-        body: JSON.stringify({ code: emailCode.trim() }),
+        body: JSON.stringify({ code: normalizeOtpDigits(emailCode) }),
       });
       setEmailCode('');
       setDevEmailHint(null);
+      setEmailOtpCooldownUntil(0);
+      setEmailOtpExpiresAt(0);
       setFeedback('ایمیل شما با موفقیت تأیید شد.');
       await refreshAuth();
     } catch (err) {
@@ -627,6 +699,7 @@ export function AccountPage() {
       const data = await apiFetch<{ secret: string; otpauthUrl: string }>('/api/v1/auth/2fa/setup', {
         method: 'POST',
       });
+      setTotpCopied(false);
       setTotpSetupData(data);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'شروع راه‌اندازی ورود دو مرحله‌ای ناموفق بود.');
@@ -643,10 +716,12 @@ export function AccountPage() {
     try {
       const res = await apiFetch<{ ok: boolean; recoveryCodes: string[] }>('/api/v1/auth/2fa/enable', {
         method: 'POST',
-        body: JSON.stringify({ code: totpConfirmCode.trim() }),
+        body: JSON.stringify({ code: normalizeOtpDigits(totpConfirmCode) }),
       });
       setRecoveryCodes(res.recoveryCodes);
       setTotpSetupData(null);
+      setTotpQrDataUrl(null);
+      setTotpCopied(false);
       setTotpConfirmCode('');
       setFeedback('ورود دو مرحله‌ای با موفقیت فعال شد.');
       await refreshAuth();
@@ -1056,13 +1131,30 @@ export function AccountPage() {
                       </span>
                       <button
                         type="button"
-                        disabled={emailActionBusy}
+                        disabled={emailActionBusy || emailOtpCooldownUntil > nowTick}
                         onClick={() => void handleSendEmailOtp()}
-                        className="btn-press min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm disabled:opacity-60"
+                        className="btn-press min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm tabular-nums disabled:opacity-60"
                       >
-                        {emailActionBusy ? 'در حال ارسال...' : 'ارسال کد تأیید'}
+                        {emailActionBusy
+                          ? 'در حال ارسال...'
+                          : emailOtpCooldownUntil > nowTick
+                            ? `ارسال مجدد تا ${formatCountdownFa(emailOtpCooldownUntil - nowTick)}`
+                            : emailOtpExpiresAt > 0
+                              ? 'ارسال مجدد کد'
+                              : 'ارسال کد تأیید'}
                       </button>
                     </div>
+                    {emailOtpExpiresAt > 0 && (
+                      <p
+                        className={`font-label text-label-sm tabular-nums ${
+                          emailOtpExpiresAt > nowTick ? 'text-on-surface-variant' : 'text-error'
+                        }`}
+                      >
+                        {emailOtpExpiresAt > nowTick
+                          ? `مهلت اعتبار کد: ${formatCountdownFa(emailOtpExpiresAt - nowTick)}`
+                          : 'مهلت کد به پایان رسید؛ لطفاً دوباره کد ارسال کنید.'}
+                      </p>
+                    )}
                     {devEmailHint && (
                       <p className="text-label-sm text-primary tabular-nums">
                         کد آزمایشی: <strong dir="ltr">{devEmailHint}</strong>
@@ -1141,8 +1233,21 @@ export function AccountPage() {
                   </form>
                 ) : (
                   <form onSubmit={handleConfirmEmailChange} className="flex flex-col gap-3">
-                    <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface-variant">
-                      کد ۶ رقمی به <strong dir="ltr" className="text-pearl">{emailChangeSentTo}</strong> ارسال شد.
+                    <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-1.5 font-body text-body-sm text-on-surface-variant">
+                      <span>
+                        کد ۶ رقمی به <strong dir="ltr" className="text-pearl">{emailChangeSentTo}</strong> ارسال شد.
+                      </span>
+                      {emailChangeExpiresAt > 0 && (
+                        <span
+                          className={`font-label text-label-sm tabular-nums ${
+                            emailChangeExpiresAt > nowTick ? 'text-primary' : 'text-error'
+                          }`}
+                        >
+                          {emailChangeExpiresAt > nowTick
+                            ? `مهلت اعتبار کد: ${formatCountdownFa(emailChangeExpiresAt - nowTick)}`
+                            : 'مهلت کد به پایان رسید؛ لطفاً دوباره درخواست دهید.'}
+                        </span>
+                      )}
                     </div>
                     {devEmailChangeHint && (
                       <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/40 text-primary font-label text-label-md tabular-nums">
@@ -1166,17 +1271,29 @@ export function AccountPage() {
                         className="min-h-[44px] px-3.5 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-title-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
                       />
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center flex-wrap gap-2">
                       <button
                         type="button"
                         onClick={() => {
                           setEmailChangeSentTo(null);
                           setEmailChangeCode('');
+                          setEmailChangeCooldownUntil(0);
+                          setEmailChangeExpiresAt(0);
                           setDevEmailChangeHint(null);
                         }}
                         className="btn-press min-h-[42px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
                       >
                         انصراف
+                      </button>
+                      <button
+                        type="button"
+                        disabled={savingAction || emailChangeCooldownUntil > nowTick || !emailChangePassword}
+                        onClick={(e) => void handleRequestEmailChange(e)}
+                        className="btn-press min-h-[42px] px-4 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm tabular-nums disabled:opacity-60"
+                      >
+                        {emailChangeCooldownUntil > nowTick
+                          ? `ارسال مجدد تا ${formatCountdownFa(emailChangeCooldownUntil - nowTick)}`
+                          : 'ارسال مجدد کد'}
                       </button>
                       <button
                         type="submit"
@@ -2101,17 +2218,30 @@ export function AccountPage() {
                     </span>
                     <button
                       type="button"
-                      disabled={pwChangeOtpBusy}
+                      disabled={pwChangeOtpBusy || pwChangeOtpCooldownUntil > nowTick}
                       onClick={() => void handleRequestPwChangeOtp()}
-                      className="btn-press min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm disabled:opacity-60"
+                      className="btn-press min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm tabular-nums disabled:opacity-60"
                     >
                       {pwChangeOtpBusy
                         ? 'در حال ارسال...'
-                        : pwChangeOtpSent
-                          ? 'ارسال مجدد کد'
-                          : 'ارسال کد به ایمیل'}
+                        : pwChangeOtpCooldownUntil > nowTick
+                          ? `ارسال مجدد تا ${formatCountdownFa(pwChangeOtpCooldownUntil - nowTick)}`
+                          : pwChangeOtpSent
+                            ? 'ارسال مجدد کد'
+                            : 'ارسال کد به ایمیل'}
                     </button>
                   </div>
+                  {pwChangeOtpExpiresAt > 0 && (
+                    <p
+                      className={`font-label text-label-sm tabular-nums ${
+                        pwChangeOtpExpiresAt > nowTick ? 'text-on-surface-variant' : 'text-error'
+                      }`}
+                    >
+                      {pwChangeOtpExpiresAt > nowTick
+                        ? `مهلت اعتبار کد: ${formatCountdownFa(pwChangeOtpExpiresAt - nowTick)}`
+                        : 'مهلت کد به پایان رسید؛ لطفاً دوباره کد ارسال کنید.'}
+                    </p>
+                  )}
                   {devPwChangeHint && (
                     <p className="text-label-sm text-primary tabular-nums">
                       کد آزمایشی تغییر رمز: <strong dir="ltr">{devPwChangeHint}</strong>
@@ -2220,14 +2350,33 @@ export function AccountPage() {
                   <p className="font-body text-body-md text-on-surface-variant">
                     ایمیل <span dir="ltr" className="text-pearl">{authUser.email}</span> هنوز تأیید نشده است.
                   </p>
-                  <button
-                    type="button"
-                    disabled={emailActionBusy}
-                    onClick={() => void handleSendEmailOtp()}
-                    className="btn-press self-start min-h-[42px] px-4 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm disabled:opacity-60"
-                  >
-                    {emailActionBusy ? 'در حال ارسال...' : 'ارسال کد تأیید ایمیل'}
-                  </button>
+                  <div className="flex items-center flex-wrap gap-2.5">
+                    <button
+                      type="button"
+                      disabled={emailActionBusy || emailOtpCooldownUntil > nowTick}
+                      onClick={() => void handleSendEmailOtp()}
+                      className="btn-press self-start min-h-[42px] px-4 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm tabular-nums disabled:opacity-60"
+                    >
+                      {emailActionBusy
+                        ? 'در حال ارسال...'
+                        : emailOtpCooldownUntil > nowTick
+                          ? `ارسال مجدد تا ${formatCountdownFa(emailOtpCooldownUntil - nowTick)}`
+                          : emailOtpExpiresAt > 0
+                            ? 'ارسال مجدد کد تأیید'
+                            : 'ارسال کد تأیید ایمیل'}
+                    </button>
+                    {emailOtpExpiresAt > 0 && (
+                      <span
+                        className={`font-label text-label-sm tabular-nums ${
+                          emailOtpExpiresAt > nowTick ? 'text-on-surface-variant' : 'text-error'
+                        }`}
+                      >
+                        {emailOtpExpiresAt > nowTick
+                          ? `مهلت اعتبار کد: ${formatCountdownFa(emailOtpExpiresAt - nowTick)}`
+                          : 'کد منقضی شده است؛ دوباره ارسال کنید.'}
+                      </span>
+                    )}
+                  </div>
                   {devEmailHint && (
                     <p className="text-label-md text-primary tabular-nums">
                       کد آزمایشی: <strong dir="ltr">{devEmailHint}</strong>
@@ -2290,19 +2439,61 @@ export function AccountPage() {
                   </form>
                 </>
               ) : totpSetupData ? (
-                <form onSubmit={handleEnable2FA} className="flex flex-col gap-3">
+                <form onSubmit={handleEnable2FA} className="flex flex-col gap-3.5">
                   <p className="font-body text-body-sm text-on-surface-variant">
-                    کلید زیر را در نرم‌افزار کدساز دو مرحله‌ای گوشی خود وارد کنید:
+                    این کد تصویری را با برنامه کدساز دوعاملی روی گوشی (مانند گوگل آتنتیکیتر) اسکن کنید تا حساب شما خودکار اضافه شود:
                   </p>
-                  <code
-                    dir="ltr"
-                    className="p-2.5 rounded-xl bg-surface-container-low border border-outline text-primary text-label-md break-all select-all"
-                  >
-                    {totpSetupData.secret}
-                  </code>
+
+                  {totpQrDataUrl && (
+                    <div className="flex flex-col items-center gap-2.5 p-3.5 rounded-2xl bg-surface-container-low border border-outline-variant">
+                      <div className="p-2.5 rounded-xl bg-white shadow-sm">
+                        <img
+                          src={totpQrDataUrl}
+                          alt="کد تصویری فعال‌سازی ورود دو مرحله‌ای"
+                          width={200}
+                          height={200}
+                          className="w-[184px] h-[184px] sm:w-[200px] sm:h-[200px] block"
+                        />
+                      </div>
+                      {totpSetupData.otpauthUrl.startsWith('otpauth://totp/') && (
+                        <a
+                          href={totpSetupData.otpauthUrl}
+                          className="font-label text-label-sm text-primary hover:underline"
+                        >
+                          باز کردن مستقیم در برنامه کدساز روی همین گوشی
+                        </a>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        یا کلید متنی را دستی وارد کنید:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(totpSetupData.secret);
+                          setTotpCopied(true);
+                          window.setTimeout(() => setTotpCopied(false), 2000);
+                        }}
+                        className="font-label text-label-sm text-primary hover:underline"
+                      >
+                        {totpCopied ? 'کپی شد' : 'کپی کلید'}
+                      </button>
+                    </div>
+                    <code
+                      dir="ltr"
+                      className="p-2.5 rounded-xl bg-surface-container-low border border-outline text-primary text-label-md break-all select-all text-center"
+                    >
+                      {totpSetupData.secret}
+                    </code>
+                  </div>
+
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="totp-confirm-code" className="font-label text-label-sm text-on-surface">
-                      کد ۶ رقمی برنامه
+                      کد ۶ رقمی نمایش‌داده‌شده در برنامه
                     </label>
                     <div className="flex gap-2">
                       <input
@@ -2326,6 +2517,18 @@ export function AccountPage() {
                       </button>
                     </div>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTotpSetupData(null);
+                      setTotpQrDataUrl(null);
+                      setTotpCopied(false);
+                      setTotpConfirmCode('');
+                    }}
+                    className="self-start font-label text-label-sm text-on-surface-variant hover:text-pearl"
+                  >
+                    انصراف از راه‌اندازی
+                  </button>
                 </form>
               ) : (
                 <>

@@ -668,7 +668,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
     const issuer = encodeURIComponent('ArayeshgahYar');
     const account = encodeURIComponent(user.email || user.phone || user.id);
-    const otpauthUrl = `otpauth://totp/${issuer}:${account}?secret=${secret}&issuer=${issuer}`;
+    const otpauthUrl = `otpauth://totp/${issuer}:${account}?secret=${secret}&issuer=${issuer}&algorithm=SHA1&digits=6&period=30`;
 
     return c.json({ secret, otpauthUrl });
   });
@@ -679,7 +679,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     if (!allowed) return c.json({ error: 'rate_limited', message: 'تلاش بیش از حد مجاز.' }, 429);
 
     const body = await readJsonBody(c);
-    const code = String(body?.code ?? '').trim();
+    const code = normalizeDigits(String(body?.code ?? '')).replace(/\s+/g, '');
 
     const row = await c.env.DB.prepare(`SELECT totp_secret_enc FROM users WHERE id = ?`)
       .bind(user.id)
