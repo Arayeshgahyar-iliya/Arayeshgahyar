@@ -18,7 +18,7 @@ import {
   requireAnyAdminPermission,
   requirePermission,
   sanitizeHttpUrl,
-  sanitizeOptionalHttpUrl,
+  sanitizeOptionalSocialUrl,
   writeAuditLog,
 } from '../security';
 import { readPrivateDocument } from '../storage';
@@ -376,6 +376,8 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     const user = c.get('authUser')!;
     const body = await readJsonBody(c);
     const name = String(body?.name ?? '').trim();
+    const rawShortLabel = typeof body?.shortLabel === 'string' ? body.shortLabel.trim().slice(0, 60) : '';
+    const shortLabel = rawShortLabel.length >= 2 ? rawShortLabel : `${name} ۴٫۸`;
     const neighborhood = String(body?.neighborhood ?? '').trim();
     const address = String(body?.address ?? '').trim();
     const basePrice = Math.max(0, Math.floor(Number(body?.basePrice ?? 180000)));
@@ -434,7 +436,7 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
         slug,
         validOwnerId,
         name,
-        `${name} ۴٫۸`,
+        shortLabel,
         neighborhood,
         address,
         lat,
@@ -636,6 +638,10 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
 
     const nextName =
       typeof body?.name === 'string' && body.name.trim().length >= 2 ? body.name.trim() : null;
+    const nextShortLabel =
+      typeof body?.shortLabel === 'string' && body.shortLabel.trim().length >= 2
+        ? body.shortLabel.trim().slice(0, 60)
+        : null;
     const nextNeighborhood =
       typeof body?.neighborhood === 'string' && body.neighborhood.trim()
         ? body.neighborhood.trim()
@@ -655,6 +661,7 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     await c.env.DB.prepare(
       `UPDATE salons
        SET name = COALESCE(?, name),
+           short_label = COALESCE(?, short_label),
            neighborhood = COALESCE(?, neighborhood),
            address = COALESCE(?, address),
            lat = COALESCE(?, lat),
@@ -673,6 +680,7 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     )
       .bind(
         nextName,
+        nextShortLabel,
         nextNeighborhood,
         nextAddress,
         validLat,
@@ -2003,14 +2011,25 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       .bind(
         canSettings && body?.platformName ? String(body.platformName).trim().slice(0, 100) : null,
         canSettings && body?.cityLabel ? String(body.cityLabel).trim().slice(0, 100) : null,
-        canSettings && body?.supportTelegram !== undefined ? sanitizeOptionalHttpUrl(body.supportTelegram) : null,
-        canSettings && body?.storeBotHandle !== undefined
-          ? sanitizeHttpUrl(body.storeBotHandle, 'https://t.me/ArayeshgahyarStoreBot')
+        canSettings && body?.supportTelegram !== undefined
+          ? sanitizeOptionalSocialUrl(body.supportTelegram, 'https://t.me')
           : null,
-        canSettings && body?.instagramHandle !== undefined ? sanitizeOptionalHttpUrl(body.instagramHandle) : null,
-        canSettings && body?.baleHandle !== undefined ? sanitizeOptionalHttpUrl(body.baleHandle) : null,
-        canSettings && body?.eitaaHandle !== undefined ? sanitizeOptionalHttpUrl(body.eitaaHandle) : null,
-        canSettings && body?.rubikaHandle !== undefined ? sanitizeOptionalHttpUrl(body.rubikaHandle) : null,
+        canSettings && body?.storeBotHandle !== undefined
+          ? sanitizeOptionalSocialUrl(body.storeBotHandle, 'https://t.me') ||
+            'https://t.me/ArayeshgahyarStoreBot'
+          : null,
+        canSettings && body?.instagramHandle !== undefined
+          ? sanitizeOptionalSocialUrl(body.instagramHandle, 'https://instagram.com')
+          : null,
+        canSettings && body?.baleHandle !== undefined
+          ? sanitizeOptionalSocialUrl(body.baleHandle, 'https://ble.ir')
+          : null,
+        canSettings && body?.eitaaHandle !== undefined
+          ? sanitizeOptionalSocialUrl(body.eitaaHandle, 'https://eitaa.com')
+          : null,
+        canSettings && body?.rubikaHandle !== undefined
+          ? sanitizeOptionalSocialUrl(body.rubikaHandle, 'https://rubika.ir')
+          : null,
         canSettings && typeof body?.freeRegistrationActive === 'boolean'
           ? body.freeRegistrationActive
             ? 1

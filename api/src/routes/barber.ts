@@ -620,6 +620,7 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const res = await c.env.DB.prepare(
       `UPDATE salons
        SET name = COALESCE(?, name),
+           short_label = COALESCE(?, short_label),
            address = COALESCE(?, address),
            description = COALESCE(?, description),
            phone = COALESCE(?, phone),
@@ -632,6 +633,9 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     )
       .bind(
         typeof body?.name === 'string' && body.name.trim().length >= 2 ? body.name.trim().slice(0, 120) : null,
+        typeof body?.shortLabel === 'string' && body.shortLabel.trim().length >= 2
+          ? body.shortLabel.trim().slice(0, 60)
+          : null,
         typeof body?.address === 'string' && body.address.trim() ? body.address.trim().slice(0, 240) : null,
         body?.description !== undefined ? String(body.description).trim() : null,
         body?.phone !== undefined ? String(body.phone).trim() : null,

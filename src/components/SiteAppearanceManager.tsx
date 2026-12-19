@@ -723,13 +723,16 @@ export function SiteAppearanceManager({ onSaved }: SiteAppearanceManagerProps) {
                   dir="ltr"
                   value={draft[ch.field]}
                   onChange={(e) => setDraft((s) => ({ ...s, [ch.field]: e.target.value }))}
-                  placeholder="https://..."
+                  placeholder="https://... یا @id"
                   className="flex-1 min-h-[38px] px-3 text-right bg-surface-container border border-outline-variant rounded-md text-on-surface"
                 />
                 {ch.canClear && draft[ch.field] && (
                   <button
                     type="button"
-                    onClick={() => setDraft((s) => ({ ...s, [ch.field]: '' }))}
+                    onClick={() => {
+                      setDraft((s) => ({ ...s, [ch.field]: '' }));
+                      updateAppearance(ch.showField, false);
+                    }}
                     className="min-h-[38px] px-2.5 rounded-lg bg-error/10 border border-error/30 text-error font-label text-label-sm shrink-0"
                   >
                     حذف

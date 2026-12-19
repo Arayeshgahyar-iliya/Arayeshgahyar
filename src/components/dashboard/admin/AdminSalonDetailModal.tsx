@@ -113,6 +113,7 @@ export function AdminSalonDetailModal({
 
   // Info form state
   const [name, setName] = useState('');
+  const [shortLabel, setShortLabel] = useState('');
   const [neighborhood, setNeighborhood] = useState(neighborhoodNames[0] || '');
   const [address, setAddress] = useState('');
   const [basePrice, setBasePrice] = useState('180000');
@@ -160,6 +161,7 @@ export function AdminSalonDetailModal({
       setDetail(res);
       const s = res.salon;
       setName(String(s.name || ''));
+      setShortLabel(String(s.short_label || ''));
       setNeighborhood(String(s.neighborhood || neighborhoodNames[0] || ''));
       setAddress(String(s.address || ''));
       setBasePrice(String(s.base_price ?? 180000));
@@ -233,6 +235,7 @@ export function AdminSalonDetailModal({
         method: 'PATCH',
         body: JSON.stringify({
           name: name.trim(),
+          shortLabel: shortLabel.trim() || undefined,
           neighborhood,
           address: address.trim(),
           basePrice: parseInt(basePrice, 10) || 180000,
@@ -573,6 +576,46 @@ export function AdminSalonDetailModal({
                     placeholder="شماره تماس"
                     className="min-h-[42px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-lg text-pearl tabular-nums"
                   />
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div className="flex flex-col gap-1">
+                    <label className="font-label text-[11px] text-on-surface-variant">
+                      نام نمایشی روی نقشه (برچسب کوتاه)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={60}
+                      disabled={!canEdit}
+                      value={shortLabel}
+                      onChange={(e) => setShortLabel(e.target.value)}
+                      placeholder="مثال: امیرکبیر ۴٫۸"
+                      className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-lg text-pearl"
+                    />
+                  </div>
+                  <div className="flex flex-col gap-1 justify-end">
+                    <span className="font-label text-[11px] text-on-surface-variant">
+                      پیش‌نمایش برچسب روی نقشه:
+                    </span>
+                    <div className="min-h-[42px] px-3 rounded-lg bg-surface-container-low border border-outline-variant flex items-center">
+                      {(() => {
+                        const raw = (shortLabel || name || 'آرایشگاه').trim();
+                        const match = raw.match(/^(.*?)\s+([۰-۹0-9]+(?:[٫.,][۰-۹0-9]+)?)$/);
+                        const txt = match && match[1].trim() ? match[1].trim() : raw;
+                        const sc = match && match[1].trim() ? match[2].trim() : '';
+                        return (
+                          <span className="inline-flex items-center gap-1.5 max-w-[220px] px-2.5 py-1 rounded-full bg-[#e5c158] text-[#140f04] border border-[#f4f6f8] font-label text-[11px] font-bold">
+                            <span className="truncate min-w-0">{txt}</span>
+                            {sc && (
+                              <span className="shrink-0 pr-1.5 border-r border-[#140f04]/25 tabular-nums">
+                                {sc}
+                              </span>
+                            )}
+                          </span>
+                        );
+                      })()}
+                    </div>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">

@@ -21,7 +21,7 @@ import {
   recordUserConsent,
   requireAuth,
   sanitizeHttpUrl,
-  sanitizeOptionalHttpUrl,
+  sanitizeOptionalSocialUrl,
   verifyBotProtection,
   writeAuditLog,
 } from '../security';
@@ -435,16 +435,24 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
             cityLabel: String(settingsRow.city_label),
             siteLogoUrl: String(settingsRow.site_logo_url || '').trim(),
             supportTelegram:
-              sanitizeOptionalHttpUrl(settingsRow.support_telegram) ?? 'https://t.me/arayeshgahyar',
-            storeBotHandle: sanitizeHttpUrl(
-              settingsRow.store_bot_handle,
-              'https://t.me/ArayeshgahyarStoreBot'
-            ),
+              sanitizeOptionalSocialUrl(settingsRow.support_telegram, 'https://t.me') ||
+              'https://t.me/arayeshgahyar',
+            storeBotHandle:
+              sanitizeOptionalSocialUrl(settingsRow.store_bot_handle, 'https://t.me') ||
+              'https://t.me/ArayeshgahyarStoreBot',
             supportEmail: '',
-            instagramHandle: sanitizeOptionalHttpUrl(settingsRow.instagram_handle) ?? '',
-            baleHandle: sanitizeOptionalHttpUrl(settingsRow.bale_handle) ?? '',
-            eitaaHandle: sanitizeOptionalHttpUrl(settingsRow.eitaa_handle) ?? '',
-            rubikaHandle: sanitizeOptionalHttpUrl(settingsRow.rubika_handle) ?? '',
+            instagramHandle:
+              sanitizeOptionalSocialUrl(settingsRow.instagram_handle, 'https://instagram.com') ||
+              'https://instagram.com/arayeshgahyar',
+            baleHandle:
+              sanitizeOptionalSocialUrl(settingsRow.bale_handle, 'https://ble.ir') ||
+              'https://ble.ir/arayeshgahyar',
+            eitaaHandle:
+              sanitizeOptionalSocialUrl(settingsRow.eitaa_handle, 'https://eitaa.com') ||
+              'https://eitaa.com/arayeshgahyar',
+            rubikaHandle:
+              sanitizeOptionalSocialUrl(settingsRow.rubika_handle, 'https://rubika.ir') ||
+              'https://rubika.ir/arayeshgahyar',
             freeRegistrationActive: Number(settingsRow.free_registration_active) === 1,
             womenSectionNotice: String(settingsRow.women_section_notice),
             announcementText: String(settingsRow.announcement_text),

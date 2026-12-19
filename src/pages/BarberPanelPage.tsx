@@ -153,6 +153,7 @@ export default function BarberPanelPage() {
 
   // Profile + working hours form state
   const [profName, setProfName] = useState('');
+  const [profShortLabel, setProfShortLabel] = useState('');
   const [profAddress, setProfAddress] = useState('');
   const [profDesc, setProfDesc] = useState('');
   const [profPhone, setProfPhone] = useState('');
@@ -249,6 +250,7 @@ export default function BarberPanelPage() {
         });
       }
       setProfName(String(res.salon?.name || ''));
+      setProfShortLabel(String(res.salon?.short_label || ''));
       setProfAddress(String(res.salon?.address || ''));
       setProfDesc(String(res.salon?.description || ''));
       setProfPhone(String(res.salon?.phone || ''));
@@ -601,6 +603,7 @@ export default function BarberPanelPage() {
         method: 'PUT',
         body: JSON.stringify({
           name: profName.trim(),
+          shortLabel: profShortLabel.trim() || undefined,
           address: profAddress.trim(),
           description: profDesc.trim(),
           phone: profPhone.trim(),
@@ -1783,6 +1786,20 @@ export default function BarberPanelPage() {
                           type="text"
                           value={profName}
                           onChange={(e) => setProfName(e.target.value)}
+                          className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                        />
+                      </div>
+                      <div className="flex flex-col gap-1">
+                        <label htmlFor="barber-prof-short-label" className="font-label text-label-sm text-on-surface">
+                          نام نمایشی روی نقشه (کوتاه)
+                        </label>
+                        <input
+                          id="barber-prof-short-label"
+                          type="text"
+                          maxLength={60}
+                          value={profShortLabel}
+                          onChange={(e) => setProfShortLabel(e.target.value)}
+                          placeholder="مثال: امیرکبیر ۴٫۸"
                           className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
                         />
                       </div>

@@ -418,3 +418,10 @@ input, select, textarea {
 .leaflet-control-attribution a {
   color: #e5c158 !important;
 }
+
+.custom-salon-pin {
+  background: transparent !important;
+  border: none !important;
+  overflow: visible !important;
+}
+

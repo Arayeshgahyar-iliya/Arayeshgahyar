@@ -180,6 +180,7 @@ export default function AdminPanelPage() {
   const [busySalonId, setBusySalonId] = useState<string | null>(null);
   const [editingSalonId, setEditingSalonId] = useState<string | null>(null);
   const [editName, setEditName] = useState('');
+  const [editShortLabel, setEditShortLabel] = useState('');
   const [editNh, setEditNh] = useState(SHIRAZ_NEIGHBORHOODS[0]);
   const [editAddr, setEditAddr] = useState('');
   const [editPrice, setEditPrice] = useState('');
@@ -193,6 +194,7 @@ export default function AdminPanelPage() {
 
   const [addSalonOpen, setAddSalonOpen] = useState(false);
   const [newSalonName, setNewSalonName] = useState('');
+  const [newSalonShortLabel, setNewSalonShortLabel] = useState('');
   const [newSalonNh, setNewSalonNh] = useState(neighborhoodOptions[0] || SHIRAZ_NEIGHBORHOODS[0]);
   const [newSalonAddr, setNewSalonAddr] = useState('');
   const [newSalonPrice, setNewSalonPrice] = useState('180000');
@@ -524,6 +526,7 @@ export default function AdminPanelPage() {
         method: 'PATCH',
         body: JSON.stringify({
           name: editName.trim() || undefined,
+          shortLabel: editShortLabel.trim() || undefined,
           neighborhood: editNh,
           address: editAddr.trim() || undefined,
           basePrice: parseInt(editPrice, 10) || undefined,
@@ -556,6 +559,7 @@ export default function AdminPanelPage() {
         method: 'POST',
         body: JSON.stringify({
           name: createdName,
+          shortLabel: newSalonShortLabel.trim() || undefined,
           neighborhood: newSalonNh,
           address: newSalonAddr.trim(),
           basePrice: parseInt(newSalonPrice, 10) || 180000,
@@ -573,6 +577,7 @@ export default function AdminPanelPage() {
       });
       setAddSalonOpen(false);
       setNewSalonName('');
+      setNewSalonShortLabel('');
       setNewSalonAddr('');
       setNewSalonPhone('');
       setNewSalonTg('');
@@ -1206,6 +1211,7 @@ export default function AdminPanelPage() {
                                   } else {
                                     setEditingSalonId(sid);
                                     setEditName(String(s.name || ''));
+                                    setEditShortLabel(String(s.short_label || ''));
                                     setEditNh(String(s.neighborhood || SHIRAZ_NEIGHBORHOODS[0]));
                                     setEditAddr(String(s.address || ''));
                                     setEditPrice(String(s.base_price || 180000));
@@ -1305,6 +1311,14 @@ export default function AdminPanelPage() {
                                   value={editName}
                                   onChange={(e) => setEditName(e.target.value)}
                                   placeholder="نام سالن"
+                                  className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                                />
+                                <input
+                                  type="text"
+                                  maxLength={60}
+                                  value={editShortLabel}
+                                  onChange={(e) => setEditShortLabel(e.target.value)}
+                                  placeholder="نام نمایشی روی نقشه"
                                   className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
                                 />
                                 <select
@@ -2323,6 +2337,14 @@ export default function AdminPanelPage() {
                 ))}
               </select>
             </div>
+            <input
+              type="text"
+              maxLength={60}
+              placeholder="نام نمایشی روی نقشه (اختیاری — مثال: امیرکبیر ۴٫۸)"
+              value={newSalonShortLabel}
+              onChange={(e) => setNewSalonShortLabel(e.target.value)}
+              className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+            />
             <input
               type="text"
               required

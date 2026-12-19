@@ -301,6 +301,20 @@ export function sanitizeOptionalHttpUrl(raw: unknown): string | null {
   }
 }
 
+export function sanitizeOptionalSocialUrl(raw: unknown, baseUrl: string): string | null {
+  if (raw === undefined || raw === null) return null;
+  const val = String(raw).trim();
+  if (!val) return '';
+  if (/^https?:\/\//i.test(val)) {
+    return sanitizeOptionalHttpUrl(val);
+  }
+  const cleanHandle = val.replace(/^@+/, '').trim();
+  if (/^[a-zA-Z0-9._-]{3,64}$/.test(cleanHandle)) {
+    return `${baseUrl.replace(/\/+$/, '')}/${cleanHandle}`;
+  }
+  return '';
+}
+
 export function maskEmailForLog(email: string): string {
   const clean = email.trim().toLowerCase();
   const atIdx = clean.indexOf('@');

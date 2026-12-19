@@ -40,11 +40,25 @@ function escapeHtml(text: string): string {
 }
 
 function buildPinHtml(shortLabel: string, isActive: boolean): string {
-  const safeLabel = escapeHtml(shortLabel || 'آرایشگاه');
-  if (isActive) {
-    return `<div style="background:#e5c158;color:#140f04;border:2px solid #f4f6f8;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:700;white-space:nowrap;box-shadow:0 4px 14px rgba(229,193,88,0.45);font-family:Estedad,Vazirmatn,sans-serif;">${safeLabel}</div>`;
-  }
-  return `<div style="background:#0c131c;color:#eaf2f7;border:1px solid #253647;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:600;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,0.45);font-family:Estedad,Vazirmatn,sans-serif;">${safeLabel}</div>`;
+  const rawLabel = (shortLabel || 'آرایشگاه').trim() || 'آرایشگاه';
+  const scoreMatch = rawLabel.match(/^(.*?)\s+([۰-۹0-9]+(?:[٫.,][۰-۹0-9]+)?)$/);
+  const labelText = scoreMatch && scoreMatch[1].trim() ? scoreMatch[1].trim() : rawLabel;
+  const scoreText = scoreMatch && scoreMatch[1].trim() ? scoreMatch[2].trim() : '';
+
+  const safeLabel = escapeHtml(labelText);
+  const safeScore = scoreText ? escapeHtml(scoreText) : '';
+
+  const containerStyle = isActive
+    ? 'position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:inline-flex;align-items:center;justify-content:center;gap:6px;width:max-content;max-width:220px;box-sizing:border-box;direction:rtl;background:#e5c158;color:#140f04;border:2px solid #f4f6f8;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:700;line-height:1.25;white-space:nowrap;box-shadow:0 4px 14px rgba(229,193,88,0.45);font-family:Estedad,Vazirmatn,sans-serif;cursor:pointer;'
+    : 'position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:inline-flex;align-items:center;justify-content:center;gap:6px;width:max-content;max-width:220px;box-sizing:border-box;direction:rtl;background:#0c131c;color:#eaf2f7;border:1px solid #253647;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:600;line-height:1.25;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,0.45);font-family:Estedad,Vazirmatn,sans-serif;cursor:pointer;';
+
+  const dividerColor = isActive ? 'rgba(20,15,4,0.25)' : 'rgba(234,242,247,0.2)';
+  const scoreColor = isActive ? '#140f04' : '#e5c158';
+  const scoreHtml = safeScore
+    ? `<span style="flex-shrink:0;padding-right:6px;border-right:1px solid ${dividerColor};color:${scoreColor};font-variant-numeric:tabular-nums;font-weight:700;">${safeScore}</span>`
+    : '';
+
+  return `<div style="${containerStyle}" title="${escapeHtml(rawLabel)}"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;">${safeLabel}</span>${scoreHtml}</div>`;
 }
 
 export function SalonsPage() {
@@ -265,13 +279,17 @@ export function SalonsPage() {
       }
 
       validSalons.forEach((s) => {
+        const isActive = s.id === initialTarget?.id;
         const icon = L.divIcon({
           className: 'custom-salon-pin',
-          html: buildPinHtml(s.shortLabel || s.name, s.id === initialTarget?.id),
-          iconSize: [88, 28],
-          iconAnchor: [44, 14],
+          html: buildPinHtml(s.shortLabel || s.name, isActive),
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
         });
-        const marker = L.marker([s.lat, s.lng], { icon }).addTo(map!);
+        const marker = L.marker([s.lat, s.lng], {
+          icon,
+          zIndexOffset: isActive ? 1000 : 0,
+        }).addTo(map!);
         marker.on('click', () => {
           setSelectedPinId(s.id);
         });
@@ -351,12 +369,14 @@ export function SalonsPage() {
       salons.forEach((s) => {
         const marker = markersRef.current[s.id];
         if (marker) {
+          const isActive = s.id === selectedSalon.id;
+          marker.setZIndexOffset(isActive ? 1000 : 0);
           marker.setIcon(
             L.divIcon({
               className: 'custom-salon-pin',
-              html: buildPinHtml(s.shortLabel || s.name, s.id === selectedSalon.id),
-              iconSize: [88, 28],
-              iconAnchor: [44, 14],
+              html: buildPinHtml(s.shortLabel || s.name, isActive),
+              iconSize: [0, 0],
+              iconAnchor: [0, 0],
             })
           );
         }
