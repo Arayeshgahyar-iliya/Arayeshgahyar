@@ -1,6 +1,8 @@
 import { Hono } from 'hono';
 import { signDocumentToken, timingSafeEqualStr } from '../auth';
 import { newUlid, nowUtcIso } from '../db/client';
+import { ensureComplaintsEmailColumn } from '../db/complaints';
+import { ensureContactMessagesReplyColumns } from '../db/contactMessages';
 import { recordOrderStatusEvent } from '../db/salonAccess';
 import { deleteSalonSafely } from '../db/salonDeletion';
 import {
@@ -75,6 +77,13 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     const canNotify = hasPerm(user, 'notifications.send');
     const canReports = hasPerm(user, 'reports.view');
 
+    if (canComplaints) {
+      await Promise.all([
+        ensureComplaintsEmailColumn(c.env.DB),
+        ensureContactMessagesReplyColumns(c.env.DB),
+      ]);
+    }
+
     const [salons, partners, partnerDocs, appointments, orders, products, reviews, complaints, messages, users, ledger, neighborhoods] =
       await Promise.all([
         canSalons || canReports || canProducts
@@ -89,7 +98,9 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
         canPartners || canSalons
           ? c.env.DB.prepare(
               `SELECT id, salon_name, owner_name, phone, neighborhood, address, telegram_id,
-                      instagram_id, docs_summary, status, admin_note, approved_salon_id, created_at, updated_at
+                      instagram_id, docs_summary, status, admin_note, approved_salon_id,
+                      CASE WHEN applicant_user_id IS NOT NULL THEN 1 ELSE 0 END AS has_account,
+                      reviewed_at, created_at, updated_at
                FROM partner_applications WHERE deleted_at IS NULL ORDER BY created_at DESC`
             ).all()
           : Promise.resolve({ results: [] }),
@@ -123,7 +134,7 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
           : Promise.resolve({ results: [] }),
         canProducts
           ? c.env.DB.prepare(
-              `SELECT id, slug, sku, name, category, price, discount_price, COALESCE(discount_percent, 0) AS discount_percent,
+              `SELECT id, slug, sku, name, category, description, price, discount_price, COALESCE(discount_percent, 0) AS discount_percent,
                       supply_type, commission_rate, seller_salon_id, seller_name,
                       cover_image_key, stock_qty, popularity, is_active, created_at
                FROM products WHERE deleted_at IS NULL ORDER BY popularity DESC`
@@ -141,13 +152,13 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
         canComplaints
           ? c.env.DB.prepare(
               `SELECT id, tracking_code, type, salon_name, topic, description,
-                      sender_name, status, admin_reply, created_at
+                      sender_user_id, sender_name, sender_phone, sender_email, status, admin_reply, created_at, updated_at
                FROM complaints WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 100`
             ).all()
           : Promise.resolve({ results: [] }),
         canComplaints
           ? c.env.DB.prepare(
-              `SELECT id, name, phone, message, is_read, created_at
+              `SELECT id, name, phone, message, is_read, sender_user_id, admin_reply, replied_by, replied_at, created_at
                FROM contact_messages WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 100`
             ).all()
           : Promise.resolve({ results: [] }),
@@ -936,7 +947,7 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     }
   );
 
-  // Assign an existing registered user as a barber or manager to a salon
+  // Assign an existing registered user OR add a barber profile directly to a salon
   router.post(
     '/salons/:id/barbers',
     requirePermission('barbers.assign', 'barbers.manage', 'salons.manage'),
@@ -944,34 +955,63 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       const actor = c.get('authUser')!;
       const id = c.req.param('id') ?? '';
       const body = await readJsonBody(c);
-      const userId = String(body?.userId ?? '').trim();
+      const userId = typeof body?.userId === 'string' ? body.userId.trim() : '';
       const memberRole = body?.role === 'salon_manager' ? 'salon_manager' : 'barber';
-      const specialty = String(body?.specialty ?? 'اصلاح و استایل تخصصی').trim().slice(0, 120);
+      const specialty = String(body?.specialty ?? 'اصلاح و استایل تخصصی').trim().slice(0, 120) || 'اصلاح و استایل تخصصی';
       const experienceYears = Math.max(0, Math.min(60, Math.floor(Number(body?.experienceYears ?? 3))));
+      const requestedName = String(body?.displayName ?? body?.name ?? '').trim().slice(0, 80);
 
+      const salon = await c.env.DB.prepare(`SELECT id, name FROM salons WHERE (id = ? OR slug = ?) AND deleted_at IS NULL`)
+        .bind(id, id)
+        .first<{ id: string; name: string }>();
+      if (!salon) return c.json({ error: 'salon_not_found', message: 'آرایشگاه یافت نشد.' }, 404);
+
+      const now = nowUtcIso();
+
+      // Mode 1: Direct barber profile creation (no registered account required yet)
       if (!userId) {
-        return c.json({ error: 'user_required', message: 'انتخاب کاربر ثبت‌نام‌شده الزامی است.' }, 400);
+        if (requestedName.length < 2) {
+          return c.json(
+            {
+              error: 'name_or_user_required',
+              message: 'نام آرایشگر (حداقل ۲ حرف) را وارد کنید یا یک کاربر ثبت‌نام‌شده انتخاب نمایید.',
+            },
+            400
+          );
+        }
+        const barberProfileId = newUlid();
+        const initial = requestedName.charAt(0) || 'آ';
+        await c.env.DB.prepare(
+          `INSERT INTO salon_barbers (id, salon_id, user_id, initial, name, experience_years, specialty, is_active, created_at, updated_at)
+           VALUES (?, ?, NULL, ?, ?, ?, ?, 1, ?, ?)`
+        )
+          .bind(barberProfileId, salon.id, initial, requestedName, experienceYears, specialty, now, now)
+          .run();
+
+        await writeAuditLog(c, {
+          actorUserId: actor.id,
+          actorRole: actor.role,
+          action: 'ADMIN_CREATED_BARBER_PROFILE',
+          targetType: 'salons',
+          targetId: salon.id,
+          metadata: { barberProfileId, displayName: requestedName, specialty },
+        });
+
+        return c.json({ ok: true, barberId: barberProfileId, userId: null, role: 'barber' }, 201);
       }
 
-      const [salon, targetUser] = await Promise.all([
-        c.env.DB.prepare(`SELECT id, name FROM salons WHERE (id = ? OR slug = ?) AND deleted_at IS NULL`)
-          .bind(id, id)
-          .first<{ id: string; name: string }>(),
-        c.env.DB.prepare(`SELECT id, full_name, role, is_active FROM users WHERE id = ? AND deleted_at IS NULL`)
-          .bind(userId)
-          .first<{ id: string; full_name: string; role: string; is_active: number }>(),
-      ]);
+      // Mode 2: Link an existing registered user account
+      const targetUser = await c.env.DB.prepare(
+        `SELECT id, full_name, role, is_active FROM users WHERE id = ? AND deleted_at IS NULL`
+      )
+        .bind(userId)
+        .first<{ id: string; full_name: string; role: string; is_active: number }>();
 
-      if (!salon) return c.json({ error: 'salon_not_found', message: 'آرایشگاه یافت نشد.' }, 404);
       if (!targetUser || targetUser.is_active !== 1) {
         return c.json({ error: 'user_not_found', message: 'کاربر انتخاب‌شده فعال نیست یا یافت نشد.' }, 404);
       }
 
-      const now = nowUtcIso();
-      const displayName =
-        typeof body?.displayName === 'string' && body.displayName.trim().length >= 2
-          ? body.displayName.trim().slice(0, 80)
-          : targetUser.full_name;
+      const displayName = requestedName.length >= 2 ? requestedName : targetUser.full_name;
       const initial = displayName.trim().charAt(0) || 'آ';
 
       const existingBarber = await c.env.DB.prepare(
@@ -1210,6 +1250,210 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     }
   );
 
+  // Admin/Owner Booking Time Slots management for a Salon
+  router.get(
+    '/salons/:id/slots',
+    requirePermission('salons.view', 'salons.edit', 'salons.manage', 'appointments.manage', 'appointments.view'),
+    async (c: AppContext) => {
+      const id = c.req.param('id') ?? '';
+      const salon = await c.env.DB.prepare(
+        `SELECT id FROM salons WHERE (id = ? OR slug = ?) AND deleted_at IS NULL`
+      )
+        .bind(id, id)
+        .first<{ id: string }>();
+      if (!salon) return c.json({ error: 'salon_not_found', message: 'آرایشگاه یافت نشد.' }, 404);
+
+      const now = nowUtcIso();
+      const slotsRes = await c.env.DB.prepare(
+        `SELECT ts.id, ts.barber_id, sb.name AS barber_name, ts.start_at, ts.end_at, ts.status
+         FROM time_slots ts
+         JOIN salon_barbers sb ON sb.id = ts.barber_id
+         WHERE ts.salon_id = ? AND ts.deleted_at IS NULL AND ts.end_at >= ?
+         ORDER BY ts.start_at ASC
+         LIMIT 200`
+      )
+        .bind(salon.id, now)
+        .all();
+
+      return c.json({ salonId: salon.id, slots: slotsRes.results || [] });
+    }
+  );
+
+  router.post(
+    '/salons/:id/slots',
+    requirePermission('salons.edit', 'salons.manage', 'appointments.manage'),
+    async (c: AppContext) => {
+      const id = c.req.param('id') ?? '';
+      const body = await readJsonBody(c);
+      const salon = await c.env.DB.prepare(
+        `SELECT id FROM salons WHERE (id = ? OR slug = ?) AND deleted_at IS NULL`
+      )
+        .bind(id, id)
+        .first<{ id: string }>();
+      if (!salon) return c.json({ error: 'salon_not_found', message: 'آرایشگاه یافت نشد.' }, 404);
+
+      const barberId = String(body?.barberId ?? '').trim();
+      const barber = await c.env.DB.prepare(
+        `SELECT id FROM salon_barbers WHERE id = ? AND salon_id = ? AND is_active = 1 AND deleted_at IS NULL`
+      )
+        .bind(barberId, salon.id)
+        .first<{ id: string }>();
+      if (!barber) {
+        return c.json(
+          { error: 'barber_not_found', message: 'ابتدا یک آرایشگر فعال برای این سالن اضافه و انتخاب کنید.' },
+          404
+        );
+      }
+
+      const mode = body?.mode === 'bulk' ? 'bulk' : 'single';
+      const durationMins = Math.max(15, Math.min(240, Math.floor(Number(body?.durationMins ?? 45))));
+
+      if (mode === 'bulk') {
+        const daysAhead = Math.max(1, Math.min(14, Math.floor(Number(body?.daysAhead ?? 5))));
+        const startHourRaw = String(body?.startTime ?? '10:00').trim();
+        const endHourRaw = String(body?.endTime ?? '20:00').trim();
+        const parseHM = (val: string, fallbackH: number) => {
+          const m = /^(\d{1,2}):(\d{2})$/.exec(val);
+          if (!m) return { h: fallbackH, min: 0 };
+          return {
+            h: Math.max(0, Math.min(23, Number(m[1]))),
+            min: Math.max(0, Math.min(59, Number(m[2]))),
+          };
+        };
+        const stHM = parseHM(startHourRaw, 10);
+        const enHM = parseHM(endHourRaw, 20);
+        const startTotalMins = stHM.h * 60 + stHM.min;
+        const endTotalMins = enHM.h * 60 + enHM.min;
+        if (endTotalMins <= startTotalMins) {
+          return c.json({ error: 'invalid_range', message: 'ساعت پایان باید بعد از ساعت شروع باشد.' }, 400);
+        }
+
+        // Interpret schedule in Tehran local time (UTC+03:30)
+        const TEHRAN_OFFSET_MS = 3.5 * 60 * 60_000;
+        const nowMs = Date.now();
+        const nowTehran = new Date(nowMs + TEHRAN_OFFSET_MS);
+        const baseUtcMidnightMs =
+          Date.UTC(nowTehran.getUTCFullYear(), nowTehran.getUTCMonth(), nowTehran.getUTCDate()) -
+          TEHRAN_OFFSET_MS;
+
+        let createdCount = 0;
+        const stmts = [];
+        for (let dayOffset = 0; dayOffset < daysAhead; dayOffset += 1) {
+          const dayStartMs = baseUtcMidnightMs + dayOffset * 86_400_000;
+          for (let cur = startTotalMins; cur + durationMins <= endTotalMins; cur += durationMins) {
+            const slotStartMs = dayStartMs + cur * 60_000;
+            if (slotStartMs <= nowMs + 15 * 60_000) continue; // skip past slots
+            const slotEndMs = slotStartMs + durationMins * 60_000;
+            stmts.push(
+              c.env.DB.prepare(
+                `INSERT OR IGNORE INTO time_slots (id, salon_id, barber_id, start_at, end_at, status)
+                 VALUES (?, ?, ?, ?, ?, 'available')`
+              ).bind(
+                newUlid(),
+                salon.id,
+                barber.id,
+                new Date(slotStartMs).toISOString(),
+                new Date(slotEndMs).toISOString()
+              )
+            );
+            if (stmts.length >= 120) break;
+          }
+          if (stmts.length >= 120) break;
+        }
+
+        if (stmts.length === 0) {
+          return c.json({ error: 'no_slots_generated', message: 'بازه‌ای در محدوده آینده ایجاد نشد.' }, 400);
+        }
+        const results = await c.env.DB.batch(stmts);
+        for (const r of results) {
+          createdCount += Number(r?.meta?.changes ?? 0);
+        }
+        return c.json({ ok: true, createdCount }, 201);
+      }
+
+      const startAt = String(body?.startAt ?? '').trim();
+      const startDate = new Date(startAt);
+      if (Number.isNaN(startDate.getTime())) {
+        return c.json({ error: 'invalid_datetime', message: 'فرمت تاریخ و ساعت نامعتبر است.' }, 400);
+      }
+      const endAt = new Date(startDate.getTime() + durationMins * 60_000).toISOString();
+      const slotId = newUlid();
+      try {
+        await c.env.DB.prepare(
+          `INSERT INTO time_slots (id, salon_id, barber_id, start_at, end_at, status)
+           VALUES (?, ?, ?, ?, ?, 'available')`
+        )
+          .bind(slotId, salon.id, barber.id, startDate.toISOString(), endAt)
+          .run();
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : '';
+        if (/UNIQUE|constraint/i.test(msg)) {
+          return c.json({ error: 'slot_exists', message: 'این بازه زمانی قبلاً برای این آرایشگر ثبت شده است.' }, 409);
+        }
+        throw err;
+      }
+
+      return c.json({ id: slotId, startAt: startDate.toISOString(), endAt, status: 'available' }, 201);
+    }
+  );
+
+  router.patch(
+    '/salons/:id/slots/:slotId',
+    requirePermission('salons.edit', 'salons.manage', 'appointments.manage'),
+    async (c: AppContext) => {
+      const id = c.req.param('id') ?? '';
+      const slotId = c.req.param('slotId') ?? '';
+      const body = await readJsonBody(c);
+      const status = body?.status === 'blocked' ? 'blocked' : 'available';
+
+      const salon = await c.env.DB.prepare(
+        `SELECT id FROM salons WHERE (id = ? OR slug = ?) AND deleted_at IS NULL`
+      )
+        .bind(id, id)
+        .first<{ id: string }>();
+      if (!salon) return c.json({ error: 'salon_not_found' }, 404);
+
+      const res = await c.env.DB.prepare(
+        `UPDATE time_slots SET status = ?, updated_at = ?
+         WHERE id = ? AND salon_id = ? AND status IN ('available', 'blocked') AND deleted_at IS NULL`
+      )
+        .bind(status, nowUtcIso(), slotId, salon.id)
+        .run();
+
+      if ((res.meta?.changes ?? 0) === 0) {
+        return c.json({ error: 'slot_not_modifiable', message: 'فقط بازه‌های آزاد یا مسدودشده قابل تغییر هستند.' }, 400);
+      }
+      return c.json({ ok: true, status });
+    }
+  );
+
+  router.delete(
+    '/salons/:id/slots/:slotId',
+    requirePermission('salons.edit', 'salons.manage', 'appointments.manage'),
+    async (c: AppContext) => {
+      const id = c.req.param('id') ?? '';
+      const slotId = c.req.param('slotId') ?? '';
+      const salon = await c.env.DB.prepare(
+        `SELECT id FROM salons WHERE (id = ? OR slug = ?) AND deleted_at IS NULL`
+      )
+        .bind(id, id)
+        .first<{ id: string }>();
+      if (!salon) return c.json({ error: 'salon_not_found' }, 404);
+
+      const res = await c.env.DB.prepare(
+        `UPDATE time_slots SET deleted_at = ?, updated_at = ?
+         WHERE id = ? AND salon_id = ? AND status IN ('available', 'blocked') AND deleted_at IS NULL`
+      )
+        .bind(nowUtcIso(), nowUtcIso(), slotId, salon.id)
+        .run();
+
+      if ((res.meta?.changes ?? 0) === 0) {
+        return c.json({ error: 'slot_not_deletable', message: 'بازه رزروشده قابل حذف نیست.' }, 400);
+      }
+      return c.json({ ok: true });
+    }
+  );
+
   // Dynamic Shiraz neighborhoods CRUD (Admin salons.manage / salons.edit & Owner)
   router.get('/neighborhoods', requirePermission('salons.view', 'salons.edit', 'salons.manage'), async (c: AppContext) => {
     const neighborhoods = await listNeighborhoods(c.env.DB, false);
@@ -1441,24 +1685,37 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     return c.json({ ok: true });
   });
 
-  // Partner application approve / reject
+  // Partner application approve / reject / reply
   router.post('/partners/:id/approve', requirePermission('salons.verify', 'salons.manage'), async (c: AppContext) => {
     const user = c.get('authUser')!;
     const appId = c.req.param('id') ?? '';
+    const body = await readJsonBody(c).catch(() => null);
+    const adminNote = String(body?.note ?? body?.adminNote ?? '').trim().slice(0, 600);
+
     const appRow = await c.env.DB.prepare(
       `SELECT * FROM partner_applications WHERE id = ? AND deleted_at IS NULL`
     )
       .bind(appId)
       .first<Record<string, unknown>>();
 
-    if (!appRow) return c.json({ error: 'not_found' }, 404);
-    if (appRow.status === 'approved') return c.json({ ok: true, salonId: appRow.approved_salon_id });
+    if (!appRow) {
+      return c.json({ error: 'not_found', message: 'درخواست همکاری پیدا نشد.' }, 404);
+    }
+    if (appRow.status === 'approved') {
+      return c.json({
+        ok: true,
+        salonId: appRow.approved_salon_id,
+        hasAccount: Boolean(appRow.applicant_user_id),
+        message: 'این درخواست قبلاً تأیید شده است.',
+      });
+    }
 
     const now = nowUtcIso();
     const salonId = newUlid();
     const slug = `salon-${salonId.toLowerCase().slice(-8)}`;
     const applicantUserId = appRow.applicant_user_id ? String(appRow.applicant_user_id) : null;
     const barberId = newUlid();
+    const salonName = String(appRow.salon_name);
 
     await ensureNeighborhoodsTable(c.env.DB);
     const nhRow = await c.env.DB.prepare(
@@ -1479,8 +1736,8 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
         salonId,
         slug,
         applicantUserId,
-        String(appRow.salon_name),
-        `${String(appRow.salon_name)} ۴٫۸`,
+        salonName,
+        `${salonName} ۴٫۸`,
         String(appRow.neighborhood),
         String(appRow.address),
         nhCoords.lat,
@@ -1505,9 +1762,14 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       ).bind(newUlid(), salonId),
       c.env.DB.prepare(
         `UPDATE partner_applications
-         SET status = 'approved', reviewed_by = ?, reviewed_at = ?, approved_salon_id = ?, updated_at = ?
+         SET status = 'approved',
+             admin_note = COALESCE(NULLIF(?, ''), admin_note),
+             reviewed_by = ?,
+             reviewed_at = ?,
+             approved_salon_id = ?,
+             updated_at = ?
          WHERE id = ?`
-      ).bind(user.id, now, salonId, now, appId),
+      ).bind(adminNote, user.id, now, salonId, now, appId),
     ];
 
     for (let weekday = 0; weekday < 7; weekday += 1) {
@@ -1527,7 +1789,19 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
         ).bind(newUlid(), salonId, applicantUserId, barberId, user.id, now, now),
         c.env.DB.prepare(
           `UPDATE users SET role = CASE WHEN role = 'customer' THEN 'barber' ELSE role END, salon_id = COALESCE(salon_id, ?), updated_at = ? WHERE id = ?`
-        ).bind(salonId, now, applicantUserId)
+        ).bind(salonId, now, applicantUserId),
+        c.env.DB.prepare(
+          `INSERT INTO notifications (id, user_id, channel, type, title, body, status, created_by)
+           VALUES (?, ?, 'in_app', 'partner_approved', ?, ?, 'sent', ?)`
+        ).bind(
+          newUlid(),
+          applicantUserId,
+          `درخواست همکاری «${salonName}» تأیید شد`,
+          adminNote
+            ? `سالن شما با موفقیت ساخته و فعال شد. پیام مدیریت: ${adminNote}`
+            : 'سالن شما با موفقیت ساخته و فعال شد. اکنون می‌توانید وارد پنل آرایشگاه شوید.',
+          user.id
+        )
       );
     }
 
@@ -1538,25 +1812,59 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       action: 'PARTNER_APPLICATION_APPROVED',
       targetType: 'partner_applications',
       targetId: appId,
-      metadata: { salonId },
+      metadata: { salonId, hasNote: Boolean(adminNote), hasAccount: Boolean(applicantUserId) },
     });
 
-    return c.json({ ok: true, salonId, slug });
+    return c.json({
+      ok: true,
+      salonId,
+      slug,
+      hasAccount: Boolean(applicantUserId),
+      message: applicantUserId
+        ? `سالن «${salonName}» با موفقیت ساخته و دسترسی مالک برای حساب متقاضی فعال شد.`
+        : `سالن «${salonName}» با موفقیت ساخته شد. چون متقاضی با حساب کاربری ثبت نکرده، می‌توانید از پرونده سالن «کد واگذاری به مالک» صادر کنید.`,
+    });
   });
 
   router.post('/partners/:id/reject', requirePermission('salons.verify', 'salons.manage'), async (c: AppContext) => {
     const user = c.get('authUser')!;
     const appId = c.req.param('id') ?? '';
-    const body = await readJsonBody(c);
-    const note = String(body?.note ?? 'نیاز به تکمیل مدارک').trim();
-    const now = nowUtcIso();
+    const body = await readJsonBody(c).catch(() => null);
+    const note = String(body?.note ?? body?.adminNote ?? 'نیاز به تکمیل مدارک').trim().slice(0, 600) || 'نیاز به تکمیل مدارک';
 
-    await c.env.DB.prepare(
-      `UPDATE partner_applications SET status = 'rejected', admin_note = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE id = ?`
+    const appRow = await c.env.DB.prepare(
+      `SELECT id, salon_name, applicant_user_id FROM partner_applications WHERE id = ? AND deleted_at IS NULL`
     )
-      .bind(note, user.id, now, now, appId)
-      .run();
+      .bind(appId)
+      .first<{ id: string; salon_name: string; applicant_user_id: string | null }>();
 
+    if (!appRow) {
+      return c.json({ error: 'not_found', message: 'درخواست همکاری پیدا نشد.' }, 404);
+    }
+
+    const now = nowUtcIso();
+    const stmts = [
+      c.env.DB.prepare(
+        `UPDATE partner_applications SET status = 'rejected', admin_note = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE id = ?`
+      ).bind(note, user.id, now, now, appId),
+    ];
+
+    if (appRow.applicant_user_id) {
+      stmts.push(
+        c.env.DB.prepare(
+          `INSERT INTO notifications (id, user_id, channel, type, title, body, status, created_by)
+           VALUES (?, ?, 'in_app', 'partner_rejected', ?, ?, 'sent', ?)`
+        ).bind(
+          newUlid(),
+          appRow.applicant_user_id,
+          `نتیجه بررسی درخواست همکاری «${appRow.salon_name}»`,
+          `متأسفانه درخواست شما در این مرحله تأیید نشد. توضیحات مدیریت: ${note}`,
+          user.id
+        )
+      );
+    }
+
+    await c.env.DB.batch(stmts);
     await writeAuditLog(c, {
       actorUserId: user.id,
       actorRole: user.role,
@@ -1566,7 +1874,76 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       metadata: { note },
     });
 
-    return c.json({ ok: true });
+    return c.json({
+      ok: true,
+      hasAccount: Boolean(appRow.applicant_user_id),
+      message: appRow.applicant_user_id
+        ? 'درخواست همکاری رد شد و پاسخ برای متقاضی در بخش اعلان‌ها ارسال گردید.'
+        : 'درخواست همکاری رد شد و یادداشت پاسخ ذخیره گردید.',
+    });
+  });
+
+  router.post('/partners/:id/reply', requirePermission('salons.verify', 'salons.manage'), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const appId = c.req.param('id') ?? '';
+    const body = await readJsonBody(c).catch(() => null);
+    const note = String(body?.note ?? body?.adminNote ?? '').trim().slice(0, 600);
+
+    if (!note || note.length < 3) {
+      return c.json({ error: 'invalid_note', message: 'لطفاً متن پاسخ را با حداقل ۳ نویسه وارد کنید.' }, 400);
+    }
+
+    const appRow = await c.env.DB.prepare(
+      `SELECT id, salon_name, applicant_user_id FROM partner_applications WHERE id = ? AND deleted_at IS NULL`
+    )
+      .bind(appId)
+      .first<{ id: string; salon_name: string; applicant_user_id: string | null }>();
+
+    if (!appRow) {
+      return c.json({ error: 'not_found', message: 'درخواست همکاری پیدا نشد.' }, 404);
+    }
+
+    const now = nowUtcIso();
+    const stmts = [
+      c.env.DB.prepare(
+        `UPDATE partner_applications SET admin_note = ?, reviewed_by = ?, reviewed_at = ?, updated_at = ? WHERE id = ?`
+      ).bind(note, user.id, now, now, appId),
+    ];
+
+    if (appRow.applicant_user_id) {
+      stmts.push(
+        c.env.DB.prepare(
+          `INSERT INTO notifications (id, user_id, channel, type, title, body, status, created_by)
+           VALUES (?, ?, 'in_app', 'partner_reply', ?, ?, 'sent', ?)`
+        ).bind(
+          newUlid(),
+          appRow.applicant_user_id,
+          `پاسخ جدید درباره درخواست همکاری «${appRow.salon_name}»`,
+          note,
+          user.id
+        )
+      );
+    }
+
+    await c.env.DB.batch(stmts);
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'PARTNER_APPLICATION_REPLIED',
+      targetType: 'partner_applications',
+      targetId: appId,
+      metadata: { noteLength: note.length, hasAccount: Boolean(appRow.applicant_user_id) },
+    });
+
+    return c.json({
+      ok: true,
+      adminNote: note,
+      reviewedAt: now,
+      hasAccount: Boolean(appRow.applicant_user_id),
+      message: appRow.applicant_user_id
+        ? 'پاسخ با موفقیت ثبت و به اعلان‌های حساب متقاضی ارسال شد.'
+        : 'پاسخ با موفقیت در پرونده درخواست ذخیره شد.',
+    });
   });
 
   // Appointments
@@ -1708,10 +2085,21 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
           ? Math.max(0, Math.min(50, Math.floor(body.commissionRate)))
           : null;
 
+    const nextCategory =
+      typeof body?.category === 'string' && body.category.trim().length >= 2
+        ? body.category.trim().slice(0, 80)
+        : null;
+    const nextDescription =
+      typeof body?.description === 'string'
+        ? body.description.trim().slice(0, 2000)
+        : null;
+
     if (hasDiscountField) {
       await c.env.DB.prepare(
         `UPDATE products
          SET name = COALESCE(?, name),
+             category = COALESCE(?, category),
+             description = COALESCE(?, description),
              sku = COALESCE(?, sku),
              price = COALESCE(?, price),
              discount_price = ?,
@@ -1724,6 +2112,8 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       )
         .bind(
           typeof body?.name === 'string' && body.name.trim().length >= 2 ? body.name.trim() : null,
+          nextCategory,
+          nextDescription,
           typeof body?.sku === 'string' ? body.sku.trim().slice(0, 64) : null,
           nextPrice,
           nextDiscountPrice,
@@ -1739,6 +2129,8 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       await c.env.DB.prepare(
         `UPDATE products
          SET name = COALESCE(?, name),
+             category = COALESCE(?, category),
+             description = COALESCE(?, description),
              sku = COALESCE(?, sku),
              price = COALESCE(?, price),
              stock_qty = COALESCE(?, stock_qty),
@@ -1749,6 +2141,8 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       )
         .bind(
           typeof body?.name === 'string' && body.name.trim().length >= 2 ? body.name.trim() : null,
+          nextCategory,
+          nextDescription,
           typeof body?.sku === 'string' ? body.sku.trim().slice(0, 64) : null,
           nextPrice,
           typeof body?.stockQty === 'number' ? Math.max(0, Math.floor(body.stockQty)) : null,
@@ -1952,43 +2346,147 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     const status = ['new', 'investigating', 'resolved'].includes(String(body?.status ?? ''))
       ? String(body?.status)
       : 'investigating';
-    const adminReply = body?.adminReply !== undefined ? String(body.adminReply).trim() : null;
+    const adminReply =
+      body?.adminReply !== undefined ? String(body.adminReply).trim().slice(0, 2000) : null;
 
-    const existing = await c.env.DB.prepare(`SELECT status FROM complaints WHERE id = ?`)
+    const existing = await c.env.DB.prepare(
+      `SELECT id, tracking_code, topic, status, sender_user_id FROM complaints WHERE id = ? AND deleted_at IS NULL`
+    )
       .bind(id)
-      .first<{ status: string }>();
-    if (!existing) return c.json({ error: 'not_found' }, 404);
+      .first<{
+        id: string;
+        tracking_code: string;
+        topic: string;
+        status: string;
+        sender_user_id: string | null;
+      }>();
+    if (!existing) return c.json({ error: 'not_found', message: 'پرونده موردنظر یافت نشد.' }, 404);
 
+    const statusFa =
+      status === 'resolved'
+        ? 'حل‌شده'
+        : status === 'investigating'
+          ? 'در حال بررسی'
+          : 'جدید';
     const now = nowUtcIso();
-    await c.env.DB.batch([
+    const stmts = [
       c.env.DB.prepare(
         `UPDATE complaints SET status = ?, admin_reply = COALESCE(?, admin_reply), updated_at = ? WHERE id = ?`
       ).bind(status, adminReply, now, id),
       c.env.DB.prepare(
         `INSERT INTO complaint_events (
           id, complaint_id, actor_user_id, actor_role, event_type, from_status, to_status, note, is_public
-        ) VALUES (?, ?, ?, ?, 'status_changed', ?, ?, ?, 1)`
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`
       ).bind(
         newUlid(),
         id,
         user.id,
         user.role,
+        adminReply ? 'admin_replied' : 'status_changed',
         existing.status,
         status,
-        adminReply || `تغییر وضعیت به ${status}`
+        adminReply || `تغییر وضعیت پرونده به «${statusFa}»`
       ),
-    ]);
+    ];
 
-    return c.json({ ok: true });
+    if (existing.sender_user_id) {
+      stmts.push(
+        c.env.DB.prepare(
+          `INSERT INTO notifications (id, user_id, channel, type, title, body, status, created_at)
+           VALUES (?, ?, 'in_app', 'complaint_reply', ?, ?, 'sent', ?)`
+        ).bind(
+          newUlid(),
+          existing.sender_user_id,
+          `پاسخ به پرونده ${existing.tracking_code} (${statusFa})`,
+          adminReply || `وضعیت درخواست «${existing.topic}» به «${statusFa}» تغییر یافت.`,
+          now
+        )
+      );
+    }
+
+    await c.env.DB.batch(stmts);
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'COMPLAINT_UPDATED',
+      targetType: 'complaints',
+      targetId: id,
+      metadata: { status, hasReply: Boolean(adminReply), trackingCode: existing.tracking_code },
+    });
+
+    return c.json({ ok: true, status, adminReply });
   });
 
   router.post('/messages/:id/read', requirePermission('complaints.manage'), async (c: AppContext) => {
     const user = c.get('authUser')!;
     const id = c.req.param('id') ?? '';
+    await ensureContactMessagesReplyColumns(c.env.DB);
     await c.env.DB.prepare(`UPDATE contact_messages SET is_read = 1, read_by = ?, read_at = ? WHERE id = ?`)
       .bind(user.id, nowUtcIso(), id)
       .run();
     return c.json({ ok: true });
+  });
+
+  router.post('/messages/:id/reply', requirePermission('complaints.manage'), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const id = c.req.param('id') ?? '';
+    const body = await readJsonBody(c);
+    const replyText = String(body?.reply ?? '').trim().slice(0, 2000);
+    if (replyText.length < 2) {
+      return c.json({ error: 'invalid_reply', message: 'متن پاسخ باید حداقل ۲ نویسه باشد.' }, 400);
+    }
+
+    await ensureContactMessagesReplyColumns(c.env.DB);
+    const existing = await c.env.DB.prepare(
+      `SELECT id, name, phone, message, sender_user_id FROM contact_messages WHERE id = ? AND deleted_at IS NULL`
+    )
+      .bind(id)
+      .first<{
+        id: string;
+        name: string;
+        phone: string;
+        message: string;
+        sender_user_id: string | null;
+      }>();
+    if (!existing) {
+      return c.json({ error: 'not_found', message: 'پیام موردنظر یافت نشد.' }, 404);
+    }
+
+    const now = nowUtcIso();
+    const stmts = [
+      c.env.DB.prepare(
+        `UPDATE contact_messages
+         SET admin_reply = ?, replied_by = ?, replied_at = ?, is_read = 1, read_by = COALESCE(read_by, ?), read_at = COALESCE(read_at, ?)
+         WHERE id = ?`
+      ).bind(replyText, user.id, now, user.id, now, id),
+    ];
+
+    if (existing.sender_user_id) {
+      stmts.push(
+        c.env.DB.prepare(
+          `INSERT INTO notifications (id, user_id, channel, type, title, body, status, created_at)
+           VALUES (?, ?, 'in_app', 'contact_reply', ?, ?, 'sent', ?)`
+        ).bind(
+          newUlid(),
+          existing.sender_user_id,
+          'پاسخ مدیریت آرایشگاه‌یار به پیام شما',
+          replyText,
+          now
+        )
+      );
+    }
+
+    await c.env.DB.batch(stmts);
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'CONTACT_MESSAGE_REPLIED',
+      targetType: 'contact_messages',
+      targetId: id,
+      metadata: { notifiedUser: Boolean(existing.sender_user_id) },
+    });
+
+    return c.json({ ok: true, adminReply: replyText, repliedAt: now, notifiedUser: Boolean(existing.sender_user_id) });
   });
 
   // Users status toggle (Admins cannot toggle Owner!)

@@ -58,6 +58,40 @@ function getPepper(env: Env): string {
   return env.SESSION_PEPPER;
 }
 
+const ensuredClaimTables = new WeakSet<object>();
+
+export async function ensureSalonClaimCodesTable(db: D1DatabaseLike): Promise<void> {
+  if (ensuredClaimTables.has(db)) return;
+  await db.batch([
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS salon_claim_codes (
+        id                  TEXT PRIMARY KEY,
+        salon_id            TEXT NOT NULL REFERENCES salons(id) ON DELETE CASCADE,
+        code_hash           TEXT NOT NULL UNIQUE,
+        code_hint           TEXT NOT NULL,
+        target_phone        TEXT NOT NULL DEFAULT '',
+        recipient_note      TEXT NOT NULL DEFAULT '',
+        status              TEXT NOT NULL DEFAULT 'active'
+                            CHECK (status IN ('active', 'claimed', 'revoked')),
+        expires_at          TEXT NOT NULL,
+        created_by_user_id  TEXT REFERENCES users(id) ON DELETE SET NULL,
+        claimed_by_user_id  TEXT REFERENCES users(id) ON DELETE SET NULL,
+        claimed_at          TEXT,
+        created_at          TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+      )`
+    ),
+    db.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_salon_claim_codes_salon_status
+       ON salon_claim_codes(salon_id, status, created_at DESC)`
+    ),
+    db.prepare(
+      `CREATE INDEX IF NOT EXISTS idx_salon_claim_codes_hash
+       ON salon_claim_codes(code_hash)`
+    ),
+  ]);
+  ensuredClaimTables.add(db);
+}
+
 export interface CreatedClaimInvite {
   id: string;
   salonId: string;
@@ -81,6 +115,7 @@ export async function createSalonClaimCode(
     expiresInDays?: number;
   }
 ): Promise<CreatedClaimInvite> {
+  await ensureSalonClaimCodesTable(db);
   const now = nowUtcIso();
   const days = Math.min(90, Math.max(1, Math.floor(Number(params.expiresInDays) || 14)));
   const expiresAt = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
@@ -140,6 +175,7 @@ export async function listSalonClaimCodes(
   db: D1DatabaseLike,
   salonId: string
 ): Promise<ClaimCodeListItem[]> {
+  await ensureSalonClaimCodesTable(db);
   const res = await db
     .prepare(
       `SELECT cc.id, cc.code_hint, cc.target_phone, cc.recipient_note, cc.status,
@@ -188,6 +224,7 @@ export async function revokeSalonClaimCode(
   salonId: string,
   codeId: string
 ): Promise<boolean> {
+  await ensureSalonClaimCodesTable(db);
   const result = await db
     .prepare(
       `UPDATE salon_claim_codes
@@ -227,6 +264,7 @@ export async function previewSalonByClaimCode(
   rawInput: unknown,
   options?: { authenticated?: boolean }
 ): Promise<ClaimPreviewResult> {
+  await ensureSalonClaimCodesTable(db);
   const code = normalizeClaimCode(rawInput);
   if (!code) {
     return {
@@ -356,6 +394,7 @@ export async function redeemSalonClaimCode(
     phoneConfirmLast4?: string;
   }
 ): Promise<ClaimRedeemResult> {
+  await ensureSalonClaimCodesTable(db);
   if (!params.acceptedRules) {
     return {
       ok: false,

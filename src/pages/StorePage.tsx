@@ -4,6 +4,7 @@ import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
 import { PaginationControls } from '../components/PaginationControls';
 import { PlatformLogo } from '../components/PlatformLogo';
+import { StatusAlert } from '../components/StatusAlert';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
@@ -221,9 +222,7 @@ export default function StorePage() {
         ) : (
           <>
             {cartNotice && (
-              <div className="p-3 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-md">
-                {cartNotice}
-              </div>
+              <StatusAlert variant="error" message={cartNotice} onDismiss={() => setCartNotice(null)} />
             )}
 
             {/* Compact Horizontal Category Strip on Mobile + 6-Col Grid on Desktop */}
@@ -558,9 +557,7 @@ export default function StorePage() {
                     </span>
                   </div>
                   {ordError && (
-                    <div className="p-2.5 rounded-md bg-error/15 border border-error/40 text-error font-label text-label-sm">
-                      {ordError}
-                    </div>
+                    <StatusAlert variant="error" message={ordError} onDismiss={() => setOrdError(null)} />
                   )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <input

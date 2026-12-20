@@ -4,6 +4,7 @@ import { BotProtectionWidget, preloadTurnstileScript } from '../components/BotPr
 import { Layout } from '../components/Layout';
 import { PasswordInput } from '../components/PasswordInput';
 import { SafeImage } from '../components/SafeImage';
+import { StatusAlert } from '../components/StatusAlert';
 import { useApp } from '../context/AppContext';
 import { apiFetch, type AuthUser, type BotProtectionPayload, type UserRole } from '../lib/api';
 import { PORTAL_ROUTES } from '../lib/routes';
@@ -619,9 +620,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
               این صفحه فقط یک بار برای ایجاد حساب مالک اصلی سایت فعال است و بلافاصله بسته می‌شود.
             </p>
             {errorMsg && (
-              <div className="p-3 rounded-xl bg-error/15 border border-error/40 text-error font-body text-body-sm">
-                {errorMsg}
-              </div>
+              <StatusAlert variant="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
             )}
             <form onSubmit={handleBootstrapOwner} className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
@@ -737,14 +736,10 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
             )}
 
             {errorMsg && (
-              <div className="p-3 rounded-xl bg-error/15 border border-error/40 text-error font-body text-body-sm leading-relaxed">
-                {errorMsg}
-              </div>
+              <StatusAlert variant="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
             )}
             {infoMsg && (
-              <div className="p-3 rounded-xl bg-primary/15 border border-primary/40 text-primary font-body text-body-sm leading-relaxed">
-                {infoMsg}
-              </div>
+              <StatusAlert variant="success" message={infoMsg} onDismiss={() => setInfoMsg(null)} />
             )}
 
             {challengeToken ? (

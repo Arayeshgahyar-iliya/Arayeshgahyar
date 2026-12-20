@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { SafeImage } from './SafeImage';
+import { StatusAlert } from './StatusAlert';
 import { DEFAULT_SITE_APPEARANCE, useApp } from '../context/AppContext';
 import { IMAGES, toFaDigits } from '../data/mockData';
 import {
@@ -238,9 +239,7 @@ export function SiteAppearanceManager({ onSaved }: SiteAppearanceManagerProps) {
       </div>
 
       {errorMsg && (
-        <div className="p-3.5 rounded-xl bg-error/15 border border-error/40 text-error font-body text-body-md">
-          {errorMsg}
-        </div>
+        <StatusAlert variant="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
       )}
 
       {/* 1. Logo & Brand Identity */}

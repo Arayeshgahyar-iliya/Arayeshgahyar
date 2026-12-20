@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { StatusAlert } from './StatusAlert';
 import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
 import { apiFetch, type BotProtectionPayload, type DeliveryMethod, type UserAddressItem } from '../lib/api';
@@ -150,12 +151,12 @@ export function CartDrawer() {
 
         <div className="flex-1 overflow-y-auto p-4 sm:p-gutter-lg flex flex-col gap-4">
           {successInfo ? (
-            <div className="bg-primary/10 border border-primary/40 rounded-xl p-4 sm:p-gutter-lg flex flex-col gap-3">
-              <div className="flex items-center gap-2 text-primary">
+            <div className="bg-[#10b981]/12 border border-[#34d399]/45 rounded-xl p-4 sm:p-gutter-lg flex flex-col gap-3 shadow-[0_12px_30px_-16px_rgba(16,185,129,0.45)]">
+              <div className="flex items-center gap-2 text-[#34d399]">
                 <span className="material-symbols-outlined" aria-hidden="true">
                   check_circle
                 </span>
-                <h3 className="font-title text-title-md">سفارش با موفقیت ثبت شد</h3>
+                <h3 className="font-title text-title-md text-[#86efac]">سفارش با موفقیت ثبت شد</h3>
               </div>
               <p className="font-body text-body-md text-pearl">
                 کد گروه سفارش: <strong dir="ltr">{successInfo.groupCode}</strong>
@@ -309,26 +310,43 @@ export function CartDrawer() {
                 </div>
               </div>
 
-              {!authUser && featureFlags.guest_checkout === false ? (
-                <div className="bg-surface-container border border-primary/40 rounded-lg p-4 flex flex-col gap-2">
-                  <p className="font-body text-body-md text-pearl">
-                    برای نهایی‌کردن سفارش لازم است وارد حساب کاربری شوید.
-                  </p>
-                  <Link
-                    to="/login"
-                    onClick={closeCartDrawer}
-                    className="min-h-[42px] px-4 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center justify-center"
-                  >
-                    ورود یا ثبت‌نام
-                  </Link>
+              {!authUser ? (
+                <div className="bg-surface-container border border-[#e5c158]/45 rounded-2xl p-4 flex flex-col gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <span className="material-symbols-outlined text-title-md text-[#f0d680] shrink-0 mt-0.5" aria-hidden="true">
+                      account_circle
+                    </span>
+                    <div className="flex flex-col gap-1">
+                      <p className="font-title text-title-sm text-pearl">
+                        برای نهایی‌کردن سفارش ابتدا وارد حساب شوید
+                      </p>
+                      <p className="font-body text-body-sm text-on-surface-variant">
+                        سفارش شما، کد رهگیری ارسال و نشانی‌ها فقط با حساب کاربری به‌صورت امن ذخیره می‌شوند.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Link
+                      to="/register?next=%2Fstore"
+                      onClick={closeCartDrawer}
+                      className="min-h-[42px] px-3 rounded-xl bg-primary text-on-primary font-label text-label-sm inline-flex items-center justify-center"
+                    >
+                      ساخت حساب جدید
+                    </Link>
+                    <Link
+                      to="/login?next=%2Fstore"
+                      onClick={closeCartDrawer}
+                      className="min-h-[42px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm inline-flex items-center justify-center hover:border-primary"
+                    >
+                      ورود به حساب
+                    </Link>
+                  </div>
                 </div>
               ) : (
                 <form onSubmit={handleCheckout} className="flex flex-col gap-3 pt-2 border-t border-outline-variant">
                   <h3 className="font-title text-title-md text-pearl">تکمیل سفارش</h3>
                   {errorMsg && (
-                    <div className="p-2.5 rounded-lg bg-error/15 border border-error/40 text-error text-label-md">
-                      {errorMsg}
-                    </div>
+                    <StatusAlert variant="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
                   )}
                   <div className="flex flex-col gap-1">
                     <label htmlFor="cart-name" className="font-label text-label-sm text-on-surface">

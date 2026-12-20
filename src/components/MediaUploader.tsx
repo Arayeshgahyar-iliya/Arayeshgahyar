@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { StatusAlert } from './StatusAlert';
 import { apiFetch, apiUploadFormData } from '../lib/api';
 
 export type MediaEntityType =
@@ -220,14 +221,10 @@ export function MediaUploader({
       </div>
 
       {errorMsg && (
-        <p className="text-xs text-[#EF6A75] bg-[#EF6A75]/10 border border-[#EF6A75]/30 rounded-xl px-3 py-2">
-          {errorMsg}
-        </p>
+        <StatusAlert variant="error" message={errorMsg} onDismiss={() => setErrorMsg('')} />
       )}
       {statusMsg && (
-        <p className="text-xs text-[#32C48D] bg-[#32C48D]/10 border border-[#32C48D]/30 rounded-xl px-3 py-2">
-          {statusMsg}
-        </p>
+        <StatusAlert variant="success" message={statusMsg} onDismiss={() => setStatusMsg('')} />
       )}
 
       {loadingList && <p className="text-xs text-[#9EB0B8]">در حال بارگذاری فهرست تصاویر...</p>}

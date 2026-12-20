@@ -3,6 +3,8 @@ import { setCookie } from 'hono/cookie';
 import { hashWithPepper, sha256Hex, timingSafeEqualStr } from '../auth';
 import { bookTimeSlotAtomic } from '../db/bookingRepo';
 import { newUlid, nowUtcIso } from '../db/client';
+import { ensureComplaintsEmailColumn, normalizeIranPhone } from '../db/complaints';
+import { ensureContactMessagesReplyColumns } from '../db/contactMessages';
 import { recordOrderStatusEvent } from '../db/salonAccess';
 import { previewSalonByClaimCode, redeemSalonClaimCode } from '../db/salonClaim';
 import {
@@ -11,6 +13,7 @@ import {
   checkPublicPageAvailable,
   checkRateLimit,
   ensureOrReadGuestSession,
+  generateFallbackMathChallenge,
   generateSecurityChallenge,
   getBotProtectionConfig,
   getClientIp,
@@ -31,6 +34,7 @@ import { listNeighborhoods } from '../neighborhoods';
 import type { AppContext, AppVariables, DeliveryMethod, Env } from '../types';
 
 const PHONE_RE = /^09\d{9}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const ALLOWED_MIME = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
@@ -280,13 +284,22 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     return c.json({ ok: row?.ok === 1, timestamp: nowUtcIso() });
   });
 
-  // Security challenge endpoint (returns Cloudflare Turnstile config or single-use signed SVG CAPTCHA)
+  // Security challenge endpoint (returns Cloudflare Turnstile config or signed fallback math+PoW challenge)
   router.get('/security/challenge', async (c: AppContext) => {
-    const allowed = await checkRateLimit(c, 'sec_challenge', getClientIp(c), 60, 600);
+    const isFallback = c.req.query('fallback') === '1';
+    const allowed = await checkRateLimit(
+      c,
+      isFallback ? 'sec_fallback_ch' : 'sec_challenge',
+      getClientIp(c),
+      isFallback ? 25 : 60,
+      600
+    );
     if (!allowed) {
       return c.json({ error: 'rate_limited', message: 'تعداد درخواست بررسی امنیتی بیش از حد مجاز است.' }, 429);
     }
-    const challenge = await generateSecurityChallenge(c);
+    const challenge = isFallback
+      ? await generateFallbackMathChallenge(c)
+      : await generateSecurityChallenge(c);
     return c.json(challenge);
   });
 
@@ -665,13 +678,16 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     }
 
     const user = c.get('authUser');
-    let guestId: string | null = null;
     if (!user) {
-      if (!(await isFlagEnabled(c, 'guest_checkout'))) {
-        return c.json({ error: 'auth_required', message: 'برای ثبت نوبت ابتدا وارد شوید.' }, 401);
-      }
-      guestId = await ensureOrReadGuestSession(c, true);
+      return c.json(
+        {
+          error: 'auth_required',
+          message: 'برای ثبت نوبت و حفظ تاریخچه و کد پیگیری، لطفاً ابتدا وارد حساب کاربری شوید یا ثبت‌نام کنید.',
+        },
+        401
+      );
     }
+    const guestId: string | null = null;
 
     const salonKey = String(body?.salonId ?? '').trim();
     const barberId = String(body?.barberId ?? '').trim();
@@ -1177,13 +1193,16 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     }
 
     const user = c.get('authUser');
-    let guestId: string | null = null;
     if (!user) {
-      if (!(await isFlagEnabled(c, 'guest_checkout'))) {
-        return c.json({ error: 'auth_required', message: 'برای ثبت سفارش وارد حساب کاربری شوید.' }, 401);
-      }
-      guestId = await ensureOrReadGuestSession(c, true);
+      return c.json(
+        {
+          error: 'auth_required',
+          message: 'برای ثبت سفارش و دریافت کد رهگیری ارسال، لطفاً ابتدا وارد حساب کاربری شوید یا ثبت‌نام کنید.',
+        },
+        401
+      );
     }
+    const guestId: string | null = null;
     const customerName = String(body?.customerName ?? user?.full_name ?? '').trim();
     const customerPhone = String(body?.customerPhone ?? user?.phone ?? '').trim();
     const deliveryMethod = normalizeDeliveryMethod(body?.deliveryMethod);
@@ -1597,7 +1616,16 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
   // Partner Registration + Real R2 Document Upload
   router.post('/partner-applications', async (c: AppContext) => {
     const actor = c.get('authUser');
-    if (actor?.role !== 'owner' && actor?.role !== 'admin') {
+    if (!actor) {
+      return c.json(
+        {
+          error: 'auth_required',
+          message: 'برای ثبت درخواست همکاری و بارگذاری مدارک، لطفاً ابتدا وارد حساب کاربری شوید یا ثبت‌نام کنید.',
+        },
+        401
+      );
+    }
+    if (actor.role !== 'owner' && actor.role !== 'admin') {
       const pageCheck = await checkPublicPageAvailable(c, 'partner_register');
       if (!pageCheck.available) {
         return c.json({ error: 'page_disabled', message: pageCheck.message }, 503);
@@ -1773,7 +1801,16 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
   // Complaints & Tracking
   router.post('/complaints', async (c: AppContext) => {
     const actor = c.get('authUser');
-    if (actor?.role !== 'owner' && actor?.role !== 'admin') {
+    if (!actor) {
+      return c.json(
+        {
+          error: 'auth_required',
+          message: 'برای ثبت شکایت، نظر یا پیشنهاد و دریافت پاسخ در حساب کاربری، لطفاً ابتدا وارد شوید یا حساب بسازید.',
+        },
+        401
+      );
+    }
+    if (actor.role !== 'owner' && actor.role !== 'admin') {
       const pageCheck = await checkPublicPageAvailable(c, 'complaints');
       if (!pageCheck.available) {
         return c.json({ error: 'page_disabled', message: pageCheck.message }, 503);
@@ -1797,12 +1834,25 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const topic = String(body?.topic ?? '').trim();
     const description = String(body?.description ?? '').trim();
     const senderName = String(body?.senderName ?? 'کاربر سایت').trim();
-    const senderPhone = String(body?.senderPhone ?? '').trim();
+    const senderPhone = normalizeIranPhone(body?.senderPhone);
+    const senderEmail = String(body?.senderEmail ?? '').trim().toLowerCase();
     const hideName = body?.hideName === true ? 1 : 0;
 
-    if (!topic || description.length < 4 || !PHONE_RE.test(senderPhone)) {
+    if (!topic) {
+      return c.json({ error: 'invalid_topic', message: 'وارد کردن موضوع پیام الزامی است.' }, 400);
+    }
+    if (description.length < 4) {
+      return c.json({ error: 'invalid_description', message: 'توضیحات پیام باید حداقل ۴ نویسه باشد.' }, 400);
+    }
+    if (!PHONE_RE.test(senderPhone)) {
       return c.json(
-        { error: 'invalid_input', message: 'موضوع، توضیحات و شماره تماس ۱۱ رقمی معتبر الزامی است.' },
+        { error: 'invalid_phone', message: 'شماره موبایل معتبر ۱۱ رقمی (با شروع ۰۹) وارد کنید.' },
+        400
+      );
+    }
+    if (!senderEmail || senderEmail.length > 254 || !EMAIL_RE.test(senderEmail)) {
+      return c.json(
+        { error: 'invalid_email', message: 'وارد کردن یک نشانی ایمیل معتبر برای پیگیری و پاسخ‌گویی الزامی است.' },
         400
       );
     }
@@ -1813,12 +1863,13 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const trackingCode = `AY-${100000 + (rnd % 900000)}`;
     const now = nowUtcIso();
 
+    await ensureComplaintsEmailColumn(c.env.DB);
     await c.env.DB.batch([
       c.env.DB.prepare(
         `INSERT INTO complaints (
           id, tracking_code, type, salon_name, appointment_code, topic, description,
-          sender_user_id, sender_name, sender_phone, hide_name_from_salon, status, created_at, updated_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?)`
+          sender_user_id, sender_name, sender_phone, sender_email, hide_name_from_salon, status, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?)`
       ).bind(
         id,
         trackingCode,
@@ -1830,6 +1881,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         user?.id ?? null,
         hideName ? 'کاربر ناشناس' : senderName,
         senderPhone,
+        senderEmail,
         hideName,
         now,
         now
@@ -1841,7 +1893,15 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       ).bind(newUlid(), id, user?.id ?? null, user?.role ?? 'customer', 'ثبت گزارش توسط کاربر'),
     ]);
 
-    return c.json({ id, trackingCode, status: 'new' }, 201);
+    return c.json(
+      {
+        id,
+        trackingCode,
+        status: 'new',
+        message: `پیام شما با کد پیگیری ${trackingCode} با موفقیت ثبت شد.`,
+      },
+      201
+    );
   });
 
   router.get('/complaints/track', async (c: AppContext) => {
@@ -1849,7 +1909,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     if (!allowed) return c.json({ error: 'rate_limited' }, 429);
 
     const code = (c.req.query('code') ?? '').trim().toUpperCase();
-    const phone = (c.req.query('phone') ?? '').trim();
+    const phone = normalizeIranPhone(c.req.query('phone'));
     if (!code) return c.json({ error: 'missing_code', message: 'کد پیگیری را وارد کنید.' }, 400);
     if (!PHONE_RE.test(phone)) {
       return c.json(
@@ -1909,10 +1969,11 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     }
 
     const id = newUlid();
+    await ensureContactMessagesReplyColumns(c.env.DB);
     await c.env.DB.prepare(
-      `INSERT INTO contact_messages (id, name, phone, message) VALUES (?, ?, ?, ?)`
+      `INSERT INTO contact_messages (id, name, phone, message, sender_user_id) VALUES (?, ?, ?, ?, ?)`
     )
-      .bind(id, name, phone, message)
+      .bind(id, name, phone, message, actor?.id ?? null)
       .run();
 
     return c.json({ ok: true, id }, 201);

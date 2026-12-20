@@ -1,9 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AuthRequiredGate } from '../components/AuthRequiredGate';
 import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
 import { PlatformLogo } from '../components/PlatformLogo';
 import { SafeImage } from '../components/SafeImage';
+import { StatusAlert } from '../components/StatusAlert';
 import { useApp } from '../context/AppContext';
 import { toFaDigits } from '../data/mockData';
 import {
@@ -16,6 +18,16 @@ import { resolveSiteLogo, resolveTelegramBotUrl } from '../lib/telegram';
 
 type MsgType = 'complaint' | 'review' | 'feedback';
 type PageMode = 'submit' | 'track';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function normalizeIranPhone(raw: string): string {
+  return raw
+    .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+    .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+    .replace(/[\s\-()]/g, '')
+    .trim();
+}
 
 export default function ComplaintsPage() {
   const { salons, authUser, siteSettings, openLegalModal } = useApp();
@@ -36,6 +48,7 @@ export default function ComplaintsPage() {
   const [cmpDesc, setCmpDesc] = useState('');
   const [cmpName, setCmpName] = useState('');
   const [cmpPhone, setCmpPhone] = useState('');
+  const [cmpEmail, setCmpEmail] = useState('');
   const [cmpTelegram, setCmpTelegram] = useState('');
   const [cmpHideName, setCmpHideName] = useState(false);
   const [cmpAcceptRules, setCmpAcceptRules] = useState(true);
@@ -47,12 +60,14 @@ export default function ComplaintsPage() {
   const [revText, setRevText] = useState('');
   const [revName, setRevName] = useState('');
   const [revPhone, setRevPhone] = useState('');
+  const [revEmail, setRevEmail] = useState('');
 
   // Feedback state
   const [fbSubject, setFbSubject] = useState('');
   const [fbBody, setFbBody] = useState('');
   const [fbName, setFbName] = useState('');
   const [fbPhone, setFbPhone] = useState('');
+  const [fbEmail, setFbEmail] = useState('');
 
   // Tracking lookup
   const [lookupInput, setLookupInput] = useState('');
@@ -61,14 +76,32 @@ export default function ComplaintsPage() {
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [trackResult, setTrackResult] = useState<ComplaintTrackResult | null>(null);
 
+  const errorBannerRef = useRef<HTMLDivElement | null>(null);
+  const successCardRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (formError) {
+      errorBannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [formError]);
+
+  useEffect(() => {
+    if (submitted) {
+      successCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  }, [submitted]);
+
   useEffect(() => {
     if (authUser) {
       setCmpName((p) => p || authUser.full_name || '');
       setCmpPhone((p) => p || authUser.phone || '');
+      setCmpEmail((p) => p || authUser.email || '');
       setRevName((p) => p || authUser.full_name || '');
       setRevPhone((p) => p || authUser.phone || '');
+      setRevEmail((p) => p || authUser.email || '');
       setFbName((p) => p || authUser.full_name || '');
       setFbPhone((p) => p || authUser.phone || '');
+      setFbEmail((p) => p || authUser.email || '');
     }
   }, [authUser]);
 
@@ -84,6 +117,51 @@ export default function ComplaintsPage() {
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError(null);
+
+    const activePhone = normalizeIranPhone(
+      msgType === 'complaint' ? cmpPhone : msgType === 'review' ? revPhone : fbPhone
+    );
+    const activeEmail = (
+      msgType === 'complaint' ? cmpEmail : msgType === 'review' ? revEmail : fbEmail
+    )
+      .trim()
+      .toLowerCase();
+    const activeDesc = (
+      msgType === 'complaint' ? cmpDesc : msgType === 'review' ? revText : fbBody
+    ).trim();
+    const activeName = (
+      msgType === 'complaint' ? cmpName : msgType === 'review' ? revName : fbName
+    ).trim();
+
+    if (msgType === 'complaint' && !cmpAcceptRules) {
+      setFormError('برای ثبت شکایت، پذیرش قوانین و حریم خصوصی الزامی است.');
+      return;
+    }
+    if (msgType === 'feedback' && !fbSubject.trim()) {
+      setFormError('لطفاً موضوع پیام خود را وارد کنید.');
+      return;
+    }
+    if (msgType === 'review' && !revCode.trim()) {
+      setFormError('برای ثبت نظر، وارد کردن کد پیگیری نوبت الزامی است.');
+      return;
+    }
+    if (activeDesc.length < 4) {
+      setFormError('لطفاً توضیحات کامل‌تری (حداقل ۴ نویسه) بنویسید.');
+      return;
+    }
+    if (!activeName) {
+      setFormError('وارد کردن نام و نام خانوادگی الزامی است.');
+      return;
+    }
+    if (!/^09\d{9}$/.test(activePhone)) {
+      setFormError('شماره موبایل را دقیقاً با ۱۱ رقم و شروع با ۰۹ وارد کنید (مثلاً 09171234567).');
+      return;
+    }
+    if (!activeEmail || activeEmail.length > 254 || !EMAIL_RE.test(activeEmail)) {
+      setFormError('وارد کردن یک نشانی ایمیل معتبر برای دریافت پاسخ و پیگیری الزامی است.');
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -98,7 +176,8 @@ export default function ComplaintsPage() {
                 ? `${cmpDesc.trim()} | تلگرام: ${cmpTelegram.trim()}`
                 : cmpDesc.trim(),
               senderName: cmpHideName ? 'کاربر ناشناس' : cmpName.trim() || 'کاربر سایت',
-              senderPhone: cmpPhone.trim(),
+              senderPhone: activePhone,
+              senderEmail: activeEmail,
               hideName: cmpHideName,
             }
           : msgType === 'review'
@@ -109,7 +188,8 @@ export default function ComplaintsPage() {
                 topic: `نظر و امتیاز (${toFaDigits(revStars)} از ۵)`,
                 description: revText.trim(),
                 senderName: revName.trim() || 'مشتری سایت',
-                senderPhone: revPhone.trim(),
+                senderPhone: activePhone,
+                senderEmail: activeEmail,
                 hideName: false,
               }
             : {
@@ -118,7 +198,8 @@ export default function ComplaintsPage() {
                 topic: fbSubject.trim(),
                 description: fbBody.trim(),
                 senderName: fbName.trim() || 'کاربر سایت',
-                senderPhone: fbPhone.trim(),
+                senderPhone: activePhone,
+                senderEmail: activeEmail,
                 hideName: false,
               };
 
@@ -135,7 +216,7 @@ export default function ComplaintsPage() {
 
       setTrackingCode(res.trackingCode);
       setLookupInput(res.trackingCode);
-      setLookupPhone(payload.senderPhone);
+      setLookupPhone(activePhone);
       setSubmitted(true);
       setBotResetKey((k) => k + 1);
       setCopied(false);
@@ -144,7 +225,7 @@ export default function ComplaintsPage() {
       try {
         const qs = new URLSearchParams({
           code: res.trackingCode,
-          phone: payload.senderPhone,
+          phone: activePhone,
         });
         const tr = await apiFetch<ComplaintTrackResult>(
           `/api/v1/complaints/track?${qs.toString()}`
@@ -171,9 +252,9 @@ export default function ComplaintsPage() {
   const handleLookup = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const clean = lookupInput.trim().toUpperCase();
-    const phone = lookupPhone.trim();
+    const phone = normalizeIranPhone(lookupPhone);
     if (!clean || !/^09\d{9}$/.test(phone)) {
-      setLookupError('برای حفظ محرمانگی، وارد کردن کد پیگیری و شماره تماس ۱۱ رقمی ثبت‌شده الزامی است.');
+      setLookupError('برای حفظ محرمانگی، وارد کردن کد پیگیری و شماره تماس ۱۱ رقمی ثبت‌شده (با ۰۹) الزامی است.');
       return;
     }
     setLookupError(null);
@@ -315,17 +396,21 @@ export default function ComplaintsPage() {
               </button>
             </section>
 
-        {/* Dynamic Form Container or Success State */}
-        {!submitted ? (
+        {/* Require Account Before Submitting Complaint/Review/Feedback */}
+        {!authUser ? (
+          <AuthRequiredGate
+            title="برای ثبت شکایت، نظر یا پیشنهاد ابتدا وارد حساب کاربری شوید"
+            description="با اتصال پیام به حساب کاربری شما، هیچ درخواستی گم نمی‌شود و پاسخ رسمی مدیریت یا مالک سامانه بلافاصله در صندوق اعلان‌های حسابتان نمایش داده خواهد شد."
+            benefits={[
+              'ثبت دائمی شماره پیگیری و متن کامل درخواست در سابقه حساب شما',
+              'دریافت فوری پاسخ پشتیبانی در بخش «اعلان‌ها» و «نظرات و شکایات»',
+              'امکان پیگیری وضعیت پرونده در هر زمان از موبایل یا رایانه',
+            ]}
+          />
+        ) : !submitted ? (
           <section className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg">
-            {formError && (
-              <div className="mb-4 p-3 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-md">
-                {formError}
-              </div>
-            )}
-
             {msgType === 'complaint' && (
-              <form onSubmit={handleFormSubmit} className="flex flex-col gap-gutter-md">
+              <form onSubmit={handleFormSubmit} noValidate className="flex flex-col gap-gutter-md">
                 <h3 className="font-title text-title-lg text-pearl">فرم ثبت شکایت</h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
                   <div className="flex flex-col gap-1.5">
@@ -404,10 +489,10 @@ export default function ComplaintsPage() {
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="cmp-name" className="font-label text-label-md text-on-surface">
-                      نام شما
+                      نام شما <span className="text-[#fb7185]">*</span>
                     </label>
                     <input
                       id="cmp-name"
@@ -421,12 +506,14 @@ export default function ComplaintsPage() {
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="cmp-phone" className="font-label text-label-md text-on-surface">
-                      شماره موبایل
+                      شماره موبایل <span className="text-[#fb7185]">*</span>
                     </label>
                     <input
                       id="cmp-phone"
                       type="tel"
+                      inputMode="numeric"
                       required
+                      maxLength={14}
                       placeholder="09170000000"
                       dir="ltr"
                       value={cmpPhone}
@@ -435,6 +522,24 @@ export default function ComplaintsPage() {
                     />
                     <span className="font-label text-label-sm text-on-surface-variant">
                       برای پیگیری نتیجه پرونده با ۱۱ رقم و شروع با ۰۹ وارد کنید.
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="cmp-email" className="font-label text-label-md text-on-surface">
+                      نشانی ایمیل <span className="text-[#fb7185]">*</span>
+                    </label>
+                    <input
+                      id="cmp-email"
+                      type="email"
+                      required
+                      placeholder="name@example.com"
+                      dir="ltr"
+                      value={cmpEmail}
+                      onChange={(e) => setCmpEmail(e.target.value)}
+                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                    />
+                    <span className="font-label text-label-sm text-on-surface-variant">
+                      پاسخ رسمی و پیگیری پرونده از طریق این ایمیل ارسال می‌شود.
                     </span>
                   </div>
                   <div className="flex flex-col gap-1.5">
@@ -491,6 +596,16 @@ export default function ComplaintsPage() {
 
                 <BotProtectionWidget compact onChange={setBotPayload} resetKey={botResetKey} />
 
+                {formError && (
+                  <div ref={errorBannerRef}>
+                    <StatusAlert
+                      variant="error"
+                      message={formError}
+                      onDismiss={() => setFormError(null)}
+                    />
+                  </div>
+                )}
+
                 <button
                   type="submit"
                   disabled={submitting}
@@ -502,7 +617,7 @@ export default function ComplaintsPage() {
             )}
 
             {msgType === 'review' && (
-              <form onSubmit={handleFormSubmit} className="flex flex-col gap-gutter-md">
+              <form onSubmit={handleFormSubmit} noValidate className="flex flex-col gap-gutter-md">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <h3 className="font-title text-title-lg text-pearl">ثبت نظر و امتیاز</h3>
                   <Link to="/account" className="font-label text-label-sm text-primary hover:underline">
@@ -561,12 +676,14 @@ export default function ComplaintsPage() {
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="rev-phone" className="font-label text-label-md text-on-surface">
-                      شماره موبایل
+                      شماره موبایل <span className="text-[#fb7185]">*</span>
                     </label>
                     <input
                       id="rev-phone"
                       type="tel"
+                      inputMode="numeric"
                       required
+                      maxLength={14}
                       dir="ltr"
                       placeholder="09170000000"
                       value={revPhone}
@@ -576,6 +693,21 @@ export default function ComplaintsPage() {
                     <span className="font-label text-label-sm text-on-surface-variant">
                       شماره‌ای که هنگام رزرو ثبت کرده‌اید (۱۱ رقم با ۰۹).
                     </span>
+                  </div>
+                  <div className="flex flex-col gap-1.5 sm:col-span-2">
+                    <label htmlFor="rev-email" className="font-label text-label-md text-on-surface">
+                      نشانی ایمیل <span className="text-[#fb7185]">*</span>
+                    </label>
+                    <input
+                      id="rev-email"
+                      type="email"
+                      required
+                      dir="ltr"
+                      placeholder="name@example.com"
+                      value={revEmail}
+                      onChange={(e) => setRevEmail(e.target.value)}
+                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                    />
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
@@ -620,6 +752,15 @@ export default function ComplaintsPage() {
                   فقط مشتریانی که از طریق آرایشگاه‌یار نوبت گرفته‌اند می‌توانند نظر تأییدشده ثبت کنند.
                 </p>
                 <BotProtectionWidget compact onChange={setBotPayload} resetKey={botResetKey} />
+                {formError && (
+                  <div ref={errorBannerRef}>
+                    <StatusAlert
+                      variant="error"
+                      message={formError}
+                      onDismiss={() => setFormError(null)}
+                    />
+                  </div>
+                )}
                 <button
                   type="submit"
                   disabled={submitting}
@@ -631,7 +772,7 @@ export default function ComplaintsPage() {
             )}
 
             {msgType === 'feedback' && (
-              <form onSubmit={handleFormSubmit} className="flex flex-col gap-gutter-md">
+              <form onSubmit={handleFormSubmit} noValidate className="flex flex-col gap-gutter-md">
                 <h3 className="font-title text-title-lg text-pearl">انتقاد یا پیشنهاد درباره سایت</h3>
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="fb-subject" className="font-label text-label-md text-on-surface">
@@ -662,10 +803,10 @@ export default function ComplaintsPage() {
                     className="p-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                   />
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="fb-name" className="font-label text-label-md text-on-surface">
-                      نام شما
+                      نام شما <span className="text-[#fb7185]">*</span>
                     </label>
                     <input
                       id="fb-name"
@@ -679,12 +820,14 @@ export default function ComplaintsPage() {
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="fb-phone" className="font-label text-label-md text-on-surface">
-                      شماره موبایل
+                      شماره موبایل <span className="text-[#fb7185]">*</span>
                     </label>
                     <input
                       id="fb-phone"
                       type="tel"
+                      inputMode="numeric"
                       required
+                      maxLength={14}
                       dir="ltr"
                       placeholder="09170000000"
                       value={fbPhone}
@@ -695,8 +838,32 @@ export default function ComplaintsPage() {
                       برای پیگیری یا پاسخ به پیشنهاد شما (۱۱ رقم با ۰۹).
                     </span>
                   </div>
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="fb-email" className="font-label text-label-md text-on-surface">
+                      نشانی ایمیل <span className="text-[#fb7185]">*</span>
+                    </label>
+                    <input
+                      id="fb-email"
+                      type="email"
+                      required
+                      dir="ltr"
+                      placeholder="name@example.com"
+                      value={fbEmail}
+                      onChange={(e) => setFbEmail(e.target.value)}
+                      className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                    />
+                  </div>
                 </div>
                 <BotProtectionWidget compact onChange={setBotPayload} resetKey={botResetKey} />
+                {formError && (
+                  <div ref={errorBannerRef}>
+                    <StatusAlert
+                      variant="error"
+                      message={formError}
+                      onDismiss={() => setFormError(null)}
+                    />
+                  </div>
+                )}
                 <button
                   type="submit"
                   disabled={submitting}
@@ -708,29 +875,41 @@ export default function ComplaintsPage() {
             )}
           </section>
         ) : (
-          <section className="bg-surface-container border border-primary/50 rounded-xl p-8 text-center flex flex-col items-center gap-4">
-            <h2 className="font-headline text-headline-md text-pearl">پیام شما با موفقیت در سامانه ثبت شد</h2>
-            <p className="font-body text-body-sm text-on-surface-variant">
+          <section
+            ref={successCardRef}
+            className="bg-[#062a20]/85 border-2 border-[#10b981]/75 rounded-2xl p-8 text-center flex flex-col items-center gap-4 shadow-[0_18px_46px_-18px_rgba(16,185,129,0.58)]"
+          >
+            <div className="w-16 h-16 rounded-full bg-[#10b981]/25 border-2 border-[#34d399] flex items-center justify-center text-[#34d399] shadow-[0_0_24px_rgba(16,185,129,0.35)]">
+              <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
+                check_circle
+              </span>
+            </div>
+            <h2 className="font-headline text-headline-md text-[#d1fae5]">پیام شما با موفقیت در سامانه ثبت شد</h2>
+            <p className="font-body text-body-sm text-[#a7f3d0]">
               کد پیگیری زیر را نگه دارید تا در هر زمان بتوانید وضعیت پاسخ را بررسی کنید:
             </p>
             <div
-              className="px-6 py-3 rounded-xl bg-surface-container-low border border-outline font-title text-title-lg text-primary tabular-nums"
+              className="px-6 py-3 rounded-xl bg-[#059669]/25 border border-[#34d399]/65 font-title text-title-lg text-[#ecfdf5] tabular-nums"
               dir="ltr"
             >
               {trackingCode}
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-3">
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
               <button
                 type="button"
                 onClick={handleCopyCode}
-                className="min-h-[44px] px-5 rounded-xl bg-primary/15 border border-primary/50 text-primary font-label text-label-md"
+                className={`min-h-[44px] px-5 rounded-xl font-label text-label-md border transition-colors ${
+                  copied
+                    ? 'ay-badge-success'
+                    : 'bg-[#10b981]/18 border-[#34d399]/55 text-[#d1fae5] hover:bg-[#10b981]/30'
+                }`}
               >
                 {copied ? 'کد پیگیری کپی شد' : 'کپی کد پیگیری'}
               </button>
               <button
                 type="button"
                 onClick={() => setPageMode('track')}
-                className="min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md"
+                className="min-h-[44px] px-5 rounded-xl ay-btn-success font-label text-label-md font-semibold"
               >
                 مشاهده وضعیت همین پرونده
               </button>
@@ -740,7 +919,7 @@ export default function ComplaintsPage() {
                   setSubmitted(false);
                   setTrackingCode('');
                 }}
-                className="min-h-[44px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md"
+                className="min-h-[44px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md hover:border-[#34d399]/50"
               >
                 ثبت پیام جدید
               </button>
@@ -813,9 +992,11 @@ export default function ComplaintsPage() {
           </form>
 
           {lookupError && (
-            <div className="p-3 rounded-md bg-error/15 border border-error/40 text-error font-label text-label-sm">
-              {lookupError}
-            </div>
+            <StatusAlert
+              variant="error"
+              message={lookupError}
+              onDismiss={() => setLookupError(null)}
+            />
           )}
 
           {trackResult && (
@@ -831,9 +1012,9 @@ export default function ComplaintsPage() {
                   return (
                     <div
                       key={item.step}
-                      className={`p-3 rounded-md border ${
+                      className={`p-3 rounded-xl border ${
                         active
-                          ? 'bg-primary/15 border-primary text-primary'
+                          ? 'ay-badge-success font-semibold'
                           : 'bg-surface-container border-outline-variant text-on-surface-variant'
                       }`}
                     >
@@ -843,7 +1024,7 @@ export default function ComplaintsPage() {
                 })}
               </div>
 
-              <div className="bg-surface-container border border-outline-variant rounded-lg p-4 flex flex-col gap-2">
+              <div className="bg-surface-container border border-outline-variant rounded-xl p-4 flex flex-col gap-2">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <span className="font-title text-title-md text-pearl">
                     {trackResult.complaint.salon_name} — {trackResult.complaint.topic}
@@ -853,9 +1034,10 @@ export default function ComplaintsPage() {
                   </span>
                 </div>
                 {trackResult.complaint.admin_reply && (
-                  <p className="font-body text-body-md text-primary bg-primary/10 border border-primary/30 rounded p-3">
-                    پاسخ پشتیبانی: {trackResult.complaint.admin_reply}
-                  </p>
+                  <StatusAlert
+                    variant="success"
+                    message={`پاسخ پشتیبانی: ${trackResult.complaint.admin_reply}`}
+                  />
                 )}
                 {trackResult.events.length > 0 && (
                   <div className="border-t border-outline-variant pt-2 flex flex-col gap-1.5">

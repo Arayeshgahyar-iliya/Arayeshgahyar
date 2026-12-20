@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { StatusAlert } from '../../StatusAlert';
 import { formatToman, toFaDigits } from '../../../data/mockData';
 import { apiFetch } from '../../../lib/api';
 import {
@@ -385,9 +386,7 @@ export function AdminBarbersDirectoryPanel({
       </div>
 
       {errorMsg && (
-        <div className="p-3.5 rounded-xl bg-error/15 border border-error/40 text-error font-body text-body-sm">
-          {errorMsg}
-        </div>
+        <StatusAlert variant="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
       )}
 
       {loading ? (

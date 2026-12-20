@@ -2,10 +2,20 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AdminBarbersDirectoryPanel } from '../components/dashboard/admin/AdminBarbersDirectoryPanel';
 import { AdminSalonDetailModal } from '../components/dashboard/admin/AdminSalonDetailModal';
+import { CustomerSupportPanel } from '../components/dashboard/admin/CustomerSupportPanel';
+import { PartnerApplicationsPanel } from '../components/dashboard/admin/PartnerApplicationsPanel';
+import { StoreManagementPanel } from '../components/dashboard/admin/StoreManagementPanel';
+import { OwnerUsersPanel } from '../components/dashboard/owner/OwnerUsersPanel';
+import {
+  PANEL_IDENTITY_META,
+  PanelIdentityBanner,
+  PanelSwitcherBar,
+} from '../components/dashboard/PanelIdentityBanner';
 import { PageControlsManager } from '../components/PageControlsManager';
 import { PasswordInput } from '../components/PasswordInput';
 import { SafeImage } from '../components/SafeImage';
 import { SiteAppearanceManager } from '../components/SiteAppearanceManager';
+import { StatusAlert } from '../components/StatusAlert';
 import { useApp } from '../context/AppContext';
 import { formatToman, SHIRAZ_NEIGHBORHOODS, toFaDigits } from '../data/mockData';
 import {
@@ -29,7 +39,12 @@ type OwnerSectionId =
   | 'overview'
   | 'admins'
   | 'supervision'
+  | 'partners'
   | 'barbers'
+  | 'store'
+  | 'orders'
+  | 'support'
+  | 'users'
   | 'appearance'
   | 'pages'
   | 'flags'
@@ -37,12 +52,14 @@ type OwnerSectionId =
   | 'ledger'
   | 'audit';
 
-type OwnerNavCategory = 'core' | 'site' | 'governance';
+type OwnerNavCategory = 'operations' | 'commerce' | 'support' | 'security' | 'system';
 
 const OWNER_NAV_GROUPS: { id: OwnerNavCategory; title: string }[] = [
-  { id: 'core', title: 'مدیریت کل و نظارت' },
-  { id: 'site', title: 'تنظیمات و ظاهر سایت' },
-  { id: 'governance', title: 'مدیران، مالی و امنیت' },
+  { id: 'operations', title: 'سالن‌ها و عملیات روزانه' },
+  { id: 'commerce', title: 'فروشگاه و سفارش‌ها' },
+  { id: 'support', title: 'پیام‌ها و پشتیبانی مشتریان' },
+  { id: 'security', title: 'کاربران، مدیران و امنیت' },
+  { id: 'system', title: 'مالی، ظاهر و تنظیمات سایت' },
 ];
 
 const OWNER_NAV: {
@@ -52,16 +69,21 @@ const OWNER_NAV: {
   shortLabel: string;
   icon: string;
 }[] = [
-  { id: 'overview', category: 'core', label: 'نمای کلی و سلامت سیستم', shortLabel: 'نمای کلی', icon: 'shield_person' },
-  { id: 'supervision', category: 'core', label: 'مدیریت سالن‌ها، کاربران و سفارش‌ها', shortLabel: 'سالن‌ها', icon: 'monitoring' },
-  { id: 'barbers', category: 'core', label: 'بانک دسته‌بندی‌شده آرایشگران', shortLabel: 'آرایشگران', icon: 'content_cut' },
-  { id: 'appearance', category: 'site', label: 'ظاهر، لوگو و لینک‌های سایت', shortLabel: 'ظاهر سایت', icon: 'palette' },
-  { id: 'pages', category: 'site', label: 'مدیریت صفحات سایت', shortLabel: 'صفحات', icon: 'web_asset' },
-  { id: 'flags', category: 'site', label: 'امکانات و کلیدهای سایت', shortLabel: 'امکانات', icon: 'toggle_on' },
-  { id: 'admins', category: 'governance', label: 'مدیران و سطح دسترسی', shortLabel: 'مدیران', icon: 'admin_panel_settings' },
-  { id: 'ledger', category: 'governance', label: 'دفتر کل مالی و کمیسیون', shortLabel: 'مالی', icon: 'account_balance' },
-  { id: 'integrations', category: 'governance', label: 'درگاه‌ها و سرویس‌های خارجی', shortLabel: 'درگاه‌ها', icon: 'hub' },
-  { id: 'audit', category: 'governance', label: 'گزارش فعالیت‌ها و تلگرام', shortLabel: 'گزارش‌ها', icon: 'history' },
+  { id: 'overview', category: 'operations', label: 'نمای کلی و سلامت سیستم', shortLabel: 'نمای کلی', icon: 'shield_person' },
+  { id: 'supervision', category: 'operations', label: 'مدیریت سالن‌ها و نوبت‌ها', shortLabel: 'سالن‌ها', icon: 'storefront' },
+  { id: 'partners', category: 'operations', label: 'درخواست‌های همکاری و مدارک', shortLabel: 'همکاری', icon: 'verified_user' },
+  { id: 'barbers', category: 'operations', label: 'بانک دسته‌بندی‌شده آرایشگران', shortLabel: 'آرایشگران', icon: 'content_cut' },
+  { id: 'store', category: 'commerce', label: 'مدیریت فروشگاه و محصولات', shortLabel: 'فروشگاه', icon: 'shopping_bag' },
+  { id: 'orders', category: 'commerce', label: 'مدیریت سفارش‌ها و پیگیری ارسال', shortLabel: 'سفارش‌ها', icon: 'local_shipping' },
+  { id: 'support', category: 'support', label: 'پیام‌های مشتریان، شکایات و نظرات', shortLabel: 'پیام‌ها و شکایات', icon: 'support_agent' },
+  { id: 'users', category: 'security', label: 'کاربران، اطلاعات و بازیابی حساب', shortLabel: 'کاربران و رمزها', icon: 'manage_accounts' },
+  { id: 'admins', category: 'security', label: 'مدیران و سطح دسترسی', shortLabel: 'مدیران', icon: 'admin_panel_settings' },
+  { id: 'audit', category: 'security', label: 'گزارش فعالیت‌ها و تلگرام', shortLabel: 'گزارش فعالیت‌ها', icon: 'history' },
+  { id: 'ledger', category: 'system', label: 'دفتر کل مالی و کمیسیون', shortLabel: 'دفتر کل مالی', icon: 'account_balance' },
+  { id: 'appearance', category: 'system', label: 'ظاهر، لوگو و لینک‌های سایت', shortLabel: 'ظاهر سایت', icon: 'palette' },
+  { id: 'pages', category: 'system', label: 'مدیریت صفحات سایت', shortLabel: 'صفحات سایت', icon: 'web_asset' },
+  { id: 'flags', category: 'system', label: 'امکانات و کلیدهای سایت', shortLabel: 'امکانات سایت', icon: 'toggle_on' },
+  { id: 'integrations', category: 'system', label: 'درگاه‌ها و سرویس‌های خارجی', shortLabel: 'درگاه‌ها', icon: 'hub' },
 ];
 
 const ROLE_LABELS_FA: Record<string, string> = {
@@ -277,6 +299,9 @@ export default function OwnerPanelPage() {
 
   const [data, setData] = useState<OwnerDashboardPayload | null>(null);
   const [ledgerRows, setLedgerRows] = useState<AdminDashboardPayload['ledger']>([]);
+  const [pendingPartnersCount, setPendingPartnersCount] = useState<number>(0);
+  const [pendingOrdersCount, setPendingOrdersCount] = useState<number>(0);
+  const [openSupportCount, setOpenSupportCount] = useState<number>(0);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -334,6 +359,37 @@ export default function OwnerPanelPage() {
       setFilteredAuditLogs(null);
       if (adminRes?.ledger) {
         setLedgerRows(adminRes.ledger);
+      }
+      if (typeof ownerRes.stats.pendingPartnersCount === 'number') {
+        setPendingPartnersCount(ownerRes.stats.pendingPartnersCount);
+      } else if (adminRes?.partnerApplications) {
+        setPendingPartnersCount(
+          adminRes.partnerApplications.filter((p) => String(p.status || 'pending') === 'pending').length
+        );
+      }
+      if (typeof ownerRes.stats.pendingOrdersCount === 'number') {
+        setPendingOrdersCount(ownerRes.stats.pendingOrdersCount);
+      } else if (adminRes?.orders) {
+        setPendingOrdersCount(
+          adminRes.orders.filter((o) => String(o.status || 'pending') === 'pending').length
+        );
+      }
+      if (
+        typeof ownerRes.stats.openComplaintsCount === 'number' ||
+        typeof ownerRes.stats.unreadMessagesCount === 'number'
+      ) {
+        setOpenSupportCount(
+          Number(ownerRes.stats.openComplaintsCount ?? 0) +
+            Number(ownerRes.stats.unreadMessagesCount ?? 0)
+        );
+      } else if (adminRes) {
+        const openCmp = (adminRes.complaints ?? []).filter(
+          (c) => c.status === 'new' || c.status === 'investigating'
+        ).length;
+        const unreadMsg = (adminRes.contactMessages ?? []).filter(
+          (m) => Number(m.is_read) !== 1
+        ).length;
+        setOpenSupportCount(openCmp + unreadMsg);
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'خطا در دریافت اطلاعات پنل مالک');
@@ -636,34 +692,43 @@ export default function OwnerPanelPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface pb-20 lg:pb-0">
-      <header className="sticky top-0 z-40 w-full bg-surface/85 backdrop-blur-md border-b border-outline-variant">
-        <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-[72px] flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-40 w-full bg-surface/92 backdrop-blur-md border-b border-[#e5c158]/35">
+        <div className={`h-1 w-full ${PANEL_IDENTITY_META.owner.accentBarClass}`} aria-hidden="true" />
+        <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-[72px] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <Link to="/" className="flex items-center gap-2.5 font-title text-title-md text-pearl shrink-0">
               <SafeImage
                 src={resolveSiteLogo(siteSettings)}
                 alt="لوگوی آرایشگاه‌یار"
-                className="w-9 h-9 rounded-full object-cover border border-gold-verified/50 shrink-0"
+                className="w-9 h-9 rounded-full object-cover border-2 border-[#e5c158]/70 shrink-0"
               />
-              <span>آرایشگاه‌یار</span>
+              <span className="hidden sm:inline">آرایشگاه‌یار</span>
             </Link>
-            <span className="text-outline">|</span>
-            <span className="font-label text-label-lg text-primary truncate">
-              کنسول مدیریت مالک ({authUser?.full_name})
-            </span>
+            <span className="text-outline hidden sm:inline">|</span>
+            <div className="min-w-0 flex flex-col">
+              <span className="font-title text-title-sm text-[#f0d680] inline-flex items-center gap-1.5 truncate">
+                <span className="w-2 h-2 rounded-full bg-[#e5c158] shrink-0" aria-hidden="true" />
+                <span>کنسول مالک اصلی</span>
+              </span>
+              <span className="font-label text-[11px] text-on-surface-variant truncate hidden md:inline">
+                {authUser?.full_name} • کنترل کامل کل سامانه
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <Link
-              to={PORTAL_ROUTES.admin}
-              className="min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap"
-            >
-              پنل مدیریت کل
-            </Link>
+          <div className="flex items-center gap-2 shrink-0 overflow-x-auto">
+            <PanelSwitcherBar
+              currentPanel="owner"
+              items={[
+                { kind: 'owner', to: PORTAL_ROUTES.owner, label: 'کنسول مالک' },
+                { kind: 'admin', to: PORTAL_ROUTES.admin, label: 'پنل عملیات' },
+                { kind: 'barber', to: PORTAL_ROUTES.barber, label: 'پنل آرایشگاه' },
+              ]}
+            />
             <Link
               to="/"
-              className="min-h-[38px] px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hidden sm:inline-flex items-center hover:border-primary whitespace-nowrap"
+              className="min-h-[38px] px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hidden md:inline-flex items-center hover:border-[#e5c158] whitespace-nowrap"
             >
-              مشاهده سایت
+              سایت
             </Link>
             <button
               type="button"
@@ -677,16 +742,18 @@ export default function OwnerPanelPage() {
       </header>
 
       <div className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-6 grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
-        <aside className="hidden lg:flex lg:col-span-3 flex-col gap-3 bg-surface-container-low border border-outline-variant rounded-2xl p-3 sticky top-24">
-          <div className="px-3 py-2 border-b border-outline-variant">
-            <p className="font-title text-title-md text-pearl truncate">مالک اصلی سیستم</p>
-            <p className="font-label text-label-sm text-primary truncate">کنترل کامل بخش‌ها و مدیران</p>
+        <aside className="hidden lg:flex lg:col-span-3 flex-col gap-3 bg-surface-container-low border border-[#e5c158]/30 rounded-2xl p-3 sticky top-24">
+          <div className="px-3 py-2.5 rounded-xl bg-[#e5c158]/10 border border-[#e5c158]/35">
+            <p className="font-title text-title-sm text-[#f0d680] truncate">کنسول مالک اصلی</p>
+            <p className="font-label text-[11px] text-on-surface-variant truncate">
+              تمام امکانات سایت یکجا در این پنل
+            </p>
           </div>
           {OWNER_NAV_GROUPS.map((group) => {
             const items = OWNER_NAV.filter((n) => n.category === group.id);
             return (
               <div key={group.id} className="flex flex-col gap-1">
-                <span className="px-3 pt-1 pb-0.5 font-label text-label-sm text-on-surface-variant">
+                <span className="px-3 pt-1 pb-0.5 font-label text-[11px] text-on-surface-variant/85">
                   {group.title}
                 </span>
                 {items.map((item) => {
@@ -696,9 +763,17 @@ export default function OwnerPanelPage() {
                       ? data?.admins.length
                       : item.id === 'supervision'
                         ? data?.salonsOverview?.length
-                        : item.id === 'flags'
-                          ? data?.featureFlags.filter((f) => f.is_enabled === 1).length
-                          : undefined;
+                        : item.id === 'users'
+                          ? data?.customersOverview?.length
+                          : item.id === 'partners'
+                            ? pendingPartnersCount
+                            : item.id === 'orders'
+                              ? pendingOrdersCount
+                              : item.id === 'support'
+                                ? openSupportCount
+                                : item.id === 'flags'
+                                  ? data?.featureFlags.filter((f) => f.is_enabled === 1).length
+                                  : undefined;
 
                   return (
                     <button
@@ -713,7 +788,7 @@ export default function OwnerPanelPage() {
                       }
                       className={`min-h-[42px] px-3 rounded-xl font-label text-label-md flex items-center justify-between gap-2 text-right transition-colors ${
                         active
-                          ? 'bg-primary/15 text-primary border border-primary/35'
+                          ? 'bg-[#e5c158]/18 text-[#f0d680] border border-[#e5c158]/55'
                           : 'border border-transparent text-on-surface-variant hover:bg-surface-container hover:text-pearl'
                       }`}
                     >
@@ -723,8 +798,14 @@ export default function OwnerPanelPage() {
                         </span>
                         <span className="truncate">{item.shortLabel}</span>
                       </span>
-                      {typeof badgeCount === 'number' && (
-                        <span className="font-label text-label-sm tabular-nums text-primary shrink-0">
+                      {typeof badgeCount === 'number' && badgeCount > 0 && (
+                        <span
+                          className={`px-2 py-0.5 rounded-lg font-label text-[11px] tabular-nums shrink-0 ${
+                            item.id === 'support' || item.id === 'partners' || item.id === 'orders'
+                              ? 'bg-[#e5596a]/20 text-[#f59ea8]'
+                              : 'text-[#f0d680]'
+                          }`}
+                        >
                           {toFaDigits(badgeCount)}
                         </span>
                       )}
@@ -737,24 +818,29 @@ export default function OwnerPanelPage() {
         </aside>
 
         <main className="lg:col-span-9 min-w-0 flex flex-col gap-gutter-lg">
+          <PanelIdentityBanner kind="owner" actorName={authUser?.full_name} />
           {notice && (
-            <div className="p-3.5 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-md">
-              {notice}
-            </div>
+            <StatusAlert variant="success" message={notice} onDismiss={() => setNotice(null)} />
           )}
           {errorMsg && (
-            <div className="p-3.5 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-md flex flex-wrap items-center justify-between gap-3">
-              <span>{errorMsg}</span>
-              {!data && (
-                <button
-                  type="button"
-                  onClick={() => void loadDashboard()}
-                  className="min-h-[36px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary shrink-0"
-                >
-                  تلاش مجدد
-                </button>
-              )}
-            </div>
+            <StatusAlert
+              variant="error"
+              message={
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span>{errorMsg}</span>
+                  {!data && (
+                    <button
+                      type="button"
+                      onClick={() => void loadDashboard()}
+                      className="min-h-[34px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary shrink-0"
+                    >
+                      تلاش مجدد
+                    </button>
+                  )}
+                </div>
+              }
+              onDismiss={() => setErrorMsg(null)}
+            />
           )}
 
           {loading && !data ? (
@@ -1425,12 +1511,13 @@ export default function OwnerPanelPage() {
                     return (
                       <div className="flex flex-col gap-3">
                         <div className="flex justify-end">
-                          <Link
-                            to={`${PORTAL_ROUTES.admin}/orders`}
+                          <button
+                            type="button"
+                            onClick={() => navigate(`${PORTAL_ROUTES.owner}/orders`)}
                             className="min-h-[38px] px-4 rounded-xl bg-surface-container border border-primary/40 text-primary font-label text-label-sm inline-flex items-center hover:bg-primary hover:text-on-primary transition-colors"
                           >
-                            تغییر وضعیت سفارش‌ها در پنل مدیریت
-                          </Link>
+                            مدیریت کامل سفارش‌ها و پیگیری ارسال
+                          </button>
                         </div>
                         {/* Mobile cards */}
                         <div className="flex flex-col gap-2.5 md:hidden">
@@ -1496,9 +1583,41 @@ export default function OwnerPanelPage() {
                 </section>
               )}
 
+              {/* 1.4. PARTNER APPLICATIONS & SECURE DOCUMENTS */}
+              {activeSection === 'partners' && (
+                <PartnerApplicationsPanel
+                  onChanged={() => void loadDashboard()}
+                  onOpenSalonDetail={(id) => setDetailSalonId(id)}
+                />
+              )}
+
               {/* 1.5. GROUPED & CATEGORIZED BARBERS DIRECTORY */}
               {activeSection === 'barbers' && (
                 <AdminBarbersDirectoryPanel onOpenSalonDetail={(id) => setDetailSalonId(id)} />
+              )}
+
+              {/* 1.6. DEDICATED STORE & ORDERS MANAGEMENT PANEL */}
+              {activeSection === 'store' && (
+                <StoreManagementPanel initialTab="overview" onDataChanged={() => void loadDashboard()} />
+              )}
+              {activeSection === 'orders' && (
+                <StoreManagementPanel initialTab="orders" onDataChanged={() => void loadDashboard()} />
+              )}
+
+              {/* 1.7. CUSTOMER MESSAGES, COMPLAINTS & REVIEWS */}
+              {activeSection === 'support' && (
+                <CustomerSupportPanel
+                  initialTab="complaints"
+                  onChanged={() => void loadDashboard()}
+                />
+              )}
+
+              {/* 1.8. OWNER USERS PERSONAL INFO & SAFE PASSWORD/ACCOUNT RECOVERY */}
+              {activeSection === 'users' && (
+                <OwnerUsersPanel
+                  users={data.customersOverview ?? []}
+                  onChanged={() => void loadDashboard()}
+                />
               )}
 
               {/* 2. ADMINS & PERMISSIONS MATRIX */}

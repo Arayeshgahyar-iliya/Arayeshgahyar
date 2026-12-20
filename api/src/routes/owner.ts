@@ -16,6 +16,17 @@ import { ADMIN_PERMISSIONS, type AppContext, type AppVariables, type Env } from 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^09\d{9}$/;
 
+function generateReadableTempPassword(length = 12): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789@#$%';
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  let out = '';
+  for (let i = 0; i < length; i++) {
+    out += alphabet[bytes[i] % alphabet.length];
+  }
+  return out;
+}
+
 export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariables }> {
   const router = new Hono<{ Bindings: Env; Variables: AppVariables }>();
   router.use('*', requireOwner());
@@ -41,6 +52,7 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
         recentOrdersRes,
         salonsListRes,
         usersListRes,
+        queueCountsRow,
       ] = await Promise.all([
         c.env.DB.prepare(`SELECT role, COUNT(*) AS cnt FROM users WHERE deleted_at IS NULL GROUP BY role`).all(),
         c.env.DB.prepare(
@@ -119,8 +131,20 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
            FROM users
            WHERE deleted_at IS NULL AND role != 'owner'
            ORDER BY created_at DESC
-           LIMIT 100`
+           LIMIT 200`
         ).all(),
+        c.env.DB.prepare(
+          `SELECT
+             (SELECT COUNT(*) FROM partner_applications WHERE deleted_at IS NULL AND status = 'pending') AS pending_partners,
+             (SELECT COUNT(*) FROM complaints WHERE deleted_at IS NULL AND status IN ('new', 'investigating')) AS open_complaints,
+             (SELECT COUNT(*) FROM contact_messages WHERE deleted_at IS NULL AND is_read = 0) AS unread_messages,
+             (SELECT COUNT(*) FROM store_orders WHERE deleted_at IS NULL AND COALESCE(NULLIF(fulfillment_stage, ''), status) = 'pending') AS pending_orders`
+        ).first<{
+          pending_partners: number;
+          open_complaints: number;
+          unread_messages: number;
+          pending_orders: number;
+        }>(),
       ]);
 
       const permsByAdmin = new Map<string, string[]>();
@@ -157,6 +181,10 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
           orders: orderStats,
           telegramUpdatesCount: telegramUpdatesRes?.cnt ?? 0,
           defaultCommissionRate: Number(settingsRow?.default_commission_rate ?? 12),
+          pendingPartnersCount: Number(queueCountsRow?.pending_partners ?? 0),
+          openComplaintsCount: Number(queueCountsRow?.open_complaints ?? 0),
+          unreadMessagesCount: Number(queueCountsRow?.unread_messages ?? 0),
+          pendingOrdersCount: Number(queueCountsRow?.pending_orders ?? 0),
         },
         admins,
         featureFlags: flagsRes.results,
@@ -559,6 +587,282 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     });
 
     return c.json(result);
+  });
+
+  // Owner-only: Detailed SAFE user inspection (never returns password_hash, totp_secret_enc, or raw tokens)
+  router.get('/users/:id/details', async (c: AppContext) => {
+    const targetId = c.req.param('id') ?? '';
+    const userRow = await c.env.DB.prepare(
+      `SELECT u.id, u.full_name, u.email, u.phone, u.role, u.salon_id,
+              s.name AS salon_name, u.is_active, u.totp_enabled,
+              u.email_verified_at, u.phone_verified_at, u.failed_login_count,
+              u.locked_until, u.password_changed_at, u.last_login_at,
+              u.created_at, u.updated_at,
+              CASE WHEN u.password_hash IS NOT NULL AND length(u.password_hash) > 0 THEN 1 ELSE 0 END AS has_password
+       FROM users u
+       LEFT JOIN salons s ON s.id = u.salon_id
+       WHERE u.id = ? AND u.deleted_at IS NULL`
+    )
+      .bind(targetId)
+      .first<Record<string, unknown>>();
+
+    if (!userRow) {
+      return c.json({ error: 'not_found', message: 'کاربر موردنظر یافت نشد.' }, 404);
+    }
+
+    const now = nowUtcIso();
+    const [sessionsCount, apptsCount, ordersCount, complaintsCount, permsRes] = await Promise.all([
+      c.env.DB.prepare(
+        `SELECT COUNT(*) AS cnt FROM sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ?`
+      )
+        .bind(targetId, now)
+        .first<{ cnt: number }>(),
+      c.env.DB.prepare(
+        `SELECT COUNT(*) AS cnt FROM appointments WHERE customer_user_id = ? AND deleted_at IS NULL`
+      )
+        .bind(targetId)
+        .first<{ cnt: number }>(),
+      c.env.DB.prepare(
+        `SELECT COUNT(*) AS cnt FROM store_orders WHERE customer_user_id = ? AND deleted_at IS NULL`
+      )
+        .bind(targetId)
+        .first<{ cnt: number }>(),
+      c.env.DB.prepare(
+        `SELECT COUNT(*) AS cnt FROM complaints WHERE sender_user_id = ? AND deleted_at IS NULL`
+      )
+        .bind(targetId)
+        .first<{ cnt: number }>(),
+      c.env.DB.prepare(`SELECT permission FROM admin_permissions WHERE user_id = ?`)
+        .bind(targetId)
+        .all<{ permission: string }>(),
+    ]);
+
+    return c.json({
+      user: {
+        ...userRow,
+        active_sessions_count: Number(sessionsCount?.cnt ?? 0),
+        appointments_count: Number(apptsCount?.cnt ?? 0),
+        orders_count: Number(ordersCount?.cnt ?? 0),
+        complaints_count: Number(complaintsCount?.cnt ?? 0),
+        permissions: (permsRes.results ?? []).map((p) => p.permission),
+      },
+    });
+  });
+
+  // Owner-only: Set a new password or generate a one-time temporary password (never reveals old password)
+  router.post('/users/:id/reset-password', async (c: AppContext) => {
+    const owner = c.get('authUser')!;
+    const targetId = c.req.param('id') ?? '';
+    const body = await readJsonBody(c);
+    const generateTemp = body?.generateTemp === true;
+    const rawPassword = typeof body?.newPassword === 'string' ? body.newPassword : '';
+
+    if (targetId === owner.id) {
+      return c.json(
+        {
+          error: 'self_reset_redirect',
+          message: 'برای تغییر رمز عبور خودتان از بخش «حساب کاربری > رمز عبور و امنیت» استفاده کنید.',
+        },
+        400
+      );
+    }
+
+    const target = await c.env.DB.prepare(
+      `SELECT id, role, full_name FROM users WHERE id = ? AND deleted_at IS NULL`
+    )
+      .bind(targetId)
+      .first<{ id: string; role: string; full_name: string }>();
+
+    if (!target) {
+      return c.json({ error: 'not_found', message: 'کاربر موردنظر یافت نشد.' }, 404);
+    }
+    if (target.role === 'owner') {
+      return c.json({ error: 'forbidden', message: 'تغییر رمز حساب مالک اصلی از این مسیر مجاز نیست.' }, 403);
+    }
+
+    const nextPassword = generateTemp ? generateReadableTempPassword(12) : rawPassword;
+    if (nextPassword.length < 8 || nextPassword.length > 128) {
+      return c.json(
+        { error: 'weak_password', message: 'رمز عبور جدید باید حداقل ۸ نویسه باشد.' },
+        400
+      );
+    }
+
+    const now = nowUtcIso();
+    const passwordHash = await hashPassword(nextPassword);
+
+    const activeSessionsRow = await c.env.DB.prepare(
+      `SELECT COUNT(*) AS cnt FROM sessions WHERE user_id = ? AND revoked_at IS NULL`
+    )
+      .bind(targetId)
+      .first<{ cnt: number }>();
+
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `UPDATE users
+         SET password_hash = ?, password_changed_at = ?, failed_login_count = 0, locked_until = NULL, updated_at = ?
+         WHERE id = ?`
+      ).bind(passwordHash, now, now, targetId),
+      c.env.DB.prepare(
+        `UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`
+      ).bind(now, targetId),
+      c.env.DB.prepare(
+        `INSERT INTO notifications (id, user_id, channel, type, title, body, status, created_at)
+         VALUES (?, ?, 'in_app', 'security_alert', ?, ?, 'sent', ?)`
+      ).bind(
+        newUlid(),
+        targetId,
+        'بازنشانی رمز عبور توسط مالک سامانه',
+        'رمز عبور حساب شما توسط مدیریت بازنشانی شد و نشست‌های قبلی لغو گردید. لطفاً پس از ورود، رمز دلخواه خود را تنظیم کنید.',
+        now
+      ),
+    ]);
+
+    await writeAuditLog(c, {
+      actorUserId: owner.id,
+      actorRole: 'owner',
+      action: 'OWNER_USER_PASSWORD_RESET',
+      targetType: 'users',
+      targetId,
+      metadata: {
+        mode: generateTemp ? 'generated_temp' : 'manual_set',
+        revokedSessions: Number(activeSessionsRow?.cnt ?? 0),
+      },
+    });
+
+    return c.json({
+      ok: true,
+      mode: generateTemp ? 'generated_temp' : 'manual_set',
+      temporaryPassword: generateTemp ? nextPassword : null,
+      revokedSessions: Number(activeSessionsRow?.cnt ?? 0),
+    });
+  });
+
+  // Owner-only: Force logout all active sessions of a user
+  router.post('/users/:id/revoke-sessions', async (c: AppContext) => {
+    const owner = c.get('authUser')!;
+    const targetId = c.req.param('id') ?? '';
+    if (targetId === owner.id) {
+      return c.json({ error: 'cannot_revoke_self', message: 'نشست فعلی خودتان از این بخش لغو نمی‌شود.' }, 400);
+    }
+
+    const target = await c.env.DB.prepare(`SELECT id, role FROM users WHERE id = ? AND deleted_at IS NULL`)
+      .bind(targetId)
+      .first<{ id: string; role: string }>();
+    if (!target) {
+      return c.json({ error: 'not_found', message: 'کاربر موردنظر یافت نشد.' }, 404);
+    }
+
+    const now = nowUtcIso();
+    const res = await c.env.DB.prepare(
+      `UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`
+    )
+      .bind(now, targetId)
+      .run();
+
+    await writeAuditLog(c, {
+      actorUserId: owner.id,
+      actorRole: 'owner',
+      action: 'OWNER_USER_SESSIONS_REVOKED',
+      targetType: 'users',
+      targetId,
+      metadata: { revokedSessions: Number(res.meta.changes ?? 0) },
+    });
+
+    return c.json({ ok: true, revokedSessions: Number(res.meta.changes ?? 0) });
+  });
+
+  // Owner-only: Reset lost 2FA (clears totp_secret_enc and disables totp_enabled)
+  router.post('/users/:id/reset-2fa', async (c: AppContext) => {
+    const owner = c.get('authUser')!;
+    const targetId = c.req.param('id') ?? '';
+    if (targetId === owner.id) {
+      return c.json({ error: 'self_reset_redirect', message: 'مدیریت ورود دومرحله‌ای خودتان در بخش حساب کاربری انجام می‌شود.' }, 400);
+    }
+
+    const target = await c.env.DB.prepare(
+      `SELECT id, role, totp_enabled FROM users WHERE id = ? AND deleted_at IS NULL`
+    )
+      .bind(targetId)
+      .first<{ id: string; role: string; totp_enabled: number }>();
+    if (!target) {
+      return c.json({ error: 'not_found', message: 'کاربر موردنظر یافت نشد.' }, 404);
+    }
+    if (target.role === 'owner') {
+      return c.json({ error: 'forbidden', message: 'بازنشانی ورود دومرحله‌ای مالک اصلی از این مسیر مجاز نیست.' }, 403);
+    }
+
+    const now = nowUtcIso();
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `UPDATE users SET totp_enabled = 0, totp_secret_enc = NULL, updated_at = ? WHERE id = ?`
+      ).bind(now, targetId),
+      c.env.DB.prepare(
+        `UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`
+      ).bind(now, targetId),
+    ]);
+
+    await writeAuditLog(c, {
+      actorUserId: owner.id,
+      actorRole: 'owner',
+      action: 'OWNER_USER_2FA_RESET',
+      targetType: 'users',
+      targetId,
+      metadata: { wasEnabled: target.totp_enabled === 1 },
+    });
+
+    return c.json({ ok: true });
+  });
+
+  // Owner-only: Activate / Suspend user account (revokes active sessions when suspending)
+  router.patch('/users/:id/status', async (c: AppContext) => {
+    const owner = c.get('authUser')!;
+    const targetId = c.req.param('id') ?? '';
+    const body = await readJsonBody(c);
+    const isActive = body?.isActive === true ? 1 : 0;
+
+    if (targetId === owner.id) {
+      return c.json({ error: 'cannot_suspend_self', message: 'امکان مسدود کردن حساب مالک اصلی وجود ندارد.' }, 400);
+    }
+
+    const target = await c.env.DB.prepare(`SELECT id, role, is_active FROM users WHERE id = ? AND deleted_at IS NULL`)
+      .bind(targetId)
+      .first<{ id: string; role: string; is_active: number }>();
+    if (!target) {
+      return c.json({ error: 'not_found', message: 'کاربر موردنظر یافت نشد.' }, 404);
+    }
+    if (target.role === 'owner') {
+      return c.json({ error: 'forbidden', message: 'تغییر وضعیت مالک اصلی مجاز نیست.' }, 403);
+    }
+
+    const now = nowUtcIso();
+    const stmts = [
+      c.env.DB.prepare(`UPDATE users SET is_active = ?, updated_at = ? WHERE id = ?`).bind(
+        isActive,
+        now,
+        targetId
+      ),
+    ];
+    if (isActive === 0) {
+      stmts.push(
+        c.env.DB.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`).bind(
+          now,
+          targetId
+        )
+      );
+    }
+
+    await c.env.DB.batch(stmts);
+    await writeAuditLog(c, {
+      actorUserId: owner.id,
+      actorRole: 'owner',
+      action: isActive === 1 ? 'OWNER_USER_ACTIVATED' : 'OWNER_USER_SUSPENDED',
+      targetType: 'users',
+      targetId,
+      metadata: { previousActive: target.is_active === 1, nextActive: isActive === 1 },
+    });
+
+    return c.json({ ok: true, isActive: isActive === 1 });
   });
 
   return router;

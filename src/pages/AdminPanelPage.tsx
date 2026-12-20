@@ -6,8 +6,17 @@ import {
 } from '../components/dashboard/admin/AdminSalonClaimInviteCard';
 import { AdminBarbersDirectoryPanel } from '../components/dashboard/admin/AdminBarbersDirectoryPanel';
 import { AdminSalonDetailModal } from '../components/dashboard/admin/AdminSalonDetailModal';
+import { CustomerSupportPanel } from '../components/dashboard/admin/CustomerSupportPanel';
+import { PartnerApplicationsPanel } from '../components/dashboard/admin/PartnerApplicationsPanel';
+import { StoreManagementPanel } from '../components/dashboard/admin/StoreManagementPanel';
+import {
+  PANEL_IDENTITY_META,
+  PanelIdentityBanner,
+  PanelSwitcherBar,
+} from '../components/dashboard/PanelIdentityBanner';
 import { MediaUploader } from '../components/MediaUploader';
 import { PageControlsManager } from '../components/PageControlsManager';
+import { StatusAlert } from '../components/StatusAlert';
 import { SafeImage } from '../components/SafeImage';
 import {
   DEFAULT_SHIRAZ_COORDS,
@@ -141,7 +150,10 @@ export default function AdminPanelPage() {
           return (
             hasPermission('products.edit') ||
             hasPermission('products.create') ||
-            hasPermission('products.view')
+            hasPermission('products.delete') ||
+            hasPermission('products.view') ||
+            hasPermission('orders.manage') ||
+            hasPermission('orders.view')
           );
         }
         if (item.id === 'complaints') {
@@ -897,47 +909,50 @@ export default function AdminPanelPage() {
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface pb-20 lg:pb-0">
       {/* Top Bar */}
-      <header className="sticky top-0 z-40 w-full bg-surface/85 backdrop-blur-md border-b border-outline-variant">
-        <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-[68px] flex items-center justify-between gap-4">
+      <header className="sticky top-0 z-40 w-full bg-surface/92 backdrop-blur-md border-b border-[#19e6e6]/35">
+        <div className={`h-1 w-full ${PANEL_IDENTITY_META.admin.accentBarClass}`} aria-hidden="true" />
+        <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-[68px] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <Link to="/" className="flex items-center gap-2.5 font-title text-title-md text-pearl shrink-0">
               <SafeImage
                 src={resolveSiteLogo(siteSettings)}
                 alt="لوگوی آرایشگاه‌یار"
-                className="w-9 h-9 rounded-full object-cover border border-gold-verified/50 shrink-0"
+                className="w-9 h-9 rounded-full object-cover border-2 border-[#19e6e6]/70 shrink-0"
               />
-              <span>آرایشگاه‌یار</span>
+              <span className="hidden sm:inline">آرایشگاه‌یار</span>
             </Link>
-            <span className="text-outline">|</span>
-            <span className="font-label text-label-lg text-primary truncate">
-              پنل مدیریت کل ({authUser?.full_name})
-            </span>
+            <span className="text-outline hidden sm:inline">|</span>
+            <div className="min-w-0 flex flex-col">
+              <span className="font-title text-title-sm text-[#6cf5f5] inline-flex items-center gap-1.5 truncate">
+                <span className="w-2 h-2 rounded-full bg-[#19e6e6] shrink-0" aria-hidden="true" />
+                <span>پنل مدیریت عملیات</span>
+              </span>
+              <span className="font-label text-[11px] text-on-surface-variant truncate hidden md:inline">
+                {authUser?.full_name} • میز کار روزانه مدیران
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            {authUser?.role === 'owner' && (
-              <Link
-                to={PORTAL_ROUTES.owner}
-                className="min-h-[38px] px-4 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center"
-              >
-                کنسول مالک
-              </Link>
-            )}
-            <Link
-              to={PORTAL_ROUTES.barber}
-              className="hidden sm:inline-flex min-h-[38px] px-4 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-sm items-center hover:border-primary"
-            >
-              پنل آرایشگر
-            </Link>
+          <div className="flex items-center gap-2 shrink-0 overflow-x-auto">
+            <PanelSwitcherBar
+              currentPanel="admin"
+              items={[
+                ...(authUser?.role === 'owner'
+                  ? [{ kind: 'owner' as const, to: PORTAL_ROUTES.owner, label: 'کنسول مالک' }]
+                  : []),
+                { kind: 'admin' as const, to: PORTAL_ROUTES.admin, label: 'پنل عملیات' },
+                { kind: 'barber' as const, to: PORTAL_ROUTES.barber, label: 'پنل آرایشگاه' },
+              ]}
+            />
             <Link
               to="/"
-              className="min-h-[38px] px-4 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-sm inline-flex items-center hover:border-primary"
+              className="min-h-[38px] px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hidden md:inline-flex items-center hover:border-[#19e6e6] whitespace-nowrap"
             >
               سایت
             </Link>
             <button
               type="button"
               onClick={() => void logout().then(() => navigate('/login'))}
-              className="min-h-[38px] px-3 rounded-full bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error"
+              className="min-h-[38px] px-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error whitespace-nowrap"
             >
               خروج
             </button>
@@ -1002,15 +1017,12 @@ export default function AdminPanelPage() {
 
         {/* Main Content */}
         <main className="lg:col-span-9 min-w-0 flex flex-col gap-gutter-lg">
+          <PanelIdentityBanner kind="admin" actorName={authUser?.full_name} />
           {notice && (
-            <div className="p-3 rounded-lg bg-primary/15 border border-primary/40 text-primary font-label text-label-md">
-              {notice}
-            </div>
+            <StatusAlert variant="success" message={notice} onDismiss={() => setNotice(null)} />
           )}
           {errorMsg && (
-            <div className="p-3 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-md">
-              {errorMsg}
-            </div>
+            <StatusAlert variant="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
           )}
 
           {loading && !data ? (
@@ -1463,103 +1475,10 @@ export default function AdminPanelPage() {
 
               {/* 3. PARTNER APPLICATIONS + REAL SIGNED SECURE DOCS */}
               {activeSection === 'partners' && (
-                <section className="flex flex-col gap-gutter-md">
-                  <h1 className="font-headline text-headline-md text-pearl">
-                    درخواست‌های همکاری و مدارک امن
-                  </h1>
-                  {partners.length === 0 ? (
-                    <div className="bg-surface-container border border-outline-variant rounded-lg p-8 text-center text-on-surface-variant">
-                      درخواستی ثبت نشده است.
-                    </div>
-                  ) : (
-                    <div className="flex flex-col gap-4">
-                      {partners.map((req) => {
-                        const appId = String(req.id);
-                        const docs = partnerDocs.filter((d) => d.application_id === appId);
-                        return (
-                          <article
-                            key={appId}
-                            className="bg-surface-container border border-outline-variant rounded-lg p-4 flex flex-col gap-3"
-                          >
-                            <div className="flex items-center justify-between flex-wrap gap-2">
-                              <div>
-                                <h2 className="font-title text-title-md text-pearl">{String(req.salon_name)}</h2>
-                                <p className="text-label-sm text-on-surface-variant">
-                                  مدیر: {String(req.owner_name)} • تماس: {String(req.phone)} • محله:{' '}
-                                  {String(req.neighborhood)}
-                                </p>
-                              </div>
-                              <span
-                                className={`px-3 py-1 rounded-full font-label text-label-sm ${
-                                  req.status === 'approved'
-                                    ? 'bg-primary/15 text-primary'
-                                    : req.status === 'rejected'
-                                      ? 'bg-error/15 text-error'
-                                      : 'bg-surface-container-low text-pearl'
-                                }`}
-                              >
-                                {req.status === 'approved'
-                                  ? 'تأییدشده'
-                                  : req.status === 'rejected'
-                                    ? 'ردشده'
-                                    : 'در انتظار بررسی'}
-                              </span>
-                            </div>
-                            <p className="text-body-md text-on-surface-variant">
-                              آدرس: {String(req.address)} • تلگرام: {String(req.telegram_id || '—')}
-                            </p>
-
-                            {docs.length > 0 && (
-                              <div className="bg-surface-container-low border border-outline-variant rounded-lg p-3 flex flex-col gap-2">
-                                <span className="font-label text-label-sm text-primary">
-                                  مدارک بارگذاری‌شده (لینک امضاشده ۵ دقیقه‌ای):
-                                </span>
-                                <div className="flex flex-wrap gap-2">
-                                  {docs.map((doc) => (
-                                    <a
-                                      key={doc.id}
-                                      href={doc.signedUrl}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="px-3 py-1.5 rounded-full bg-surface-container border border-primary/40 text-primary font-label text-label-sm inline-flex items-center gap-1.5 hover:bg-primary hover:text-on-primary transition-colors"
-                                    >
-                                      <span className="material-symbols-outlined text-label-md" aria-hidden="true">
-                                        description
-                                      </span>
-                                      <span>
-                                        {doc.doc_type}: {doc.original_filename} (
-                                        {toFaDigits(Math.max(1, Math.round(doc.size_bytes / 1024)))} KB)
-                                      </span>
-                                    </a>
-                                  ))}
-                                </div>
-                              </div>
-                            )}
-
-                            {req.status === 'pending' && (
-                              <div className="flex items-center gap-2 pt-1">
-                                <button
-                                  type="button"
-                                  onClick={() => void handlePartnerAction(appId, 'approve')}
-                                  className="min-h-[40px] px-5 rounded-full bg-primary text-on-primary font-label text-label-sm"
-                                >
-                                  تأیید، ساخت سالن و اعطای نقش آرایشگر
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => void handlePartnerAction(appId, 'reject')}
-                                  className="min-h-[40px] px-5 rounded-full bg-surface-container-low border border-outline text-error font-label text-label-sm"
-                                >
-                                  رد درخواست
-                                </button>
-                              </div>
-                            )}
-                          </article>
-                        );
-                      })}
-                    </div>
-                  )}
-                </section>
+                <PartnerApplicationsPanel
+                  onChanged={() => void loadDashboard()}
+                  onOpenSalonDetail={(id) => setDetailSalonId(id)}
+                />
               )}
 
               {/* 4. BOOKINGS MANAGEMENT */}
@@ -1598,549 +1517,121 @@ export default function AdminPanelPage() {
                     className="min-h-[44px] px-3.5 bg-surface-container border border-outline-variant rounded-md text-on-surface"
                   />
                   <div className="flex flex-col gap-3">
-                    {filteredBookings.map((b) => {
-                      const bid = String(b.id);
-                      const status = String(b.status);
-                      return (
-                        <article
-                          key={bid}
-                          className="bg-surface-container border border-outline-variant rounded-lg p-4 flex flex-col gap-2"
-                        >
-                          <div className="flex items-center justify-between flex-wrap gap-2">
-                            <div className="flex items-center gap-2">
-                              <span dir="ltr" className="font-label text-label-sm text-primary">
-                                {String(b.booking_code)}
-                              </span>
-                              <span className="font-title text-title-md text-pearl">
-                                {String(b.customer_name)} ({String(b.customer_phone)})
+                    {filteredBookings.length === 0 ? (
+                      <div className="bg-surface-container border border-outline-variant rounded-xl p-8 text-center text-on-surface-variant font-body text-body-md">
+                        نوبتی مطابق فیلتر انتخاب‌شده یافت نشد.
+                      </div>
+                    ) : (
+                      filteredBookings.map((b) => {
+                        const bid = String(b.id);
+                        const status = String(b.status);
+                        const statusFa =
+                          status === 'pending'
+                            ? 'در انتظار تأیید'
+                            : status === 'approved'
+                              ? 'تأییدشده'
+                              : status === 'upcoming'
+                                ? 'پیش‌رو'
+                                : status === 'completed'
+                                  ? 'انجام‌شده'
+                                  : status === 'canceled'
+                                    ? 'لغوشده'
+                                    : status === 'rejected'
+                                      ? 'ردشده'
+                                      : status;
+                        const statusTone =
+                          status === 'pending'
+                            ? 'bg-[#F4B860]/15 border-[#F4B860]/40 text-[#F4B860]'
+                            : status === 'approved' || status === 'upcoming'
+                              ? 'bg-primary/15 border-primary/40 text-primary'
+                              : status === 'completed'
+                                ? 'bg-[#32C48D]/15 border-[#32C48D]/40 text-[#32C48D]'
+                                : 'bg-error/15 border-error/40 text-error';
+                        return (
+                          <article
+                            key={bid}
+                            className="bg-surface-container border border-outline-variant rounded-lg p-4 flex flex-col gap-2"
+                          >
+                            <div className="flex items-center justify-between flex-wrap gap-2">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span dir="ltr" className="font-label text-label-sm text-primary">
+                                  {String(b.booking_code)}
+                                </span>
+                                <span className="font-title text-title-md text-pearl">
+                                  {String(b.customer_name)} ({String(b.customer_phone)})
+                                </span>
+                              </div>
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full border font-label text-label-sm ${statusTone}`}
+                              >
+                                {statusFa}
                               </span>
                             </div>
-                            <span className="px-2.5 py-0.5 rounded-full bg-surface-container-low font-label text-label-sm text-primary">
-                              {status}
-                            </span>
-                          </div>
-                          <p className="text-body-md text-on-surface-variant">
-                            {String(b.salon_name)} • {String(b.services_text)} • آرایشگر:{' '}
-                            {String(b.barber_name)} • {formatJalaliDateTime(String(b.start_at))} •{' '}
-                            <span className="text-primary tabular-nums">
-                              {formatToman(Number(b.price))}
-                            </span>
-                          </p>
-                          <div className="flex flex-wrap gap-2 pt-1">
-                            {['approved', 'completed', 'canceled', 'rejected'].map((st) => (
-                              <button
-                                key={st}
-                                type="button"
-                                onClick={() => void handleAppointmentStatus(bid, st)}
-                                className="min-h-[34px] px-3 rounded-full bg-surface-container-low border border-outline-variant text-pearl font-label text-label-sm hover:border-primary"
-                              >
-                                {st === 'approved'
-                                  ? 'تأیید'
-                                  : st === 'completed'
-                                    ? 'تکمیل شد'
-                                    : st === 'canceled'
-                                      ? 'لغو'
-                                      : 'رد'}
-                              </button>
-                            ))}
-                          </div>
-                        </article>
-                      );
-                    })}
+                            <p className="text-body-md text-on-surface-variant">
+                              {String(b.salon_name)} • {String(b.services_text)} • آرایشگر:{' '}
+                              {String(b.barber_name)} • {formatJalaliDateTime(String(b.start_at))} •{' '}
+                              <span className="text-primary tabular-nums">
+                                {formatToman(Number(b.price))}
+                              </span>
+                            </p>
+                            <div className="flex flex-wrap gap-2 pt-1">
+                              {(['approved', 'completed', 'canceled', 'rejected'] as const).map((st) => (
+                                <button
+                                  key={st}
+                                  type="button"
+                                  onClick={() => void handleAppointmentStatus(bid, st)}
+                                  className={`min-h-[34px] px-3 rounded-full border font-label text-label-sm ${
+                                    status === st
+                                      ? 'bg-primary text-on-primary border-primary'
+                                      : st === 'canceled' || st === 'rejected'
+                                        ? 'bg-surface-container-low border-error/40 text-error hover:bg-error/10'
+                                        : 'bg-surface-container-low border-outline-variant text-pearl hover:border-primary'
+                                  }`}
+                                >
+                                  {st === 'approved'
+                                    ? 'تأیید'
+                                    : st === 'completed'
+                                      ? 'تکمیل شد'
+                                      : st === 'canceled'
+                                        ? 'لغو'
+                                        : 'رد'}
+                                </button>
+                              ))}
+                            </div>
+                          </article>
+                        );
+                      })
+                    )}
                   </div>
                 </section>
               )}
 
               {/* 5. ORDERS + COMMISSION LEDGER */}
               {activeSection === 'orders' && (
-                <section className="flex flex-col gap-gutter-md">
-                  <h1 className="font-headline text-headline-md text-pearl">مدیریت سفارشات و کمیسیون</h1>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
-                    <div className="bg-surface-container border border-outline-variant rounded-lg p-4">
-                      <span className="text-label-sm text-on-surface-variant">فروش ناخالص کل</span>
-                      <p className="font-title text-title-lg text-pearl tabular-nums">
-                        {formatToman(orderTotals.gross)}
-                      </p>
-                    </div>
-                    <div className="bg-surface-container border border-outline-variant rounded-lg p-4">
-                      <span className="text-label-sm text-on-surface-variant">سهم خالص آرایشگاه‌یار</span>
-                      <p className="font-title text-title-lg text-primary tabular-nums">
-                        {formatToman(orderTotals.netPlatform)}
-                      </p>
-                    </div>
-                    <div className="bg-surface-container border border-outline-variant rounded-lg p-4">
-                      <span className="text-label-sm text-on-surface-variant">تسویه با آرایشگاه‌ها</span>
-                      <p className="font-title text-title-lg text-pearl tabular-nums">
-                        {formatToman(orderTotals.sellerPayout)}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    {(
-                      [
-                        { id: 'all', label: 'همه منابع' },
-                        { id: 'warehouse', label: 'انبار مرکزی (۰٪ کمیسیون)' },
-                        { id: 'partner', label: 'فروشندگان همکار' },
-                      ] as const
-                    ).map((s) => (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => setOrderSupplyFilter(s.id)}
-                        className={`min-h-[36px] px-4 rounded-full border font-label text-label-sm ${
-                          orderSupplyFilter === s.id
-                            ? 'bg-primary text-on-primary border-primary'
-                            : 'bg-surface-container border-outline-variant text-pearl'
-                        }`}
-                      >
-                        {s.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <input
-                      type="search"
-                      placeholder="جست‌وجوی کد سفارش یا خریدار..."
-                      value={orderQuery}
-                      onChange={(e) => setOrderQuery(e.target.value)}
-                      className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-md text-on-surface"
-                    />
-                    <select
-                      value={orderFilter}
-                      onChange={(e) => setOrderFilter(e.target.value as typeof orderFilter)}
-                      className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-md text-on-surface"
-                    >
-                      <option value="all">همه وضعیت‌ها</option>
-                      <option value="pending">در انتظار</option>
-                      <option value="confirmed">تأییدشده</option>
-                      <option value="preparing">در حال آماده‌سازی</option>
-                      <option value="shipped">ارسال‌شده</option>
-                      <option value="closed">تحویل/لغو</option>
-                    </select>
-                  </div>
-
-                  <div className="flex flex-col gap-3">
-                    {filteredOrders.map((ord) => (
-                      <article
-                        key={ord.id}
-                        className="bg-surface-container border border-outline-variant rounded-lg p-4 flex flex-col gap-2.5"
-                      >
-                        <div className="flex items-center justify-between flex-wrap gap-2">
-                          <div className="flex items-center gap-2">
-                            <span dir="ltr" className="font-label text-label-sm text-primary">
-                              {ord.order_code}
-                            </span>
-                            <span className="font-title text-title-md text-pearl">
-                              {ord.product_name} ({toFaDigits(ord.quantity)} عدد)
-                            </span>
-                          </div>
-                          <span className="px-2.5 py-0.5 rounded-full bg-surface-container-low text-primary font-label text-label-sm">
-                            {ord.status === 'pending'
-                              ? 'در انتظار'
-                              : ord.status === 'confirmed'
-                                ? 'تأییدشده'
-                                : ord.status === 'preparing'
-                                  ? 'در حال آماده‌سازی'
-                                  : ord.status === 'shipped'
-                                    ? 'ارسال‌شده'
-                                    : ord.status === 'delivered'
-                                      ? 'تحویل‌شده'
-                                      : 'لغوشده'}
-                          </span>
-                        </div>
-                        <p className="text-body-md text-on-surface-variant tabular-nums">
-                          خریدار: {ord.customer_name} ({ord.customer_phone}) • کل:{' '}
-                          <span className="text-pearl">{formatToman(ord.total_price)}</span> • سهم پلتفرم:{' '}
-                          <span className="text-primary">{formatToman(ord.platform_net_share)}</span> • سهم
-                          فروشنده: {formatToman(ord.seller_payout)}
-                        </p>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                          <input
-                            type="text"
-                            placeholder="یادداشت پیگیری یا دلیل لغو سفارش..."
-                            value={orderNoteDrafts[ord.id] ?? ord.tracking_note ?? ''}
-                            onChange={(e) =>
-                              setOrderNoteDrafts((prev) => ({ ...prev, [ord.id]: e.target.value }))
-                            }
-                            className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                          />
-                          <input
-                            type="text"
-                            dir="ltr"
-                            placeholder="کد رهگیری مرسوله پستی / پیک (اختیاری)"
-                            value={orderPostCodeDrafts[ord.id] ?? ord.tracking_code_post ?? ''}
-                            onChange={(e) =>
-                              setOrderPostCodeDrafts((prev) => ({ ...prev, [ord.id]: e.target.value }))
-                            }
-                            className="min-h-[40px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
-                          />
-                        </div>
-                        <div className="flex flex-wrap gap-1.5">
-                          {(['confirmed', 'preparing', 'shipped', 'delivered', 'canceled'] as const).map((st) => (
-                            <button
-                              key={st}
-                              type="button"
-                              onClick={() => void handleOrderStatus(ord.id, st)}
-                              className={`min-h-[38px] px-3 rounded-xl border font-label text-label-sm ${
-                                st === 'canceled'
-                                  ? 'bg-surface-container-low border-error/40 text-error'
-                                  : ord.status === st
-                                    ? 'bg-primary text-on-primary border-primary'
-                                    : 'bg-surface-container-low border-outline-variant text-pearl hover:border-primary'
-                              }`}
-                            >
-                              {st === 'confirmed'
-                                ? 'تأیید سفارش'
-                                : st === 'preparing'
-                                  ? 'در حال آماده‌سازی'
-                                  : st === 'shipped'
-                                    ? 'ارسال شد'
-                                    : st === 'delivered'
-                                      ? 'تحویل داده شد'
-                                      : 'لغو و بازگشت موجودی'}
-                            </button>
-                          ))}
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                </section>
+                <StoreManagementPanel initialTab="orders" onDataChanged={() => void loadDashboard()} />
               )}
 
               {/* 6. STORE & INVENTORY MANAGEMENT */}
               {activeSection === 'store' && (
-                <section className="flex flex-col gap-gutter-md">
-                  <div className="flex items-center justify-between flex-wrap gap-3">
-                    <h1 className="font-headline text-headline-md text-pearl">
-                      مدیریت کالاها، موجودی و کمیسیون
-                    </h1>
-                    {hasPermission('products.create') && (
-                      <button
-                        type="button"
-                        onClick={() => setAddProdOpen(true)}
-                        className="min-h-[42px] px-5 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center gap-1.5"
-                      >
-                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                          add
-                        </span>
-                        <span>افزودن کالا</span>
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    {(['all', 'warehouse', 'partner'] as const).map((st) => (
-                      <button
-                        key={st}
-                        type="button"
-                        onClick={() => setProductSupplyFilter(st)}
-                        className={`min-h-[36px] px-4 rounded-full border font-label text-label-sm ${
-                          productSupplyFilter === st
-                            ? 'bg-primary text-on-primary border-primary'
-                            : 'bg-surface-container border-outline-variant text-pearl'
-                        }`}
-                      >
-                        {st === 'all' ? 'همه' : st === 'warehouse' ? 'انبار مرکزی' : 'همکار'}
-                      </button>
-                    ))}
-                  </div>
-
-                  <input
-                    type="search"
-                    placeholder="جست‌وجوی کالا..."
-                    value={productQuery}
-                    onChange={(e) => setProductQuery(e.target.value)}
-                    className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-md text-on-surface"
-                  />
-
-                  <div className="flex flex-col gap-3">
-                    {filteredProducts.map((p) => {
-                      const pid = String(p.id);
-                      const editing = editingProdId === pid;
-                      return (
-                        <article
-                          key={pid}
-                          className="bg-surface-container border border-outline-variant rounded-lg p-4 flex flex-col gap-3"
-                        >
-                          <div className="flex items-center justify-between flex-wrap gap-2">
-                            <div>
-                              <h2 className="font-title text-title-md text-pearl">{String(p.name)}</h2>
-                              <p className="text-label-sm text-on-surface-variant tabular-nums">
-                                {String(p.seller_name)} • قیمت: {formatToman(Number(p.price))}
-                                {p.discount_price ? ` · قیمت با تخفیف: ${formatToman(Number(p.discount_price))}` : ''}
-                                {' '}• موجودی: {toFaDigits(Number(p.stock_qty))} • کمیسیون:{' '}
-                                {toFaDigits(Number(p.commission_rate))}٪
-                                {p.sku ? ` · کد کالا: ${String(p.sku)}` : ''}
-                              </p>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              {hasPermission('products.edit') && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    if (editing) {
-                                      setEditingProdId(null);
-                                    } else {
-                                      setEditingProdId(pid);
-                                      setEditProdPrice(String(p.price));
-                                      setEditProdDiscountPrice(p.discount_price ? String(p.discount_price) : '');
-                                      setEditProdSku(String(p.sku || ''));
-                                      setEditProdStock(String(p.stock_qty));
-                                      setEditProdCommission(String(p.commission_rate));
-                                    }
-                                  }}
-                                  className="min-h-[34px] px-3 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
-                                >
-                                  {editing ? 'بستن' : 'ویرایش و تصاویر'}
-                                </button>
-                              )}
-                              {hasPermission('products.delete') && (
-                                <button
-                                  type="button"
-                                  onClick={() => void handleDeleteProduct(pid)}
-                                  className="min-h-[34px] px-3 rounded-full bg-surface-container-low border border-outline text-error font-label text-label-sm"
-                                >
-                                  حذف
-                                </button>
-                              )}
-                            </div>
-                          </div>
-
-                          {editing && (
-                            <div className="flex flex-col gap-3 pt-3 border-t border-outline-variant">
-                              <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-2">
-                                <input
-                                  type="text"
-                                  value={editProdSku}
-                                  onChange={(e) => setEditProdSku(e.target.value)}
-                                  placeholder="کد کالا"
-                                  className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                                />
-                                <input
-                                  type="number"
-                                  value={editProdPrice}
-                                  onChange={(e) => setEditProdPrice(e.target.value)}
-                                  placeholder="قیمت (تومان)"
-                                  className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
-                                />
-                                <input
-                                  type="number"
-                                  value={editProdDiscountPrice}
-                                  onChange={(e) => setEditProdDiscountPrice(e.target.value)}
-                                  placeholder="قیمت با تخفیف"
-                                  className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
-                                />
-                                <input
-                                  type="number"
-                                  value={editProdStock}
-                                  onChange={(e) => setEditProdStock(e.target.value)}
-                                  placeholder="موجودی"
-                                  className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
-                                />
-                                <input
-                                  type="number"
-                                  disabled={p.supply_type === 'warehouse'}
-                                  value={editProdCommission}
-                                  onChange={(e) => setEditProdCommission(e.target.value)}
-                                  placeholder="کمیسیون ٪"
-                                  className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums disabled:opacity-50"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => void handleSaveProductEdit(pid)}
-                                  className="min-h-[40px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm"
-                                >
-                                  ذخیره کالا
-                                </button>
-                              </div>
-                              <MediaUploader
-                                entityType="product_cover"
-                                entityId={pid}
-                                label="تصویر اصلی محصول"
-                                onUploaded={() => void loadDashboard()}
-                              />
-                              <MediaUploader
-                                entityType="product_gallery"
-                                entityId={pid}
-                                label="گالری تصاویر محصول"
-                                multiple
-                                onUploaded={() => void loadDashboard()}
-                              />
-                            </div>
-                          )}
-                        </article>
-                      );
-                    })}
-                  </div>
-                </section>
+                <StoreManagementPanel initialTab="products" onDataChanged={() => void loadDashboard()} />
               )}
 
               {/* 7. COMPLAINTS & REVIEWS MODERATION */}
               {activeSection === 'complaints' && (
-                <section className="flex flex-col gap-gutter-lg">
-                  <div className="flex flex-col gap-gutter-md">
-                    <h1 className="font-headline text-headline-md text-pearl">
-                      رسیدگی به شکایات و گزارش‌ها
-                    </h1>
-                    <div className="flex flex-wrap gap-2">
-                      {(['all', 'new', 'investigating', 'resolved'] as const).map((st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          onClick={() => setCmpFilter(st)}
-                          className={`min-h-[36px] px-4 rounded-full border font-label text-label-sm ${
-                            cmpFilter === st
-                              ? 'bg-primary text-on-primary border-primary'
-                              : 'bg-surface-container border-outline-variant text-pearl'
-                          }`}
-                        >
-                          {st === 'all'
-                            ? 'همه'
-                            : st === 'new'
-                              ? 'جدید'
-                              : st === 'investigating'
-                                ? 'در حال بررسی'
-                                : 'حل‌شده'}
-                        </button>
-                      ))}
-                    </div>
-
-                    {filteredComplaints.map((c) => {
-                      const cid = String(c.id);
-                      return (
-                        <article
-                          key={cid}
-                          className="bg-surface-container border border-outline-variant rounded-lg p-4 flex flex-col gap-2.5"
-                        >
-                          <div className="flex items-center justify-between flex-wrap gap-2">
-                            <span className="font-title text-title-md text-pearl">
-                              <span dir="ltr" className="text-primary ml-2">
-                                {String(c.tracking_code)}
-                              </span>
-                              {String(c.salon_name)} • {String(c.topic)}
-                            </span>
-                            <span className="font-label text-label-sm text-primary">{String(c.status)}</span>
-                          </div>
-                          <p className="text-body-md text-on-surface-variant">{String(c.description)}</p>
-                          <div className="flex flex-col sm:flex-row gap-2">
-                            <input
-                              type="text"
-                              placeholder="پاسخ رسمی پشتیبانی..."
-                              value={replyDrafts[cid] ?? String(c.admin_reply || '')}
-                              onChange={(e) =>
-                                setReplyDrafts((prev) => ({ ...prev, [cid]: e.target.value }))
-                              }
-                              className="flex-1 min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                            />
-                            <div className="flex gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => void handleUpdateComplaint(cid, 'investigating')}
-                                className="min-h-[40px] px-3 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
-                              >
-                                در حال بررسی
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => void handleUpdateComplaint(cid, 'resolved')}
-                                className="min-h-[40px] px-4 rounded-full bg-primary text-on-primary font-label text-label-sm"
-                              >
-                                ثبت نتیجه نهایی
-                              </button>
-                            </div>
-                          </div>
-                        </article>
-                      );
-                    })}
-                  </div>
-
-                  {/* Reviews Moderation Queue */}
-                  {hasPermission('reviews.moderate') && (
-                    <div className="flex flex-col gap-gutter-md pt-4 border-t border-outline-variant">
-                      <h2 className="font-headline text-headline-md text-pearl">
-                        تأیید و پایش نظرات مشتریان ({toFaDigits(reviews.length)})
-                      </h2>
-                      {reviews.map((rev) => {
-                        const rid = String(rev.id);
-                        return (
-                          <article
-                            key={rid}
-                            className="bg-surface-container border border-outline-variant rounded-lg p-4 flex flex-col gap-2"
-                          >
-                            <div className="flex items-center justify-between flex-wrap gap-2">
-                              <span className="font-title text-title-md text-pearl">
-                                {String(rev.author_name)} — {String(rev.salon_name)} ({toFaDigits(Number(rev.rating))} از ۵)
-                              </span>
-                              <span className="font-label text-label-sm text-primary">
-                                {String(rev.moderation_status)}
-                              </span>
-                            </div>
-                            <p className="text-body-md text-on-surface-variant">{String(rev.comment)}</p>
-                            <div className="flex gap-2">
-                              <button
-                                type="button"
-                                onClick={() => void handleModerateReview(rid, 'approved')}
-                                className="min-h-[36px] px-4 rounded-full bg-primary text-on-primary font-label text-label-sm"
-                              >
-                                تأیید و انتشار
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => void handleModerateReview(rid, 'rejected')}
-                                className="min-h-[36px] px-4 rounded-full bg-surface-container-low border border-outline text-error font-label text-label-sm"
-                              >
-                                رد نظر
-                              </button>
-                            </div>
-                          </article>
-                        );
-                      })}
-                    </div>
-                  )}
-                </section>
+                <CustomerSupportPanel
+                  initialTab="complaints"
+                  showReviewsTab={hasPermission('reviews.moderate')}
+                  onChanged={() => void loadDashboard()}
+                />
               )}
 
               {/* 8. CONTACT MESSAGES */}
               {activeSection === 'messages' && (
-                <section className="flex flex-col gap-gutter-md">
-                  <h1 className="font-headline text-headline-md text-pearl">پیام‌های تماس کاربران</h1>
-                  {contactMessages.length === 0 ? (
-                    <div className="bg-surface-container border border-outline-variant rounded-lg p-8 text-center text-on-surface-variant">
-                      پیامی ثبت نشده است.
-                    </div>
-                  ) : (
-                    contactMessages.map((m) => {
-                      const mid = String(m.id);
-                      const isRead = Number(m.is_read) === 1;
-                      return (
-                        <article
-                          key={mid}
-                          className={`bg-surface-container border rounded-lg p-4 flex flex-col gap-2 ${
-                            isRead ? 'border-outline-variant' : 'border-primary/50'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between flex-wrap gap-2">
-                            <span className="font-title text-title-md text-pearl">
-                              {String(m.name)} ({String(m.phone)})
-                            </span>
-                            {!isRead && (
-                              <button
-                                type="button"
-                                onClick={() => void handleMarkMessageRead(mid)}
-                                className="min-h-[34px] px-3 rounded-full bg-primary text-on-primary font-label text-label-sm"
-                              >
-                                علامت به‌عنوان خوانده‌شده
-                              </button>
-                            )}
-                          </div>
-                          <p className="text-body-md text-on-surface-variant">{String(m.message)}</p>
-                        </article>
-                      );
-                    })
-                  )}
-                </section>
+                <CustomerSupportPanel
+                  initialTab="messages"
+                  showReviewsTab={hasPermission('reviews.moderate')}
+                  onChanged={() => void loadDashboard()}
+                />
               )}
 
               {/* 9. USERS MANAGEMENT */}

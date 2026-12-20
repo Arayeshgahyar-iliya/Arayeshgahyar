@@ -440,6 +440,134 @@ export async function verifySecurityChallenge(
   return true;
 }
 
+const FALLBACK_MATH_OPTIONS_COUNT = 4;
+
+export async function generateFallbackMathChallenge(c: AppContext): Promise<{
+  mode: 'fallback_math';
+  turnstileSiteKey: string | null;
+  challengeToken: string;
+  powSalt: string;
+  powPrefix: string;
+  questionFa: string;
+  options: number[];
+  expiresInSeconds: number;
+  policyVersion: string;
+}> {
+  const cfg = getBotProtectionConfig(c.env);
+  const randBytes = crypto.getRandomValues(new Uint8Array(10));
+  const a = 2 + (randBytes[0] % 8); // 2..9
+  const b = 1 + (randBytes[1] % 9); // 1..9
+  const answer = a + b;
+
+  const optionSet = new Set<number>([answer]);
+  let cursor = 2;
+  while (optionSet.size < FALLBACK_MATH_OPTIONS_COUNT && cursor < randBytes.length) {
+    const offset = (randBytes[cursor] % 7) - 3; // -3..+3
+    const candidate = answer + (offset === 0 ? 1 : offset);
+    if (candidate > 0) optionSet.add(candidate);
+    cursor += 1;
+  }
+  let extra = 1;
+  while (optionSet.size < FALLBACK_MATH_OPTIONS_COUNT) {
+    optionSet.add(answer + extra);
+    extra += 1;
+  }
+  const options = Array.from(optionSet).sort((x, y) => x - y);
+
+  const challengeId = newUlid();
+  const issuedAtMs = Date.now();
+  const expiresMs = issuedAtMs + 4 * 60_000;
+  const powSalt = Array.from(crypto.getRandomValues(new Uint8Array(8)))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('');
+  const mathHash = (
+    await hashWithPepper(`${challengeId}:math:${answer}`, c.env.SESSION_PEPPER)
+  ).slice(0, 20);
+  const payload = `${challengeId}.${issuedAtMs}.${expiresMs}.${powSalt}.${mathHash}`;
+  const sig = await hashWithPepper(payload, c.env.SESSION_PEPPER);
+
+  const faDigit = (n: number) =>
+    String(n).replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[Number(d)]);
+
+  return {
+    mode: 'fallback_math',
+    turnstileSiteKey: cfg.turnstileSiteKey,
+    challengeToken: `${payload}.${sig}`,
+    powSalt,
+    powPrefix: '000',
+    questionFa: `حاصل ${faDigit(a)} + ${faDigit(b)} چند می‌شود؟`,
+    options,
+    expiresInSeconds: 240,
+    policyVersion: CURRENT_POLICY_VERSION,
+  };
+}
+
+export async function verifyFallbackMathChallenge(
+  c: AppContext,
+  token: string | undefined,
+  powNonceRaw: string | undefined,
+  mathAnswerRaw: unknown,
+  honeypotRaw?: string
+): Promise<boolean> {
+  if (honeypotRaw && String(honeypotRaw).trim().length > 0) {
+    return false;
+  }
+  if (!token) return false;
+  const parts = token.split('.');
+  if (parts.length !== 6) return false;
+
+  const [challengeId, issuedStr, expiresStr, powSalt, mathHash, sig] = parts;
+  const issuedMs = Number.parseInt(issuedStr, 10);
+  const expiresMs = Number.parseInt(expiresStr, 10);
+  const nowMs = Date.now();
+
+  if (
+    !challengeId ||
+    !powSalt ||
+    !mathHash ||
+    !Number.isFinite(issuedMs) ||
+    !Number.isFinite(expiresMs) ||
+    expiresMs < nowMs ||
+    nowMs - issuedMs < 450
+  ) {
+    return false;
+  }
+
+  const payload = `${challengeId}.${issuedStr}.${expiresStr}.${powSalt}.${mathHash}`;
+  const expectedSig = await hashWithPepper(payload, c.env.SESSION_PEPPER);
+  if (!timingSafeEqualStr(sig, expectedSig)) return false;
+
+  const normalizedAnswer = normalizeDigits(String(mathAnswerRaw ?? '')).trim();
+  if (!/^\d{1,3}$/.test(normalizedAnswer)) return false;
+  const expectedMathHash = (
+    await hashWithPepper(`${challengeId}:math:${Number.parseInt(normalizedAnswer, 10)}`, c.env.SESSION_PEPPER)
+  ).slice(0, 20);
+  if (!timingSafeEqualStr(mathHash, expectedMathHash)) return false;
+
+  const powNonce = String(powNonceRaw ?? '').trim();
+  if (!powNonce || powNonce.length > 32) return false;
+  const powHash = await sha256HexStr(`${powSalt}:${powNonce}`);
+  if (!powHash.startsWith('000')) return false;
+
+  const nowIso = nowUtcIso();
+  const expiresIso = new Date(expiresMs).toISOString();
+  try {
+    await c.env.DB.prepare(
+      `INSERT INTO used_security_challenges (challenge_id, expires_at, consumed_at)
+       VALUES (?, ?, ?)`
+    )
+      .bind(challengeId, expiresIso, nowIso)
+      .run();
+    await c.env.DB.prepare(`DELETE FROM used_security_challenges WHERE expires_at < ?`)
+      .bind(nowIso)
+      .run();
+  } catch {
+    return false;
+  }
+
+  return true;
+}
+
 export function isSecureRequest(c: AppContext): boolean {
   const proto = c.req.header('x-forwarded-proto');
   if (proto) return proto.split(',')[0].trim() === 'https';
@@ -556,6 +684,9 @@ export async function verifyBotProtection(
   const secretKey = (c.env.TURNSTILE_SECRET_KEY || '').trim();
   const hasRealSecret = secretKey.length >= 10 && !secretKey.startsWith('1x0000');
   const token = body?.turnstile_token ? String(body.turnstile_token).trim() : undefined;
+  const captchaToken = body?.captcha_token ? String(body.captcha_token).trim() : undefined;
+  const powNonce = body?.pow_nonce ? String(body.pow_nonce).trim() : undefined;
+  const hp = body?.hp_website ? String(body.hp_website) : undefined;
 
   if (hasRealSecret) {
     if (token) {
@@ -564,30 +695,28 @@ export async function verifyBotProtection(
       }
       return verifyTurnstile(c, token);
     }
-    if (c.env.ENVIRONMENT !== 'production' && body?.captcha_token && body?.pow_nonce) {
-      return verifySecurityChallenge(
-        c,
-        String(body.captcha_token),
-        String(body.pow_nonce),
-        body?.hp_website ? String(body.hp_website) : undefined
-      );
+    if (captchaToken && powNonce && captchaToken.split('.').length === 6) {
+      return verifyFallbackMathChallenge(c, captchaToken, powNonce, body?.math_answer, hp);
+    }
+    if (c.env.ENVIRONMENT !== 'production' && captchaToken && powNonce) {
+      return verifySecurityChallenge(c, captchaToken, powNonce, hp);
     }
     return false;
   }
 
-  // Without TURNSTILE_SECRET_KEY in production, fail closed!
+  // Fallback HMAC-signed math+PoW challenge is safe and single-use even when Turnstile secret is missing or blocked
+  if (captchaToken && powNonce && captchaToken.split('.').length === 6) {
+    return verifyFallbackMathChallenge(c, captchaToken, powNonce, body?.math_answer, hp);
+  }
+
+  // Without TURNSTILE_SECRET_KEY in production and no signed fallback challenge, fail closed!
   if (c.env.ENVIRONMENT === 'production') {
     return false;
   }
 
   // Local development / preview / test harness support
-  if (body?.captcha_token && body?.pow_nonce) {
-    return verifySecurityChallenge(
-      c,
-      String(body.captcha_token),
-      String(body.pow_nonce),
-      body?.hp_website ? String(body.hp_website) : undefined
-    );
+  if (captchaToken && powNonce) {
+    return verifySecurityChallenge(c, captchaToken, powNonce, hp);
   }
   return Boolean(token && token.length >= 10);
 }

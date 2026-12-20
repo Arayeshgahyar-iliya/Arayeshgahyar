@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { MediaUploader } from '../../MediaUploader';
+import { StatusAlert } from '../../StatusAlert';
 import { DEFAULT_SHIRAZ_COORDS, SalonMapPicker, isValidIranCoords } from '../../SalonMapPicker';
 import { formatToman, toFaDigits } from '../../../data/mockData';
 import {
@@ -83,7 +84,7 @@ export function AdminSalonDetailModal({
   onChanged,
   onDeleted,
 }: AdminSalonDetailModalProps) {
-  const [tab, setTab] = useState<'info' | 'media' | 'barbers' | 'services' | 'claim'>('info');
+  const [tab, setTab] = useState<'info' | 'media' | 'barbers' | 'services' | 'slots' | 'claim'>('info');
   const [detail, setDetail] = useState<SalonDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
@@ -129,12 +130,25 @@ export function AdminSalonDetailModal({
   const [lng, setLng] = useState<number>(DEFAULT_SHIRAZ_COORDS[1]);
 
   // User search & assignment state
+  const [barberAddMode, setBarberAddMode] = useState<'direct' | 'account'>('direct');
+  const [directBarberName, setDirectBarberName] = useState('');
   const [userSearchQ, setUserSearchQ] = useState('');
   const [searchedUsers, setSearchedUsers] = useState<SearchedUser[]>([]);
   const [selectedUserId, setSelectedUserId] = useState('');
   const [assignRole, setAssignRole] = useState<'barber' | 'salon_manager'>('barber');
   const [assignSpecialty, setAssignSpecialty] = useState('اصلاح مو و استایل');
   const [assignExp, setAssignExp] = useState('4');
+
+  // Booking slots state
+  const [slots, setSlots] = useState<
+    { id: string; barber_id: string; barber_name: string; start_at: string; end_at: string; status: string }[]
+  >([]);
+  const [loadingSlots, setLoadingSlots] = useState(false);
+  const [slotBarberId, setSlotBarberId] = useState('');
+  const [slotDaysAhead, setSlotDaysAhead] = useState('5');
+  const [slotStartTime, setSlotStartTime] = useState('10:00');
+  const [slotEndTime, setSlotEndTime] = useState('20:00');
+  const [slotDurationMins, setSlotDurationMins] = useState('45');
 
   // New service state
   const [svcName, setSvcName] = useState('');
@@ -220,11 +234,31 @@ export function AdminSalonDetailModal({
     }
   }, [canAssignBarbers, selectedUserId]);
 
+  const loadSlots = useCallback(async () => {
+    setLoadingSlots(true);
+    try {
+      const res = await apiFetch<{ slots: typeof slots }>(
+        `/api/v1/admin/salons/${encodeURIComponent(salonId)}/slots`
+      );
+      setSlots(res.slots || []);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'دریافت بازه‌های نوبت‌دهی ناموفق بود.');
+    } finally {
+      setLoadingSlots(false);
+    }
+  }, [salonId]);
+
   useEffect(() => {
     if (tab === 'barbers') {
       void searchUsers(userSearchQ);
     }
-  }, [tab, userSearchQ, searchUsers]);
+    if (tab === 'slots') {
+      void loadSlots();
+      if (!slotBarberId && detail?.barbers && detail.barbers.length > 0) {
+        setSlotBarberId(detail.barbers[0].id);
+      }
+    }
+  }, [tab, userSearchQ, searchUsers, loadSlots, slotBarberId, detail?.barbers]);
 
   const handleSaveInfo = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -327,23 +361,111 @@ export function AdminSalonDetailModal({
 
   const handleAssignBarber = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedUserId) return;
     setBusy(true);
     setErr('');
     try {
-      await apiFetch(`/api/v1/admin/salons/${encodeURIComponent(salonId)}/barbers`, {
-        method: 'POST',
-        body: JSON.stringify({
-          userId: selectedUserId,
-          role: assignRole,
-          specialty: assignSpecialty.trim(),
-          experienceYears: parseInt(assignExp, 10) || 3,
-        }),
-      });
-      await loadDetail();
-      onChanged('کاربر انتخاب‌شده با موفقیت به کادر آرایشگران سالن اضافه شد.');
+      if (barberAddMode === 'direct') {
+        if (directBarberName.trim().length < 2) {
+          setErr('نام آرایشگر باید حداقل ۲ حرف باشد.');
+          setBusy(false);
+          return;
+        }
+        await apiFetch(`/api/v1/admin/salons/${encodeURIComponent(salonId)}/barbers`, {
+          method: 'POST',
+          body: JSON.stringify({
+            displayName: directBarberName.trim(),
+            specialty: assignSpecialty.trim() || 'اصلاح مو و استایل',
+            experienceYears: parseInt(assignExp, 10) || 3,
+          }),
+        });
+        setDirectBarberName('');
+        await loadDetail();
+        onChanged('آرایشگر جدید با موفقیت به کادر سالن اضافه شد و برای نوبت‌دهی آماده است.');
+      } else {
+        if (!selectedUserId) {
+          setErr('ابتدا یک کاربر ثبت‌نام‌شده از فهرست انتخاب کنید.');
+          setBusy(false);
+          return;
+        }
+        await apiFetch(`/api/v1/admin/salons/${encodeURIComponent(salonId)}/barbers`, {
+          method: 'POST',
+          body: JSON.stringify({
+            userId: selectedUserId,
+            role: assignRole,
+            specialty: assignSpecialty.trim() || 'اصلاح مو و استایل',
+            experienceYears: parseInt(assignExp, 10) || 3,
+          }),
+        });
+        await loadDetail();
+        onChanged('کاربر انتخاب‌شده با موفقیت به کادر آرایشگران سالن اضافه شد.');
+      }
     } catch (e) {
-      setErr(e instanceof Error ? e.message : 'انتصاب آرایشگر انجام نشد.');
+      setErr(e instanceof Error ? e.message : 'افزودن آرایشگر انجام نشد.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleBulkGenerateSlots = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const targetBarberId = slotBarberId || detail?.barbers?.[0]?.id || '';
+    if (!targetBarberId) {
+      setErr('برای ساخت بازه نوبت‌دهی، ابتدا حداقل یک آرایشگر فعال در تب «آرایشگران و مالک» اضافه کنید.');
+      return;
+    }
+    setBusy(true);
+    setErr('');
+    try {
+      const res = await apiFetch<{ createdCount: number }>(
+        `/api/v1/admin/salons/${encodeURIComponent(salonId)}/slots`,
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            mode: 'bulk',
+            barberId: targetBarberId,
+            daysAhead: Number(slotDaysAhead) || 5,
+            startTime: slotStartTime,
+            endTime: slotEndTime,
+            durationMins: Number(slotDurationMins) || 45,
+          }),
+        }
+      );
+      await loadSlots();
+      onChanged(`${toFaDigits(res.createdCount)} بازه زمانی جدید برای رزرو آنلاین ایجاد شد.`);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'ایجاد بازه‌های نوبت‌دهی انجام نشد.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleToggleSlotStatus = async (slotId: string, nextStatus: 'available' | 'blocked') => {
+    setBusy(true);
+    setErr('');
+    try {
+      await apiFetch(
+        `/api/v1/admin/salons/${encodeURIComponent(salonId)}/slots/${encodeURIComponent(slotId)}`,
+        { method: 'PATCH', body: JSON.stringify({ status: nextStatus }) }
+      );
+      await loadSlots();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'تغییر وضعیت بازه انجام نشد.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteSlot = async (slotId: string) => {
+    setBusy(true);
+    setErr('');
+    try {
+      await apiFetch(
+        `/api/v1/admin/salons/${encodeURIComponent(salonId)}/slots/${encodeURIComponent(slotId)}`,
+        { method: 'DELETE' }
+      );
+      await loadSlots();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'حذف بازه انجام نشد.');
     } finally {
       setBusy(false);
     }
@@ -478,6 +600,7 @@ export function AdminSalonDetailModal({
               { id: 'media', label: 'لوگو، کاور و گالری' },
               { id: 'barbers', label: `آرایشگران و مالک (${toFaDigits(detail?.barbers.length ?? 0)})` },
               { id: 'services', label: `خدمات و ساعات کاری (${toFaDigits(detail?.services.length ?? 0)})` },
+              { id: 'slots', label: 'بازه‌های نوبت‌دهی' },
               ...(canEdit ? [{ id: 'claim' as const, label: 'کد واگذاری به مالک' }] : []),
             ] as const
           ).map((t) => (
@@ -485,6 +608,7 @@ export function AdminSalonDetailModal({
               key={t.id}
               type="button"
               onClick={() => {
+                setErr('');
                 setTab(t.id);
                 if (t.id === 'claim') {
                   setLoadingClaimCodes(true);
@@ -508,9 +632,7 @@ export function AdminSalonDetailModal({
         </div>
 
         {err && (
-          <div className="p-3 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm">
-            {err}
-          </div>
+          <StatusAlert variant="error" message={err} onDismiss={() => setErr('')} />
         )}
 
         {loading && !detail ? (
@@ -790,69 +912,138 @@ export function AdminSalonDetailModal({
                     onSubmit={handleAssignBarber}
                     className="bg-surface-container-low border border-primary/35 rounded-xl p-4 flex flex-col gap-3"
                   >
-                    <h3 className="font-title text-title-md text-pearl">
-                      انتصاب کاربر ثبت‌نام‌شده به عنوان آرایشگر یا مالک/مدیر سالن
-                    </h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <input
-                        type="search"
-                        value={userSearchQ}
-                        onChange={(e) => setUserSearchQ(e.target.value)}
-                        placeholder="جست‌وجوی کاربر با نام، موبایل یا ایمیل..."
-                        className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl"
-                      />
-                      <select
-                        value={selectedUserId}
-                        onChange={(e) => setSelectedUserId(e.target.value)}
-                        className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl"
-                      >
-                        <option value="">انتخاب کاربر از فهرست...</option>
-                        {searchedUsers.map((u) => (
-                          <option key={u.id} value={u.id}>
-                            {u.full_name} ({u.phone || u.email})
-                          </option>
-                        ))}
-                      </select>
-                      <select
-                        value={assignRole}
-                        onChange={(e) => setAssignRole(e.target.value as 'barber' | 'salon_manager')}
-                        className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl"
-                      >
-                        <option value="barber">نقش: آرایشگر سالن</option>
-                        <option value="salon_manager">نقش: مدیر داخلی سالن</option>
-                      </select>
-                      <input
-                        type="text"
-                        value={assignSpecialty}
-                        onChange={(e) => setAssignSpecialty(e.target.value)}
-                        placeholder="تخصص (مثلاً فید و ریش)"
-                        className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl"
-                      />
-                      <input
-                        type="number"
-                        min={0}
-                        max={60}
-                        value={assignExp}
-                        onChange={(e) => setAssignExp(e.target.value)}
-                        placeholder="سابقه کاری (سال)"
-                        className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl tabular-nums"
-                      />
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="font-title text-title-md text-pearl">
+                        افزودن آرایشگر یا تعیین مالک سالن
+                      </h3>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setBarberAddMode('direct')}
+                          className={`min-h-[34px] px-3 rounded-lg border font-label text-label-sm ${
+                            barberAddMode === 'direct'
+                              ? 'bg-primary text-on-primary border-primary'
+                              : 'bg-surface-container border-outline-variant text-pearl'
+                          }`}
+                        >
+                          افزودن سریع با نام
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setBarberAddMode('account')}
+                          className={`min-h-[34px] px-3 rounded-lg border font-label text-label-sm ${
+                            barberAddMode === 'account'
+                              ? 'bg-primary text-on-primary border-primary'
+                              : 'bg-surface-container border-outline-variant text-pearl'
+                          }`}
+                        >
+                          اتصال به حساب کاربری
+                        </button>
+                      </div>
                     </div>
+
+                    <p className="font-body text-body-sm text-on-surface-variant">
+                      برای فعال شدن نوبت‌دهی آنلاین هر سالن، حداقل یک آرایشگر فعال و بازه زمانی آزاد لازم است.
+                    </p>
+
+                    {barberAddMode === 'direct' ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <input
+                          type="text"
+                          required
+                          minLength={2}
+                          value={directBarberName}
+                          onChange={(e) => setDirectBarberName(e.target.value)}
+                          placeholder="نام کامل آرایشگر (مثلاً علی محمدی)"
+                          className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl"
+                        />
+                        <input
+                          type="text"
+                          value={assignSpecialty}
+                          onChange={(e) => setAssignSpecialty(e.target.value)}
+                          placeholder="تخصص (مثلاً فید و ریش)"
+                          className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          max={60}
+                          value={assignExp}
+                          onChange={(e) => setAssignExp(e.target.value)}
+                          placeholder="سابقه کاری (سال)"
+                          className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl tabular-nums"
+                        />
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <input
+                          type="search"
+                          value={userSearchQ}
+                          onChange={(e) => setUserSearchQ(e.target.value)}
+                          placeholder="جست‌وجوی کاربر با نام، موبایل یا ایمیل..."
+                          className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl"
+                        />
+                        <select
+                          value={selectedUserId}
+                          onChange={(e) => setSelectedUserId(e.target.value)}
+                          className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl"
+                        >
+                          <option value="">انتخاب کاربر از فهرست...</option>
+                          {searchedUsers.map((u) => (
+                            <option key={u.id} value={u.id}>
+                              {u.full_name} ({u.phone || u.email})
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          value={assignRole}
+                          onChange={(e) => setAssignRole(e.target.value as 'barber' | 'salon_manager')}
+                          className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl"
+                        >
+                          <option value="barber">نقش: آرایشگر سالن</option>
+                          <option value="salon_manager">نقش: مدیر داخلی سالن</option>
+                        </select>
+                        <input
+                          type="text"
+                          value={assignSpecialty}
+                          onChange={(e) => setAssignSpecialty(e.target.value)}
+                          placeholder="تخصص (مثلاً فید و ریش)"
+                          className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl"
+                        />
+                        <input
+                          type="number"
+                          min={0}
+                          max={60}
+                          value={assignExp}
+                          onChange={(e) => setAssignExp(e.target.value)}
+                          placeholder="سابقه کاری (سال)"
+                          className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl tabular-nums"
+                        />
+                      </div>
+                    )}
+
                     <div className="flex flex-wrap gap-2 justify-end">
-                      <button
-                        type="button"
-                        disabled={busy || !selectedUserId}
-                        onClick={() => void handleAssignOwner()}
-                        className="min-h-[42px] px-4 rounded-xl bg-surface-container border border-primary/50 text-primary font-label text-label-sm disabled:opacity-50"
-                      >
-                        ثبت به عنوان مالک اصلی این سالن
-                      </button>
+                      {barberAddMode === 'account' && (
+                        <button
+                          type="button"
+                          disabled={busy || !selectedUserId}
+                          onClick={() => void handleAssignOwner()}
+                          className="min-h-[42px] px-4 rounded-xl bg-surface-container border border-primary/50 text-primary font-label text-label-sm disabled:opacity-50"
+                        >
+                          ثبت به عنوان مالک اصلی این سالن
+                        </button>
+                      )}
                       <button
                         type="submit"
-                        disabled={busy || !selectedUserId}
+                        disabled={
+                          busy ||
+                          (barberAddMode === 'direct'
+                            ? directBarberName.trim().length < 2
+                            : !selectedUserId)
+                        }
                         className="min-h-[42px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-50"
                       >
-                        افزودن به کادر آرایشگران سالن
+                        {busy ? 'در حال ثبت...' : 'افزودن به کادر آرایشگران سالن'}
                       </button>
                     </div>
                   </form>
@@ -1030,6 +1221,172 @@ export function AdminSalonDetailModal({
                       </div>
                     ))}
                   </div>
+                </div>
+              </div>
+            )}
+
+            {tab === 'slots' && detail && (
+              <div className="flex flex-col gap-4">
+                {detail.barbers.length === 0 ? (
+                  <div className="p-4 rounded-xl bg-[#F4B860]/10 border border-[#F4B860]/40 text-[#F4B860] font-body text-body-sm flex items-center justify-between flex-wrap gap-3">
+                    <span>
+                      هنوز آرایشگری برای این سالن ثبت نشده است. برای فعال‌سازی نوبت‌دهی آنلاین ابتدا حداقل یک آرایشگر اضافه کنید.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setTab('barbers')}
+                      className="min-h-[36px] px-4 rounded-lg bg-[#F4B860] text-[#140f04] font-label text-label-sm"
+                    >
+                      افزودن آرایشگر
+                    </button>
+                  </div>
+                ) : (
+                  <form
+                    onSubmit={handleBulkGenerateSlots}
+                    className="bg-surface-container-low border border-primary/35 rounded-xl p-4 flex flex-col gap-3"
+                  >
+                    <div>
+                      <h3 className="font-title text-title-md text-pearl">
+                        ساخت گروهی بازه‌های زمانی رزرو آنلاین
+                      </h3>
+                      <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                        با یک کلیک برای روزهای آینده بر اساس ساعت کاری سالن (به وقت ایران)، بازه‌های آزاد رزرو تولید کنید.
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                      <select
+                        value={slotBarberId || detail.barbers[0]?.id || ''}
+                        onChange={(e) => setSlotBarberId(e.target.value)}
+                        className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl col-span-2 sm:col-span-1"
+                      >
+                        {detail.barbers.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.name}
+                          </option>
+                        ))}
+                      </select>
+                      <select
+                        value={slotDaysAhead}
+                        onChange={(e) => setSlotDaysAhead(e.target.value)}
+                        className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl"
+                      >
+                        <option value="3">۳ روز آینده</option>
+                        <option value="5">۵ روز آینده</option>
+                        <option value="7">۷ روز آینده</option>
+                        <option value="14">۱۴ روز آینده</option>
+                      </select>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={slotStartTime}
+                        onChange={(e) => setSlotStartTime(e.target.value)}
+                        placeholder="10:00"
+                        className="min-h-[42px] px-3 text-center bg-surface-container border border-outline-variant rounded-lg text-pearl tabular-nums"
+                      />
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={slotEndTime}
+                        onChange={(e) => setSlotEndTime(e.target.value)}
+                        placeholder="20:00"
+                        className="min-h-[42px] px-3 text-center bg-surface-container border border-outline-variant rounded-lg text-pearl tabular-nums"
+                      />
+                      <select
+                        value={slotDurationMins}
+                        onChange={(e) => setSlotDurationMins(e.target.value)}
+                        className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-lg text-pearl"
+                      >
+                        <option value="30">هر ۳۰ دقیقه</option>
+                        <option value="45">هر ۴۵ دقیقه</option>
+                        <option value="60">هر ۶۰ دقیقه</option>
+                        <option value="90">هر ۹۰ دقیقه</option>
+                      </select>
+                    </div>
+                    <div className="flex justify-end">
+                      <button
+                        type="submit"
+                        disabled={busy}
+                        className="min-h-[42px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-50"
+                      >
+                        {busy ? 'در حال تولید...' : 'ایجاد خودکار بازه‌های آزاد'}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-title text-title-sm text-pearl">
+                      بازه‌های آینده ({toFaDigits(slots.length)})
+                    </h4>
+                    <button
+                      type="button"
+                      disabled={loadingSlots}
+                      onClick={() => void loadSlots()}
+                      className="min-h-[34px] px-3 rounded-lg bg-surface-container-low border border-outline-variant text-pearl font-label text-label-sm"
+                    >
+                      به‌روزرسانی
+                    </button>
+                  </div>
+                  {loadingSlots ? (
+                    <p className="font-body text-body-sm text-on-surface-variant py-3">
+                      در حال دریافت بازه‌های نوبت‌دهی...
+                    </p>
+                  ) : slots.length === 0 ? (
+                    <div className="p-4 rounded-xl bg-surface-container-low border border-outline-variant text-center text-on-surface-variant font-body text-body-sm">
+                      هنوز بازه زمانی آزادی برای این سالن ایجاد نشده است.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-72 overflow-y-auto pl-1">
+                      {slots.map((sl) => (
+                        <div
+                          key={sl.id}
+                          className="p-3 rounded-xl bg-surface-container-low border border-outline-variant flex items-center justify-between gap-2"
+                        >
+                          <div className="min-w-0">
+                            <p className="font-label text-label-sm text-pearl tabular-nums truncate">
+                              {formatJalaliDateTime(sl.start_at)}
+                            </p>
+                            <p className="font-body text-[11px] text-on-surface-variant truncate">
+                              {sl.barber_name} ·{' '}
+                              {sl.status === 'available'
+                                ? 'آزاد'
+                                : sl.status === 'booked'
+                                  ? 'رزروشده'
+                                  : sl.status === 'held'
+                                    ? 'در حال رزرو'
+                                    : 'مسدود'}
+                            </p>
+                          </div>
+                          {sl.status !== 'booked' && sl.status !== 'held' && (
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() =>
+                                  void handleToggleSlotStatus(
+                                    sl.id,
+                                    sl.status === 'blocked' ? 'available' : 'blocked'
+                                  )
+                                }
+                                className="min-h-[30px] px-2 rounded-lg bg-surface-container border border-outline-variant text-[11px] text-pearl"
+                              >
+                                {sl.status === 'blocked' ? 'باز کردن' : 'مسدود'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleDeleteSlot(sl.id)}
+                                className="min-h-[30px] px-2 rounded-lg bg-error/10 border border-error/30 text-[11px] text-error"
+                              >
+                                حذف
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             )}

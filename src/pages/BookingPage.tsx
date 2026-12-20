@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { AuthRequiredGate } from '../components/AuthRequiredGate';
 import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
 import { PlatformLogo } from '../components/PlatformLogo';
 import { SafeImage } from '../components/SafeImage';
+import { StatusAlert } from '../components/StatusAlert';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
@@ -267,7 +269,19 @@ export default function BookingPage() {
   return (
     <Layout hideMobileBar>
       <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-12">
-        {!confirmedBooking ? (
+        {!authUser ? (
+          <div className="py-6">
+            <AuthRequiredGate
+              title={`برای رزرو نوبت در ${salon.name} ابتدا وارد حساب کاربری شوید`}
+              description="با ثبت نوبت از طریق حساب کاربری، کد رزرو، ساعت حضور، امکان تغییر زمان و یادآوری‌ها برای همیشه ذخیره می‌ماند و هیچ نوبتی گم نمی‌شود."
+              benefits={[
+                'نگهداری کامل تاریخچه نوبت‌ها و کدهای پیگیری در حساب کاربری',
+                'امکان تغییر ساعت یا لغو نوبت به‌صورت آنلاین بدون تماس تلفنی',
+                'دریافت فوری تأییدیه آرایشگر در صندوق اعلان‌های حساب شما',
+              ]}
+            />
+          </div>
+        ) : !confirmedBooking ? (
           <div id="booking-wizard">
             {/* Header & Progress */}
             <div className="mb-8 flex flex-col gap-3">
@@ -327,9 +341,12 @@ export default function BookingPage() {
             </div>
 
             {errorMsg && (
-              <div className="mb-6 p-4 rounded-xl bg-error/15 border border-error/40 text-error font-body text-body-md">
-                {errorMsg}
-              </div>
+              <StatusAlert
+                variant="error"
+                message={errorMsg}
+                onDismiss={() => setErrorMsg(null)}
+                className="mb-6"
+              />
             )}
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
@@ -723,13 +740,13 @@ export default function BookingPage() {
           </div>
         ) : (
           <section className="max-w-2xl mx-auto flex flex-col gap-gutter-lg">
-            <div className="bg-surface-container/90 backdrop-blur-md border border-primary/50 rounded-xl p-8 text-center flex flex-col items-center gap-gutter-md shadow-2xl">
-              <div className="w-16 h-16 rounded-full bg-primary/15 border border-primary flex items-center justify-center text-primary">
+            <div className="bg-surface-container/90 backdrop-blur-md border border-[#10b981]/50 rounded-2xl p-8 text-center flex flex-col items-center gap-gutter-md shadow-[0_14px_40px_-18px_rgba(16,185,129,0.45)]">
+              <div className="w-16 h-16 rounded-full bg-[#10b981]/15 border border-[#34d399]/50 flex items-center justify-center text-[#34d399]">
                 <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
                   check_circle
                 </span>
               </div>
-              <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
+              <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-[#86efac]">
                 نوبت شما با کد {confirmedBooking.booking_code} ثبت شد
               </h1>
               <p className="font-body text-body-md text-on-surface-variant">

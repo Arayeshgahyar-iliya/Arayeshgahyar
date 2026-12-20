@@ -4,6 +4,7 @@ import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
 import { PlatformId, PlatformLogo } from '../components/PlatformLogo';
 import { SafeImage } from '../components/SafeImage';
+import { StatusAlert } from '../components/StatusAlert';
 import { useApp } from '../context/AppContext';
 import { apiFetch, type BotProtectionPayload } from '../lib/api';
 import { resolveSiteLogo, resolveTelegramBotUrl } from '../lib/telegram';
@@ -243,11 +244,6 @@ export default function ContactPage() {
                 پیام شما ثبت و بررسی می‌شود؛ اگر درباره نوبت یا آرایشگاهی شکایت دارید، از دکمه زیر وارد صفحه شکایات شوید.
               </p>
             </div>
-            {errorMsg && (
-              <div className="p-3 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm">
-                {errorMsg}
-              </div>
-            )}
             <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
                 <div className="flex flex-col gap-1.5">
@@ -274,6 +270,7 @@ export default function ContactPage() {
                   <input
                     id="c-phone"
                     type="tel"
+                    inputMode="numeric"
                     required
                     dir="ltr"
                     placeholder="09170000000"
@@ -311,12 +308,24 @@ export default function ContactPage() {
                 </span>
               </div>
               <BotProtectionWidget compact onChange={setBotPayload} resetKey={botResetKey} />
+              {sent && (
+                <StatusAlert
+                  variant="success"
+                  message="پیام شما با موفقیت ثبت شد و تیم پشتیبانی در کوتاه‌ترین زمان آن را بررسی می‌کند."
+                  onDismiss={() => setSent(false)}
+                />
+              )}
+              {errorMsg && (
+                <StatusAlert variant="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
+              )}
               <button
                 type="submit"
                 disabled={sending}
-                className="btn-cta-primary w-full min-h-[48px] rounded-xl font-label text-label-lg disabled:opacity-50"
+                className={`w-full min-h-[48px] rounded-xl font-label text-label-lg disabled:opacity-50 ${
+                  sent ? 'ay-btn-success font-semibold' : 'btn-cta-primary'
+                }`}
               >
-                {sending ? 'در حال ارسال پیام...' : sent ? 'پیام شما با موفقیت ثبت شد' : 'ارسال پیام به پشتیبانی'}
+                {sending ? 'در حال ارسال پیام...' : sent ? 'پیام شما با موفقیت ثبت شد ✓' : 'ارسال پیام به پشتیبانی'}
               </button>
             </form>
             <Link

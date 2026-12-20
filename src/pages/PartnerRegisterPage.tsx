@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AuthRequiredGate } from '../components/AuthRequiredGate';
 import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
 import { SafeImage } from '../components/SafeImage';
+import { StatusAlert } from '../components/StatusAlert';
 import { useApp } from '../context/AppContext';
 import { toFaDigits } from '../data/mockData';
 import { apiFetch, apiUploadFormData, type BotProtectionPayload } from '../lib/api';
@@ -180,8 +182,18 @@ export default function PartnerRegisterPage() {
           )}
         </section>
 
-        {/* Multi-Step Registration Form or Success State */}
-        {!submittedAppId ? (
+        {/* Require Account Before Detailed Partner Registration */}
+        {!authUser ? (
+          <AuthRequiredGate
+            title="برای ثبت آرایشگاه و ارسال مدارک، ابتدا وارد حساب کاربری شوید"
+            description="جهت جلوگیری از گم‌شدن مدارک، دریافت پیام تأیید یا رد از سوی مدیریت، و فعال‌سازی خودکار پنل اختصاصی آرایشگاه پس از تأیید، لطفاً یک حساب کاربری بسازید یا وارد شوید."
+            benefits={[
+              'مدارک ارسالی و وضعیت بررسی همیشه در حساب کاربری شما ذخیره می‌ماند',
+              'پاسخ مدیریت و نتیجه تأیید یا نیاز به اصلاح مستقیماً برایتان ارسال می‌شود',
+              'پس از تأیید همکاری، پنل مدیریت آرایشگاه بلافاصله روی همین حساب فعال می‌گردد',
+            ]}
+          />
+        ) : !submittedAppId ? (
           <section className="flex flex-col gap-gutter-lg">
             {/* Step Progress */}
             <div className="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-md">
@@ -217,9 +229,7 @@ export default function PartnerRegisterPage() {
             </div>
 
             {errorMsg && (
-              <div className="p-3.5 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-md">
-                {errorMsg}
-              </div>
+              <StatusAlert variant="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
             )}
 
             <form
@@ -566,18 +576,18 @@ export default function PartnerRegisterPage() {
             </form>
           </section>
         ) : (
-          <section className="bg-surface-container border border-primary/50 rounded-xl p-10 text-center flex flex-col items-center gap-4">
-            <div className="w-16 h-16 rounded-full bg-primary/15 border border-primary flex items-center justify-center text-primary">
+          <section className="bg-surface-container border border-[#10b981]/50 rounded-2xl p-10 text-center flex flex-col items-center gap-4 shadow-[0_14px_38px_-18px_rgba(16,185,129,0.42)]">
+            <div className="w-16 h-16 rounded-full bg-[#10b981]/15 border border-[#34d399]/50 flex items-center justify-center text-[#34d399]">
               <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
                 check_circle
               </span>
             </div>
-            <h2 className="font-headline text-headline-md text-pearl">
+            <h2 className="font-headline text-headline-md text-[#86efac]">
               درخواست ثبت آرایشگاه شما دریافت شد
             </h2>
             <p className="font-body text-body-md text-on-surface-variant max-w-lg">
               کد پرونده شما{' '}
-              <span dir="ltr" className="text-primary font-label">
+              <span dir="ltr" className="text-[#6ee7b7] font-label">
                 {submittedAppId}
               </span>{' '}
               است ({toFaDigits(uploadedCount)} فایل مدرک پیوست شد). پس از بررسی مدارک و تأیید مدیر سایت، پنل آرایشگاه شما فعال خواهد شد.

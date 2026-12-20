@@ -6,6 +6,7 @@ import { MediaUploader } from '../components/MediaUploader';
 import { PasswordInput } from '../components/PasswordInput';
 import { PlatformLogo } from '../components/PlatformLogo';
 import { SafeImage } from '../components/SafeImage';
+import { StatusAlert } from '../components/StatusAlert';
 import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
 import {
@@ -972,14 +973,10 @@ export function AccountPage() {
         </div>
 
         {feedback && (
-          <div className="p-3.5 rounded-xl bg-primary/15 border border-primary/40 text-primary font-body text-body-md">
-            {feedback}
-          </div>
+          <StatusAlert variant="success" message={feedback} onDismiss={() => setFeedback(null)} />
         )}
         {errorMsg && (
-          <div className="p-3.5 rounded-xl bg-error/15 border border-error/40 text-error font-body text-body-md">
-            {errorMsg}
-          </div>
+          <StatusAlert variant="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
         )}
 
         {activeTab === 'profile' && authUser && (

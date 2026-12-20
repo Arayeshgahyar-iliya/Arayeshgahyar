@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { MediaUploader } from '../components/MediaUploader';
 import { SafeImage } from '../components/SafeImage';
+import { StatusAlert } from '../components/StatusAlert';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
 import { formatToman, IMAGES, STORE_CATEGORIES, toFaDigits } from '../data/mockData';
@@ -11,7 +12,13 @@ import {
   formatJalaliTime,
   type BarberDashboardPayload,
 } from '../lib/api';
+import {
+  PANEL_IDENTITY_META,
+  PanelIdentityBanner,
+  PanelSwitcherBar,
+} from '../components/dashboard/PanelIdentityBanner';
 import { classifyBarberCategory } from '../lib/barberCategories';
+import { PORTAL_ROUTES } from '../lib/routes';
 import { resolveSiteLogo } from '../lib/telegram';
 
 type PanelTab =
@@ -670,36 +677,38 @@ export default function BarberPanelPage() {
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface pb-24 lg:pb-0 overflow-x-hidden">
       {/* Top Bar */}
-      <header className="sticky top-0 z-40 w-full bg-surface/90 backdrop-blur-md border-b border-outline-variant">
+      <header className="sticky top-0 z-40 w-full bg-surface/92 backdrop-blur-md border-b border-[#32c48d]/35">
+        <div className={`h-1 w-full ${PANEL_IDENTITY_META.barber.accentBarClass}`} aria-hidden="true" />
         <div className="max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg h-[68px] flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <Link to="/" className="flex items-center gap-2 font-title text-title-md text-pearl shrink-0">
               <SafeImage
                 src={salonLogoUrl || resolveSiteLogo(siteSettings)}
                 alt={`لوگوی ${salonName}`}
-                className="w-9 h-9 rounded-full object-cover border border-primary/40 shrink-0"
+                className="w-9 h-9 rounded-full object-cover border-2 border-[#32c48d]/70 shrink-0"
               />
               <span className="hidden sm:inline">آرایشگاه‌یار</span>
             </Link>
-            <span className="text-outline hidden sm:inline">·</span>
+            <span className="text-outline hidden sm:inline">|</span>
             <div className="min-w-0 flex flex-col">
-              <span className="font-label text-label-md sm:text-label-lg text-primary truncate">
-                {salonName}
+              <span className="font-title text-title-sm text-[#6ee7b7] inline-flex items-center gap-1.5 truncate">
+                <span className="w-2 h-2 rounded-full bg-[#32c48d] shrink-0" aria-hidden="true" />
+                <span>پنل آرایشگاه: {salonName}</span>
               </span>
               <span className="font-label text-[11px] text-on-surface-variant truncate">
                 {isManager ? 'مدیریت کامل سالن' : 'دسترسی آرایشگر'}
-                {isArchived ? ' · بایگانی‌شده' : ''}
+                {isArchived ? ' • بایگانی‌شده' : ''}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 overflow-x-auto">
             {accessibleSalons.length > 1 && (
               <select
                 value={selectedSalonId || salonId}
                 onChange={(e) => setSelectedSalonId(e.target.value)}
                 aria-label="انتخاب سالن فعال"
-                className="min-h-[38px] max-w-[150px] sm:max-w-[210px] px-2.5 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-sm truncate"
+                className="min-h-[38px] max-w-[150px] sm:max-w-[200px] px-2.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm truncate"
               >
                 {accessibleSalons.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -709,17 +718,29 @@ export default function BarberPanelPage() {
                 ))}
               </select>
             )}
-            {isVerified && <VerifiedBadge className="hidden md:inline-flex" />}
+            {(authUser?.role === 'owner' || authUser?.role === 'admin') && (
+              <PanelSwitcherBar
+                currentPanel="barber"
+                items={[
+                  ...(authUser?.role === 'owner'
+                    ? [{ kind: 'owner' as const, to: PORTAL_ROUTES.owner, label: 'کنسول مالک' }]
+                    : []),
+                  { kind: 'admin', to: PORTAL_ROUTES.admin, label: 'پنل عملیات' },
+                  { kind: 'barber', to: PORTAL_ROUTES.barber, label: 'پنل آرایشگاه' },
+                ]}
+              />
+            )}
+            {isVerified && <VerifiedBadge className="hidden xl:inline-flex" />}
             <Link
               to="/"
-              className="min-h-[38px] px-3 sm:px-4 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-sm inline-flex items-center hover:border-primary"
+              className="min-h-[38px] px-3 sm:px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hidden md:inline-flex items-center hover:border-[#32c48d]"
             >
               سایت
             </Link>
             <button
               type="button"
               onClick={() => void logout().then(() => navigate('/login'))}
-              className="min-h-[38px] px-3 rounded-full bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error"
+              className="min-h-[38px] px-3 rounded-xl bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error"
             >
               خروج
             </button>
@@ -767,21 +788,27 @@ export default function BarberPanelPage() {
 
         {/* Main Panel Area */}
         <main className="lg:col-span-9 min-w-0 flex flex-col gap-gutter-lg">
+          <PanelIdentityBanner
+            kind="barber"
+            actorName={salonName}
+            customSubtitle={
+              isManager
+                ? 'مدیریت کامل تیم، خدمات، ساعات کاری، نوبت‌ها و محصولات همین آرایشگاه'
+                : 'مشاهده و مدیریت نوبت‌ها و برنامه کاری اختصاصی شما در این آرایشگاه'
+            }
+          />
           {isArchived && (
-            <div className="p-3.5 rounded-lg bg-amber-500/15 border border-amber-400/40 text-amber-200 font-label text-label-md">
-              این آرایشگاه هم‌اکنون در حالت بایگانی قرار دارد و در فهرست عمومی نمایش داده نمی‌شود؛ سوابق نوبت‌ها و سفارش‌ها همچنان در دسترس است.
-            </div>
+            <StatusAlert
+              variant="warning"
+              message="این آرایشگاه هم‌اکنون در حالت بایگانی قرار دارد و در فهرست عمومی نمایش داده نمی‌شود؛ سوابق نوبت‌ها و سفارش‌ها همچنان در دسترس است."
+            />
           )}
 
           {notice && (
-            <div className="p-3 rounded-lg bg-primary/15 border border-primary/40 text-primary font-label text-label-md">
-              {notice}
-            </div>
+            <StatusAlert variant="success" message={notice} onDismiss={() => setNotice(null)} />
           )}
           {errorMsg && (
-            <div className="p-3 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-md">
-              {errorMsg}
-            </div>
+            <StatusAlert variant="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
           )}
 
           {loading && !data ? (

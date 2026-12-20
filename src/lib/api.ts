@@ -181,6 +181,7 @@ export interface BotProtectionPayload {
   turnstile_token?: string;
   captcha_token?: string;
   pow_nonce?: string;
+  math_answer?: number;
   hp_website?: string;
 }
 
@@ -659,6 +660,10 @@ export interface OwnerDashboardPayload {
     };
     telegramUpdatesCount: number;
     defaultCommissionRate?: number;
+    pendingPartnersCount?: number;
+    openComplaintsCount?: number;
+    unreadMessagesCount?: number;
+    pendingOrdersCount?: number;
   };
   admins: {
     id: string;

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { StatusAlert } from './StatusAlert';
 import { useApp } from '../context/AppContext';
 import { toFaDigits } from '../data/mockData';
 import { apiFetch, type PageControlEntry, type SitePageKey } from '../lib/api';
@@ -143,14 +144,10 @@ export function PageControlsManager({ endpoint, onSaved }: PageControlsManagerPr
       </div>
 
       {localNotice && (
-        <div className="p-3 rounded-lg bg-primary/15 border border-primary/40 text-primary font-label text-label-md">
-          {localNotice}
-        </div>
+        <StatusAlert variant="success" message={localNotice} onDismiss={() => setLocalNotice(null)} />
       )}
       {errorMsg && (
-        <div className="p-3 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-md">
-          {errorMsg}
-        </div>
+        <StatusAlert variant="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
       )}
 
       <form onSubmit={handleSave} className="flex flex-col gap-gutter-lg">

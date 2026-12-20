@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BotProtectionWidget, preloadTurnstileScript } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
 import { SafeImage } from '../components/SafeImage';
+import { StatusAlert } from '../components/StatusAlert';
 import { useApp } from '../context/AppContext';
 import { apiFetch, formatJalaliDateTime, type BotProtectionPayload } from '../lib/api';
 import { PORTAL_ROUTES, buildSalonDetailUrl } from '../lib/routes';
@@ -169,13 +170,13 @@ export default function ClaimSalonPage() {
         </section>
 
         {claimedResult ? (
-          <section className="bg-surface-container border border-primary/50 rounded-2xl p-6 sm:p-8 flex flex-col items-center text-center gap-4">
-            <div className="w-14 h-14 rounded-full bg-primary/15 text-primary flex items-center justify-center">
+          <section className="bg-surface-container border border-[#10b981]/50 rounded-2xl p-6 sm:p-8 flex flex-col items-center text-center gap-4 shadow-[0_14px_38px_-18px_rgba(16,185,129,0.45)]">
+            <div className="w-14 h-14 rounded-full bg-[#10b981]/15 border border-[#34d399]/40 text-[#34d399] flex items-center justify-center">
               <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
                 verified
               </span>
             </div>
-            <h2 className="font-headline text-headline-sm text-pearl">
+            <h2 className="font-headline text-headline-sm text-[#86efac]">
               تبریک! مدیریت «{claimedResult.salonName}» برای شما فعال شد
             </h2>
             <p className="font-body text-body-md text-on-surface-variant max-w-md">
@@ -239,9 +240,7 @@ export default function ClaimSalonPage() {
               </button>
 
               {errorMsg && (
-                <div className="p-3 rounded-xl bg-error/15 border border-error/40 text-error font-body text-body-sm">
-                  {errorMsg}
-                </div>
+                <StatusAlert variant="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
               )}
             </form>
 

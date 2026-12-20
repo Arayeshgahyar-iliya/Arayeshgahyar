@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { StatusAlert } from './StatusAlert';
 import { useApp } from '../context/AppContext';
 
 export function CookieConsentGate() {
@@ -172,9 +173,7 @@ export function CookieConsentGate() {
         </label>
 
         {error && (
-          <div className="p-2.5 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-sm">
-            {error}
-          </div>
+          <StatusAlert variant="error" message={error} onDismiss={() => setError(null)} />
         )}
 
         {/* Action Buttons */}

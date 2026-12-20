@@ -89,11 +89,11 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
                       ) AS completed_appointments,
                       (
                         SELECT COUNT(*) FROM appointments a
-                        WHERE a.salon_id = sb.salon_id AND a.barber_id = sb.id AND a.status IN ('pending', 'confirmed') AND a.deleted_at IS NULL
+                        WHERE a.salon_id = sb.salon_id AND a.barber_id = sb.id AND a.status IN ('pending', 'approved', 'upcoming') AND a.deleted_at IS NULL
                       ) AS active_appointments,
                       (
                         SELECT COUNT(*) FROM appointments a
-                        WHERE a.salon_id = sb.salon_id AND a.barber_id = sb.id AND a.status = 'cancelled' AND a.deleted_at IS NULL
+                        WHERE a.salon_id = sb.salon_id AND a.barber_id = sb.id AND a.status = 'canceled' AND a.deleted_at IS NULL
                       ) AS cancelled_appointments,
                       (
                         SELECT COALESCE(SUM(a.price), 0) FROM appointments a

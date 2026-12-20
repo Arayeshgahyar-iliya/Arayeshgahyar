@@ -4,6 +4,7 @@ import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
 import { PlatformLogo } from '../components/PlatformLogo';
 import { SafeImage } from '../components/SafeImage';
+import { StatusAlert } from '../components/StatusAlert';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
@@ -406,9 +407,7 @@ export default function ProductDetailPage() {
             </div>
 
             {cartError && (
-              <div className="p-3 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm">
-                {cartError}
-              </div>
+              <StatusAlert variant="error" message={cartError} onDismiss={() => setCartError(null)} />
             )}
 
             {/* Add to Cart + Quick Order Modal Trigger + Telegram */}
@@ -543,9 +542,7 @@ export default function ProductDetailPage() {
                     </span>
                   </div>
                   {ordError && (
-                    <div className="p-2.5 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm">
-                      {ordError}
-                    </div>
+                    <StatusAlert variant="error" message={ordError} onDismiss={() => setOrdError(null)} />
                   )}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div className="flex flex-col gap-1">
