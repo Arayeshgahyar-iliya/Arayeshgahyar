@@ -114,7 +114,11 @@ function mapSalonRow(
   };
 }
 
-function mapProductRow(p: Record<string, unknown>, gallery: Record<string, unknown>[]) {
+function mapProductRow(
+  p: Record<string, unknown>,
+  gallery: Record<string, unknown>[],
+  includeInternalPricing = false
+) {
   let specs: { label: string; value: string }[] = [];
   try {
     specs = JSON.parse(String(p.specs_json || '[]'));
@@ -141,7 +145,7 @@ function mapProductRow(p: Record<string, unknown>, gallery: Record<string, unkno
     discountPrice: hasDiscount ? rawDiscount : null,
     discountPercent,
     supplyType: p.supply_type === 'warehouse' ? 'warehouse' : 'partner',
-    commissionRate: Number(p.commission_rate),
+    ...(includeInternalPricing ? { commissionRate: Number(p.commission_rate) } : {}),
     sellerId: p.seller_salon_id ? String(p.seller_salon_id) : 'ay-warehouse',
     sellerName: String(p.seller_name),
     sellerRatingFa: '۴٫۹',
@@ -357,6 +361,13 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
   // Single bootstrap payload for frontend hydration
   router.get('/bootstrap', async (c: AppContext) => {
+    const fetchMode = (c.req.header('sec-fetch-mode') || '').toLowerCase();
+    const fetchDest = (c.req.header('sec-fetch-dest') || '').toLowerCase();
+    if (fetchMode === 'navigate' || fetchDest === 'document') {
+      return c.json({ error: 'دسترسی مستقیم به این نشانی مجاز نیست.' }, 403);
+    }
+    const actor = c.get('authUser');
+    const includeInternalPricing = actor?.role === 'owner' || actor?.role === 'admin';
     const [settingsRow, flagsRes, integrationsRes, salonsRes, servicesRes, barbersRes, galleryRes, reviewsRes, whRes, productsRes, pGalleryRes, neighborhoods] =
       await Promise.all([
         c.env.DB.prepare(
@@ -436,7 +447,8 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         : productsRes.results.map((p) =>
             mapProductRow(
               p,
-              pGalleryRes.results.filter((g) => String(g.product_id) === String(p.id))
+              pGalleryRes.results.filter((g) => String(g.product_id) === String(p.id)),
+              includeInternalPricing
             )
           );
 
