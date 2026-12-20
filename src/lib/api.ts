@@ -175,6 +175,8 @@ export interface SecurityConfig {
   policyVersion: string;
   onlinePaymentEnabled: boolean;
   emailOtpReady?: boolean;
+  googleClientId?: string | null;
+  googleSignInEnabled?: boolean;
 }
 
 export interface BotProtectionPayload {

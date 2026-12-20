@@ -59,6 +59,7 @@ export type Env = {
   R2_SIGNED_URL_SECRET?: string;
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
+  GOOGLE_CLIENT_ID?: string;
   SMS_ENABLED?: string;
   SMS_PROVIDER?: string;
   SMS_API_KEY?: string;

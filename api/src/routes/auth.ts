@@ -14,6 +14,7 @@ import {
   verifyTotpCode,
 } from '../auth';
 import { newUlid, nowUtcIso } from '../db/client';
+import { ensureGoogleSubColumn, verifyGoogleIdToken } from '../db/googleAuth';
 import { getUserSalonMemberships } from '../db/salonAccess';
 import { isEmailOtpReady, sendOtpEmail } from '../email';
 import {
@@ -1825,6 +1826,8 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         policyVersion: CURRENT_POLICY_VERSION,
         onlinePaymentEnabled: c.env.PAYMENT_ENABLED === 'true',
         emailOtpReady: isEmailOtpReady(c.env),
+        googleClientId: c.env.GOOGLE_CLIENT_ID?.trim() || null,
+        googleSignInEnabled: Boolean(c.env.GOOGLE_CLIENT_ID?.trim()),
       },
     });
   });
@@ -1973,6 +1976,197 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     }
 
     return c.json({ ok: true, guestId });
+  });
+
+  // Official Google Identity Services Sign-In / Sign-Up (RS256 ID token verified server-side against Google JWKS)
+  router.post('/google', async (c: AppContext) => {
+    const googleClientId = c.env.GOOGLE_CLIENT_ID?.trim() || '';
+    if (!googleClientId) {
+      return c.json(
+        {
+          error: 'google_not_configured',
+          message: 'ورود با حساب گوگل هنوز روی سرور تنظیم نشده است. لطفاً از ورود با ایمیل یا رمز عبور استفاده کنید.',
+        },
+        503
+      );
+    }
+
+    const allowed = await checkRateLimit(c, 'google_auth', getClientIp(c), 20, 600);
+    if (!allowed) {
+      return c.json(
+        { error: 'rate_limited', message: 'تعداد تلاش‌های ورود بیش از حد مجاز است؛ لطفاً چند دقیقه صبر کنید.' },
+        429
+      );
+    }
+
+    const body = await readJsonBody(c);
+    const credential = typeof body?.credential === 'string' ? body.credential : '';
+    if (!credential) {
+      return c.json({ error: 'missing_credential', message: 'اعتبارنامه گوگل دریافت نشد.' }, 400);
+    }
+
+    let googleIdentity;
+    try {
+      googleIdentity = await verifyGoogleIdToken(credential, googleClientId);
+    } catch {
+      return c.json(
+        { error: 'google_verify_unavailable', message: 'بررسی اعتبار حساب گوگل موقتاً در دسترس نیست. لطفاً کمی بعد دوباره تلاش کنید.' },
+        502
+      );
+    }
+
+    if (!googleIdentity) {
+      return c.json(
+        { error: 'invalid_google_token', message: 'تأیید حساب گوگل ناموفق بود یا منقضی شده است.' },
+        401
+      );
+    }
+
+    await ensureGoogleSubColumn(c.env.DB);
+    const now = nowUtcIso();
+
+    let user = await c.env.DB.prepare(
+      `SELECT id, email, phone, full_name, role, salon_id, email_verified_at,
+              totp_enabled, is_active, google_sub
+       FROM users
+       WHERE deleted_at IS NULL AND (google_sub = ? OR LOWER(email) = ?)
+       ORDER BY CASE WHEN google_sub = ? THEN 0 ELSE 1 END
+       LIMIT 1`
+    )
+      .bind(googleIdentity.sub, googleIdentity.email, googleIdentity.sub)
+      .first<{
+        id: string;
+        email: string | null;
+        phone: string | null;
+        full_name: string;
+        role: UserRole;
+        salon_id: string | null;
+        email_verified_at: string | null;
+        totp_enabled: number;
+        is_active: number;
+        google_sub: string | null;
+      }>();
+
+    let isNewAccount = false;
+
+    if (user) {
+      if (user.is_active !== 1) {
+        return c.json(
+          { error: 'account_suspended', message: 'این حساب کاربری مسدود شده است. با پشتیبانی تماس بگیرید.' },
+          403
+        );
+      }
+
+      // Safely bind google_sub only if not already linked to a different Google subject
+      if (user.google_sub && user.google_sub !== googleIdentity.sub) {
+        return c.json(
+          {
+            error: 'google_mismatch',
+            message: 'این ایمیل قبلاً به یک حساب گوگل دیگر متصل شده است.',
+          },
+          409
+        );
+      }
+
+      await c.env.DB.prepare(
+        `UPDATE users
+         SET google_sub = COALESCE(google_sub, ?),
+             email_verified_at = COALESCE(email_verified_at, ?),
+             last_login_at = ?,
+             updated_at = ?
+         WHERE id = ?`
+      )
+        .bind(googleIdentity.sub, now, now, now, user.id)
+        .run();
+
+      // Still enforce 2FA if enabled on this account!
+      if (user.totp_enabled === 1) {
+        const challengeToken = await createSignedChallenge(user.id, c.env.SESSION_PEPPER);
+        return c.json({
+          requires2FA: true,
+          challengeToken,
+          message: 'حساب شما دارای ورود دومرحله‌ای است؛ لطفاً کد تأیید ۶ رقمی را وارد کنید.',
+        });
+      }
+    } else {
+      // Create new customer account (never auto-elevates privileges!)
+      isNewAccount = true;
+      const newUserId = newUlid();
+      await c.env.DB.prepare(
+        `INSERT INTO users (
+          id, email, password_hash, phone, full_name, role, email_verified_at,
+          is_active, google_sub, last_login_at, created_at, updated_at
+        ) VALUES (?, ?, NULL, NULL, ?, 'customer', ?, 1, ?, ?, ?, ?)`
+      )
+        .bind(
+          newUserId,
+          googleIdentity.email,
+          googleIdentity.fullName,
+          now,
+          googleIdentity.sub,
+          now,
+          now,
+          now
+        )
+        .run();
+
+      user = {
+        id: newUserId,
+        email: googleIdentity.email,
+        phone: null,
+        full_name: googleIdentity.fullName,
+        role: 'customer',
+        salon_id: null,
+        email_verified_at: now,
+        totp_enabled: 0,
+        is_active: 1,
+        google_sub: googleIdentity.sub,
+      };
+    }
+
+    const guestId = c.get('guestSessionId') ?? getCookie(c, guestCookieName(c)) ?? null;
+    await mergeGuestDataToUser(c, guestId, user.id);
+
+    await recordUserConsent(c, {
+      userId: user.id,
+      guestSessionId: guestId,
+      policyVersion: CURRENT_POLICY_VERSION,
+      cookiesPreferences: true,
+      consentContext: isNewAccount ? 'register' : 'login',
+    });
+
+    await createUserSession(c, { id: user.id, role: user.role }, { totpVerified: false });
+
+    const [permissions, salon_memberships] = await Promise.all([
+      getUserPermissions(c, user.id, user.role),
+      getUserSalonMemberships(c.env.DB, user.id),
+    ]);
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: isNewAccount ? 'GOOGLE_REGISTER_SUCCESS' : 'GOOGLE_LOGIN_SUCCESS',
+      targetType: 'users',
+      targetId: user.id,
+      metadata: { emailMasked: maskEmailForLog(user.email ?? googleIdentity.email) },
+    });
+
+    return c.json({
+      ok: true,
+      isNewAccount,
+      user: {
+        id: user.id,
+        email: user.email,
+        phone: user.phone,
+        full_name: user.full_name,
+        role: user.role,
+        salon_id: user.salon_id,
+        email_verified_at: user.email_verified_at ?? now,
+        totp_enabled: user.totp_enabled === 1,
+        permissions,
+        salon_memberships,
+      },
+    });
   });
 
   return router;

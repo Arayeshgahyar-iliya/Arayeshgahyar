@@ -492,6 +492,8 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         policyVersion: CURRENT_POLICY_VERSION,
         onlinePaymentEnabled: c.env.PAYMENT_ENABLED === 'true',
         emailOtpReady: isEmailOtpReady(c.env),
+        googleClientId: c.env.GOOGLE_CLIENT_ID?.trim() || null,
+        googleSignInEnabled: Boolean(c.env.GOOGLE_CLIENT_ID?.trim()),
       },
     });
   });

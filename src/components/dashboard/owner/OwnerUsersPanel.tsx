@@ -1,5 +1,4 @@
 import React, { useMemo, useState } from 'react';
-import { PasswordInput } from '../../PasswordInput';
 import { StatusAlert } from '../../StatusAlert';
 import { toFaDigits } from '../../../data/mockData';
 import {
@@ -57,7 +56,6 @@ export function OwnerUsersPanel({ users, onChanged }: OwnerUsersPanelProps) {
   const [detailLoading, setDetailLoading] = useState(false);
   const [detail, setDetail] = useState<DetailedUserProfile | null>(null);
 
-  const [manualPassword, setManualPassword] = useState('');
   const [tempPasswordShown, setTempPasswordShown] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [confirm2faReset, setConfirm2faReset] = useState(false);
@@ -98,7 +96,6 @@ export function OwnerUsersPanel({ users, onChanged }: OwnerUsersPanelProps) {
     setSelectedUserId(userId);
     setDetail(null);
     setTempPasswordShown(null);
-    setManualPassword('');
     setModalError(null);
     setModalSuccess(null);
     setConfirm2faReset(false);
@@ -146,37 +143,6 @@ export function OwnerUsersPanel({ users, onChanged }: OwnerUsersPanelProps) {
       await refreshDetail(detail.id);
     } catch (err) {
       setModalError(err instanceof Error ? err.message : 'ساخت رمز موقت ناموفق بود.');
-    } finally {
-      setActionBusy(null);
-    }
-  };
-
-  const handleSetManualPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!detail) return;
-    if (manualPassword.length < 8) {
-      setModalError('رمز عبور جدید باید حداقل ۸ نویسه باشد.');
-      return;
-    }
-    setActionBusy('manual');
-    setModalError(null);
-    setModalSuccess(null);
-    setTempPasswordShown(null);
-    try {
-      const res = await apiFetch<{ ok: boolean; revokedSessions: number }>(
-        `/api/v1/owner/users/${encodeURIComponent(detail.id)}/reset-password`,
-        {
-          method: 'POST',
-          body: JSON.stringify({ newPassword: manualPassword }),
-        }
-      );
-      setManualPassword('');
-      setModalSuccess(
-        `رمز عبور جدید ثبت شد و ${toFaDigits(res.revokedSessions)} نشست قبلی کاربر خارج گردید.`
-      );
-      await refreshDetail(detail.id);
-    } catch (err) {
-      setModalError(err instanceof Error ? err.message : 'تنظیم رمز عبور جدید ناموفق بود.');
     } finally {
       setActionBusy(null);
     }
@@ -552,14 +518,14 @@ export function OwnerUsersPanel({ users, onChanged }: OwnerUsersPanelProps) {
                   </div>
                 )}
 
-                {/* Safe Password Reset Section */}
+                {/* Safe Password Recovery Section */}
                 <div className="bg-surface-container-low border border-outline-variant rounded-xl p-4 flex flex-col gap-3">
                   <div>
                     <h3 className="font-title text-title-md text-pearl">
-                      بازیابی و تنظیم رمز عبور جدید
+                      بازیابی امن حساب (بدون دسترسی به رمز شخصی کاربر)
                     </h3>
-                    <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-                      رمز قبلی به‌صورت یک‌طرفه رمزنگاری شده و قابل مشاهده نیست. پس از تنظیم رمز جدید یا موقت، همه نشست‌های قبلی کاربر خودکار بسته می‌شوند.
+                    <p className="font-body text-body-sm text-on-surface-variant mt-0.5 leading-relaxed">
+                      برای رعایت کامل حریم خصوصی کاربران، نه رمز قبلی قابل مشاهده است و نه امکان تعیین رمز دائمی توسط مدیریت وجود دارد. فقط در صورت درخواست کاربر می‌توانید یک رمز موقت تصادفی صادر کنید تا همه نشست‌های قبلی بسته شوند و کاربر بلافاصله پس از ورود رمز شخصی خود را انتخاب کند.
                     </p>
                   </div>
 
@@ -570,28 +536,9 @@ export function OwnerUsersPanel({ users, onChanged }: OwnerUsersPanelProps) {
                       onClick={() => void handleGenerateTempPassword()}
                       className="min-h-[42px] px-4 rounded-xl bg-[#e5c158]/20 border border-[#e5c158]/60 text-[#f0d680] font-label text-label-sm hover:bg-[#e5c158] hover:text-black transition-colors disabled:opacity-60"
                     >
-                      {actionBusy === 'temp' ? 'در حال ساخت...' : 'ساخت رمز موقت یک‌بارنمایش'}
+                      {actionBusy === 'temp' ? 'در حال ساخت...' : 'صدور رمز موقت تصادفی یک‌بارنمایش'}
                     </button>
                   </div>
-
-                  <form onSubmit={handleSetManualPassword} className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-outline-variant/60">
-                    <div className="flex-1">
-                      <PasswordInput
-                        id="owner-manual-pw"
-                        value={manualPassword}
-                        onChange={(e) => setManualPassword(e.target.value)}
-                        placeholder="رمز جدید دلخواه (حداقل ۸ نویسه)"
-                        className="min-h-[42px] w-full px-3 rounded-xl bg-surface-container border border-outline-variant text-on-surface font-body text-body-sm"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={actionBusy !== null || manualPassword.length < 8}
-                      className="min-h-[42px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-50 shrink-0"
-                    >
-                      {actionBusy === 'manual' ? 'در حال ثبت...' : 'ذخیره رمز جدید'}
-                    </button>
-                  </form>
                 </div>
 
                 {/* Security Actions */}

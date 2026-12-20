@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { BotProtectionWidget, preloadTurnstileScript } from '../components/BotProtectionWidget';
+import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { Layout } from '../components/Layout';
 import { PasswordInput } from '../components/PasswordInput';
 import { SafeImage } from '../components/SafeImage';
@@ -160,6 +161,18 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
       return false;
     }
     return true;
+  };
+
+  const handleGoogleSuccess = async (user: AuthUser) => {
+    setErrorMsg(null);
+    await refreshAuth();
+    navigateAfterAuth(user);
+  };
+
+  const handleGoogleRequires2FA = (token: string, message?: string) => {
+    setErrorMsg(null);
+    setInfoMsg(message || 'حساب شما دارای ورود دومرحله‌ای است؛ کد ۶ رقمی را وارد کنید.');
+    setChallengeToken(token);
   };
 
   const handleBootstrapOwner = async (e: React.FormEvent) => {
@@ -783,6 +796,21 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
               </form>
             ) : viewMode === 'signin' ? (
               <div className="flex flex-col gap-4">
+                <GoogleSignInButton
+                  clientId={securityConfig.googleClientId}
+                  onSuccess={handleGoogleSuccess}
+                  onRequires2FA={handleGoogleRequires2FA}
+                  onError={(msg) => {
+                    setInfoMsg(null);
+                    setErrorMsg(msg);
+                  }}
+                  disabled={loading}
+                />
+                <div className="flex items-center gap-3 text-on-surface-variant font-label text-label-sm">
+                  <span className="h-px flex-1 bg-outline-variant" aria-hidden="true" />
+                  <span>یا ورود با ایمیل</span>
+                  <span className="h-px flex-1 bg-outline-variant" aria-hidden="true" />
+                </div>
                 <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-surface-container-low border border-outline-variant">
                   <button
                     type="button"
@@ -1093,6 +1121,22 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
               )
             ) : viewMode === 'register' ? (
               <form onSubmit={handleRegister} className="flex flex-col gap-4">
+                <GoogleSignInButton
+                  clientId={securityConfig.googleClientId}
+                  label="ثبت‌نام و ادامه دادن با Google"
+                  onSuccess={handleGoogleSuccess}
+                  onRequires2FA={handleGoogleRequires2FA}
+                  onError={(msg) => {
+                    setInfoMsg(null);
+                    setErrorMsg(msg);
+                  }}
+                  disabled={loading}
+                />
+                <div className="flex items-center gap-3 text-on-surface-variant font-label text-label-sm">
+                  <span className="h-px flex-1 bg-outline-variant" aria-hidden="true" />
+                  <span>یا ساخت حساب با شماره موبایل و ایمیل</span>
+                  <span className="h-px flex-1 bg-outline-variant" aria-hidden="true" />
+                </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="reg-name" className="font-label text-label-md text-on-surface">

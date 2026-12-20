@@ -637,6 +637,15 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
         .all<{ permission: string }>(),
     ]);
 
+    const owner = c.get('authUser')!;
+    await writeAuditLog(c, {
+      actorUserId: owner.id,
+      actorRole: 'owner',
+      action: 'OWNER_VIEWED_USER_PROFILE',
+      targetType: 'users',
+      targetId,
+    });
+
     return c.json({
       user: {
         ...userRow,
@@ -649,13 +658,10 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     });
   });
 
-  // Owner-only: Set a new password or generate a one-time temporary password (never reveals old password)
+  // Owner-only: Generate a random one-time temporary password (never reveals old password or accepts owner-chosen permanent passwords)
   router.post('/users/:id/reset-password', async (c: AppContext) => {
     const owner = c.get('authUser')!;
     const targetId = c.req.param('id') ?? '';
-    const body = await readJsonBody(c);
-    const generateTemp = body?.generateTemp === true;
-    const rawPassword = typeof body?.newPassword === 'string' ? body.newPassword : '';
 
     if (targetId === owner.id) {
       return c.json(
@@ -680,14 +686,7 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       return c.json({ error: 'forbidden', message: 'تغییر رمز حساب مالک اصلی از این مسیر مجاز نیست.' }, 403);
     }
 
-    const nextPassword = generateTemp ? generateReadableTempPassword(12) : rawPassword;
-    if (nextPassword.length < 8 || nextPassword.length > 128) {
-      return c.json(
-        { error: 'weak_password', message: 'رمز عبور جدید باید حداقل ۸ نویسه باشد.' },
-        400
-      );
-    }
-
+    const nextPassword = generateReadableTempPassword(14);
     const now = nowUtcIso();
     const passwordHash = await hashPassword(nextPassword);
 
@@ -712,8 +711,8 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       ).bind(
         newUlid(),
         targetId,
-        'بازنشانی رمز عبور توسط مالک سامانه',
-        'رمز عبور حساب شما توسط مدیریت بازنشانی شد و نشست‌های قبلی لغو گردید. لطفاً پس از ورود، رمز دلخواه خود را تنظیم کنید.',
+        'صدور رمز موقت امن توسط مدیریت سامانه',
+        'یک رمز عبور موقت برای بازیابی حساب شما صادر شد و تمام نشست‌های قبلی بسته شدند. لطفاً بلافاصله پس از ورود، از بخش امنیت حساب رمز شخصی جدیدی انتخاب کنید.',
         now
       ),
     ]);
@@ -725,15 +724,15 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       targetType: 'users',
       targetId,
       metadata: {
-        mode: generateTemp ? 'generated_temp' : 'manual_set',
+        mode: 'generated_temp',
         revokedSessions: Number(activeSessionsRow?.cnt ?? 0),
       },
     });
 
     return c.json({
       ok: true,
-      mode: generateTemp ? 'generated_temp' : 'manual_set',
-      temporaryPassword: generateTemp ? nextPassword : null,
+      mode: 'generated_temp',
+      temporaryPassword: nextPassword,
       revokedSessions: Number(activeSessionsRow?.cnt ?? 0),
     });
   });
@@ -797,9 +796,20 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       c.env.DB.prepare(
         `UPDATE users SET totp_enabled = 0, totp_secret_enc = NULL, updated_at = ? WHERE id = ?`
       ).bind(now, targetId),
+      c.env.DB.prepare(`DELETE FROM totp_recovery_codes WHERE user_id = ?`).bind(targetId),
       c.env.DB.prepare(
         `UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`
       ).bind(now, targetId),
+      c.env.DB.prepare(
+        `INSERT INTO notifications (id, user_id, channel, type, title, body, status, created_at)
+         VALUES (?, ?, 'in_app', 'security_alert', ?, ?, 'sent', ?)`
+      ).bind(
+        newUlid(),
+        targetId,
+        'بازنشانی ورود دومرحله‌ای حساب',
+        'ورود دومرحله‌ای حساب شما توسط مالک سامانه بازنشانی شد. لطفاً در اولین ورود دوباره آن را فعال کنید.',
+        now
+      ),
     ]);
 
     await writeAuditLog(c, {

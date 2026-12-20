@@ -708,19 +708,19 @@ export default function OwnerPanelPage() {
             <div className="min-w-0 flex flex-col">
               <span className="font-title text-title-sm text-[#f0d680] inline-flex items-center gap-1.5 truncate">
                 <span className="w-2 h-2 rounded-full bg-[#e5c158] shrink-0" aria-hidden="true" />
-                <span>کنسول مالک اصلی</span>
+                <span>پنل اصلی مالک</span>
               </span>
               <span className="font-label text-[11px] text-on-surface-variant truncate hidden md:inline">
-                {authUser?.full_name} • کنترل کامل کل سامانه
+                {authUser?.full_name} • همه امکانات یکجا اینجاست
               </span>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0 overflow-x-auto">
+          <div className="flex items-center gap-2 shrink-0">
             <PanelSwitcherBar
               currentPanel="owner"
               items={[
-                { kind: 'owner', to: PORTAL_ROUTES.owner, label: 'کنسول مالک' },
-                { kind: 'admin', to: PORTAL_ROUTES.admin, label: 'پنل عملیات' },
+                { kind: 'owner', to: PORTAL_ROUTES.owner, label: 'پنل اصلی مالک' },
+                { kind: 'admin', to: PORTAL_ROUTES.admin, label: 'پنل کارمندان' },
                 { kind: 'barber', to: PORTAL_ROUTES.barber, label: 'پنل آرایشگاه' },
               ]}
             />
@@ -1014,9 +1014,9 @@ export default function OwnerPanelPage() {
                       </button>
                       <Link
                         to={`${PORTAL_ROUTES.admin}/salons`}
-                        className="min-h-[44px] px-4 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap"
+                        className="min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm inline-flex items-center hover:border-primary transition-colors whitespace-nowrap"
                       >
-                        افزودن آرایشگاه روی نقشه
+                        افزودن سالن روی نقشه
                       </Link>
                       <Link
                         to={`${PORTAL_ROUTES.admin}/salons?open=neighborhoods`}
