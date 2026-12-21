@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { MediaUploader } from '../../MediaUploader';
 import { SafeImage } from '../../SafeImage';
 import { StatusAlert } from '../../StatusAlert';
+import { ProductKeywordsModal } from './ProductKeywordsModal';
 import { useApp } from '../../../context/AppContext';
 import { formatToman, IMAGES, STORE_CATEGORIES, toFaDigits } from '../../../data/mockData';
 import {
@@ -10,10 +11,12 @@ import {
   apiUploadFormData,
   formatJalaliDateTime,
   type AdminDashboardPayload,
+  type ProductCategoryItem,
   type StoreOrderRow,
 } from '../../../lib/api';
+import { parseKeywordList } from '../../../lib/search';
 
-type StoreTab = 'overview' | 'products' | 'add' | 'orders';
+type StoreTab = 'overview' | 'products' | 'add' | 'categories' | 'orders';
 type ProductFilter = 'all' | 'warehouse' | 'partner' | 'low_stock' | 'inactive';
 type OrderStatusFilter = 'all' | 'pending' | 'confirmed' | 'preparing' | 'shipped' | 'delivered' | 'canceled';
 
@@ -50,7 +53,7 @@ export function StoreManagementPanel({
   initialTab = 'overview',
   onDataChanged,
 }: StoreManagementPanelProps) {
-  const { hasPermission } = useApp();
+  const { hasPermission, siteSettings, refreshBootstrap } = useApp();
 
   const canCreate = hasPermission('products.create');
   const canEdit = hasPermission('products.edit');
@@ -64,6 +67,7 @@ export function StoreManagementPanel({
     (tab: StoreTab): StoreTab => {
       if (tab === 'add' && !canCreate) return canViewProducts ? 'products' : 'orders';
       if (tab === 'products' && !canViewProducts) return 'orders';
+      if (tab === 'categories' && !canViewProducts) return 'orders';
       if (tab === 'orders' && !canOrders) return canViewProducts ? 'products' : 'overview';
       return tab;
     },
@@ -112,6 +116,21 @@ export function StoreManagementPanel({
   const [editDiscountPrice, setEditDiscountPrice] = useState('');
   const [editStock, setEditStock] = useState('');
   const [editCommission, setEditCommission] = useState('');
+  const [editKeywords, setEditKeywords] = useState<string[]>([]);
+
+  // Search keywords modal state
+  const [keywordsModalTarget, setKeywordsModalTarget] = useState<'add' | 'edit' | null>(null);
+
+  // Category manager state
+  const [newCatName, setNewCatName] = useState('');
+  const [newCatShortLabel, setNewCatShortLabel] = useState('');
+  const [newCatOrder, setNewCatOrder] = useState('70');
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
+  const [editCatName, setEditCatName] = useState('');
+  const [editCatShortLabel, setEditCatShortLabel] = useState('');
+  const [editCatOrder, setEditCatOrder] = useState('10');
+  const [deletingCatId, setDeletingCatId] = useState<string | null>(null);
+  const [reassignCatName, setReassignCatName] = useState('');
 
   // Add new product form (single-step with upfront images)
   const [newName, setNewName] = useState('');
@@ -122,8 +141,11 @@ export function StoreManagementPanel({
   const [newPrice, setNewPrice] = useState('');
   const [newDiscountPrice, setNewDiscountPrice] = useState('');
   const [newStock, setNewStock] = useState('10');
-  const [newCommission, setNewCommission] = useState('12');
+  const [newCommission, setNewCommission] = useState(() =>
+    String(siteSettings.defaultCommissionRate ?? 12)
+  );
   const [newDescription, setNewDescription] = useState('');
+  const [newKeywords, setNewKeywords] = useState<string[]>([]);
   const [creatingProd, setCreatingProd] = useState(false);
   const [createProgressText, setCreateProgressText] = useState('');
   const [coverFile, setCoverFile] = useState<File | null>(null);
@@ -240,6 +262,18 @@ export function StoreManagementPanel({
       if (payload.salons.length > 0) {
         setNewSellerId((prev) => prev || String(payload.salons[0].id));
       }
+      if (payload.nextProductSku) {
+        setNewSku((prev) => prev.trim() || payload.nextProductSku || '');
+      }
+      if (typeof payload.defaultCommissionRate === 'number') {
+        setNewCommission(String(payload.defaultCommissionRate));
+      }
+      if (Array.isArray(payload.productCategories) && payload.productCategories.length > 0) {
+        const activeNames = payload.productCategories.filter((c) => c.isActive).map((c) => c.name);
+        if (activeNames.length > 0) {
+          setNewCat((prev) => (activeNames.includes(prev) ? prev : activeNames[0]));
+        }
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'دریافت اطلاعات فروشگاه انجام نشد.');
     } finally {
@@ -254,6 +288,24 @@ export function StoreManagementPanel({
   const products = useMemo(() => data?.products ?? [], [data]);
   const orders = useMemo(() => data?.orders ?? [], [data]);
   const salons = useMemo(() => data?.salons ?? [], [data]);
+  const managedCategories: ProductCategoryItem[] = useMemo(
+    () =>
+      data?.productCategories && data.productCategories.length > 0
+        ? data.productCategories
+        : STORE_CATEGORIES.map((c, idx) => ({
+            id: `default-cat-${idx + 1}`,
+            name: c.id,
+            shortLabel: c.shortLabel,
+            sortOrder: (idx + 1) * 10,
+            isActive: true,
+            productCount: 0,
+          })),
+    [data]
+  );
+  const configuredCommissionRate =
+    typeof data?.defaultCommissionRate === 'number'
+      ? data.defaultCommissionRate
+      : siteSettings.defaultCommissionRate ?? 12;
 
   const metrics = useMemo(() => {
     const totalProducts = products.length;
@@ -298,15 +350,15 @@ export function StoreManagementPanel({
 
   const productCategories = useMemo(() => {
     const set = new Set<string>();
-    for (const c of STORE_CATEGORIES) {
-      if (c.id && c.id !== 'همه') set.add(c.id);
+    for (const c of managedCategories) {
+      if (c.name && c.name !== 'همه') set.add(c.name);
     }
     for (const p of products) {
       const cat = String(p.category || '').trim();
       if (cat) set.add(cat);
     }
     return Array.from(set);
-  }, [products]);
+  }, [managedCategories, products]);
 
   const filteredProducts = useMemo(() => {
     const q = productQuery.trim().toLowerCase();
@@ -358,6 +410,7 @@ export function StoreManagementPanel({
     setEditDiscountPrice(p.discount_price ? String(p.discount_price) : '');
     setEditStock(String(p.stock_qty ?? 0));
     setEditCommission(String(p.commission_rate ?? 0));
+    setEditKeywords(parseKeywordList(String(p.search_keywords || '')));
   };
 
   const handleSaveProductEdit = async (pid: string, supplyType: string) => {
@@ -375,10 +428,11 @@ export function StoreManagementPanel({
           discountPrice: editDiscountPrice.trim() ? Number(editDiscountPrice) : null,
           stockQty: Number(editStock),
           commissionRate: supplyType === 'warehouse' ? 0 : Number(editCommission),
+          searchKeywords: editKeywords,
         }),
       });
       setEditingProdId(null);
-      showToast('اطلاعات محصول با موفقیت ذخیره شد.');
+      showToast('اطلاعات و کلمات کلیدی محصول با موفقیت ذخیره شد.');
       await loadStoreData();
       onDataChanged?.();
     } catch (err) {
@@ -469,21 +523,30 @@ export function StoreManagementPanel({
     const uploadWarnings: string[] = [];
 
     try {
-      const res = await apiFetch<{ id: string; slug: string }>('/api/v1/admin/products', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: productTitle,
-          category: newCat,
-          supplyType: newSupply,
-          sellerSalonId: newSupply === 'partner' ? newSellerId : undefined,
-          sku: newSku.trim() || undefined,
-          price: parsedPrice,
-          discountPrice: newDiscountPrice.trim() ? Number(newDiscountPrice) : null,
-          stockQty: Math.max(0, Math.floor(Number(newStock) || 0)),
-          commissionRate: newSupply === 'warehouse' ? 0 : Number(newCommission),
-          description: newDescription.trim() || undefined,
-        }),
-      });
+      const res = await apiFetch<{ id: string; slug: string; sku?: string; commissionRate?: number }>(
+        '/api/v1/admin/products',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            name: productTitle,
+            category: newCat,
+            supplyType: newSupply,
+            sellerSalonId: newSupply === 'partner' ? newSellerId : undefined,
+            sku: newSku.trim() || undefined,
+            price: parsedPrice,
+            discountPrice: newDiscountPrice.trim() ? Number(newDiscountPrice) : null,
+            stockQty: Math.max(0, Math.floor(Number(newStock) || 0)),
+            commissionRate:
+              newSupply === 'warehouse'
+                ? 0
+                : newCommission.trim() !== ''
+                  ? Number(newCommission)
+                  : configuredCommissionRate,
+            description: newDescription.trim() || undefined,
+            searchKeywords: newKeywords,
+          }),
+        }
+      );
 
       if (coverFile) {
         setCreateProgressText('در حال بارگذاری تصویر اصلی محصول...');
@@ -525,33 +588,141 @@ export function StoreManagementPanel({
         }
       }
 
-      // Clean form completely
+      // Clean form completely and prepare next auto SKU / commission
       setNewName('');
       setNewSku('');
       setNewPrice('');
       setNewDiscountPrice('');
       setNewDescription('');
+      setNewKeywords([]);
       setNewStock('10');
+      setNewCommission(String(configuredCommissionRate));
       clearCoverFile();
       for (const item of galleryFiles) URL.revokeObjectURL(item.previewUrl);
       setGalleryFiles([]);
 
       await loadStoreData();
+      void refreshBootstrap();
       onDataChanged?.();
       setActiveTab('products');
 
       if (uploadWarnings.length > 0) {
         setErrorMsg(
-          `محصول «${productTitle}» ثبت شد، اما در بارگذاری برخی تصاویر خطا رخ داد: ${uploadWarnings.join(' | ')}`
+          `محصول «${productTitle}» با کد ${res.sku || 'خودکار'} ثبت شد، اما در بارگذاری برخی تصاویر خطا رخ داد: ${uploadWarnings.join(' | ')}`
         );
       } else {
-        showToast(`محصول «${productTitle}» همراه با تمام اطلاعات و تصاویر با موفقیت ثبت و منتشر شد.`);
+        showToast(
+          `محصول «${productTitle}» با کد ${res.sku || 'خودکار'} و تمام اطلاعات و تصاویر با موفقیت ثبت و منتشر شد.`
+        );
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'افزودن محصول انجام نشد.');
     } finally {
       setCreatingProd(false);
       setCreateProgressText('');
+    }
+  };
+
+  // Category CRUD handlers
+  const handleCreateCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanName = newCatName.trim();
+    if (cleanName.length < 2) {
+      setErrorMsg('نام دسته‌بندی باید حداقل ۲ حرف باشد.');
+      return;
+    }
+    setBusyId('cat-create');
+    setErrorMsg(null);
+    try {
+      await apiFetch('/api/v1/admin/store/categories', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: cleanName,
+          shortLabel: newCatShortLabel.trim() || cleanName,
+          sortOrder: Number(newCatOrder) || 70,
+        }),
+      });
+      setNewCatName('');
+      setNewCatShortLabel('');
+      setNewCatOrder(String((managedCategories.length + 2) * 10));
+      showToast(`دسته‌بندی «${cleanName}» با موفقیت اضافه شد.`);
+      await loadStoreData();
+      await refreshBootstrap();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ثبت دسته‌بندی انجام نشد.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleSaveCategoryEdit = async (cat: ProductCategoryItem) => {
+    const cleanName = editCatName.trim();
+    if (cleanName.length < 2) {
+      setErrorMsg('نام دسته‌بندی باید حداقل ۲ حرف باشد.');
+      return;
+    }
+    setBusyId(`cat-${cat.id}`);
+    setErrorMsg(null);
+    try {
+      await apiFetch(`/api/v1/admin/store/categories/${encodeURIComponent(cat.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: cleanName,
+          shortLabel: editCatShortLabel.trim() || cleanName,
+          sortOrder: Number(editCatOrder) || 10,
+        }),
+      });
+      setEditingCatId(null);
+      showToast('دسته‌بندی با موفقیت به‌روزرسانی شد و محصولات مرتبط هم هماهنگ شدند.');
+      await loadStoreData();
+      await refreshBootstrap();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ویرایش دسته‌بندی انجام نشد.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleToggleCategoryActive = async (cat: ProductCategoryItem) => {
+    setBusyId(`cat-act-${cat.id}`);
+    setErrorMsg(null);
+    try {
+      await apiFetch(`/api/v1/admin/store/categories/${encodeURIComponent(cat.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isActive: !cat.isActive }),
+      });
+      showToast(
+        !cat.isActive ? `دسته‌بندی «${cat.name}» فعال شد.` : `دسته‌بندی «${cat.name}» موقتاً پنهان شد.`
+      );
+      await loadStoreData();
+      await refreshBootstrap();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'تغییر وضعیت دسته‌بندی انجام نشد.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleDeleteCategory = async (cat: ProductCategoryItem) => {
+    setBusyId(`cat-del-${cat.id}`);
+    setErrorMsg(null);
+    try {
+      const qs =
+        cat.productCount > 0 && reassignCatName
+          ? `?reassignTo=${encodeURIComponent(reassignCatName)}`
+          : '';
+      await apiFetch(`/api/v1/admin/store/categories/${encodeURIComponent(cat.id)}${qs}`, {
+        method: 'DELETE',
+      });
+      setDeletingCatId(null);
+      setReassignCatName('');
+      showToast(`دسته‌بندی «${cat.name}» با موفقیت حذف شد.`);
+      await loadStoreData();
+      await refreshBootstrap();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'حذف دسته‌بندی انجام نشد.');
+    } finally {
+      setBusyId(null);
     }
   };
 
@@ -606,6 +777,16 @@ export function StoreManagementPanel({
       : []),
     ...(canCreate
       ? [{ id: 'add' as StoreTab, label: 'افزودن محصول', icon: 'add_box' }]
+      : []),
+    ...(canViewProducts
+      ? [
+          {
+            id: 'categories' as StoreTab,
+            label: 'مدیریت دسته‌بندی‌ها',
+            icon: 'category',
+            badge: managedCategories.length,
+          },
+        ]
       : []),
     ...(canOrders
       ? [
@@ -1238,6 +1419,30 @@ export function StoreManagementPanel({
                               />
                             </div>
 
+                            {/* Search keywords trigger for edit */}
+                            <div className="rounded-xl bg-surface-container-low border border-outline-variant p-3 flex items-center justify-between flex-wrap gap-2">
+                              <div className="flex flex-col gap-0.5 min-w-0">
+                                <span className="font-label text-label-sm text-pearl">
+                                  کلمات کلیدی و حالت‌های جستجو ({toFaDigits(editKeywords.length)})
+                                </span>
+                                <span className="font-body text-[12px] text-on-surface-variant truncate">
+                                  {editKeywords.length > 0
+                                    ? editKeywords.slice(0, 6).join('، ')
+                                    : 'هنوز واژه جایگزینی برای راحت‌تر پیدا شدن محصول ثبت نشده است.'}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => setKeywordsModalTarget('edit')}
+                                className="min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center gap-1.5 shrink-0"
+                              >
+                                <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
+                                  manage_search
+                                </span>
+                                <span>تنظیم حالت‌های جستجو</span>
+                              </button>
+                            </div>
+
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                               <MediaUploader
                                 entityType="product_cover"
@@ -1374,6 +1579,54 @@ export function StoreManagementPanel({
                       className="p-3.5 bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                     />
                   </div>
+
+                  {/* Dedicated search keywords launcher */}
+                  <div className="rounded-xl bg-surface-container-low border border-primary/35 p-3.5 flex flex-col gap-2.5">
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <div className="flex flex-col gap-0.5">
+                        <span className="font-label text-label-sm text-pearl flex items-center gap-1.5">
+                          <span className="material-symbols-outlined text-primary text-title-sm" aria-hidden="true">
+                            manage_search
+                          </span>
+                          <span>کلمات کلیدی و حالت‌های مختلف جستجو</span>
+                        </span>
+                        <span className="font-body text-[12px] text-on-surface-variant">
+                          نام‌های جایگزین، غلط‌های رایج و مدل‌های انگلیسی را وارد کنید تا مشتری سریع‌تر پیدایش کند.
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setKeywordsModalTarget('add')}
+                        className="min-h-[38px] px-4 rounded-xl bg-primary/15 border border-primary/45 text-primary font-label text-label-sm inline-flex items-center gap-1.5 shrink-0 hover:bg-primary/25"
+                      >
+                        <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
+                          open_in_new
+                        </span>
+                        <span>
+                          {newKeywords.length > 0
+                            ? `ویرایش عبارت‌ها (${toFaDigits(newKeywords.length)})`
+                            : 'باز کردن صفحه کلمات جستجو'}
+                        </span>
+                      </button>
+                    </div>
+                    {newKeywords.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {newKeywords.slice(0, 10).map((kw) => (
+                          <span
+                            key={kw}
+                            className="px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant text-pearl font-body text-[11px]"
+                          >
+                            {kw}
+                          </span>
+                        ))}
+                        {newKeywords.length > 10 && (
+                          <span className="px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant text-on-surface-variant font-body text-[11px]">
+                            + {toFaDigits(newKeywords.length - 10)} مورد دیگر
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
                 </div>
 
                 {/* Cover Image Dropzone */}
@@ -1476,11 +1729,17 @@ export function StoreManagementPanel({
                     </label>
                     <select
                       value={newSupply}
-                      onChange={(e) => setNewSupply(e.target.value as 'warehouse' | 'partner')}
+                      onChange={(e) => {
+                        const val = e.target.value as 'warehouse' | 'partner';
+                        setNewSupply(val);
+                        setNewCommission(val === 'partner' ? String(configuredCommissionRate) : '0');
+                      }}
                       className="min-h-[42px] px-3.5 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface"
                     >
                       <option value="warehouse">انبار مرکزی آرایشگاه‌یار (کمیسیون صفر)</option>
-                      <option value="partner">عرضه‌شده توسط سالن همکار</option>
+                      <option value="partner">
+                        عرضه‌شده توسط سالن همکار (کمیسیون خودکار {toFaDigits(configuredCommissionRate)}٪)
+                      </option>
                     </select>
                   </div>
 
@@ -1504,9 +1763,18 @@ export function StoreManagementPanel({
                         </select>
                       </div>
                       <div className="flex flex-col gap-1.5">
-                        <label className="font-label text-label-sm text-on-surface-variant">
-                          درصد کمیسیون پلتفرم
-                        </label>
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="font-label text-label-sm text-on-surface-variant">
+                            درصد کمیسیون پلتفرم
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setNewCommission(String(configuredCommissionRate))}
+                            className="font-label text-[11px] text-primary hover:underline"
+                          >
+                            اعمال نرخ تنظیمات ({toFaDigits(configuredCommissionRate)}٪)
+                          </button>
+                        </div>
                         <input
                           type="number"
                           min={0}
@@ -1515,22 +1783,43 @@ export function StoreManagementPanel({
                           onChange={(e) => setNewCommission(e.target.value)}
                           className="min-h-[42px] px-3.5 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface tabular-nums"
                         />
+                        <span className="font-body text-[11px] text-on-surface-variant">
+                          به‌طور خودکار از نرخ کمیسیون پیش‌فرض تنظیمات شما خوانده شده است.
+                        </span>
                       </div>
                     </>
                   )}
 
                   <div className="flex flex-col gap-1.5">
-                    <label className="font-label text-label-sm text-on-surface-variant">
-                      کد کالا (اختیاری)
-                    </label>
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="font-label text-label-sm text-on-surface-variant">
+                        کد کالا (تولید خودکار)
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (data?.nextProductSku && newSku !== data.nextProductSku) {
+                            setNewSku(data.nextProductSku);
+                          } else {
+                            setNewSku(`AY-${Math.floor(1000 + Math.random() * 9000)}`);
+                          }
+                        }}
+                        className="font-label text-[11px] text-primary hover:underline"
+                      >
+                        تولید کد جدید
+                      </button>
+                    </div>
                     <input
                       type="text"
                       dir="ltr"
                       value={newSku}
                       onChange={(e) => setNewSku(e.target.value)}
-                      placeholder="AY-1001"
-                      className="min-h-[42px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-xl text-on-surface"
+                      placeholder={data?.nextProductSku || 'AY-1001'}
+                      className="min-h-[42px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-xl text-on-surface font-mono"
                     />
+                    <span className="font-body text-[11px] text-on-surface-variant">
+                      اگر خالی بگذارید، سرور به‌صورت خودکار کد یکتا می‌سازد.
+                    </span>
                   </div>
                 </div>
 
@@ -1626,6 +1915,264 @@ export function StoreManagementPanel({
                 </button>
               </div>
             </form>
+          )}
+
+          {/* 3.5. CATEGORIES MANAGEMENT */}
+          {activeTab === 'categories' && canViewProducts && (
+            <div className="flex flex-col gap-4">
+              {canCreate && (
+                <form
+                  onSubmit={handleCreateCategory}
+                  className="bg-surface-container border border-outline-variant rounded-2xl p-5 flex flex-col gap-3.5"
+                >
+                  <div>
+                    <h2 className="font-title text-title-md text-pearl">افزودن دسته‌بندی جدید فروشگاه</h2>
+                    <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                      هر دسته‌ای که اضافه، ویرایش یا پنهان کنید بلافاصله در فیلترهای فروشگاه مشتریان و فرم محصولات اعمال می‌شود.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                    <div className="sm:col-span-5 flex flex-col gap-1">
+                      <label className="font-label text-label-sm text-on-surface">
+                        نام کامل دسته‌بندی <span className="text-error">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        minLength={2}
+                        value={newCatName}
+                        onChange={(e) => setNewCatName(e.target.value)}
+                        placeholder="مثلاً ماشین اصلاح حرفه‌ای"
+                        className="min-h-[42px] px-3.5 bg-surface-container-low border border-outline rounded-xl text-on-surface"
+                      />
+                    </div>
+                    <div className="sm:col-span-3 flex flex-col gap-1">
+                      <label className="font-label text-label-sm text-on-surface-variant">
+                        نام کوتاه (اختیاری)
+                      </label>
+                      <input
+                        type="text"
+                        value={newCatShortLabel}
+                        onChange={(e) => setNewCatShortLabel(e.target.value)}
+                        placeholder="نمایش روی فیلتر"
+                        className="min-h-[42px] px-3.5 bg-surface-container-low border border-outline rounded-xl text-on-surface"
+                      />
+                    </div>
+                    <div className="sm:col-span-2 flex flex-col gap-1">
+                      <label className="font-label text-label-sm text-on-surface-variant">
+                        ترتیب نمایش
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        max={9999}
+                        value={newCatOrder}
+                        onChange={(e) => setNewCatOrder(e.target.value)}
+                        className="min-h-[42px] px-3.5 bg-surface-container-low border border-outline rounded-xl text-on-surface tabular-nums"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <button
+                        type="submit"
+                        disabled={busyId === 'cat-create'}
+                        className="w-full min-h-[42px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
+                      >
+                        {busyId === 'cat-create' ? 'در حال ثبت...' : 'افزودن دسته'}
+                      </button>
+                    </div>
+                  </div>
+                </form>
+              )}
+
+              <div className="grid grid-cols-1 gap-2.5">
+                {managedCategories.map((cat) => {
+                  const isEditing = editingCatId === cat.id;
+                  const isDeleting = deletingCatId === cat.id;
+                  const otherCategoryNames = managedCategories
+                    .filter((c) => c.id !== cat.id)
+                    .map((c) => c.name);
+
+                  return (
+                    <article
+                      key={cat.id}
+                      className={`rounded-2xl bg-surface-container border p-4 flex flex-col gap-3 ${
+                        cat.isActive ? 'border-outline-variant' : 'border-outline opacity-75'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between flex-wrap gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-10 h-10 rounded-xl bg-primary/12 border border-primary/30 text-primary flex items-center justify-center shrink-0">
+                            <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                              category
+                            </span>
+                          </div>
+                          <div className="flex flex-col min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-title text-title-sm text-pearl">{cat.name}</span>
+                              {!cat.isActive && (
+                                <span className="px-2 py-0.5 rounded-md bg-surface-container-low border border-outline text-on-surface-variant font-label text-[11px]">
+                                  مخفی در فروشگاه
+                                </span>
+                              )}
+                            </div>
+                            <span className="font-body text-[12px] text-on-surface-variant tabular-nums">
+                              نام کوتاه: {cat.shortLabel} · ترتیب: {toFaDigits(cat.sortOrder)} ·{' '}
+                              {toFaDigits(cat.productCount)} محصول
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 flex-wrap">
+                          {canEdit && (
+                            <>
+                              <button
+                                type="button"
+                                disabled={busyId === `cat-act-${cat.id}`}
+                                onClick={() => void handleToggleCategoryActive(cat)}
+                                className="min-h-[36px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary"
+                              >
+                                {cat.isActive ? 'مخفی کردن' : 'نمایش'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  if (isEditing) {
+                                    setEditingCatId(null);
+                                  } else {
+                                    setEditingCatId(cat.id);
+                                    setEditCatName(cat.name);
+                                    setEditCatShortLabel(cat.shortLabel);
+                                    setEditCatOrder(String(cat.sortOrder));
+                                  }
+                                }}
+                                className="min-h-[36px] px-3 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm"
+                              >
+                                {isEditing ? 'بستن' : 'ویرایش'}
+                              </button>
+                            </>
+                          )}
+                          {canDelete && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (isDeleting) {
+                                  setDeletingCatId(null);
+                                  setReassignCatName('');
+                                } else {
+                                  setDeletingCatId(cat.id);
+                                  setReassignCatName(otherCategoryNames[0] || '');
+                                }
+                              }}
+                              className="min-h-[36px] px-3 rounded-xl bg-surface-container-low border border-error/40 text-error font-label text-label-sm"
+                            >
+                              حذف
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {isEditing && (
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 pt-3 border-t border-outline-variant items-end">
+                          <div className="sm:col-span-5 flex flex-col gap-1">
+                            <label className="font-label text-label-sm text-on-surface-variant">
+                              نام جدید
+                            </label>
+                            <input
+                              type="text"
+                              value={editCatName}
+                              onChange={(e) => setEditCatName(e.target.value)}
+                              className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface"
+                            />
+                          </div>
+                          <div className="sm:col-span-3 flex flex-col gap-1">
+                            <label className="font-label text-label-sm text-on-surface-variant">
+                              نام کوتاه
+                            </label>
+                            <input
+                              type="text"
+                              value={editCatShortLabel}
+                              onChange={(e) => setEditCatShortLabel(e.target.value)}
+                              className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface"
+                            />
+                          </div>
+                          <div className="sm:col-span-2 flex flex-col gap-1">
+                            <label className="font-label text-label-sm text-on-surface-variant">
+                              ترتیب
+                            </label>
+                            <input
+                              type="number"
+                              min={0}
+                              max={9999}
+                              value={editCatOrder}
+                              onChange={(e) => setEditCatOrder(e.target.value)}
+                              className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface tabular-nums"
+                            />
+                          </div>
+                          <div className="sm:col-span-2">
+                            <button
+                              type="button"
+                              disabled={busyId === `cat-${cat.id}`}
+                              onClick={() => void handleSaveCategoryEdit(cat)}
+                              className="w-full min-h-[40px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
+                            >
+                              ذخیره
+                            </button>
+                          </div>
+                        </div>
+                      )}
+
+                      {isDeleting && (
+                        <div className="p-3 rounded-xl bg-error/10 border border-error/35 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="flex flex-col gap-1">
+                            <span className="font-body text-body-sm text-pearl">
+                              {cat.productCount > 0
+                                ? `این دسته شامل ${toFaDigits(cat.productCount)} محصول است. پیش از حذف، مقصد انتقال محصولات را انتخاب کنید:`
+                                : `آیا از حذف دسته‌بندی «${cat.name}» مطمئن هستید؟`}
+                            </span>
+                            {cat.productCount > 0 && (
+                              <select
+                                value={reassignCatName}
+                                onChange={(e) => setReassignCatName(e.target.value)}
+                                className="min-h-[38px] max-w-xs px-3 rounded-lg bg-surface-container border border-outline text-pearl"
+                              >
+                                {otherCategoryNames.map((name) => (
+                                  <option key={name} value={name}>
+                                    انتقال به: {name}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setDeletingCatId(null);
+                                setReassignCatName('');
+                              }}
+                              className="min-h-[36px] px-3 rounded-lg bg-surface-container border border-outline text-pearl font-label text-label-sm"
+                            >
+                              انصراف
+                            </button>
+                            <button
+                              type="button"
+                              disabled={
+                                busyId === `cat-del-${cat.id}` ||
+                                (cat.productCount > 0 && !reassignCatName)
+                              }
+                              onClick={() => void handleDeleteCategory(cat)}
+                              className="min-h-[36px] px-4 rounded-lg bg-error text-on-primary font-label text-label-sm disabled:opacity-50"
+                            >
+                              تأیید حذف
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            </div>
           )}
 
           {/* 4. ORDERS MANAGEMENT */}
@@ -1966,6 +2513,22 @@ export function StoreManagementPanel({
           )}
         </>
       )}
+
+      <ProductKeywordsModal
+        open={keywordsModalTarget !== null}
+        productName={keywordsModalTarget === 'edit' ? editName : newName}
+        productCategory={keywordsModalTarget === 'edit' ? editCategory : newCat}
+        productSku={keywordsModalTarget === 'edit' ? editSku : newSku}
+        value={keywordsModalTarget === 'edit' ? editKeywords : newKeywords}
+        onClose={() => setKeywordsModalTarget(null)}
+        onSave={(next) => {
+          if (keywordsModalTarget === 'edit') {
+            setEditKeywords(next);
+          } else {
+            setNewKeywords(next);
+          }
+        }}
+      />
     </section>
   );
 }

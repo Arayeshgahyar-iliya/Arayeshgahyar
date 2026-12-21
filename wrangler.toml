@@ -22,8 +22,8 @@ PAYMENT_ENABLED = "false"
 TELEGRAM_ENABLED = "true"
 # Optional Cloudflare Turnstile public Site Key (pair with `npx wrangler secret put TURNSTILE_SECRET_KEY`)
 TURNSTILE_SITE_KEY = "0x4AAAAAAGyij5MlJMhNwZa6"
-# Optional Google OAuth 2.0 Web Client ID for "Continue with Google" sign-in
-# GOOGLE_CLIENT_ID = "your-client-id.apps.googleusercontent.com"
+# Google OAuth 2.0 Web Client ID for "Continue with Google" sign-in (public identifier, not a secret)
+GOOGLE_CLIENT_ID = "850976369440-ihaihlhnp5dulcmk3ha2qd5mnaak9ki0.apps.googleusercontent.com"
 
 # Cloudflare D1 Database
 [[d1_databases]]

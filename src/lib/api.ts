@@ -560,6 +560,18 @@ export interface AdminDashboardPayload {
     created_at: string;
   }[];
   neighborhoods?: NeighborhoodItem[];
+  productCategories?: ProductCategoryItem[];
+  nextProductSku?: string;
+  defaultCommissionRate?: number;
+}
+
+export interface ProductCategoryItem {
+  id: string;
+  name: string;
+  shortLabel: string;
+  sortOrder: number;
+  isActive: boolean;
+  productCount: number;
 }
 
 export interface BarberDashboardPayload {

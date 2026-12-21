@@ -98,7 +98,7 @@ export interface Product {
   discountPrice?: number | null;
   discountPercent?: number;
   supplyType: 'warehouse' | 'partner';
-  commissionRate: number;
+  commissionRate?: number;
   sellerId: string;
   sellerName: string;
   sellerRatingFa: string;
@@ -106,6 +106,7 @@ export interface Product {
   image: string;
   gallery: { src: string; alt: string }[];
   description: string;
+  searchKeywords?: string;
   specs: { label: string; value: string }[];
   stockQty?: number;
   popularity: number;

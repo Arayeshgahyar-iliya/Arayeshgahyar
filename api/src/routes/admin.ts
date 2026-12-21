@@ -11,6 +11,13 @@ import {
   revokeSalonClaimCode,
 } from '../db/salonClaim';
 import {
+  ensureProductCatalogEnhancements,
+  generateNextProductSku,
+  getDefaultCommissionRate,
+  listProductCategories,
+  normalizeSearchKeywords,
+} from '../db/storeCatalog';
+import {
   DEFAULT_MAINTENANCE_MESSAGE,
   DEFAULT_SITE_APPEARANCE,
   hasEffectivePermission,
@@ -83,8 +90,11 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
         ensureContactMessagesReplyColumns(c.env.DB),
       ]);
     }
+    if (canProducts) {
+      await ensureProductCatalogEnhancements(c.env.DB);
+    }
 
-    const [salons, partners, partnerDocs, appointments, orders, products, reviews, complaints, messages, users, ledger, neighborhoods] =
+    const [salons, partners, partnerDocs, appointments, orders, products, reviews, complaints, messages, users, ledger, neighborhoods, productCategories, nextProductSku, defaultCommissionRate] =
       await Promise.all([
         canSalons || canReports || canProducts
           ? c.env.DB.prepare(
@@ -136,7 +146,7 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
           ? c.env.DB.prepare(
               `SELECT id, slug, sku, name, category, description, price, discount_price, COALESCE(discount_percent, 0) AS discount_percent,
                       supply_type, commission_rate, seller_salon_id, seller_name,
-                      cover_image_key, stock_qty, popularity, is_active, created_at
+                      cover_image_key, stock_qty, popularity, is_active, COALESCE(search_keywords, '') AS search_keywords, created_at
                FROM products WHERE deleted_at IS NULL ORDER BY popularity DESC`
             ).all()
           : Promise.resolve({ results: [] }),
@@ -181,6 +191,9 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
             ).all()
           : Promise.resolve({ results: [] }),
         canSalons || canReports ? listNeighborhoods(c.env.DB, false) : Promise.resolve([]),
+        canProducts ? listProductCategories(c.env.DB, false) : Promise.resolve([]),
+        canProducts ? generateNextProductSku(c.env.DB) : Promise.resolve('AY-1001'),
+        canProducts ? getDefaultCommissionRate(c.env.DB) : Promise.resolve(12),
       ]);
 
     const secret = c.env.R2_SIGNED_URL_SECRET || c.env.SESSION_PEPPER;
@@ -212,6 +225,9 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       users: users.results,
       ledger: ledger.results,
       neighborhoods,
+      productCategories,
+      nextProductSku,
+      defaultCommissionRate,
     });
   });
 
@@ -1988,20 +2004,34 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
   // Products CRUD
   router.post('/products', requirePermission('products.create'), async (c: AppContext) => {
     const user = c.get('authUser')!;
+    await ensureProductCatalogEnhancements(c.env.DB);
     const body = await readJsonBody(c);
     const name = String(body?.name ?? '').trim();
-    const category = String(body?.category ?? 'مراقبت مو و ریش').trim();
+    const category = String(body?.category ?? 'مراقبت مو و ریش').trim().slice(0, 80);
     const price = Math.max(10_000, Math.floor(Number(body?.price ?? 0)));
     const rawDiscount = body?.discountPrice !== undefined && body?.discountPrice !== null && body?.discountPrice !== ''
       ? Math.floor(Number(body.discountPrice))
       : null;
     const discountPrice = rawDiscount && rawDiscount > 0 && rawDiscount < price ? rawDiscount : null;
     const discountPercent = discountPrice ? Math.round(((price - discountPrice) / price) * 100) : 0;
-    const sku = body?.sku ? String(body.sku).trim().slice(0, 64) : null;
+    const requestedSku = typeof body?.sku === 'string' ? body.sku.trim().slice(0, 64) : '';
+    const sku = requestedSku || (await generateNextProductSku(c.env.DB));
     const stockQty = Math.max(0, Math.floor(Number(body?.stockQty ?? 20)));
     const supplyType = body?.supplyType === 'partner' ? 'partner' : 'warehouse';
     const sellerSalonId = supplyType === 'partner' ? String(body?.sellerSalonId ?? '').trim() : null;
-    const commRate = supplyType === 'warehouse' ? 0 : Math.max(0, Math.min(50, Math.floor(Number(body?.commissionRate ?? 12))));
+    const defaultCommRate = await getDefaultCommissionRate(c.env.DB);
+    const hasExplicitComm =
+      body?.commissionRate !== undefined &&
+      body?.commissionRate !== null &&
+      body?.commissionRate !== '' &&
+      Number.isFinite(Number(body.commissionRate));
+    const commRate =
+      supplyType === 'warehouse'
+        ? 0
+        : hasExplicitComm
+          ? Math.max(0, Math.min(50, Math.floor(Number(body.commissionRate))))
+          : defaultCommRate;
+    const searchKeywords = normalizeSearchKeywords(body?.searchKeywords);
 
     if (name.length < 2) return c.json({ error: 'invalid_name', message: 'نام محصول معتبر نیست.' }, 400);
 
@@ -2011,18 +2041,27 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       const salon = await c.env.DB.prepare(`SELECT id, name FROM salons WHERE id = ? OR slug = ?`)
         .bind(sellerSalonId ?? '', sellerSalonId ?? '')
         .first<{ id: string; name: string }>();
-      if (!salon) return c.json({ error: 'seller_salon_not_found' }, 404);
+      if (!salon) return c.json({ error: 'seller_salon_not_found', message: 'سالن فروشنده پیدا نشد.' }, 404);
       resolvedSalonId = salon.id;
       sellerName = salon.name;
     }
+
+    // Ensure category is registered in product_categories
+    const now = nowUtcIso();
+    await c.env.DB.prepare(
+      `INSERT OR IGNORE INTO product_categories (id, name, short_label, sort_order, is_active, created_at, updated_at)
+       VALUES (?, ?, ?, 100, 1, ?, ?)`
+    )
+      .bind(`cat-${newUlid().toLowerCase().slice(-8)}`, category, category, now, now)
+      .run();
 
     const id = newUlid();
     const slug = `${supplyType}-${id.toLowerCase().slice(-8)}`;
     await c.env.DB.prepare(
       `INSERT INTO products (
         id, slug, sku, name, category, price, discount_price, discount_percent,
-        supply_type, commission_rate, seller_salon_id, seller_name, description, stock_qty, popularity, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 50, 1)`
+        supply_type, commission_rate, seller_salon_id, seller_name, description, search_keywords, stock_qty, popularity, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 50, 1)`
     )
       .bind(
         id,
@@ -2038,6 +2077,7 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
         resolvedSalonId,
         sellerName,
         String(body?.description ?? `${name} عرضه‌شده توسط ${sellerName}`),
+        searchKeywords,
         stockQty
       )
       .run();
@@ -2050,10 +2090,11 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       targetId: id,
     });
 
-    return c.json({ id, slug }, 201);
+    return c.json({ id, slug, sku, commissionRate: commRate, searchKeywords }, 201);
   });
 
   router.patch('/products/:id', requirePermission('products.edit'), async (c: AppContext) => {
+    await ensureProductCatalogEnhancements(c.env.DB);
     const id = c.req.param('id') ?? '';
     const body = await readJsonBody(c);
     const prod = await c.env.DB.prepare(`SELECT id, price, supply_type FROM products WHERE id = ? OR slug = ?`)
@@ -2093,6 +2134,18 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       typeof body?.description === 'string'
         ? body.description.trim().slice(0, 2000)
         : null;
+    const hasSearchKeywords = body?.searchKeywords !== undefined;
+    const nextSearchKeywords = hasSearchKeywords ? normalizeSearchKeywords(body?.searchKeywords) : null;
+
+    if (nextCategory) {
+      const now = nowUtcIso();
+      await c.env.DB.prepare(
+        `INSERT OR IGNORE INTO product_categories (id, name, short_label, sort_order, is_active, created_at, updated_at)
+         VALUES (?, ?, ?, 100, 1, ?, ?)`
+      )
+        .bind(`cat-${newUlid().toLowerCase().slice(-8)}`, nextCategory, nextCategory, now, now)
+        .run();
+    }
 
     if (hasDiscountField) {
       await c.env.DB.prepare(
@@ -2100,6 +2153,7 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
          SET name = COALESCE(?, name),
              category = COALESCE(?, category),
              description = COALESCE(?, description),
+             search_keywords = CASE WHEN ? = 1 THEN ? ELSE search_keywords END,
              sku = COALESCE(?, sku),
              price = COALESCE(?, price),
              discount_price = ?,
@@ -2114,7 +2168,9 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
           typeof body?.name === 'string' && body.name.trim().length >= 2 ? body.name.trim() : null,
           nextCategory,
           nextDescription,
-          typeof body?.sku === 'string' ? body.sku.trim().slice(0, 64) : null,
+          hasSearchKeywords ? 1 : 0,
+          nextSearchKeywords ?? '',
+          typeof body?.sku === 'string' && body.sku.trim() ? body.sku.trim().slice(0, 64) : null,
           nextPrice,
           nextDiscountPrice,
           nextDiscountPercent,
@@ -2131,6 +2187,7 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
          SET name = COALESCE(?, name),
              category = COALESCE(?, category),
              description = COALESCE(?, description),
+             search_keywords = CASE WHEN ? = 1 THEN ? ELSE search_keywords END,
              sku = COALESCE(?, sku),
              price = COALESCE(?, price),
              stock_qty = COALESCE(?, stock_qty),
@@ -2143,7 +2200,9 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
           typeof body?.name === 'string' && body.name.trim().length >= 2 ? body.name.trim() : null,
           nextCategory,
           nextDescription,
-          typeof body?.sku === 'string' ? body.sku.trim().slice(0, 64) : null,
+          hasSearchKeywords ? 1 : 0,
+          nextSearchKeywords ?? '',
+          typeof body?.sku === 'string' && body.sku.trim() ? body.sku.trim().slice(0, 64) : null,
           nextPrice,
           typeof body?.stockQty === 'number' ? Math.max(0, Math.floor(body.stockQty)) : null,
           nextComm,
@@ -2153,6 +2212,188 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
         )
         .run();
     }
+
+    return c.json({ ok: true });
+  });
+
+  // Store Product Categories CRUD
+  router.get('/store/categories', requireAnyAdminPermission(), async (c: AppContext) => {
+    const categories = await listProductCategories(c.env.DB, false);
+    return c.json({ categories });
+  });
+
+  router.post('/store/categories', requirePermission('products.create'), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    await ensureProductCatalogEnhancements(c.env.DB);
+    const body = await readJsonBody(c);
+    const name = String(body?.name ?? '').trim().slice(0, 80);
+    const shortLabel = String(body?.shortLabel ?? name).trim().slice(0, 80) || name;
+    const sortOrder = Number.isFinite(Number(body?.sortOrder))
+      ? Math.max(0, Math.min(9999, Math.floor(Number(body?.sortOrder))))
+      : 70;
+
+    if (name.length < 2) {
+      return c.json({ error: 'invalid_name', message: 'نام دسته‌بندی باید حداقل ۲ حرف باشد.' }, 400);
+    }
+
+    const exists = await c.env.DB.prepare(
+      `SELECT id FROM product_categories WHERE name = ?`
+    )
+      .bind(name)
+      .first<{ id: string }>();
+    if (exists) {
+      return c.json({ error: 'duplicate_category', message: 'این دسته‌بندی قبلاً ثبت شده است.' }, 409);
+    }
+
+    const id = `cat-${newUlid().toLowerCase().slice(-8)}`;
+    const now = nowUtcIso();
+    await c.env.DB.prepare(
+      `INSERT INTO product_categories (id, name, short_label, sort_order, is_active, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 1, ?, ?)`
+    )
+      .bind(id, name, shortLabel, sortOrder, now, now)
+      .run();
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'ADMIN_CATEGORY_CREATED',
+      targetType: 'product_categories',
+      targetId: id,
+      metadata: { name },
+    });
+
+    return c.json({ ok: true, id, name, shortLabel, sortOrder }, 201);
+  });
+
+  router.patch('/store/categories/:id', requirePermission('products.edit'), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    await ensureProductCatalogEnhancements(c.env.DB);
+    const id = c.req.param('id') ?? '';
+    const existing = await c.env.DB.prepare(
+      `SELECT id, name, short_label, sort_order, is_active FROM product_categories WHERE id = ?`
+    )
+      .bind(id)
+      .first<{ id: string; name: string; short_label: string; sort_order: number; is_active: number }>();
+
+    if (!existing) {
+      return c.json({ error: 'not_found', message: 'دسته‌بندی مورد نظر پیدا نشد.' }, 404);
+    }
+
+    const body = await readJsonBody(c);
+    const nextName =
+      typeof body?.name === 'string' && body.name.trim().length >= 2
+        ? body.name.trim().slice(0, 80)
+        : existing.name;
+    const nextShortLabel =
+      typeof body?.shortLabel === 'string' && body.shortLabel.trim().length >= 2
+        ? body.shortLabel.trim().slice(0, 80)
+        : nextName === existing.name
+          ? existing.short_label
+          : nextName;
+    const nextSortOrder =
+      body?.sortOrder !== undefined && Number.isFinite(Number(body.sortOrder))
+        ? Math.max(0, Math.min(9999, Math.floor(Number(body.sortOrder))))
+        : existing.sort_order;
+    const nextActive =
+      typeof body?.isActive === 'boolean' ? (body.isActive ? 1 : 0) : existing.is_active;
+
+    if (nextName !== existing.name) {
+      const conflict = await c.env.DB.prepare(
+        `SELECT id FROM product_categories WHERE name = ? AND id != ?`
+      )
+        .bind(nextName, existing.id)
+        .first<{ id: string }>();
+      if (conflict) {
+        return c.json({ error: 'duplicate_category', message: 'دسته‌بندی دیگری با این نام وجود دارد.' }, 409);
+      }
+    }
+
+    const now = nowUtcIso();
+    const stmts = [
+      c.env.DB.prepare(
+        `UPDATE product_categories SET name = ?, short_label = ?, sort_order = ?, is_active = ?, updated_at = ? WHERE id = ?`
+      ).bind(nextName, nextShortLabel, nextSortOrder, nextActive, now, existing.id),
+    ];
+
+    if (nextName !== existing.name) {
+      stmts.push(
+        c.env.DB.prepare(
+          `UPDATE products SET category = ?, updated_at = ? WHERE category = ?`
+        ).bind(nextName, now, existing.name)
+      );
+    }
+
+    await c.env.DB.batch(stmts);
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'ADMIN_CATEGORY_UPDATED',
+      targetType: 'product_categories',
+      targetId: existing.id,
+      metadata: { oldName: existing.name, newName: nextName, isActive: nextActive === 1 },
+    });
+
+    return c.json({ ok: true });
+  });
+
+  router.delete('/store/categories/:id', requirePermission('products.delete'), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    await ensureProductCatalogEnhancements(c.env.DB);
+    const id = c.req.param('id') ?? '';
+    const reassignTo = (c.req.query('reassignTo') || '').trim().slice(0, 80);
+
+    const existing = await c.env.DB.prepare(
+      `SELECT id, name FROM product_categories WHERE id = ?`
+    )
+      .bind(id)
+      .first<{ id: string; name: string }>();
+    if (!existing) {
+      return c.json({ error: 'not_found', message: 'دسته‌بندی مورد نظر پیدا نشد.' }, 404);
+    }
+
+    const countRow = await c.env.DB.prepare(
+      `SELECT COUNT(*) AS cnt FROM products WHERE category = ? AND deleted_at IS NULL`
+    )
+      .bind(existing.name)
+      .first<{ cnt: number }>();
+    const productCount = Number(countRow?.cnt ?? 0);
+
+    if (productCount > 0 && !reassignTo) {
+      return c.json(
+        {
+          error: 'category_in_use',
+          productCount,
+          message: `این دسته‌بندی دارای ${productCount} محصول فعال است. ابتدا یک دسته‌بندی جایگزین انتخاب کنید.`,
+        },
+        409
+      );
+    }
+
+    const now = nowUtcIso();
+    const stmts = [];
+    if (productCount > 0 && reassignTo) {
+      if (reassignTo === existing.name) {
+        return c.json({ error: 'invalid_reassign', message: 'دسته‌بندی جایگزین نباید با همین دسته یکسان باشد.' }, 400);
+      }
+      stmts.push(
+        c.env.DB.prepare(
+          `UPDATE products SET category = ?, updated_at = ? WHERE category = ? AND deleted_at IS NULL`
+        ).bind(reassignTo, now, existing.name)
+      );
+    }
+    stmts.push(c.env.DB.prepare(`DELETE FROM product_categories WHERE id = ?`).bind(existing.id));
+    await c.env.DB.batch(stmts);
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'ADMIN_CATEGORY_DELETED',
+      targetType: 'product_categories',
+      targetId: existing.id,
+      metadata: { name: existing.name, reassignedTo: reassignTo || null, movedProducts: productCount },
+    });
 
     return c.json({ ok: true });
   });

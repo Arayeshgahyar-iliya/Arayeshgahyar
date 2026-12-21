@@ -7,6 +7,7 @@ import { ensureComplaintsEmailColumn, normalizeIranPhone } from '../db/complaint
 import { ensureContactMessagesReplyColumns } from '../db/contactMessages';
 import { recordOrderStatusEvent } from '../db/salonAccess';
 import { previewSalonByClaimCode, redeemSalonClaimCode } from '../db/salonClaim';
+import { ensureProductCatalogEnhancements, listProductCategories } from '../db/storeCatalog';
 import {
   CURRENT_POLICY_VERSION,
   DEFAULT_MAINTENANCE_MESSAGE,
@@ -155,6 +156,7 @@ function mapProductRow(
       ? gallery.map((g) => ({ src: String(g.image_key), alt: String(g.alt_text) }))
       : [{ src: String(p.cover_image_key || ''), alt: String(p.name) }],
     description: String(p.description),
+    searchKeywords: String(p.search_keywords || ''),
     specs,
     stockQty: Number(p.stock_qty ?? 0),
     popularity: Number(p.popularity ?? 0),
@@ -368,7 +370,8 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     }
     const actor = c.get('authUser');
     const includeInternalPricing = actor?.role === 'owner' || actor?.role === 'admin';
-    const [settingsRow, flagsRes, integrationsRes, salonsRes, servicesRes, barbersRes, galleryRes, reviewsRes, whRes, productsRes, pGalleryRes, neighborhoods] =
+    await ensureProductCatalogEnhancements(c.env.DB);
+    const [settingsRow, flagsRes, integrationsRes, salonsRes, servicesRes, barbersRes, galleryRes, reviewsRes, whRes, productsRes, pGalleryRes, neighborhoods, productCategories] =
       await Promise.all([
         c.env.DB.prepare(
           `SELECT platform_name, city_label, support_telegram, store_bot_handle, instagram_handle,
@@ -412,7 +415,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         c.env.DB.prepare(
           `SELECT id, slug, sku, name, category, price, discount_price, discount_percent,
                   supply_type, commission_rate, seller_salon_id,
-                  seller_name, description, specs_json, cover_image_key, stock_qty, popularity
+                  seller_name, description, COALESCE(search_keywords, '') AS search_keywords, specs_json, cover_image_key, stock_qty, popularity
            FROM products WHERE is_active = 1 AND deleted_at IS NULL ORDER BY popularity DESC`
         ).all<Record<string, unknown>>(),
         c.env.DB.prepare(
@@ -420,6 +423,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
            FROM product_gallery WHERE deleted_at IS NULL ORDER BY sort_order ASC`
         ).all<Record<string, unknown>>(),
         listNeighborhoods(c.env.DB, true),
+        listProductCategories(c.env.DB, true),
       ]);
 
     const flagsMap = Object.fromEntries(
@@ -498,6 +502,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       salons,
       products,
       neighborhoods,
+      productCategories,
       security: {
         mode: botCfg.mode,
         turnstileSiteKey: botCfg.turnstileSiteKey,

@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { SHIRAZ_NEIGHBORHOOD_COORDS, DEFAULT_SHIRAZ_COORDS } from '../data/shirazCoords';
 import { CURRENT_POLICY_VERSION, type LegalTabId } from '../data/legalPolicies';
-import { SHIRAZ_NEIGHBORHOODS, type Product, type Salon } from '../data/mockData';
+import { SHIRAZ_NEIGHBORHOODS, STORE_CATEGORIES, type Product, type Salon } from '../data/mockData';
 import {
   apiFetch,
   type AuthUser,
@@ -12,6 +12,7 @@ import {
   type IntegrationItem,
   type NeighborhoodItem,
   type NotificationItem,
+  type ProductCategoryItem,
   type SecurityConfig,
   type SiteAppearanceConfig,
   type SiteSettings,
@@ -158,6 +159,7 @@ interface BootstrapResponse {
   salons: Salon[];
   products: Product[];
   neighborhoods?: NeighborhoodItem[];
+  productCategories?: ProductCategoryItem[];
   security?: SecurityConfig;
 }
 
@@ -171,6 +173,7 @@ interface MeResponse {
 interface AppContextValue {
   salons: Salon[];
   products: Product[];
+  productCategories: ProductCategoryItem[];
   neighborhoods: NeighborhoodItem[];
   neighborhoodOptions: string[];
   neighborhoodCoords: Record<string, [number, number]>;
@@ -238,6 +241,16 @@ const AppContext = createContext<AppContextValue | undefined>(undefined);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [salons, setSalons] = useState<Salon[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [productCategories, setProductCategories] = useState<ProductCategoryItem[]>(() =>
+    STORE_CATEGORIES.map((c, idx) => ({
+      id: `default-cat-${idx + 1}`,
+      name: c.id,
+      shortLabel: c.shortLabel,
+      sortOrder: (idx + 1) * 10,
+      isActive: true,
+      productCount: 0,
+    }))
+  );
   const [neighborhoods, setNeighborhoods] = useState<NeighborhoodItem[]>(DEFAULT_NEIGHBORHOODS);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [featureFlags, setFeatureFlags] = useState<Record<string, boolean>>({
@@ -273,6 +286,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setProducts(Array.isArray(data.products) ? data.products : []);
       if (Array.isArray(data.neighborhoods) && data.neighborhoods.length > 0) {
         setNeighborhoods(data.neighborhoods);
+      }
+      if (Array.isArray(data.productCategories) && data.productCategories.length > 0) {
+        setProductCategories(data.productCategories);
       }
       if (data.siteSettings) {
         setSiteSettings({
@@ -521,6 +537,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       value={{
         salons,
         products,
+        productCategories,
         neighborhoods,
         neighborhoodOptions,
         neighborhoodCoords,

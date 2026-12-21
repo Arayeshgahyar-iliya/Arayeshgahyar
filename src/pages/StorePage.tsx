@@ -8,8 +8,9 @@ import { StatusAlert } from '../components/StatusAlert';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
-import { formatToman, Product, STORE_CATEGORIES, toFaDigits } from '../data/mockData';
+import { formatToman, Product, toFaDigits } from '../data/mockData';
 import { apiFetch, type BotProtectionPayload, type DeliveryMethod, type UserAddressItem } from '../lib/api';
+import { matchesProductSearch } from '../lib/search';
 import { resolveSiteLogo, resolveTelegramBotUrl } from '../lib/telegram';
 
 const PRODUCTS_PER_PAGE = 8;
@@ -17,6 +18,7 @@ const PRODUCTS_PER_PAGE = 8;
 export default function StorePage() {
   const {
     products,
+    productCategories,
     salons,
     bootstrapLoading,
     featureFlags,
@@ -33,7 +35,12 @@ export default function StorePage() {
   const [supplyFilter, setSupplyFilter] = useState<'all' | 'warehouse' | 'partner'>('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [sellerFilter, setSellerFilter] = useState('all');
-  const [sortBy, setSortBy] = useState<'popular' | 'price-asc' | 'price-desc'>('popular');
+  const [onlyInStock, setOnlyInStock] = useState(false);
+  const [onlyDiscounted, setOnlyDiscounted] = useState(false);
+  const [minPrice, setMinPrice] = useState('');
+  const [maxPrice, setMaxPrice] = useState('');
+  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
+  const [sortBy, setSortBy] = useState<'popular' | 'price-asc' | 'price-desc' | 'discount'>('popular');
   const [currentPage, setCurrentPage] = useState(1);
   const gridTopRef = useRef<HTMLDivElement | null>(null);
 
@@ -90,18 +97,72 @@ export default function StorePage() {
     [products]
   );
 
+  const availableCategories = useMemo(() => {
+    const map = new Map<string, { id: string; label: string; shortLabel: string; count: number }>();
+    for (const c of productCategories) {
+      if (!c.isActive) continue;
+      map.set(c.name, {
+        id: c.name,
+        label: c.name,
+        shortLabel: c.shortLabel || c.name,
+        count: products.filter((p) => p.category === c.name).length,
+      });
+    }
+    for (const p of products) {
+      const cat = String(p.category || '').trim();
+      if (cat && !map.has(cat)) {
+        map.set(cat, {
+          id: cat,
+          label: cat,
+          shortLabel: cat,
+          count: products.filter((x) => x.category === cat).length,
+        });
+      }
+    }
+    return Array.from(map.values());
+  }, [productCategories, products]);
+
+  const sellerOptions = useMemo(() => {
+    const set = new Set<string>();
+    for (const s of salons) {
+      if (s.name) set.add(s.name);
+    }
+    for (const p of products) {
+      if (p.sellerName && p.sellerName !== 'انبار مرکزی آرایشگاه‌یار') set.add(p.sellerName);
+    }
+    return Array.from(set);
+  }, [salons, products]);
+
   const filteredProducts = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const minP = minPrice.trim() ? Number(minPrice) : null;
+    const maxP = maxPrice.trim() ? Number(maxPrice) : null;
+
     const list = products.filter((p) => {
-      const matchQ =
-        !q ||
-        p.name.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        p.sellerName.toLowerCase().includes(q);
+      const matchQ = matchesProductSearch(search, [
+        p.name,
+        p.sku,
+        p.category,
+        p.sellerName,
+        p.description,
+        p.searchKeywords,
+      ]);
       const matchSupply = supplyFilter === 'all' || p.supplyType === supplyFilter;
       const matchCat = categoryFilter === 'all' || p.category === categoryFilter;
       const matchSeller = sellerFilter === 'all' || p.sellerName === sellerFilter;
-      return matchQ && matchSupply && matchCat && matchSeller;
+      const matchStock = !onlyInStock || (p.stockQty ?? 1) > 0;
+      const matchDiscount = !onlyDiscounted || Boolean(p.discountPercent && p.discountPercent > 0);
+      const matchMin = minP === null || !Number.isFinite(minP) || p.price >= minP;
+      const matchMax = maxP === null || !Number.isFinite(maxP) || p.price <= maxP;
+      return (
+        matchQ &&
+        matchSupply &&
+        matchCat &&
+        matchSeller &&
+        matchStock &&
+        matchDiscount &&
+        matchMin &&
+        matchMax
+      );
     });
 
     if (sortBy === 'price-asc') {
@@ -110,8 +171,32 @@ export default function StorePage() {
     if (sortBy === 'price-desc') {
       return [...list].sort((a, b) => b.price - a.price);
     }
+    if (sortBy === 'discount') {
+      return [...list].sort((a, b) => (b.discountPercent ?? 0) - (a.discountPercent ?? 0));
+    }
     return [...list].sort((a, b) => b.popularity - a.popularity);
-  }, [products, search, supplyFilter, categoryFilter, sellerFilter, sortBy]);
+  }, [
+    products,
+    search,
+    supplyFilter,
+    categoryFilter,
+    sellerFilter,
+    onlyInStock,
+    onlyDiscounted,
+    minPrice,
+    maxPrice,
+    sortBy,
+  ]);
+
+  const activeFilterCount =
+    (search.trim() ? 1 : 0) +
+    (supplyFilter !== 'all' ? 1 : 0) +
+    (categoryFilter !== 'all' ? 1 : 0) +
+    (sellerFilter !== 'all' ? 1 : 0) +
+    (onlyInStock ? 1 : 0) +
+    (onlyDiscounted ? 1 : 0) +
+    (minPrice.trim() ? 1 : 0) +
+    (maxPrice.trim() ? 1 : 0);
 
   const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PRODUCTS_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);
@@ -122,7 +207,7 @@ export default function StorePage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, supplyFilter, categoryFilter, sellerFilter, sortBy]);
+  }, [search, supplyFilter, categoryFilter, sellerFilter, onlyInStock, onlyDiscounted, minPrice, maxPrice, sortBy]);
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
@@ -134,6 +219,10 @@ export default function StorePage() {
     setSupplyFilter('all');
     setCategoryFilter('all');
     setSellerFilter('all');
+    setOnlyInStock(false);
+    setOnlyDiscounted(false);
+    setMinPrice('');
+    setMaxPrice('');
     setSortBy('popular');
     setCurrentPage(1);
   };
@@ -225,22 +314,41 @@ export default function StorePage() {
               <StatusAlert variant="error" message={cartNotice} onDismiss={() => setCartNotice(null)} />
             )}
 
-            {/* Compact Horizontal Category Strip on Mobile + 6-Col Grid on Desktop */}
-            <section className="flex overflow-x-auto pb-1.5 lg:pb-0 lg:grid lg:grid-cols-6 gap-2">
-              {STORE_CATEGORIES.map((cat) => {
+            {/* Dynamic Managed Category Strip */}
+            <section className="flex overflow-x-auto pb-1.5 gap-2">
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('all')}
+                className={`shrink-0 min-h-[42px] px-4 py-2 rounded-xl border flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                  categoryFilter === 'all'
+                    ? 'bg-primary/14 border-primary/60 text-primary'
+                    : 'bg-surface-container/65 border-outline-variant/60 hover:border-primary/50 text-pearl'
+                }`}
+              >
+                <span className="font-label text-label-sm">همه دسته‌ها</span>
+                <span className="font-body text-[11px] opacity-75 tabular-nums">
+                  ({toFaDigits(products.length)})
+                </span>
+              </button>
+              {availableCategories.map((cat) => {
                 const active = categoryFilter === cat.id;
                 return (
                   <button
                     key={cat.id}
                     type="button"
                     onClick={() => setCategoryFilter(active ? 'all' : cat.id)}
-                    className={`shrink-0 min-h-[42px] px-3.5 py-2 rounded-xl border flex items-center justify-center text-center whitespace-nowrap ${
+                    className={`shrink-0 min-h-[42px] px-3.5 py-2 rounded-xl border flex items-center justify-center gap-1.5 whitespace-nowrap ${
                       active
                         ? 'bg-primary/14 border-primary/60 text-primary'
                         : 'bg-surface-container/65 border-outline-variant/60 hover:border-primary/50 text-pearl'
                     }`}
                   >
-                    <span className="font-label text-label-sm">{cat.label}</span>
+                    <span className="font-label text-label-sm">{cat.shortLabel}</span>
+                    {cat.count > 0 && (
+                      <span className="font-body text-[11px] opacity-75 tabular-nums">
+                        ({toFaDigits(cat.count)})
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -279,68 +387,193 @@ export default function StorePage() {
               })}
             </section>
 
-            {/* Search, Filters & Sorting */}
-            <section className="bg-surface-container/65 backdrop-blur-md border border-outline/70 rounded-xl p-gutter-md grid grid-cols-1 md:grid-cols-12 gap-gutter-sm items-center">
-              <div className="md:col-span-4 relative flex items-center">
-                <span
-                  className="material-symbols-outlined text-primary text-title-md absolute right-3 pointer-events-none"
-                  aria-hidden="true"
-                >
-                  search
-                </span>
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="جست‌وجوی نام کالا..."
-                  className="w-full min-h-[44px] pr-10 pl-4 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                />
-              </div>
-              <div className="md:col-span-3">
-                <select
-                  value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  aria-label="فیلتر دسته‌بندی"
-                  className="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                >
-                  <option value="all">همه دسته‌ها</option>
-                  {STORE_CATEGORIES.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.shortLabel}
+            {/* Smart Search, Filters & Sorting */}
+            <section className="bg-surface-container/65 backdrop-blur-md border border-outline/70 rounded-xl p-gutter-md flex flex-col gap-3">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-gutter-sm items-center">
+                <div className="md:col-span-4 relative flex items-center">
+                  <span
+                    className="material-symbols-outlined text-primary text-title-md absolute right-3 pointer-events-none"
+                    aria-hidden="true"
+                  >
+                    search
+                  </span>
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="جست‌وجوی نام کالا، برند، کد محصول یا کاربرد..."
+                    className="w-full min-h-[44px] pr-10 pl-4 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                  />
+                </div>
+                <div className="md:col-span-3">
+                  <select
+                    value={categoryFilter}
+                    onChange={(e) => setCategoryFilter(e.target.value)}
+                    aria-label="فیلتر دسته‌بندی"
+                    className="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                  >
+                    <option value="all">همه دسته‌ها</option>
+                    {availableCategories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.shortLabel}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="md:col-span-3">
+                  <select
+                    value={sellerFilter}
+                    onChange={(e) => setSellerFilter(e.target.value)}
+                    aria-label="فیلتر عرضه‌کننده"
+                    className="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                  >
+                    <option value="all">همه عرضه‌کنندگان</option>
+                    <option value="انبار مرکزی آرایشگاه‌یار">
+                      انبار مرکزی آرایشگاه‌یار (ارسال مستقیم)
                     </option>
-                  ))}
-                </select>
+                    {sellerOptions.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="md:col-span-2">
+                  <select
+                    value={sortBy}
+                    onChange={(e) =>
+                      setSortBy(e.target.value as 'popular' | 'price-asc' | 'price-desc' | 'discount')
+                    }
+                    aria-label="مرتب‌سازی"
+                    className="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                  >
+                    <option value="popular">پرفروش‌ترین</option>
+                    <option value="discount">بیشترین تخفیف</option>
+                    <option value="price-asc">ارزان‌ترین</option>
+                    <option value="price-desc">گران‌ترین</option>
+                  </select>
+                </div>
               </div>
-              <div className="md:col-span-3">
-                <select
-                  value={sellerFilter}
-                  onChange={(e) => setSellerFilter(e.target.value)}
-                  aria-label="فیلتر عرضه‌کننده"
-                  className="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                >
-                  <option value="all">همه عرضه‌کنندگان</option>
-                  <option value="انبار مرکزی آرایشگاه‌یار">
-                    انبار مرکزی آرایشگاه‌یار (ارسال مستقیم)
-                  </option>
-                  {salons.map((s) => (
-                    <option key={s.id} value={s.name}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
+
+              {/* Quick Toggle Pills & Price Filter Drawer */}
+              <div className="flex items-center justify-between flex-wrap gap-2 pt-2.5 border-t border-outline-variant/60">
+                <div className="flex items-center flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setOnlyInStock((v) => !v)}
+                    className={`min-h-[34px] px-3 rounded-lg border font-label text-label-sm inline-flex items-center gap-1.5 ${
+                      onlyInStock
+                        ? 'bg-primary/15 border-primary/50 text-primary'
+                        : 'bg-surface-container-low border-outline-variant text-on-surface-variant hover:text-pearl'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      inventory
+                    </span>
+                    <span>فقط موجودها</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOnlyDiscounted((v) => !v)}
+                    className={`min-h-[34px] px-3 rounded-lg border font-label text-label-sm inline-flex items-center gap-1.5 ${
+                      onlyDiscounted
+                        ? 'bg-gold-verified/15 border-gold-verified/50 text-gold-verified'
+                        : 'bg-surface-container-low border-outline-variant text-on-surface-variant hover:text-pearl'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      sell
+                    </span>
+                    <span>فقط تخفیف‌دارها</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedFilters((v) => !v)}
+                    className={`min-h-[34px] px-3 rounded-lg border font-label text-label-sm inline-flex items-center gap-1.5 ${
+                      showAdvancedFilters || minPrice || maxPrice
+                        ? 'bg-surface-container border-primary/50 text-primary'
+                        : 'bg-surface-container-low border-outline-variant text-on-surface-variant hover:text-pearl'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                      tune
+                    </span>
+                    <span>بازه قیمت</span>
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <span className="font-body text-[12px] text-on-surface-variant tabular-nums">
+                    {toFaDigits(filteredProducts.length)} کالا
+                  </span>
+                  {activeFilterCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={resetFilters}
+                      className="min-h-[34px] px-3 rounded-lg border border-error/40 bg-error/10 text-error font-label text-[12px] inline-flex items-center gap-1"
+                    >
+                      <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                        filter_alt_off
+                      </span>
+                      <span>پاک کردن فیلترها ({toFaDigits(activeFilterCount)})</span>
+                    </button>
+                  )}
+                </div>
               </div>
-              <div className="md:col-span-2">
-                <select
-                  value={sortBy}
-                  onChange={(e) => setSortBy(e.target.value as 'popular' | 'price-asc' | 'price-desc')}
-                  aria-label="مرتب‌سازی"
-                  className="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                >
-                  <option value="popular">پرفروش‌ترین</option>
-                  <option value="price-asc">ارزان‌ترین</option>
-                  <option value="price-desc">گران‌ترین</option>
-                </select>
-              </div>
+
+              {showAdvancedFilters && (
+                <div className="pt-2.5 border-t border-outline-variant/60 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                  <div className="grid grid-cols-2 gap-2.5 sm:w-96">
+                    <div className="flex flex-col gap-1">
+                      <label className="font-label text-[11px] text-on-surface-variant">
+                        حداقل قیمت (تومان)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step={10000}
+                        value={minPrice}
+                        onChange={(e) => setMinPrice(e.target.value)}
+                        placeholder="مثلاً ۱۰۰۰۰۰"
+                        className="min-h-[38px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="font-label text-[11px] text-on-surface-variant">
+                        حداکثر قیمت (تومان)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        step={10000}
+                        value={maxPrice}
+                        onChange={(e) => setMaxPrice(e.target.value)}
+                        placeholder="مثلاً ۲۰۰۰۰۰۰"
+                        className="min-h-[38px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      { label: 'زیر ۳۰۰ هزار', min: '', max: '300000' },
+                      { label: '۳۰۰ هزار تا ۱ میلیون', min: '300000', max: '1000000' },
+                      { label: 'بالای ۱ میلیون', min: '1000000', max: '' },
+                    ].map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => {
+                          setMinPrice(preset.min);
+                          setMaxPrice(preset.max);
+                        }}
+                        className="min-h-[34px] px-3 rounded-lg bg-surface-container-low border border-outline-variant hover:border-primary text-pearl font-body text-[12px]"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </section>
 
             {/* Product Cards Grid + Pagination */}
