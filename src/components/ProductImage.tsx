@@ -43,7 +43,7 @@ export function ProductImage({
         <span
           role="img"
           aria-label={alt}
-          className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-primary/70"
+          className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 text-primary"
         >
           <span
             className={`material-symbols-outlined ${compact ? 'text-title-md' : 'text-headline-md'}`}
@@ -56,7 +56,7 @@ export function ProductImage({
               <span className="px-3 text-center font-label text-label-sm text-on-surface-variant line-clamp-2">
                 {alt}
               </span>
-              <span className="font-label text-label-sm text-on-surface-variant/80">
+              <span className="font-label text-label-sm text-on-surface-variant">
                 تصویر محصول به‌زودی
               </span>
             </>
