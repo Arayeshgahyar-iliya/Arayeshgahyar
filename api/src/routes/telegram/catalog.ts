@@ -50,13 +50,13 @@ export async function showProducts(
   if (items.length === 0) {
     return reply(c, chatId, `${title}: محصولی پیدا نشد.`, {
       inline_keyboard: [
-        [{ text: '🗂 دسته‌بندی‌ها', callback_data: 'cats' }, { text: '🔎 جستجوی دیگر', callback_data: 'search' }],
+        [{ text: 'دسته‌بندی‌ها', callback_data: 'cats' }, { text: 'جستجوی دیگر', callback_data: 'search' }],
         homeRow,
       ],
     }, callbackQueryId);
   }
   const buttons: InlineButton[][] = items.map((p) => [
-    { text: `${p.telegram_photo_file_id || p.cover_image_key ? '🖼' : '📦'} ${p.name} — ${faNum(effectivePrice(p))} تومان`,
+    { text: `${p.telegram_photo_file_id || p.cover_image_key ? '' : ''} ${p.name} — ${faNum(effectivePrice(p))} تومان`,
       callback_data: `p:${p.id}` },
   ]);
   const nav: InlineButton[] = [];
@@ -70,8 +70,8 @@ export async function showProducts(
   if (hasNext) nav.push({ text: 'بعدی ➡️', callback_data: pageCb(safePage + 1) });
   if (nav.length) buttons.push(nav);
   buttons.push([
-    { text: '🛒 سبد خرید', callback_data: 'cart' },
-    { text: '🌐 همه در سایت', url: `${c.env.APP_ORIGIN.replace(/\/$/, '')}/store` },
+    { text: 'سبد خرید', callback_data: 'cart' },
+    { text: 'همه در سایت', url: `${c.env.APP_ORIGIN.replace(/\/$/, '')}/store` },
   ]);
   buttons.push(homeRow);
   return reply(
@@ -90,9 +90,9 @@ export async function showCategories(c: AppContext, chatId: string, callbackQuer
       text: cat.name, callback_data: `cat:${cat.id}:0`,
     })));
   }
-  buttons.push([{ text: '🛍 همه محصولات', callback_data: 'products' }, { text: '🔎 جستجو', callback_data: 'search' }]);
+  buttons.push([{ text: 'همه محصولات', callback_data: 'products' }, { text: 'جستجو', callback_data: 'search' }]);
   buttons.push(homeRow);
-  return reply(c, chatId, '🗂 یک دسته را انتخاب کنید:', { inline_keyboard: buttons }, callbackQueryId);
+  return reply(c, chatId, 'یک دسته را انتخاب کنید:', { inline_keyboard: buttons }, callbackQueryId);
 }
 
 export async function showFavorites(c: AppContext, chatId: string, telegramUserId: string, callbackQueryId?: string) {
@@ -103,16 +103,16 @@ export async function showFavorites(c: AppContext, chatId: string, telegramUserI
       ORDER BY f.created_at DESC LIMIT 20`
   ).bind(telegramUserId).all<{ id: string; name: string; price: number; discount_price: number | null }>();
   if (!rows.results.length) {
-    return reply(c, chatId, '❤️ هنوز محصولی به علاقه‌مندی‌ها اضافه نکرده‌اید. روی صفحه هر محصول دکمه قلب را بزنید.', {
-      inline_keyboard: [[{ text: '🛍 محصولات', callback_data: 'products' }], homeRow],
+    return reply(c, chatId, '️ هنوز محصولی به علاقه‌مندی‌ها اضافه نکرده‌اید. روی صفحه هر محصول دکمه قلب را بزنید.', {
+      inline_keyboard: [[{ text: 'محصولات', callback_data: 'products' }], homeRow],
     }, callbackQueryId);
   }
   const buttons: InlineButton[][] = rows.results.map((p) => [
     { text: `${p.name} — ${faNum(effectivePrice(p))} تومان`, callback_data: `p:${p.id}` },
-    { text: '🛒➕', callback_data: `cartadd:${p.id}` },
+    { text: '➕', callback_data: `cartadd:${p.id}` },
   ]);
-  buttons.push([{ text: '🛒 سبد خرید', callback_data: 'cart' }], homeRow);
-  return reply(c, chatId, '❤️ علاقه‌مندی‌های شما:', { inline_keyboard: buttons }, callbackQueryId);
+  buttons.push([{ text: 'سبد خرید', callback_data: 'cart' }], homeRow);
+  return reply(c, chatId, '️ علاقه‌مندی‌های شما:', { inline_keyboard: buttons }, callbackQueryId);
 }
 
 export async function showProduct(c: AppContext, chatId: string, productId: string, callbackQueryId?: string) {
@@ -145,17 +145,17 @@ export async function showProduct(c: AppContext, chatId: string, productId: stri
   ].filter((line, i, arr) => line !== '' || (i > 0 && arr[i - 1] !== ''));
   const buttons: InlineButton[][] = [];
   if (p.delivery_type !== 'physical') {
-    buttons.push([{ text: '🛒 خرید', callback_data: `buy:${p.id}:1` }]);
+    buttons.push([{ text: 'خرید', callback_data: `buy:${p.id}:1` }]);
   } else if (p.stock_qty > 0) {
     buttons.push([1, 2, 3].map((q) => ({ text: `خرید ${faNum(q)} عدد`, callback_data: `buy:${p.id}:${q}` })));
   }
   buttons.push([
-    { text: '🛒 افزودن به سبد', callback_data: `cartadd:${p.id}` },
-    { text: '❤️ علاقه‌مندی', callback_data: `fav:${p.id}` },
+    { text: 'افزودن به سبد', callback_data: `cartadd:${p.id}` },
+    { text: '️ علاقه‌مندی', callback_data: `fav:${p.id}` },
   ]);
   buttons.push([
-    { text: '🔙 بازگشت به محصولات', callback_data: 'products' },
-    { text: '🌐 مشاهده در سایت', url: `${c.env.APP_ORIGIN.replace(/\/$/, '')}/product/${encodeURIComponent(p.id)}` },
+    { text: '🔴 بازگشت به محصولات', callback_data: 'products' },
+    { text: 'مشاهده در سایت', url: `${c.env.APP_ORIGIN.replace(/\/$/, '')}/product/${encodeURIComponent(p.id)}` },
   ]);
   const caption = lines.join('\n').slice(0, 1024);
   const coverKey = (p as ProductRow & { cover_image_key?: string }).cover_image_key ?? '';
@@ -193,6 +193,6 @@ export async function showProduct(c: AppContext, chatId: string, productId: stri
     });
   }
   return reply(c, chatId,
-    `🖼 جای عکس «${p.name}»\nعکس این محصول هنوز ثبت نشده است.\n\n${lines.join('\n')}`,
+    `جای عکس «${p.name}»\nعکس این محصول هنوز ثبت نشده است.\n\n${lines.join('\n')}`,
     { inline_keyboard: buttons }, callbackQueryId);
 }
