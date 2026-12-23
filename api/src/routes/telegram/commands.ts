@@ -12,7 +12,10 @@ const PUBLIC_COMMANDS = [
   { command: 'appointments', description: 'نوبت‌های من در سایت' },
   { command: 'notifications', description: 'اعلان‌های حساب من' },
   { command: 'link', description: 'اتصال حساب سایت به تلگرام' },
+  { command: 'track', description: 'پیگیری سفارش با کد سفارش' },
+  { command: 'name', description: 'تغییر نام نمایشی در ربات' },
   { command: 'support', description: 'ارسال پیام به پشتیبانی' },
+  { command: 'menu', description: 'نمایش منوی اصلی' },
   { command: 'help', description: 'راهنمای استفاده از ربات' },
   { command: 'cancel', description: 'لغو عملیات جاری' },
 ];
@@ -51,7 +54,16 @@ async function telegramCall(c: AppContext, method: string, payload: Record<strin
  */
 export async function syncBotCommands(c: AppContext, telegramUserId?: string): Promise<boolean> {
   let ok = await telegramCall(c, 'setMyCommands', { commands: PUBLIC_COMMANDS });
-  await telegramCall(c, 'setChatMenuButton', { menu_button: { type: 'commands' } });
+  // Open button beside the chat box: the store mini app inside Telegram.
+  // Typing / still shows the full command list above.
+  const origin = (c.env.APP_ORIGIN || 'https://arayeshgahyar.ir').replace(/\/$/, '');
+  await telegramCall(c, 'setChatMenuButton', {
+    menu_button: {
+      type: 'web_app',
+      text: 'فروشگاه',
+      web_app: { url: `${origin}/store` },
+    },
+  });
   if (telegramUserId) {
     if (await isBotOwner(c, telegramUserId)) {
       ok = (await telegramCall(c, 'setMyCommands', {
