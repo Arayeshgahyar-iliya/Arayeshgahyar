@@ -1,10 +1,88 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resolveTheme } from '../src/lib/theme';
+import {
+  DEFAULT_THEME_COLORS,
+  contrastRatio,
+  mergeThemeColors,
+  normalizeHexColor,
+  readableOn,
+  themeColorVars,
+} from '../src/lib/themeColors';
+import {
+  DEFAULT_THEME_COLORS as SERVER_DEFAULT_THEME_COLORS,
+  validateThemeColorsInput,
+} from '../api/src/security';
 
 test('theme preference resolution', () => {
   assert.equal(resolveTheme('dark', false), 'dark');
   assert.equal(resolveTheme('light', true), 'light');
   assert.equal(resolveTheme('auto', true), 'dark');
   assert.equal(resolveTheme('auto', false), 'light');
+});
+
+test('default light theme is blue-grey with readable brand colors', () => {
+  const light = DEFAULT_THEME_COLORS.light;
+  assert.equal(light.background, '#dfe9f3');
+  assert.ok(contrastRatio(light.text, light.background) >= 4.5);
+  assert.ok(contrastRatio(light.text, light.card) >= 4.5);
+  assert.ok(contrastRatio(light.primary, light.card) >= 4.5);
+  assert.ok(contrastRatio(light.secondary, light.card) >= 4.5);
+  assert.equal(readableOn(light.button), '#ffffff');
+  // Dark defaults keep the current cyan/gold identity.
+  assert.equal(DEFAULT_THEME_COLORS.dark.primary, '#19e6e6');
+  assert.equal(DEFAULT_THEME_COLORS.dark.background, '#06090e');
+  assert.deepEqual(SERVER_DEFAULT_THEME_COLORS, DEFAULT_THEME_COLORS);
+});
+
+test('theme color vars map owner colors onto site tokens', () => {
+  const vars = themeColorVars({
+    primary: '#0055aa',
+    secondary: '#8a6408',
+    background: '#e8eef5',
+    card: '#ffffff',
+    text: '#102030',
+    button: '#007a8a',
+  });
+  assert.equal(vars['--color-surface'], '#e8eef5');
+  assert.equal(vars['--color-surface-container'], '#ffffff');
+  assert.equal(vars['--color-on-surface'], '#102030');
+  assert.equal(vars['--color-primary'], '#0055aa');
+  assert.equal(vars['--ay-button'], '#007a8a');
+  assert.equal(vars['--color-gold-verified'], '#8a6408');
+});
+
+test('mergeThemeColors fills defaults and drops invalid colors', () => {
+  const merged = mergeThemeColors({
+    light: { primary: '#ABC', button: 'red; background:url(x)' },
+    dark: 'nope',
+  });
+  assert.equal(merged.light.primary, '#aabbcc');
+  assert.equal(merged.light.button, DEFAULT_THEME_COLORS.light.button);
+  assert.deepEqual(merged.dark, DEFAULT_THEME_COLORS.dark);
+  assert.equal(normalizeHexColor('#12'), null);
+  assert.equal(normalizeHexColor('0067a3'), null);
+});
+
+test('server validates theme colors strictly', () => {
+  assert.equal(validateThemeColorsInput(undefined).ok, true);
+  const good = validateThemeColorsInput({
+    light: { primary: '#0055AA' },
+    dark: { button: '#19e6e6' },
+  });
+  assert.equal(good.ok, true);
+  if (good.ok) assert.equal(good.value.light.primary, '#0055aa');
+
+  for (const bad of [
+    { light: { primary: 'blue' } },
+    { light: { primary: '#12345' } },
+    { light: { primary: '#0067a3', evil: '#000000' } },
+    { sepia: { primary: '#0067a3' } },
+    // Unreadable: text nearly identical to background/card.
+    { light: { text: '#eef4fa', background: '#dfe9f3', card: '#ffffff' } },
+    // Brand color with almost no contrast on the card.
+    { dark: { primary: '#101820' } },
+  ]) {
+    assert.equal(validateThemeColorsInput(bad).ok, false, JSON.stringify(bad));
+  }
 });
