@@ -82,6 +82,7 @@ export interface BotState {
     | 'awaiting_name'
     | 'awaiting_ticket_reply'
     | 'awaiting_discount'
+    | 'awaiting_appt_message'
     | 'awaiting_province';
   productId?: string;
   quantity?: number;
@@ -90,6 +91,7 @@ export interface BotState {
   mode?: 'cart' | 'single';
   province?: string;
   ticketId?: string;
+  appointmentId?: string;
   broadcastText?: string;
   broadcastNonce?: string;
   /** Epoch ms when the state was set; stale states are discarded. */
@@ -314,29 +316,29 @@ export function mainMenu(c: AppContext): ReplyMarkup {
       ],
       [
         { text: '🧺 سبد خرید', callback_data: 'cart' },
-        { text: 'علاقه‌مندی‌ها', callback_data: 'favorites' },
+        { text: '❤️ علاقه‌مندی‌ها', callback_data: 'favorites' },
       ],
       [
-        { text: 'سفارش‌های من', callback_data: 'myorders' },
-        { text: 'نوبت‌های من', callback_data: 'appointments' },
+        { text: '📦 سفارش‌های من', callback_data: 'myorders' },
+        { text: '🗓️ نوبت‌های من', callback_data: 'appointments' },
       ],
       [
-        { text: 'حساب و اتصال سایت', callback_data: 'profile' },
-        { text: 'اعلان‌ها', callback_data: 'notifications' },
+        { text: '👤 حساب و اتصال سایت', callback_data: 'profile' },
+        { text: '🔔 اعلان‌ها', callback_data: 'notifications' },
       ],
       [
         { text: '💬 پشتیبانی', callback_data: 'support' },
-        { text: 'راهنمای خرید', callback_data: 'guide' },
+        { text: '📖 راهنمای خرید', callback_data: 'guide' },
       ],
       [
-        { text: 'کانال رسمی', url: 'https://t.me/arayeshgahyar' },
-        { text: 'وب‌سایت', url: c.env.APP_ORIGIN || 'https://arayeshgahyar.ir' },
+        { text: '📣 کانال رسمی', url: 'https://t.me/arayeshgahyar' },
+        { text: '🌐 وب‌سایت', url: c.env.APP_ORIGIN || 'https://arayeshgahyar.ir' },
       ],
     ],
   };
 }
 
-export const homeRow: InlineButton[] = [{ text: 'خانه', callback_data: 'menu' }];
+export const homeRow: InlineButton[] = [{ text: '🏠 خانه', callback_data: 'menu' }];
 
 export async function setState(c: AppContext, telegramUserId: string, state: BotState) {
   if (state.step) state = { ...state, at: Date.now() };
