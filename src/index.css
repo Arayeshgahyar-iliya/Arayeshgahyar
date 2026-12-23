@@ -290,6 +290,27 @@ input, select, textarea {
     filter: brightness(1.06);
   }
 
+  /* Single chic header sign-in / account button: brand blue gradient,
+     fine gold ring, soft glow. Works in both themes via --ay-button. */
+  .btn-auth-header {
+    background-image: linear-gradient(135deg, var(--ay-button), var(--ay-button-deep));
+    color: var(--ay-on-button);
+    border: 1px solid color-mix(in srgb, var(--color-gold-verified) 65%, transparent);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.35),
+      0 6px 18px -6px color-mix(in srgb, var(--ay-button) 65%, transparent);
+    transition: filter 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+  }
+  .btn-auth-header:hover {
+    filter: brightness(1.07);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.4),
+      0 8px 22px -6px color-mix(in srgb, var(--ay-button) 75%, transparent);
+  }
+  .btn-auth-header:active {
+    transform: translateY(1px);
+  }
+
   .btn-cta-emerald {
     background-image: linear-gradient(135deg, #34d399, #059669);
     color: #031d13;
