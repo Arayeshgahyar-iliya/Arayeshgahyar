@@ -38,6 +38,7 @@ import {
 import { PanelToolSearch } from '../components/dashboard/PanelToolSearch';
 import { PORTAL_ROUTES } from '../lib/routes';
 import { resolveSiteLogo } from '../lib/telegram';
+import { AppointmentChat } from '../components/AppointmentChat';
 
 export default function BarberPanelPage() {
   const { authUser, siteSettings, refreshBootstrap, logout } = useApp();
@@ -960,6 +961,9 @@ export default function BarberPanelPage() {
                               </>
                             )}
                           </div>
+                          {['pending','approved','upcoming'].includes(req.status) && (
+                            <AppointmentChat appointmentId={req.id} peerLabel="مشتری" />
+                          )}
                         </article>
                       ))}
                     </div>
