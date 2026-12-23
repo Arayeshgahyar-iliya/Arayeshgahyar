@@ -4,6 +4,17 @@ import './index.css';
 
 createRoot(document.getElementById('root')!).render(<App />);
 
+// Reveal icons only once the icon font is actually available, so a font
+// failure can never show raw English icon names in the UI.
+if (document.fonts?.load) {
+  void document.fonts
+    .load('24px "Material Symbols Outlined"')
+    .then(() => document.documentElement.classList.add('icons-loaded'))
+    .catch(() => undefined);
+} else {
+  document.documentElement.classList.add('icons-loaded');
+}
+
 // Non-critical font weights load after first paint so the embedded font
 // CSS does not block mobile rendering; font-display: swap covers the gap.
 const loadSecondaryFonts = () => {
