@@ -708,7 +708,7 @@ export function HomePage() {
                             {product.category} ·{' '}
                             {product.supplyType === 'warehouse' ? 'انبار مرکزی' : product.sellerName}
                           </span>
-                          <h2 className="font-title text-label-lg sm:text-title-md text-pearl line-clamp-2 min-h-[40px] sm:min-h-0">
+                          <h2 className="font-title text-label-lg sm:text-title-md text-pearl line-clamp-3 break-words min-h-[40px] sm:min-h-0">
                             {product.name}
                           </h2>
                           <span className="font-label text-label-lg text-primary tabular-nums">
