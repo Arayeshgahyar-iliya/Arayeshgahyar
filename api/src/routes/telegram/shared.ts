@@ -221,36 +221,36 @@ export function mainMenu(c: AppContext): ReplyMarkup {
   // mirrors this; there is no second reply keyboard under the chat box.
   return {
     inline_keyboard: [
-      [{ text: '🛍 محصولات فروشگاه', callback_data: 'products' }],
+      [{ text: '🔵 محصولات فروشگاه', callback_data: 'products' }],
       [
-        { text: '🗂 دسته‌بندی‌ها', callback_data: 'cats' },
-        { text: '🔎 جستجو', callback_data: 'search' },
+        { text: '🔵 دسته‌بندی‌ها', callback_data: 'cats' },
+        { text: '🔵 جستجو', callback_data: 'search' },
       ],
       [
-        { text: '🛒 سبد خرید', callback_data: 'cart' },
-        { text: '❤️ علاقه‌مندی‌ها', callback_data: 'favorites' },
+        { text: '🔵 سبد خرید', callback_data: 'cart' },
+        { text: '🔵 علاقه‌مندی‌ها', callback_data: 'favorites' },
       ],
       [
-        { text: '📦 سفارش‌های من', callback_data: 'myorders' },
-        { text: '📅 نوبت‌های من', callback_data: 'appointments' },
+        { text: '🔵 سفارش‌های من', callback_data: 'myorders' },
+        { text: '🔵 نوبت‌های من', callback_data: 'appointments' },
       ],
       [
-        { text: '👤 حساب و اتصال سایت', callback_data: 'profile' },
-        { text: '🔔 اعلان‌ها', callback_data: 'notifications' },
+        { text: '🔵 حساب و اتصال سایت', callback_data: 'profile' },
+        { text: '🔵 اعلان‌ها', callback_data: 'notifications' },
       ],
       [
-        { text: '🎧 پشتیبانی', callback_data: 'support' },
-        { text: '📖 راهنمای خرید', callback_data: 'guide' },
+        { text: '🔵 پشتیبانی', callback_data: 'support' },
+        { text: '🔵 راهنمای خرید', callback_data: 'guide' },
       ],
       [
-        { text: '📣 کانال رسمی', url: 'https://t.me/arayeshgahyar' },
-        { text: '🌐 وب‌سایت', url: c.env.APP_ORIGIN },
+        { text: '🔵 کانال رسمی', url: 'https://t.me/arayeshgahyar' },
+        { text: '🔵 وب‌سایت', url: c.env.APP_ORIGIN },
       ],
     ],
   };
 }
 
-export const homeRow: InlineButton[] = [{ text: '🏠 خانه', callback_data: 'menu' }];
+export const homeRow: InlineButton[] = [{ text: '🔴 خانه', callback_data: 'menu' }];
 
 export async function setState(c: AppContext, telegramUserId: string, state: BotState) {
   if (state.step) state = { ...state, at: Date.now() };
@@ -270,7 +270,7 @@ export async function cardPaymentInstructions(
   const card = await cachedCardSettings(c.env.DB);
   if (!card.enabled) return null;
   const text = [
-    `💳 پرداخت کارت‌به‌کارت سفارش ${orderCode}`,
+    `پرداخت کارت‌به‌کارت سفارش ${orderCode}`,
     `مبلغ دقیق: ${faNum(totalToman)} تومان`,
     `شماره کارت: ${formatCardNumber(card.cardNumber)}`,
     card.cardHolderName ? `به نام: ${card.cardHolderName}` : '',
@@ -284,9 +284,9 @@ export async function cardPaymentInstructions(
     text,
     markup: {
       inline_keyboard: [
-        [{ text: '📋 کپی شماره کارت', copy_text: { text: card.cardNumber } }],
-        [{ text: '📋 کپی مبلغ (تومان)', copy_text: { text: String(Math.round(totalToman)) } }],
-        [{ text: '❌ انصراف از پرداخت', callback_data: 'menu' }],
+        [{ text: 'کپی شماره کارت', copy_text: { text: card.cardNumber } }],
+        [{ text: 'کپی مبلغ (تومان)', copy_text: { text: String(Math.round(totalToman)) } }],
+        [{ text: '🔴 انصراف از پرداخت', callback_data: 'menu' }],
       ],
     },
   };

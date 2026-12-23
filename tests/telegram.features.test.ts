@@ -615,3 +615,29 @@ test('fast pay deep link, product photo placeholder, legacy menu texts', async (
   assert.match(String(oldPay.data.text), /پرداخت سریع/);
   assert.doesNotMatch(String(oldPay.data.text), /داخل تصویر/);
 });
+
+test('every / menu command is handled, never "not understood"', async () => {
+  const { env } = setup(false);
+  const commands = [
+    '/start', '/products', '/categories', '/search', '/cart', '/favorites',
+    '/orders', '/appointments', '/notifications', '/track', '/name',
+    '/link', '/support', '/menu', '/help', '/cancel',
+  ];
+  for (const command of commands) {
+    const res = await msg(env, command);
+    assert.equal(res.status, 200, command);
+    assert.doesNotMatch(JSON.stringify(res.data), /متوجه نشدم/, command);
+    await msg(env, '/cancel');
+  }
+  // Owner/support commands answer with a clear permission message for others.
+  for (const command of ['/admin', '/stats', '/broadcast', '/support_code', '/support_list', '/support_revoke', '/join_support']) {
+    const res = await msg(env, command);
+    assert.doesNotMatch(JSON.stringify(res.data), /متوجه نشدم/, command);
+  }
+  // Legacy reply-keyboard labels still work.
+  for (const label of ['محصولات', '🛍 محصولات', 'سبد خرید', '🛒 سبد خرید', 'سفارش‌های من', 'پشتیبانی', 'منوی اصلی', 'علاقه‌مندی‌ها']) {
+    const res = await msg(env, label);
+    assert.doesNotMatch(JSON.stringify(res.data), /متوجه نشدم/, label);
+    await msg(env, '/cancel');
+  }
+});
