@@ -12,6 +12,8 @@ import { NavSheetModal } from './NavSheetModal';
 import { PlatformLogo, type PlatformId } from './PlatformLogo';
 import { SafeImage } from './SafeImage';
 import { ThemeToggle } from './ThemeToggle';
+import { GlobalSearch } from './GlobalSearch';
+import { glowStyle } from '../lib/glow';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -199,7 +201,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
         پرش به محتوای اصلی
       </a>
       {withAmbientGlow && appearance.showAmbientGlow && (
-        <div aria-hidden="true" className="ay-golden-glow pointer-events-none absolute inset-x-0 top-0 h-[520px] z-0" />
+        <div aria-hidden="true" style={glowStyle(appearance.glowColor, appearance.glowIntensity, appearance.glowSize)} className="ay-golden-glow pointer-events-none absolute inset-x-0 top-0 z-0" />
       )}
 
       {siteSettings.showAnnouncement && siteSettings.announcementText && (
@@ -259,6 +261,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <GlobalSearch />
             <ThemeToggle />
             {storeEnabled && (
               <button
@@ -283,7 +286,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 <Link
                   to="/account"
                   aria-label="حساب کاربری"
-                  className="sm:hidden relative inline-flex items-center justify-center w-11 h-11 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary transition-colors"
+                  className="hidden min-[480px]:inline-flex sm:hidden relative items-center justify-center w-11 h-11 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary transition-colors"
                 >
                   <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                     person
@@ -328,7 +331,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
             <Link
               to="/booking"
-              className="btn-cta-gold inline-flex items-center justify-center min-h-[44px] px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl font-label text-label-sm xl:text-label-md whitespace-nowrap shrink-0"
+              className="btn-cta-gold hidden min-[480px]:inline-flex items-center justify-center min-h-[44px] px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl font-label text-label-sm xl:text-label-md whitespace-nowrap shrink-0"
             >
               <span className="sm:hidden">نوبت</span>
               <span className="hidden sm:inline">رزرو نوبت</span>

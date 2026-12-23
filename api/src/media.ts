@@ -12,6 +12,7 @@ export const MEDIA_ENTITY_TYPES = [
   'salon_gallery',
   'barber_avatar',
   'product_cover',
+  'product_cover_card',
   'product_gallery',
   'service_image',
   'user_avatar',

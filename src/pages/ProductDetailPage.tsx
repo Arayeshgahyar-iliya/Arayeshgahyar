@@ -165,7 +165,7 @@ export default function ProductDetailPage() {
   const outOfStock = (product.stockQty ?? 0) <= 0;
   const galleryItems = Array.from(
     new Map(
-      [{ src: product.image, alt: product.name }, ...product.gallery]
+      [{ src: product.image, alt: product.name, focal: product.imageFocal }, ...product.gallery]
         .filter((item) => item.src)
         .map((item) => [item.src, item] as const)
     ).values()
@@ -249,6 +249,7 @@ export default function ProductDetailPage() {
               <ProductImage
                 src={mainImage}
                 alt={product.name}
+                full
                 eager
                 fetchPriority="high"
                 className="aspect-[4/3] sm:aspect-[3/2] lg:aspect-[4/3] w-full rounded-2xl border border-outline-variant shadow-[0_18px_44px_-24px_rgba(0,60,110,0.45)]"
@@ -284,6 +285,7 @@ export default function ProductDetailPage() {
                       <ProductImage
                         src={thumb.src}
                         alt={thumb.alt}
+                        focal={thumb.focal}
                         compact
                         className="aspect-square w-full"
                       />
@@ -537,8 +539,9 @@ export default function ProductDetailPage() {
                   <div>
                     <Link to={`/product/${rel.id}`} className="group block relative">
                       <ProductImage
-                        src={rel.image}
+                        src={rel.cardImage || rel.image}
                         alt={rel.name}
+                        focal={rel.imageFocal}
                         className="aspect-[4/3] w-full border-b border-outline-variant"
                       />
                       {(rel.stockQty ?? 0) <= 0 && (

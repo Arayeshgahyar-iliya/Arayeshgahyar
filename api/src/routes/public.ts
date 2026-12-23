@@ -171,9 +171,13 @@ function mapProductRow(
     sellerRatingFa: '۴٫۹',
     sellerLocation: p.supply_type === 'warehouse' ? 'انبار مرکزی آرایشگاه‌یار • شیراز' : 'شیراز',
     image: String(p.cover_image_key || ''),
+    cardImage: String(p.card_image_key || ''),
+    imageFocal: { x: Number(p.cover_focal_x ?? 50), y: Number(p.cover_focal_y ?? 50), zoom: Number(p.cover_zoom ?? 1) },
     gallery: gallery.length
-      ? gallery.map((g) => ({ src: String(g.image_key), alt: String(g.alt_text) }))
-      : [{ src: String(p.cover_image_key || ''), alt: String(p.name) }],
+      ? gallery.map((g) => ({ src: String(g.image_key), alt: String(g.alt_text),
+          focal: { x: Number(g.focal_x ?? 50), y: Number(g.focal_y ?? 50), zoom: Number(g.zoom ?? 1) } }))
+      : [{ src: String(p.cover_image_key || ''), alt: String(p.name),
+          focal: { x: Number(p.cover_focal_x ?? 50), y: Number(p.cover_focal_y ?? 50), zoom: Number(p.cover_zoom ?? 1) } }],
     description: String(p.description),
     searchKeywords: String(p.search_keywords || ''),
     specs,
@@ -444,11 +448,11 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         c.env.DB.prepare(
           `SELECT id, slug, sku, name, category, price, discount_price, discount_percent,
                   supply_type, commission_rate, seller_salon_id,
-                  seller_name, description, COALESCE(search_keywords, '') AS search_keywords, specs_json, cover_image_key, stock_qty, popularity
+                  seller_name, description, COALESCE(search_keywords, '') AS search_keywords, specs_json, cover_image_key, card_image_key, cover_focal_x, cover_focal_y, cover_zoom, stock_qty, popularity
            FROM products WHERE is_active = 1 AND deleted_at IS NULL ORDER BY popularity DESC`
         ).all<Record<string, unknown>>(),
         c.env.DB.prepare(
-          `SELECT product_id, image_key, alt_text
+          `SELECT product_id, image_key, alt_text, focal_x, focal_y, zoom
            FROM product_gallery WHERE deleted_at IS NULL ORDER BY sort_order ASC`
         ).all<Record<string, unknown>>(),
         listNeighborhoods(c.env.DB, true),

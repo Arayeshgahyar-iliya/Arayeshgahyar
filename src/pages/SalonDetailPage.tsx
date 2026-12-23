@@ -510,8 +510,9 @@ export function SalonDetailPage() {
                       >
                         <Link to={buildProductDetailUrl(prod.id)} className="group block">
                           <ProductImage
-                            src={prod.image}
+                            src={prod.cardImage || prod.image}
                             alt={prod.name}
+                            focal={prod.imageFocal}
                             className="aspect-[4/3] w-full border-b border-outline-variant"
                           />
                           <div className="p-gutter-md">

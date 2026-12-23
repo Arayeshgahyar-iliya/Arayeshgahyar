@@ -269,6 +269,9 @@ export interface SiteAppearanceConfig {
   buttonThemePreset: ButtonThemePreset;
   themeColors: SiteThemeColors;
   showAmbientGlow: boolean;
+  glowColor: string;
+  glowIntensity: number;
+  glowSize: number;
   hideSiteLogo: boolean;
   brandTagline: string;
   heroEyebrow: string;

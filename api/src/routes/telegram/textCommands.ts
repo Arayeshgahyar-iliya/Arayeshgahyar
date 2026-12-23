@@ -46,6 +46,8 @@ import {
   cachedCardSettings,
   PHONE_RE,
   setState,
+  replyKeyboard,
+  miniAppUrl,
 } from './shared';
 import type { WebhookContext } from './shared';
 
@@ -150,17 +152,17 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
         mainMenu(c)
       );
     }
-    // Refresh the / command menu and drop the legacy reply keyboard
-    // under the chat box; the inline menu below is the single menu.
+    // All three menus live together: persistent keyboard under the chat
+    // box, the / command list, and the Open mini-app button beside it.
     void syncBotCommands(c, telegramUserId);
     if (c.env.TELEGRAM_BOT_TOKEN?.trim()) {
-      await sendTelegramMessage(c.env, chatId, '⌨️ منوی ربات به‌روز شد.', { remove_keyboard: true })
+      await sendTelegramMessage(c.env, chatId, 'منوی سریع زیر چت فعال است؛ با / هم همه دستورها را می‌بینید.', replyKeyboard())
         .catch(() => undefined);
     }
     return reply(
       c,
       chatId,
-      'سلام! به فروشگاه آرایشگاه‌یار خوش آمدید. 🛍\nمحصولات، قیمت و موجودی مستقیم از سایت خوانده می‌شود و سفارش شما در همان سامانه ثبت می‌گردد.\n\nاز منوی زیر انتخاب کنید یا با تایپ / دستورها را ببینید:',
+      'آرایشگاه‌یار\nپیدا کن، مقایسه کن، نوبت بگیر\n\nفروشگاه و رزرو داخل مینی‌اپ، خرید سریع در ربات و منوی سریع زیر چت، همه با قیمت و موجودی لحظه‌ای سایت.',
       mainMenu(c)
     );
   }
@@ -183,13 +185,32 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     'منوی اصلی': async () => reply(c, chatId, 'منوی اصلی فروشگاه:', mainMenu(c)),
     'خانه': async () => reply(c, chatId, 'منوی اصلی فروشگاه:', mainMenu(c)),
     'علاقه‌مندی‌ها': () => showFavorites(c, chatId, telegramUserId),
+    'محصولات فروشگاه': () => showProducts(c, chatId),
+    'رزرو نوبت': async () => reply(c, chatId, 'رزرو نوبت در مینی‌اپ:', { inline_keyboard: [[{ text: 'باز کردن رزرو', web_app: { url: miniAppUrl(c, 'booking') } }], homeRow] }),
+    'نوبت‌های من': () => showAppointments(c, chatId, telegramUserId),
+    'جستجو': async () => { await setState(c, telegramUserId, { step: 'awaiting_search' }); return reply(c, chatId, 'نام محصول یا برند را بنویسید و بفرستید.'); },
+    'دسته بندی ها': () => showCategories(c, chatId),
+    'سفارش های من': () => showMyOrders(c, chatId, telegramUserId),
+    'نوبت های من': () => showAppointments(c, chatId, telegramUserId),
   };
-  if (!state.step && legacyMap[text]) return legacyMap[text]();
+  if (legacyMap[text] && state.step !== 'awaiting_receipt') {
+    if (state.step) await setState(c, telegramUserId, {});
+    return legacyMap[text]();
+  }
   if (!state.step && /^پرداخت (محصول|سفارش)/.test(text)) {
     return reply(c, chatId,
       'برای پرداخت سریع، محصول را از فهرست زیر انتخاب کنید تا مستقیم به مرحله پرداخت بروید:',
       { inline_keyboard: [[{ text: 'محصولات', callback_data: 'products' }],
         [{ text: 'سفارش‌های من', callback_data: 'myorders' }], homeRow] });
+  }
+  if (command === '/app' || command === '/miniapp') {
+    return reply(c, chatId, 'مینی‌اپ آرایشگاه‌یار؛ فروشگاه و رزرو داخل تلگرام:', {
+      inline_keyboard: [
+        [{ text: 'باز کردن مینی‌اپ', web_app: { url: miniAppUrl(c) } }],
+        [{ text: 'رزرو نوبت', web_app: { url: miniAppUrl(c, 'booking') } }],
+        homeRow,
+      ],
+    });
   }
   if (command === '/products' || command === '/shop') return showProducts(c, chatId);
   if (command === '/orders' || command === '/myorders') {

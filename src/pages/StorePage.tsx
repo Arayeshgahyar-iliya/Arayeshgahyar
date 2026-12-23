@@ -617,8 +617,9 @@ export default function StorePage() {
                           <div>
                             <Link to={`/product/${product.id}`} className="group block relative">
                               <ProductImage
-                                src={product.image}
+                                src={product.cardImage || product.image}
                                 alt={product.name}
+                                focal={product.imageFocal}
                                 className="aspect-[4/3] w-full border-b border-outline-variant"
                               />
                               <span

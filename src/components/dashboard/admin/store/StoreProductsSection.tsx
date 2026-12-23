@@ -4,6 +4,7 @@ import { SafeImage } from '../../../SafeImage';
 import { formatToman, IMAGES, toFaDigits } from '../../../../data/mockData';
 import type { ProductFilter, StoreMetrics } from './shared';
 import { ProductKeywordsPanel } from '../ProductKeywordsPanel';
+import { ProductImageSettingsPanel } from '../../../ProductImageEditor';
 
 export interface StoreProductsSectionProps {
   busyId: string | null;
@@ -418,6 +419,7 @@ export function StoreProductsSection({
                               onChange={setEditKeywords}
                             />
 
+                            <ProductImageSettingsPanel productId={pid} />
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                               <MediaUploader
                                 entityType="product_cover"

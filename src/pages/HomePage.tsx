@@ -696,8 +696,9 @@ export function HomePage() {
                     >
                       <Link to={`/product/${product.id}`} className="group block">
                         <ProductImage
-                          src={product.image}
+                          src={product.cardImage || product.image}
                           alt={product.name}
+                          focal={product.imageFocal}
                           className="aspect-[4/3] w-full border-b border-outline-variant"
                         />
                         <div className="p-gutter-md flex flex-col gap-1.5">

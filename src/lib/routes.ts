@@ -10,6 +10,7 @@ export const ROUTES = {
   booking: '/booking',
   bookingWithSalon: '/booking/:salonId',
   store: '/store',
+  miniapp: '/miniapp',
   productDetail: '/product/:id',
   verified: '/verified',
   articles: '/articles',

@@ -3,6 +3,7 @@ import { isBotOwner, listSupportAdmins, supportPermissions } from './support';
 
 const PUBLIC_COMMANDS = [
   { command: 'start', description: 'شروع و منوی اصلی فروشگاه' },
+  { command: 'app', description: 'باز کردن مینی‌اپ فروشگاه و رزرو' },
   { command: 'products', description: 'مشاهده محصولات و قیمت‌ها' },
   { command: 'categories', description: 'مرور دسته‌بندی‌های فروشگاه' },
   { command: 'search', description: 'جستجوی محصول یا برند' },
@@ -60,8 +61,8 @@ export async function syncBotCommands(c: AppContext, telegramUserId?: string): P
   await telegramCall(c, 'setChatMenuButton', {
     menu_button: {
       type: 'web_app',
-      text: 'فروشگاه',
-      web_app: { url: `${origin}/store` },
+      text: 'Open',
+      web_app: { url: `${origin}/miniapp` },
     },
   });
   if (telegramUserId) {

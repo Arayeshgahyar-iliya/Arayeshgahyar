@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { AppVariables, Env } from '../types';
 import { registerTelegramWebhook } from './telegram/webhook';
+import { registerMiniAppRoutes } from './telegram/miniapp';
 
 export { IRAN_PROVINCES } from './telegram/shared';
 
@@ -31,5 +32,6 @@ export { IRAN_PROVINCES } from './telegram/shared';
 export function buildTelegramRoutes(): Hono<{ Bindings: Env; Variables: AppVariables }> {
   const router = new Hono<{ Bindings: Env; Variables: AppVariables }>();
   registerTelegramWebhook(router);
+  registerMiniAppRoutes(router);
   return router;
 }

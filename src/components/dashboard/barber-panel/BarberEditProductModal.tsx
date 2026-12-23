@@ -1,6 +1,7 @@
 import React from 'react';
 import { STORE_CATEGORIES } from '../../../data/mockData';
 import { MediaUploader } from '../../MediaUploader';
+import { ProductImageSettingsPanel } from '../../ProductImageEditor';
 import { type EditableProductDraft } from './shared';
 
 interface BarberEditProductModalProps {
@@ -56,6 +57,7 @@ export function BarberEditProductModal({
           }}
           onDeleted={() => void loadDashboard()}
         />
+        <ProductImageSettingsPanel productId={editProd.id} />
         <MediaUploader
           entityType="product_gallery"
           entityId={editProd.id}
