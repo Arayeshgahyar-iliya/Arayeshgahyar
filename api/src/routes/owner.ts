@@ -78,10 +78,10 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
           permission: string;
           granted_at: string;
         }>(),
-        c.env.DB.prepare(`SELECT * FROM feature_flags ORDER BY key ASC`).all(),
-        c.env.DB.prepare(`SELECT * FROM integrations ORDER BY provider ASC`).all(),
-        c.env.DB.prepare(`SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 100`).all(),
-        c.env.DB.prepare(`SELECT * FROM telegram_users ORDER BY created_at DESC LIMIT 50`).all(),
+        c.env.DB.prepare(`SELECT key, label_fa, description, is_enabled, updated_at FROM feature_flags ORDER BY key ASC`).all(),
+        c.env.DB.prepare(`SELECT provider, display_name, status, public_config_json, updated_at FROM integrations ORDER BY provider ASC`).all(),
+        c.env.DB.prepare(`SELECT id, actor_user_id, actor_role, action, target_type, target_id, metadata_json, created_at FROM audit_logs ORDER BY created_at DESC LIMIT 100`).all(),
+        c.env.DB.prepare(`SELECT telegram_user_id, username, first_name, linked_user_id, is_blocked, broadcast_opt_out, created_at, updated_at FROM telegram_users ORDER BY created_at DESC LIMIT 50`).all(),
         c.env.DB.prepare(`SELECT COUNT(*) AS cnt FROM telegram_updates`).first<{ cnt: number }>(),
         c.env.DB.prepare(`SELECT default_commission_rate FROM site_settings WHERE id = 'default'`).first<{
           default_commission_rate: number;
@@ -198,7 +198,7 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
         customersOverview: usersListRes.results,
       });
     } catch (err) {
-      console.error('Owner dashboard error:', err);
+      console.error('Owner dashboard error:', err instanceof Error ? err.name : 'unknown');
       const msg = err instanceof Error ? err.message : String(err);
       if (/no such column|no such table/i.test(msg)) {
         return c.json(
@@ -279,7 +279,7 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       binds.push(like, like, like, like);
     }
 
-    const sql = `SELECT * FROM audit_logs ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY created_at DESC LIMIT ?`;
+    const sql = `SELECT id, actor_user_id, actor_role, action, target_type, target_id, metadata_json, created_at FROM audit_logs ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY created_at DESC LIMIT ?`;
     binds.push(limit);
 
     const rows = await c.env.DB.prepare(sql).bind(...binds).all();
@@ -328,7 +328,7 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       (ADMIN_PERMISSIONS as readonly string[]).includes(p)
     );
 
-    if (fullName.length < 2 || !EMAIL_RE.test(email) || !PHONE_RE.test(phone) || password.length < 8) {
+    if (fullName.length < 2 || !EMAIL_RE.test(email) || !PHONE_RE.test(phone) || password.length < 10) {
       return c.json({ error: 'invalid_input', message: 'مشخصات مدیر یا رمز عبور معتبر نیست.' }, 400);
     }
 
@@ -349,8 +349,8 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     const stmts = [
       c.env.DB.prepare(
         `INSERT INTO users (id, email, password_hash, phone, full_name, role, email_verified_at, is_active, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, 'admin', ?, 1, ?, ?)`
-      ).bind(id, email, passwordHash, phone, fullName, now, now, now),
+         VALUES (?, ?, ?, ?, ?, 'admin', NULL, 1, ?, ?)`
+      ).bind(id, email, passwordHash, phone, fullName, now, now),
     ];
 
     for (const perm of permissions) {
