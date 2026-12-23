@@ -660,3 +660,40 @@ test('bot buttons use official Telegram colours, no coloured circles', async () 
   assert.ok(mixed && 'inline_keyboard' in mixed);
   assert.deepEqual(mixed.inline_keyboard[0].map((b) => b.style), ['danger', 'success', 'danger']);
 });
+
+test('persistent reply keyboard, /app mini app and initData verification', async () => {
+  const { env } = setup(false);
+  const { replyKeyboard, REPLY_KEYBOARD_LABELS } = await import('../api/src/routes/telegram/shared');
+  const kb = replyKeyboard();
+  assert.ok('keyboard' in kb && kb.is_persistent && kb.resize_keyboard);
+  const who = { id: 987654321, first_name: 'مینی‌اپ', username: 'miniapp_tester' };
+  for (const label of REPLY_KEYBOARD_LABELS) {
+    const res = await msg(env, label, who);
+    assert.doesNotMatch(JSON.stringify(res.data), /متوجه نشدم/, label);
+  }
+  const app = await msg(env, '/app', who);
+  assert.match(JSON.stringify(app.data), /miniapp/);
+  assert.match(JSON.stringify(app.data), /web_app/);
+  const { verifyMiniAppInitData } = await import('../api/src/routes/telegram/miniapp');
+  const token = '123456:test-token';
+  const params = new URLSearchParams({
+    auth_date: String(Math.floor(Date.now() / 1000)),
+    query_id: 'AAE-test',
+    user: JSON.stringify({ id: 123456789, first_name: 'تاناکا', username: 'tanaka' }),
+  });
+  const check = [...params.entries()].sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}=${v}`).join('\n');
+  const enc = new TextEncoder();
+  const secret = await crypto.subtle.importKey('raw', enc.encode('WebAppData'),
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const secretKey = await crypto.subtle.sign('HMAC', secret, enc.encode(token));
+  const key = await crypto.subtle.importKey('raw', secretKey,
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(check));
+  const hash = Array.from(new Uint8Array(sig)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  params.set('hash', hash);
+  const verified = await verifyMiniAppInitData(params.toString(), token);
+  assert.equal(verified?.id, '123456789');
+  params.set('hash', '0'.repeat(64));
+  assert.equal(await verifyMiniAppInitData(params.toString(), token), null);
+});
