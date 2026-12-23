@@ -5,6 +5,7 @@ import { buildBarberRoutes } from './routes/barber';
 import { buildMediaRoutes } from './routes/media';
 import { buildOwnerRoutes } from './routes/owner';
 import { buildPublicRoutes } from './routes/public';
+import { buildPublicSeoRoutes } from './routes/seo';
 import { buildTelegramRoutes } from './routes/telegram';
 import { attachAuthContext, csrfOriginGuard } from './security';
 import type { AppVariables, Env } from './types';
@@ -20,6 +21,7 @@ app.route('/barber', buildBarberRoutes());
 app.route('/admin', buildAdminRoutes());
 app.route('/owner', buildOwnerRoutes());
 app.route('/telegram', buildTelegramRoutes());
+app.route('/seo', buildPublicSeoRoutes());
 app.route('/', buildPublicRoutes());
 
 app.onError((error, c) => {
