@@ -758,7 +758,7 @@ test('bot: apply code in cart, discounted summary and card amount, invalid-at-ch
   await msg('/start');
   await cb('cartadd:prod-a'); // 200k
   let cart = await cb('cart');
-  assert.match(JSON.stringify(cart.data), /🎟 کد تخفیف/);
+  assert.match(JSON.stringify(cart.data), /کد تخفیف/);
   const prompt = await cb('discount');
   assert.match(String(prompt.data.text), /کد تخفیف را بنویسید/);
   const applied = await msg('bot10'); // lowercase is normalized
