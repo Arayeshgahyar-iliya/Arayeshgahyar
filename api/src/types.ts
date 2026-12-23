@@ -35,6 +35,9 @@ export const ADMIN_PERMISSIONS = [
   'integrations.manage',
   'settings.manage',
   'users.manage',
+  // Separate SEO permission: only owner + admins granted it (executive
+  // manager preset includes every permission) reach the SEO panel.
+  'seo.manage',
 ] as const;
 
 export type AdminPermission = (typeof ADMIN_PERMISSIONS)[number] | '*';
