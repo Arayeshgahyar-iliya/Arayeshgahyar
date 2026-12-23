@@ -61,21 +61,21 @@ export type AdminSectionId =
   | 'seo';
 
 export const ADMIN_NAV: { id: AdminSectionId; label: string; icon: string; perm: string }[] = [
-  { id: 'overview', label: 'نمای کلی و کارهای امروز', icon: 'dashboard', perm: 'reports.view' },
-  { id: 'salons', label: 'سالن‌ها', icon: 'storefront', perm: 'salons.manage' },
-  { id: 'barbers', label: 'آرایشگران', icon: 'content_cut', perm: 'barbers.assign' },
-  { id: 'partners', label: 'درخواست‌های همکاری', icon: 'verified_user', perm: 'salons.manage' },
-  { id: 'bookings', label: 'نوبت‌ها', icon: 'calendar_month', perm: 'appointments.manage' },
-  { id: 'orders', label: 'سفارش‌ها و رسیدها', icon: 'local_shipping', perm: 'orders.manage' },
-  { id: 'store', label: 'محصولات فروشگاه', icon: 'shopping_bag', perm: 'products.edit' },
-  { id: 'discounts', label: 'کدهای تخفیف', icon: 'redeem', perm: 'discounts.manage' },
-  { id: 'reports', label: 'آمار محله‌ها و مالی', icon: 'bar_chart', perm: 'reports.view' },
-  { id: 'users', label: 'کاربران', icon: 'group', perm: 'users.manage' },
-  { id: 'complaints', label: 'شکایات و نظرات', icon: 'gavel', perm: 'complaints.manage' },
-  { id: 'messages', label: 'پیام‌های تماس', icon: 'mail', perm: 'complaints.manage' },
-  { id: 'content', label: 'ارسال اعلان', icon: 'campaign', perm: 'notifications.send' },
-  { id: 'pages', label: 'صفحات سایت', icon: 'web_asset', perm: 'settings.manage' },
-  { id: 'seo', label: 'مدیریت سئو', icon: 'travel_explore', perm: 'seo.manage' },
+  { id: 'overview', label: '📊 نمای کلی و کارهای امروز', icon: 'dashboard', perm: 'reports.view' },
+  { id: 'salons', label: '💈 سالن‌ها', icon: 'storefront', perm: 'salons.manage' },
+  { id: 'barbers', label: '✂️ آرایشگران', icon: 'content_cut', perm: 'barbers.assign' },
+  { id: 'partners', label: '🤝 درخواست‌های همکاری', icon: 'verified_user', perm: 'salons.manage' },
+  { id: 'bookings', label: '📅 نوبت‌ها', icon: 'calendar_month', perm: 'appointments.manage' },
+  { id: 'orders', label: '📦 سفارش‌ها و رسیدها', icon: 'local_shipping', perm: 'orders.manage' },
+  { id: 'store', label: '🛍️ محصولات فروشگاه', icon: 'shopping_bag', perm: 'products.edit' },
+  { id: 'discounts', label: '🎟️ کدهای تخفیف', icon: 'redeem', perm: 'discounts.manage' },
+  { id: 'reports', label: '📈 آمار محله‌ها و مالی', icon: 'bar_chart', perm: 'reports.view' },
+  { id: 'users', label: '👥 کاربران', icon: 'group', perm: 'users.manage' },
+  { id: 'complaints', label: '⚖️ شکایات و نظرات', icon: 'gavel', perm: 'complaints.manage' },
+  { id: 'messages', label: '✉️ پیام‌های تماس', icon: 'mail', perm: 'complaints.manage' },
+  { id: 'content', label: '📣 ارسال اعلان', icon: 'campaign', perm: 'notifications.send' },
+  { id: 'pages', label: '🌐 صفحات سایت', icon: 'web_asset', perm: 'settings.manage' },
+  { id: 'seo', label: '🔎 مدیریت سئو', icon: 'travel_explore', perm: 'seo.manage' },
 ];
 
 // Logical grouping: daily queues first, settings last. Empty groups are

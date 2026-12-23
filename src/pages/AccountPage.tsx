@@ -1103,8 +1103,8 @@ export function AccountPage() {
         >
           {(
             [
-              { id: 'bookings' as const, label: 'نوبت‌های من' },
-              { id: 'orders' as const, label: 'سفارش‌ها' },
+              { id: 'bookings' as const, label: '📅 نوبت‌های من' },
+              { id: 'orders' as const, label: '📦 سفارش‌ها' },
               ...(authUser
                 ? [
                     {
@@ -1114,11 +1114,11 @@ export function AccountPage() {
                           ? `اعلان‌ها (${toFaDigits(unreadNotificationCount)})`
                           : 'اعلان‌ها',
                     },
-                    { id: 'saved' as const, label: 'ذخیره‌شده‌ها' },
-                    { id: 'activity' as const, label: 'نظرات و شکایات' },
-                    { id: 'profile' as const, label: 'مشخصات من' },
-                    { id: 'addresses' as const, label: 'نشانی‌ها' },
-                    { id: 'security' as const, label: 'رمز و امنیت' },
+                    { id: 'saved' as const, label: '❤️ ذخیره‌شده‌ها' },
+                    { id: 'activity' as const, label: '⭐ نظرات و شکایات' },
+                    { id: 'profile' as const, label: '👤 مشخصات من' },
+                    { id: 'addresses' as const, label: '📍 نشانی‌ها' },
+                    { id: 'security' as const, label: '🔐 رمز و امنیت' },
                   ]
                 : []),
             ] as const

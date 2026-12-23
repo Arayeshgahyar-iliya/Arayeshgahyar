@@ -23,16 +23,16 @@ export interface TabItem {
 export const TAB_GROUPS = ['کار روزانه', 'فروشگاه سالن', 'سالن و تیم', 'گزارش'] as const;
 
 export const ALL_TABS: TabItem[] = [
-  { id: 'appointments', label: 'نوبت‌ها', mobileLabel: 'نوبت‌ها', icon: 'calendar_today', group: 'کار روزانه' },
-  { id: 'slots', label: 'بازه‌های رزرو', mobileLabel: 'بازه‌ها', icon: 'schedule', group: 'کار روزانه' },
-  { id: 'reviews', label: 'نظرات و شکایات', mobileLabel: 'نظرات', icon: 'star', group: 'کار روزانه' },
-  { id: 'products', label: 'کالاهای سالن', mobileLabel: 'کالاها', icon: 'inventory_2', group: 'فروشگاه سالن', managerOnly: true },
-  { id: 'orders', label: 'سفارش‌ها', mobileLabel: 'سفارش‌ها', icon: 'local_shipping', group: 'فروشگاه سالن', managerOnly: true },
-  { id: 'team', label: 'تیم سالن', mobileLabel: 'تیم', icon: 'group', group: 'سالن و تیم', managerOnly: true },
-  { id: 'services', label: 'خدمات و قیمت‌ها', mobileLabel: 'خدمات', icon: 'content_cut', group: 'سالن و تیم', managerOnly: true },
-  { id: 'profile', label: 'پروفایل و ساعت کاری', mobileLabel: 'پروفایل', icon: 'storefront', group: 'سالن و تیم', managerOnly: true },
-  { id: 'verification', label: 'تأیید و نشان سالن', mobileLabel: 'تأیید', icon: 'verified_user', group: 'سالن و تیم', managerOnly: true },
-  { id: 'analytics', label: 'آمار سالن', mobileLabel: 'آمار', icon: 'bar_chart', group: 'گزارش' },
+  { id: 'appointments', label: '🗓️ نوبت‌ها', mobileLabel: 'نوبت‌ها', icon: 'calendar_today', group: 'کار روزانه' },
+  { id: 'slots', label: '🕐 بازه‌های رزرو', mobileLabel: 'بازه‌ها', icon: 'schedule', group: 'کار روزانه' },
+  { id: 'reviews', label: '⭐ نظرات و شکایات', mobileLabel: 'نظرات', icon: 'star', group: 'کار روزانه' },
+  { id: 'products', label: '🧴 کالاهای سالن', mobileLabel: 'کالاها', icon: 'inventory_2', group: 'فروشگاه سالن', managerOnly: true },
+  { id: 'orders', label: '📦 سفارش‌ها', mobileLabel: 'سفارش‌ها', icon: 'local_shipping', group: 'فروشگاه سالن', managerOnly: true },
+  { id: 'team', label: '👥 تیم سالن', mobileLabel: 'تیم', icon: 'group', group: 'سالن و تیم', managerOnly: true },
+  { id: 'services', label: '✂️ خدمات و قیمت‌ها', mobileLabel: 'خدمات', icon: 'content_cut', group: 'سالن و تیم', managerOnly: true },
+  { id: 'profile', label: '👤 پروفایل و ساعت کاری', mobileLabel: 'پروفایل', icon: 'storefront', group: 'سالن و تیم', managerOnly: true },
+  { id: 'verification', label: '✅ تأیید و نشان سالن', mobileLabel: 'تأیید', icon: 'verified_user', group: 'سالن و تیم', managerOnly: true },
+  { id: 'analytics', label: '📈 آمار سالن', mobileLabel: 'آمار', icon: 'bar_chart', group: 'گزارش' },
 ];
 
 // Synonyms so salon staff find a tool with their own words.

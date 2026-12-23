@@ -67,13 +67,17 @@ export async function showAppointments(c: AppContext, chatId: string, telegramUs
   if (!rows.results.length) {
     return reply(c, chatId, 'نوبت آینده‌ای ندارید.', {
       inline_keyboard: [
-        [{ text: 'رزرو نوبت در سایت', url: `${c.env.APP_ORIGIN.replace(/\/$/, '')}/booking` }],
+        [{ text: '📅 رزرو نوبت', url: `${c.env.APP_ORIGIN.replace(/\/$/, '')}/booking` }],
         homeRow,
       ],
     }, callbackQueryId);
   }
-  const buttons: InlineButton[][] = rows.results.map((a) => [
-    { text: `لغو نوبت ${a.booking_code}`, callback_data: `apptcancel:${a.id}` },
+  const buttons: InlineButton[][] = rows.results.flatMap((a) => [
+    [
+      { text: `💬 پیام به آرایشگر ${a.booking_code}`, callback_data: `apptmsg:${a.id}` },
+      { text: `🔁 درخواست جابه‌جایی`, callback_data: `apptrq:${a.id}` },
+    ],
+    [{ text: `❌ لغو نوبت ${a.booking_code}`, callback_data: `apptcancel:${a.id}` }],
   ]);
   buttons.push(homeRow);
   const text = ['نوبت‌های آینده شما', '',

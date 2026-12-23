@@ -19,7 +19,8 @@ import {
   evaluateDiscount,
   recordFailedDiscountAttempt,
 } from '../../discounts';
-import { redeemLinkCode, redeemLinkDeepLink, showAppointments, showNotifications } from './account';
+import { linkedUserId, redeemLinkCode, redeemLinkDeepLink, showAppointments, showNotifications } from './account';
+import { loadAppointmentChat, sendAppointmentMessage } from '../../appointmentMessages';
 import { isBotAdmin } from './botAdmin';
 import {
   auditSupportAction,
@@ -251,6 +252,49 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     await setState(c, telegramUserId, { step: 'awaiting_track' });
     return reply(c, chatId, 'کد سفارش را بفرستید. برای انصراف /cancel را بزنید.');
   }
+  if (command === '/book' || command === '/booking') {
+    return reply(c, chatId, '📅 رزرو نوبت در مینی‌اپ ربات:', { inline_keyboard: [
+      [{ text: '📅 باز کردن رزرو نوبت', web_app: { url: miniAppUrl(c, 'booking') } }],
+      [{ text: '🗓️ نوبت‌های من', callback_data: 'appointments' }], homeRow] });
+  }
+  if (command === '/message' || command === '/barber') {
+    return reply(c, chatId, '💬 برای پیام به آرایشگر، نوبت مربوطه را انتخاب کنید:', { inline_keyboard: [
+      [{ text: '🗓️ نوبت‌های من و پیام به آرایشگر', callback_data: 'appointments' }], homeRow] });
+  }
+  if (command === '/checkout' || command === '/pay') return showCart(c, chatId, telegramUserId);
+  if (command === '/discount') {
+    await setState(c, telegramUserId, { step: 'awaiting_discount' });
+    return reply(c, chatId, '🎟️ کد تخفیف را بفرستید تا روی سبد خرید اعمال شود. برای انصراف /cancel را بزنید.');
+  }
+  if (command === '/profile' || command === '/account') {
+    const userId = await linkedUserId(c, telegramUserId);
+    return reply(c, chatId, userId
+      ? '👤 حساب تلگرام شما به حساب سایت متصل است.'
+      : '👤 حساب تلگرام هنوز به سایت متصل نیست؛ با /link کد اتصال را وارد کنید.',
+      { inline_keyboard: [
+        [{ text: '🗓️ نوبت‌های من', callback_data: 'appointments' },
+         { text: '📦 سفارش‌های من', callback_data: 'myorders' }],
+        [{ text: '🔔 اعلان‌ها', callback_data: 'notifications' }, homeRow[0]],
+      ] });
+  }
+  if (command === '/unlink') {
+    await c.env.DB.prepare(
+      `UPDATE telegram_users SET linked_user_id = NULL, updated_at = ? WHERE telegram_user_id = ?`
+    ).bind(nowUtcIso(), telegramUserId).run();
+    return reply(c, chatId, 'اتصال حساب سایت قطع شد.', mainMenu(c));
+  }
+  if (command === '/channel') {
+    return reply(c, chatId, '📣 کانال رسمی آرایشگاه‌یار:', { inline_keyboard: [
+      [{ text: '📣 باز کردن کانال', url: 'https://t.me/arayeshgahyar' }], homeRow] });
+  }
+  if (command === '/website' || command === '/site') {
+    return reply(c, chatId, '🌐 وب‌سایت آرایشگاه‌یار:', { inline_keyboard: [
+      [{ text: '🌐 باز کردن وب‌سایت', url: c.env.APP_ORIGIN || 'https://arayeshgahyar.ir' }], homeRow] });
+  }
+  if (command === '/address') {
+    return reply(c, chatId, '📍 نشانی‌های ذخیره‌شده هنگام پرداخت در ربات نمایش داده می‌شوند؛ برای مدیریت نشانی از حساب سایت استفاده کنید.',
+      { inline_keyboard: [[{ text: '🧺 سبد خرید و پرداخت', callback_data: 'cart' }], homeRow] });
+  }
   if (command === '/forget') {
     await c.env.DB.batch([
       c.env.DB.prepare(
@@ -396,6 +440,19 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     return reply(c, chatId, 'متن پیام همگانی را بفرستید؛ پیش‌نمایش و تأیید قبل از ارسال نمایش داده می‌شود. /cancel برای انصراف.');
   }
 
+  if (state.step === 'awaiting_appt_message' && text && !text.startsWith('/') && state.appointmentId) {
+    const userId = await linkedUserId(c, telegramUserId);
+    const appt = await loadAppointmentChat(c, state.appointmentId);
+    await setState(c, telegramUserId, {});
+    if (!appt || !userId || appt.customer_user_id !== userId) {
+      return reply(c, chatId, 'این نوبت یافت نشد.', mainMenu(c));
+    }
+    const result = await sendAppointmentMessage(c, appt, userId, 'customer', text);
+    return reply(c, chatId, result.ok
+      ? `💬 پیام شما برای ${appt.barber_name} ثبت و ارسال شد. پاسخ او همین‌جا و در مینی‌اپ می‌آید.`
+      : (result.message ?? 'ارسال پیام انجام نشد.'),
+      { inline_keyboard: [[{ text: '🗓️ نوبت‌های من', callback_data: 'appointments' }], homeRow] });
+  }
   if (state.step === 'awaiting_discount' && text && !text.startsWith('/')) {
     const attemptIds = [`tg:${telegramUserId}`];
     if (!(await discountAttemptsAllowed(c, attemptIds))) {
