@@ -199,10 +199,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
         پرش به محتوای اصلی
       </a>
       {withAmbientGlow && appearance.showAmbientGlow && (
-        <div aria-hidden="true" className="pointer-events-none hidden md:block fixed inset-x-0 top-0 h-[540px] overflow-hidden z-0">
-          <div className="absolute -top-44 right-1/4 w-[500px] h-[500px] rounded-full bg-gold-verified/10 blur-[130px]" />
-          <div className="absolute top-12 left-1/4 w-[420px] h-[420px] rounded-full bg-primary/8 blur-[140px]" />
-        </div>
+        <div aria-hidden="true" className="ay-golden-glow pointer-events-none absolute inset-x-0 top-0 h-[520px] z-0" />
       )}
 
       {siteSettings.showAnnouncement && siteSettings.announcementText && (
@@ -228,14 +225,14 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 className="w-8 h-8 sm:w-11 sm:h-11 rounded-full object-cover border border-gold-verified/55 shadow-[0_0_16px_rgba(229,193,88,0.18)] shrink-0"
               />
             )}
-            <span className="font-title text-body-md sm:text-title-md text-pearl tracking-tight whitespace-nowrap">
+            <span className="hidden min-[420px]:inline font-title text-body-md sm:text-title-md text-pearl tracking-tight whitespace-nowrap">
               آرایشگاه‌یار
             </span>
           </Link>
 
           <nav
             aria-label="منوی اصلی"
-            className="hidden lg:flex items-center gap-1"
+            className="hidden xl:flex items-center gap-1 min-w-0"
           >
             {navItems.map((item) => {
               const active = item.match(pathname);
@@ -322,7 +319,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             ) : (
               <Link
                 to="/login"
-                className="inline-flex items-center justify-center min-h-[44px] px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md transition-colors duration-state-change hover:border-primary hover:bg-surface-container-high whitespace-nowrap shrink-0"
+                className="hidden sm:inline-flex items-center justify-center min-h-[44px] px-3.5 py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md transition-colors duration-state-change hover:border-primary hover:bg-surface-container-high whitespace-nowrap shrink-0"
               >
                 <span className="sm:hidden">ورود</span>
                 <span className="hidden sm:inline">ورود یا ثبت‌نام</span>
@@ -340,7 +337,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="باز کردن منوی موبایل"
-              className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-xl bg-surface-container border border-outline-variant text-pearl hover:border-primary transition-colors"
+              className="xl:hidden inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-xl bg-surface-container border border-outline-variant text-pearl hover:border-primary transition-colors"
             >
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 menu
