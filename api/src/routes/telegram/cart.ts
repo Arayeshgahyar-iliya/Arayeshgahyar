@@ -142,12 +142,12 @@ export async function showCart(c: AppContext, chatId: string, telegramUserId: st
   if (discount) {
     buttons.push([
       { text: 'تغییر کد تخفیف', callback_data: 'discount' },
-      { text: '🔴 حذف کد تخفیف', callback_data: 'discountdel' },
+      { text: 'حذف کد تخفیف', callback_data: 'discountdel' },
     ]);
   } else {
     buttons.push([{ text: 'کد تخفیف', callback_data: 'discount' }]);
   }
-  if (t.valid) buttons.push([{ text: '🟢 ثبت سفارش و پرداخت', callback_data: 'checkout' }]);
+  if (t.valid) buttons.push([{ text: 'ثبت سفارش و پرداخت', callback_data: 'checkout' }]);
   buttons.push([
     { text: 'ادامه خرید', callback_data: 'products' },
     { text: 'خالی‌کردن سبد', callback_data: 'cartclear' },
