@@ -21,7 +21,7 @@ import {
   cachedCardSettings,
   PHONE_RE,
   setState,
-  replyKeyboard,
+  removeReplyKeyboard,
 } from './shared';
 import type { WebhookContext } from './shared';
 
@@ -267,7 +267,7 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
       await setState(c, telegramUserId, { ...state, step: 'awaiting_details' });
       return reply(c, chatId,
         'شماره شما ثبت شد. ✅\nجزئیات موردنیاز برای انجام خدمت را بنویسید و بفرستید. برای انصراف /cancel را بزنید.',
-        replyKeyboard());
+        removeReplyKeyboard());
     }
     return reply(c, chatId, 'شماره تماس شما ثبت شد. ✅', mainMenu(c));
   }
