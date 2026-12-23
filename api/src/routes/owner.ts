@@ -28,10 +28,9 @@ function generateReadableTempPassword(length = 12): string {
   return out;
 }
 
-// One-time bootstrap hash for the first webhook activation (2026-12-23).
-// Only the SHA-256 hash lives in code; removed right after activation.
-const TELEGRAM_ACTIVATION_TOKEN_SHA256 =
-  '18fde244b89b2d46ee25d644cb2c19c136122dbf207325385fd4aaa838136c0d';
+// One-time bootstrap hash was removed after the first activation
+// (2026-12-23); webhook management is owner-session only now.
+const TELEGRAM_ACTIVATION_TOKEN_SHA256 = '';
 
 async function telegramBotApi(
   env: Env,
@@ -56,7 +55,7 @@ async function telegramBotApi(
 async function canManageTelegramWebhook(c: AppContext): Promise<boolean> {
   if (c.get('authUser')?.role === 'owner') return true;
   const presented = c.req.header('x-activation-token') ?? '';
-  if (presented.length < 32) return false;
+  if (!TELEGRAM_ACTIVATION_TOKEN_SHA256 || presented.length < 32) return false;
   const hash = await sha256Hex(new TextEncoder().encode(presented));
   return timingSafeEqualStr(hash, TELEGRAM_ACTIVATION_TOKEN_SHA256);
 }
