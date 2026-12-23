@@ -274,9 +274,9 @@ export default function StorePage() {
 
   return (
     <Layout>
-      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-12 flex flex-col gap-gutter-xl">
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-4 sm:py-8 lg:py-10 flex flex-col gap-4 lg:gap-6">
         {/* Short Hero */}
-        <section className="relative overflow-hidden rounded-xl bg-surface-container-low border border-outline p-gutter-lg md:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <section className="relative overflow-hidden rounded-xl bg-surface-container-low border border-outline p-4 md:p-6 flex flex-row items-center justify-between gap-3">
           <div className="flex flex-col gap-2">
             <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
               {appearance.storeHeroTitle || 'فروشگاه تخصصی آرایشگاه‌یار'}
@@ -290,7 +290,7 @@ export default function StorePage() {
             <SafeImage
               src={resolveSiteLogo(siteSettings)}
               alt="لوگوی فروشگاه آرایشگاه‌یار"
-              className="w-16 h-16 md:w-20 md:h-20 rounded-full object-cover border border-gold-verified/50 shadow-[0_0_24px_rgba(229,193,88,0.16)] shrink-0"
+              className="w-12 h-12 md:w-16 md:h-16 rounded-full object-cover border border-gold-verified/50 shadow-[0_0_24px_rgba(229,193,88,0.16)] shrink-0"
             />
           )}
         </section>
@@ -317,11 +317,11 @@ export default function StorePage() {
             )}
 
             {/* Dynamic Managed Category Strip */}
-            <section className="flex overflow-x-auto pb-1.5 gap-2">
+            <section className="ay-rail flex overflow-x-auto pb-1 gap-1.5 -mx-3 px-3 sm:mx-0 sm:px-0">
               <button
                 type="button"
                 onClick={() => setCategoryFilter('all')}
-                className={`shrink-0 min-h-[42px] px-4 py-2 rounded-xl border flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                className={`shrink-0 min-h-[38px] px-3 py-1.5 rounded-full border flex items-center justify-center gap-1.5 whitespace-nowrap ${
                   categoryFilter === 'all'
                     ? 'bg-primary/14 border-primary/60 text-primary'
                     : 'bg-surface-container/65 border-outline-variant/60 hover:border-primary/50 text-pearl'
@@ -339,7 +339,7 @@ export default function StorePage() {
                     key={cat.id}
                     type="button"
                     onClick={() => setCategoryFilter(active ? 'all' : cat.id)}
-                    className={`shrink-0 min-h-[42px] px-3.5 py-2 rounded-xl border flex items-center justify-center gap-1.5 whitespace-nowrap ${
+                    className={`shrink-0 min-h-[38px] px-3 py-1.5 rounded-full border flex items-center justify-center gap-1.5 whitespace-nowrap ${
                       active
                         ? 'bg-primary/14 border-primary/60 text-primary'
                         : 'bg-surface-container/65 border-outline-variant/60 hover:border-primary/50 text-pearl'
@@ -357,7 +357,7 @@ export default function StorePage() {
             </section>
 
             {/* Supply Source Tabs: Warehouse vs Partner */}
-            <section className="flex flex-wrap items-center gap-2 border-b border-outline-variant/70 pb-3.5">
+            <section className="ay-rail flex items-center gap-1.5 overflow-x-auto border-b border-outline-variant/70 pb-2.5 -mx-3 px-3 sm:mx-0 sm:px-0">
               {(
                 [
                   { id: 'all', label: `همه کالاها (${toFaDigits(products.length)})` },
@@ -377,7 +377,7 @@ export default function StorePage() {
                     key={tab.id}
                     type="button"
                     onClick={() => setSupplyFilter(tab.id)}
-                    className={`min-h-[40px] px-4 py-2 rounded-xl font-label text-label-md inline-flex items-center whitespace-nowrap ${
+                    className={`min-h-[38px] px-3.5 py-1.5 rounded-full font-label text-label-sm sm:text-label-md inline-flex items-center whitespace-nowrap shrink-0 ${
                       active
                         ? 'btn-cta-emerald'
                         : 'bg-surface-container/65 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
@@ -390,9 +390,9 @@ export default function StorePage() {
             </section>
 
             {/* Smart Search, Filters & Sorting */}
-            <section className="bg-surface-container/65 backdrop-blur-md border border-outline/70 rounded-xl p-gutter-md flex flex-col gap-3">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-gutter-sm items-center">
-                <div className="md:col-span-4 relative flex items-center">
+            <section className="bg-surface-container/65 backdrop-blur-md border border-outline/70 rounded-xl p-3 sm:p-gutter-md flex flex-col gap-2.5">
+              <div className="grid grid-cols-2 md:grid-cols-12 gap-2 items-center">
+                <div className="col-span-2 md:col-span-4 relative flex items-center min-w-0">
                   <span
                     className="material-symbols-outlined text-primary text-title-md absolute right-3 pointer-events-none"
                     aria-hidden="true"
@@ -407,7 +407,7 @@ export default function StorePage() {
                     className="w-full min-h-[44px] pr-10 pl-4 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                   />
                 </div>
-                <div className="md:col-span-3">
+                <div className="md:col-span-3 min-w-0">
                   <select
                     value={categoryFilter}
                     onChange={(e) => setCategoryFilter(e.target.value)}
@@ -422,7 +422,7 @@ export default function StorePage() {
                     ))}
                   </select>
                 </div>
-                <div className="md:col-span-3">
+                <div className="md:col-span-3 min-w-0">
                   <select
                     value={sellerFilter}
                     onChange={(e) => setSellerFilter(e.target.value)}
@@ -440,7 +440,7 @@ export default function StorePage() {
                     ))}
                   </select>
                 </div>
-                <div className="md:col-span-2">
+                <div className="col-span-2 md:col-span-2 min-w-0">
                   <select
                     value={sortBy}
                     onChange={(e) =>
@@ -581,11 +581,11 @@ export default function StorePage() {
             {/* Product Cards Grid + Pagination */}
             <div ref={gridTopRef} className="scroll-mt-24 flex flex-col gap-gutter-md">
               {bootstrapLoading && products.length === 0 ? (
-                <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg">
+                <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4">
                   {[1, 2, 3, 4].map((n) => (
                     <div
                       key={n}
-                      className="h-80 rounded-xl bg-surface-container border border-outline-variant animate-pulse"
+                      className="h-[300px] sm:h-80 rounded-xl bg-surface-container border border-outline-variant animate-pulse"
                     />
                   ))}
                 </section>
@@ -603,7 +603,7 @@ export default function StorePage() {
                 </section>
               ) : filteredProducts.length > 0 ? (
                 <>
-                  <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-gutter-lg items-stretch">
+                  <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4 items-stretch">
                     {pagedProducts.map((product) => {
                       const isWarehouse = product.supplyType === 'warehouse';
                       const outOfStock = (product.stockQty ?? 0) <= 0;
@@ -623,13 +623,13 @@ export default function StorePage() {
                                 className="aspect-[4/3] w-full border-b border-outline-variant"
                               />
                               <span
-                                className={`absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg font-label text-label-sm backdrop-blur-md border ${
+                                className={`absolute top-2 right-2 max-w-[calc(100%-16px)] truncate px-2 py-0.5 rounded-md font-label text-[11px] backdrop-blur-md border ${
                                   isWarehouse
                                     ? 'bg-primary/90 text-on-primary border-primary'
                                     : 'bg-surface/85 text-pearl border-outline'
                                 }`}
                               >
-                                {isWarehouse ? 'ارسال مستقیم انبار ما' : 'فروشنده همکار'}
+                                {isWarehouse ? 'انبار مرکزی' : 'فروشنده همکار'}
                               </span>
                               {outOfStock && (
                                 <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-error/90 text-white font-label text-label-sm">
@@ -637,7 +637,7 @@ export default function StorePage() {
                                 </span>
                               )}
                             </Link>
-                            <div className="p-3 sm:p-gutter-md flex flex-col gap-2">
+                            <div className="p-2.5 sm:p-3.5 flex flex-col gap-1.5">
                               <div className="flex items-center justify-between gap-2 text-label-sm text-on-surface-variant font-label">
                                 <span>{product.category}</span>
                                 {product.sku && (
@@ -690,55 +690,49 @@ export default function StorePage() {
                               </div>
                             </div>
                           </div>
-                          <div className="p-3 pt-0 sm:p-gutter-md sm:pt-0 flex flex-col gap-2">
-                            <button
-                              type="button"
-                              disabled={outOfStock || addingId === product.id}
-                              onClick={() => void handleAddToCart(product)}
-                              className="btn-cta-emerald min-h-[44px] px-2 rounded-xl font-label text-label-sm sm:text-label-md flex items-center justify-center text-center disabled:opacity-50"
-                            >
-                              <span>
-                                {outOfStock
-                                  ? 'ناموجود'
-                                  : addingId === product.id
-                                    ? 'در حال افزودن...'
-                                    : 'افزودن به سبد خرید'}
-                              </span>
-                            </button>
-                            <a
-                              href={resolveTelegramBotUrl(
-                                siteSettings,
-                                `پرداخت محصول: ${product.name} (${formatToman(product.price)})`
-                              )}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="btn-cta-telegram min-h-[42px] py-2 px-3 rounded-xl font-label text-label-sm flex items-center justify-center gap-1.5 text-center leading-snug"
-                            >
-                              <PlatformLogo platform="telegram" size="xs" />
-                              <span>{telegramLabel}</span>
-                            </a>
-                            <div className="grid grid-cols-1 min-[480px]:grid-cols-2 gap-2">
-                              <Link
-                                to={`/product/${product.id}`}
-                                aria-label={`مشخصات و بررسی ${product.name}`}
-                                className="btn-cta-glass min-h-[40px] rounded-xl font-label text-label-sm flex items-center justify-center whitespace-nowrap"
-                              >
-                                مشخصات و بررسی
-                              </Link>
+                          <div className="p-2.5 pt-0 sm:p-3.5 sm:pt-0 flex flex-col gap-1.5">
+                            <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                disabled={outOfStock}
-                                onClick={() => {
-                                  setOrderingProduct(product);
-                                  setOrdQty(1);
-                                  setOrdError(null);
-                                  setCreatedOrderCode(null);
-                                }}
-                                className="min-h-[40px] rounded-xl bg-surface-container-low/80 border border-[#34d399]/35 text-[#34d399] font-label text-label-sm flex items-center justify-center hover:bg-[#10b981]/12 disabled:opacity-50 whitespace-nowrap"
+                                disabled={outOfStock || addingId === product.id}
+                                onClick={() => void handleAddToCart(product)}
+                                className="btn-cta-emerald flex-1 min-w-0 min-h-[40px] px-2 rounded-lg font-label text-label-sm flex items-center justify-center text-center disabled:opacity-50"
                               >
-                                سفارش سریع
+                                <span className="truncate">
+                                  {outOfStock
+                                    ? 'ناموجود'
+                                    : addingId === product.id
+                                      ? 'در حال افزودن...'
+                                      : 'افزودن به سبد'}
+                                </span>
                               </button>
+                              <a
+                                href={resolveTelegramBotUrl(
+                                  siteSettings,
+                                  `پرداخت محصول: ${product.name} (${formatToman(product.price)})`
+                                )}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label={telegramLabel}
+                                title={telegramLabel}
+                                className="btn-cta-telegram w-10 h-10 shrink-0 rounded-lg flex items-center justify-center"
+                              >
+                                <PlatformLogo platform="telegram" size="xs" />
+                              </a>
                             </div>
+                            <button
+                              type="button"
+                              disabled={outOfStock}
+                              onClick={() => {
+                                setOrderingProduct(product);
+                                setOrdQty(1);
+                                setOrdError(null);
+                                setCreatedOrderCode(null);
+                              }}
+                              className="min-h-[36px] rounded-lg text-[#34d399] font-label text-label-sm flex items-center justify-center hover:bg-[#10b981]/12 disabled:opacity-50 whitespace-nowrap"
+                            >
+                              سفارش سریع
+                            </button>
                           </div>
                         </article>
                       );
