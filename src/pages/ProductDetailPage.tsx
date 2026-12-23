@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
 import { PlatformLogo } from '../components/PlatformLogo';
+import { ProductImage } from '../components/ProductImage';
 import { SafeImage } from '../components/SafeImage';
 import { StatusAlert } from '../components/StatusAlert';
 import { useApp } from '../context/AppContext';
@@ -33,7 +34,6 @@ export default function ProductDetailPage() {
   }, [products, id]);
 
   const [selectedThumbIndex, setSelectedThumbIndex] = useState(0);
-  const [infoTab, setInfoTab] = useState<'overview' | 'specs' | 'delivery'>('overview');
   const [addingCart, setAddingCart] = useState(false);
   const [cartError, setCartError] = useState<string | null>(null);
 
@@ -80,7 +80,6 @@ export default function ProductDetailPage() {
 
   useEffect(() => {
     setSelectedThumbIndex(0);
-    setInfoTab('overview');
     setOrderOpen(false);
     setOrderCode(null);
     setOrdError(null);
@@ -98,7 +97,12 @@ export default function ProductDetailPage() {
 
   const relatedProducts = useMemo(() => {
     if (!product) return [];
-    return products.filter((p) => p.id !== product.id).slice(0, 4);
+    const others = products.filter((p) => p.id !== product.id);
+    // Same category first (real relation), then the rest of the store.
+    return [
+      ...others.filter((p) => p.category === product.category),
+      ...others.filter((p) => p.category !== product.category),
+    ].slice(0, 4);
   }, [products, product]);
 
   if (featureFlags.store === false) {
@@ -159,7 +163,23 @@ export default function ProductDetailPage() {
   }
 
   const outOfStock = (product.stockQty ?? 0) <= 0;
-  const mainImage = product.gallery[selectedThumbIndex]?.src || product.image;
+  const galleryItems = Array.from(
+    new Map(
+      [{ src: product.image, alt: product.name }, ...product.gallery]
+        .filter((item) => item.src)
+        .map((item) => [item.src, item] as const)
+    ).values()
+  );
+  const mainImage = galleryItems[selectedThumbIndex]?.src || product.image;
+  const brand = product.specs.find((spec) => /برند|brand/i.test(spec.label))?.value;
+  const keywords = Array.from(
+    new Set(
+      (product.searchKeywords || '')
+        .split(/[,،/|]/)
+        .map((word) => word.trim())
+        .filter(Boolean)
+    )
+  ).slice(0, 12);
 
   const handleAddToCart = async () => {
     if (addingCart) return;
@@ -221,258 +241,278 @@ export default function ProductDetailPage() {
           <span className="text-pearl">{product.name}</span>
         </nav>
 
-        {/* Product Detail Split Layout */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
-          {/* Gallery Column */}
-          <div className="lg:col-span-6 flex flex-col gap-gutter-md">
-            <div className="h-80 sm:h-[420px] rounded-xl overflow-hidden bg-surface-container-low border border-outline-variant">
-              <SafeImage
+        {/* Product detail: gallery + buy panel */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg lg:gap-gutter-xl items-start">
+          {/* Gallery */}
+          <div className="lg:col-span-6 flex flex-col gap-3 lg:sticky lg:top-24">
+            <div className="relative">
+              <ProductImage
                 src={mainImage}
                 alt={product.name}
                 eager
                 fetchPriority="high"
-                className="w-full h-full object-cover"
+                className="aspect-[4/3] sm:aspect-[3/2] lg:aspect-[4/3] w-full rounded-2xl border border-outline-variant shadow-[0_18px_44px_-24px_rgba(0,60,110,0.45)]"
               />
+              {Boolean(product.discountPercent && product.discountPercent > 0) && (
+                <span className="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-primary text-on-primary font-label text-label-sm tabular-nums">
+                  {toFaDigits(product.discountPercent!)}٪ تخفیف
+                </span>
+              )}
+              {outOfStock && (
+                <span className="absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-error text-on-error font-label text-label-sm">
+                  ناموجود
+                </span>
+              )}
             </div>
-            <div className="grid grid-cols-3 gap-gutter-sm">
-              {product.gallery.map((thumb, idx) => {
-                const active = selectedThumbIndex === idx;
-                return (
-                  <button
-                    key={`${thumb.alt}-${idx}`}
-                    type="button"
-                    onClick={() => setSelectedThumbIndex(idx)}
-                    className={`h-24 rounded-md overflow-hidden bg-surface-container-low transition-colors ${
-                      active
-                        ? 'border-2 border-primary'
-                        : 'border border-outline-variant hover:border-primary'
-                    }`}
-                  >
-                    <SafeImage src={thumb.src} alt={thumb.alt} className="w-full h-full object-cover" />
-                  </button>
-                );
-              })}
-            </div>
+            {galleryItems.length > 1 && (
+              <div className="grid grid-cols-4 sm:grid-cols-5 gap-2.5" role="group" aria-label="تصاویر محصول">
+                {galleryItems.map((thumb, idx) => {
+                  const active = selectedThumbIndex === idx;
+                  return (
+                    <button
+                      key={`${thumb.src}-${idx}`}
+                      type="button"
+                      aria-pressed={active}
+                      aria-label={`تصویر ${toFaDigits(idx + 1)} از ${product.name}`}
+                      onClick={() => setSelectedThumbIndex(idx)}
+                      className={`group rounded-xl overflow-hidden transition-colors ${
+                        active
+                          ? 'ring-2 ring-primary ring-offset-2 ring-offset-surface'
+                          : 'border border-outline-variant hover:border-primary'
+                      }`}
+                    >
+                      <ProductImage
+                        src={thumb.src}
+                        alt={thumb.alt}
+                        compact
+                        className="aspect-square w-full"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
-          {/* Tabbed Product Info, Specs, Seller Card & Order CTAs */}
-          <div className="lg:col-span-6 flex flex-col gap-gutter-lg">
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <span className="font-label text-label-md text-primary">
+          {/* Info + buy panel */}
+          <div className="lg:col-span-6 flex flex-col gap-5">
+            <div className="flex flex-col gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-1 rounded-full bg-primary/12 border border-primary/35 text-primary font-label text-label-sm">
                   {product.category}
-                  {product.sku ? ` · کد کالا: ${product.sku}` : ''}
                 </span>
-                <span
-                  className={`inline-flex items-center gap-1.5 font-label text-label-md ${
-                    outOfStock ? 'text-error' : 'text-primary'
-                  }`}
-                >
-                  <span className={`w-2 h-2 rounded-full ${outOfStock ? 'bg-error' : 'bg-primary'}`} />
-                  {outOfStock
-                    ? 'ناموجود در حال حاضر'
-                    : product.supplyType === 'warehouse'
-                      ? `موجود در انبار مرکزی (${toFaDigits(product.stockQty ?? 0)} عدد)`
-                      : `موجود در سالن همکار (${toFaDigits(product.stockQty ?? 0)} عدد)`}
-                </span>
+                {brand && (
+                  <span className="px-2.5 py-1 rounded-full bg-gold-verified/12 border border-gold-verified/40 text-gold-verified font-label text-label-sm">
+                    برند: {brand}
+                  </span>
+                )}
+                {product.sku && (
+                  <span dir="ltr" className="font-label text-label-sm text-on-surface-variant tabular-nums">
+                    {product.sku}
+                  </span>
+                )}
               </div>
-              <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
+              <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl text-pretty">
                 {product.name}
               </h1>
-              <div className="flex flex-wrap items-baseline gap-3">
-                <p className="font-display text-headline-md text-primary tabular-nums">
-                  {formatToman(product.price)}
-                </p>
-                {Boolean(product.originalPrice && product.originalPrice > product.price) && (
-                  <span className="font-body text-body-lg text-on-surface-variant line-through tabular-nums">
-                    {formatToman(product.originalPrice!)}
-                  </span>
-                )}
-                {Boolean(product.discountPercent && product.discountPercent > 0) && (
-                  <span className="font-label text-label-md text-[#32C48D] tabular-nums">
-                    {toFaDigits(product.discountPercent!)}٪ تخفیف ویژه
-                  </span>
-                )}
-              </div>
+              <span
+                className={`inline-flex items-center gap-1.5 font-label text-label-md ${
+                  outOfStock ? 'text-error' : 'text-success'
+                }`}
+              >
+                <span className={`w-2 h-2 rounded-full ${outOfStock ? 'bg-error' : 'bg-success'}`} aria-hidden="true" />
+                {outOfStock
+                  ? 'در حال حاضر ناموجود است'
+                  : `${product.supplyType === 'warehouse' ? 'موجود در انبار مرکزی' : 'موجود در سالن همکار'} — ${toFaDigits(product.stockQty ?? 0)} عدد`}
+              </span>
             </div>
 
-            {/* Compact Info Tabs (eliminates vertical stacking) */}
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-wrap gap-2 p-1 rounded-xl bg-surface-container-low border border-outline-variant">
-                {(
-                  [
-                    { id: 'overview', label: 'معرفی و فروشنده' },
-                    { id: 'specs', label: 'مشخصات فنی' },
-                    { id: 'delivery', label: 'ارسال و ضمانت' },
-                  ] as const
-                ).map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setInfoTab(tab.id)}
-                    className={`flex-1 min-h-[42px] px-3 rounded-lg font-label text-label-sm inline-flex items-center justify-center whitespace-nowrap transition-colors ${
-                      infoTab === tab.id
-                        ? 'btn-cta-emerald'
-                        : 'text-on-surface-variant hover:text-pearl'
-                    }`}
-                  >
-                    <span>{tab.label}</span>
-                  </button>
-                ))}
-              </div>
-
-              {infoTab === 'overview' && (
-                <div className="flex flex-col gap-3">
-                  <p className="font-body text-body-md text-on-surface-variant text-pretty leading-relaxed bg-surface-container border border-outline-variant rounded-xl p-4">
-                    {product.description}
-                  </p>
-                  <div className="bg-surface-container-low border border-outline rounded-xl p-gutter-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                      {!siteSettings.appearance.hideSiteLogo && (
-                        <SafeImage
-                          src={resolveSiteLogo(siteSettings)}
-                          alt="ضمانت آرایشگاه‌یار"
-                          className="w-11 h-11 rounded-full object-cover border border-gold-verified/50 shrink-0"
-                        />
-                      )}
-                      <div className="flex flex-col gap-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-title text-title-md text-pearl">{product.sellerName}</span>
-                          {product.supplyType === 'warehouse' ? (
-                            <span className="px-2 py-0.5 rounded-lg bg-primary/15 border border-primary/40 text-primary font-label text-label-sm">
-                              ارسال مستقیم انبار
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-lg bg-surface-container-high border border-outline text-on-surface-variant font-label text-label-sm shrink-0">سالن همکار</span>
-                          )}
-                        </div>
-                        <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                          امتیاز {product.sellerRatingFa} • {product.sellerLocation}
-                        </span>
-                      </div>
-                    </div>
-                    {product.supplyType === 'warehouse' ? (
-                      <Link
-                        to="/store"
-                        className="min-h-[42px] px-4 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center justify-center hover:bg-primary hover:text-on-primary transition-colors shrink-0 whitespace-nowrap"
-                      >
-                        مشاهده سایر کالاهای انبار
-                      </Link>
-                    ) : (
-                      <Link
-                        to={product.sellerId && product.sellerId !== 'ay-warehouse' ? `/salon/${product.sellerId}` : '/salons'}
-                        className="min-h-[42px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm inline-flex items-center justify-center hover:border-primary shrink-0 whitespace-nowrap"
-                      >
-                        مشاهده صفحه سالن عرضه‌کننده
-                      </Link>
+            {/* Price + quantity + actions */}
+            <div className="rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/12 via-surface-container to-surface-container p-4 sm:p-5 flex flex-col gap-4">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div className="flex flex-col gap-0.5">
+                  <span className="font-label text-label-sm text-on-surface-variant">قیمت نهایی</span>
+                  <span className="flex flex-wrap items-baseline gap-2.5">
+                    <span className="font-display text-headline-md text-primary tabular-nums">
+                      {formatToman(product.price)}
+                    </span>
+                    {Boolean(product.originalPrice && product.originalPrice > product.price) && (
+                      <span className="font-body text-body-md text-on-surface-variant line-through tabular-nums">
+                        {formatToman(product.originalPrice!)}
+                      </span>
                     )}
-                  </div>
+                  </span>
                 </div>
-              )}
-
-              {infoTab === 'specs' && (
-                <div className="bg-surface-container border border-outline-variant rounded-xl overflow-hidden">
-                  <div className="px-gutter-md py-3 bg-surface-container-low border-b border-outline-variant flex items-center justify-between">
-                    <h2 className="font-title text-title-md text-pearl">مشخصات فنی محصول</h2>
-                    <span className="font-label text-label-sm text-primary">اطلاعات ثبت‌شده در سامانه</span>
-                  </div>
-                  {product.specs.length > 0 ? (
-                    <div className="divide-y divide-outline-variant text-body-md">
-                      {product.specs.map((spec) => (
-                        <div key={spec.label} className="px-gutter-md py-3 flex justify-between gap-3">
-                          <span className="text-on-surface-variant">{spec.label}</span>
-                          <span
-                            className={`text-left ${
-                              spec.label.includes('اصالت') ? 'text-primary' : 'text-pearl tabular-nums'
-                            }`}
-                          >
-                            {spec.value}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="p-4 font-body text-body-md text-on-surface-variant">
-                      مشخصات فنی تکمیلی برای این محصول ثبت نشده است.
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {infoTab === 'delivery' && (
-                <div className="bg-surface-container border border-outline-variant rounded-xl p-4 flex flex-col gap-3">
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    تمامی کالاهای فروشگاه پیش از عرضه توسط تیم کارشناسی آرایشگاه‌یار از نظر اصالت و تاریخ انقضا بررسی می‌شوند.
-                  </p>
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    امکان ارسال سریع با پیک شهری در شیراز یا تحویل حضوری بدون هزینه ارسال در دفتر/سالن انتخابی وجود دارد.
-                  </p>
-                  <div className="pt-2 border-t border-outline-variant flex items-center justify-between gap-2 flex-wrap">
-                    <span className="font-label text-label-sm text-on-surface-variant">
-                      {securityConfig.onlinePaymentEnabled
-                        ? 'پرداخت آنلاین با محاسبه رسمی سرور'
-                        : 'تسویه هماهنگ‌شده طبق ضوابط فروشگاه'}
+                <div className="flex items-center gap-2">
+                  <span className="font-label text-label-sm text-on-surface-variant">تعداد</span>
+                  <div className="flex items-center rounded-xl border border-outline bg-surface-container-low overflow-hidden">
+                    <button
+                      type="button"
+                      aria-label="افزایش تعداد"
+                      disabled={outOfStock || ordQty >= Math.max(1, product.stockQty || 1)}
+                      onClick={() => setOrdQty((q) => Math.min(Math.max(1, product.stockQty || 1), q + 1))}
+                      className="w-11 h-11 flex items-center justify-center text-primary disabled:opacity-40"
+                    >
+                      <span aria-hidden="true" className="text-title-lg leading-none">+</span>
+                    </button>
+                    <span className="min-w-9 text-center font-label text-label-lg text-pearl tabular-nums" aria-live="polite">
+                      {toFaDigits(ordQty)}
                     </span>
                     <button
                       type="button"
-                      onClick={() => openLegalModal('payment')}
-                      className="font-label text-label-sm text-primary hover:underline"
+                      aria-label="کاهش تعداد"
+                      disabled={outOfStock || ordQty <= 1}
+                      onClick={() => setOrdQty((q) => Math.max(1, q - 1))}
+                      className="w-11 h-11 flex items-center justify-center text-primary disabled:opacity-40"
                     >
-                      مشاهده قوانین پرداخت و مرجوعی
+                      <span aria-hidden="true" className="text-title-lg leading-none">−</span>
                     </button>
                   </div>
                 </div>
+              </div>
+
+              {cartError && (
+                <StatusAlert variant="error" message={cartError} onDismiss={() => setCartError(null)} />
               )}
-            </div>
 
-            {cartError && (
-              <StatusAlert variant="error" message={cartError} onDismiss={() => setCartError(null)} />
-            )}
-
-            {/* Add to Cart + Quick Order Modal Trigger + Telegram */}
-            <div className="flex flex-col gap-3">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   disabled={outOfStock || addingCart}
                   onClick={() => void handleAddToCart()}
-                  className="btn-cta-emerald min-h-[50px] px-4 py-2.5 rounded-xl font-label text-label-md flex items-center justify-center text-center leading-snug disabled:opacity-50"
+                  className="btn-cta-primary min-h-[52px] px-4 rounded-xl font-label text-label-md flex items-center justify-center gap-2 disabled:opacity-50"
                 >
-                  <span>
-                    {outOfStock
-                      ? 'ناموجود'
-                      : addingCart
-                        ? 'در حال افزودن...'
-                        : 'افزودن به سبد خرید'}
-                  </span>
+                  <span className="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
+                  <span>{outOfStock ? 'ناموجود' : addingCart ? 'در حال افزودن...' : 'افزودن به سبد خرید'}</span>
                 </button>
-                <button
-                  type="button"
-                  disabled={outOfStock}
-                  onClick={() => {
-                    setOrderOpen(true);
-                    setOrderCode(null);
-                    setOrdError(null);
-                  }}
-                  className="btn-cta-glass min-h-[50px] px-4 py-2.5 rounded-xl border border-[#34d399]/40 text-[#34d399] font-label text-label-md flex items-center justify-center text-center leading-snug disabled:opacity-50"
+                <a
+                  href={buildTelegramStartUrl(siteSettings, `product_${product.id}_${ordQty}`)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-disabled={outOfStock}
+                  className={`btn-cta-telegram min-h-[52px] px-4 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug ${outOfStock ? 'pointer-events-none opacity-50' : ''}`}
                 >
-                  <span>سفارش سریع بدون نیاز به سبد</span>
-                </button>
+                  <PlatformLogo platform="telegram" size="sm" />
+                  <span>{siteSettings.appearance.storeTelegramPaymentLabel || 'پرداخت محصول در ربات تلگرام'}</span>
+                </a>
               </div>
-
-              <a
-                href={buildTelegramStartUrl(siteSettings, `product_${product.id}_${ordQty}`)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="btn-cta-telegram w-full min-h-[48px] px-5 py-2.5 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug"
+              <button
+                type="button"
+                disabled={outOfStock}
+                onClick={() => {
+                  setOrderOpen(true);
+                  setOrderCode(null);
+                  setOrdError(null);
+                }}
+                className="btn-cta-glass min-h-[46px] px-4 rounded-xl font-label text-label-md flex items-center justify-center disabled:opacity-50"
               >
-                <PlatformLogo platform="telegram" size="sm" />
-                <span>{siteSettings.appearance.storeTelegramPaymentLabel || 'پرداخت محصول در ربات تلگرام'}</span>
-              </a>
+                سفارش سریع بدون سبد خرید
+              </button>
               <p className="font-label text-label-sm text-on-surface-variant text-center">
-                راهنما: برای پرداخت و نهایی‌سازی مستقیم از طریق ربات تلگرام دکمه بالا را بزنید، یا کالا را به سبد خرید اضافه کنید.
+                پرداخت در ربات تلگرام یا سبد خرید سایت؛ قیمت نهایی همان قیمت ثبت‌شده در سامانه است.
               </p>
             </div>
+
+            {/* Seller */}
+            <div className="rounded-2xl border border-outline-variant bg-surface-container p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                {!siteSettings.appearance.hideSiteLogo && (
+                  <SafeImage
+                    src={resolveSiteLogo(siteSettings)}
+                    alt="ضمانت آرایشگاه‌یار"
+                    className="w-11 h-11 rounded-full object-cover border border-gold-verified/50 shrink-0"
+                  />
+                )}
+                <div className="flex flex-col gap-0.5 min-w-0">
+                  <span className="flex items-center gap-2 flex-wrap">
+                    <span className="font-title text-title-md text-pearl">{product.sellerName}</span>
+                    <span className="px-2 py-0.5 rounded-lg bg-primary/12 border border-primary/35 text-primary font-label text-label-sm">
+                      {product.supplyType === 'warehouse' ? 'ارسال مستقیم انبار' : 'سالن همکار'}
+                    </span>
+                  </span>
+                  <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
+                    امتیاز {product.sellerRatingFa} • {product.sellerLocation}
+                  </span>
+                </div>
+              </div>
+              <Link
+                to={
+                  product.supplyType === 'warehouse'
+                    ? '/store'
+                    : product.sellerId && product.sellerId !== 'ay-warehouse'
+                      ? `/salon/${product.sellerId}`
+                      : '/salons'
+                }
+                className="min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm inline-flex items-center justify-center hover:border-primary hover:text-primary shrink-0 whitespace-nowrap"
+              >
+                {product.supplyType === 'warehouse' ? 'سایر کالاهای انبار' : 'صفحه سالن عرضه‌کننده'}
+              </Link>
+            </div>
+
+            {/* Description */}
+            {product.description && (
+              <div className="flex flex-col gap-2">
+                <h2 className="font-title text-title-lg text-pearl">درباره این محصول</h2>
+                <p className="font-body text-body-md text-on-surface-variant leading-8 text-pretty">
+                  {product.description}
+                </p>
+              </div>
+            )}
+
+            {/* Specs */}
+            {product.specs.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <h2 className="font-title text-title-lg text-pearl">مشخصات محصول</h2>
+                <dl className="rounded-2xl border border-outline-variant bg-surface-container overflow-hidden divide-y divide-outline-variant">
+                  {product.specs.map((spec) => (
+                    <div key={spec.label} className="px-4 py-3 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
+                      <dt className="font-label text-label-md text-on-surface-variant">{spec.label}</dt>
+                      <dd className={`font-body text-body-md text-left ${spec.label.includes('اصالت') ? 'text-primary' : 'text-pearl'}`}>
+                        {spec.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            )}
+
+            {/* Delivery */}
+            <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4 flex flex-col gap-2">
+              <h2 className="font-title text-title-md text-pearl">ارسال و ضمانت</h2>
+              <p className="font-body text-body-md text-on-surface-variant leading-7">
+                اصالت و تاریخ انقضای کالاها پیش از عرضه بررسی می‌شود. ارسال با پیک شهری در شیراز یا تحویل حضوری
+                بدون هزینه ارسال در دفتر مرکزی/سالن انتخابی ممکن است.
+              </p>
+              <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+                <span className="font-label text-label-sm text-on-surface-variant">
+                  {securityConfig.onlinePaymentEnabled
+                    ? 'پرداخت آنلاین با محاسبه رسمی سرور'
+                    : 'تسویه هماهنگ‌شده طبق ضوابط فروشگاه'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => openLegalModal('payment')}
+                  className="font-label text-label-sm text-primary hover:underline"
+                >
+                  قوانین پرداخت و مرجوعی
+                </button>
+              </div>
+            </div>
+
+            {/* Keywords (only when real data exists) */}
+            {keywords.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-label text-label-sm text-on-surface-variant">کلمات کلیدی:</span>
+                {keywords.map((word) => (
+                  <span
+                    key={word}
+                    className="px-2.5 py-1 rounded-full bg-surface-container border border-outline-variant text-on-surface-variant font-label text-label-sm"
+                  >
+                    {word}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         </section>
 
@@ -488,20 +528,28 @@ export default function ProductDetailPage() {
                 مشاهده همه محصولات فروشگاه
               </Link>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-gutter-lg items-stretch">
               {relatedProducts.map((rel) => (
                 <article
                   key={rel.id}
                   className="bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1 hover:border-primary/50"
                 >
                   <div>
-                    <SafeImage
-                      src={rel.image}
-                      alt={rel.name}
-                      className="w-full h-40 object-cover"
-                    />
+                    <Link to={`/product/${rel.id}`} className="group block relative">
+                      <ProductImage
+                        src={rel.image}
+                        alt={rel.name}
+                        className="aspect-[4/3] w-full border-b border-outline-variant"
+                      />
+                      {(rel.stockQty ?? 0) <= 0 && (
+                        <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-error text-on-error font-label text-label-sm">
+                          ناموجود
+                        </span>
+                      )}
+                    </Link>
                     <div className="p-gutter-md flex flex-col gap-1.5">
-                      <h3 className="font-title text-title-md text-pearl">{rel.name}</h3>
+                      <span className="font-label text-label-sm text-on-surface-variant">{rel.category}</span>
+                      <h3 className="font-title text-title-md text-pearl line-clamp-2">{rel.name}</h3>
                       <span className="font-label text-label-lg text-primary tabular-nums">
                         {formatToman(rel.price)}
                       </span>
