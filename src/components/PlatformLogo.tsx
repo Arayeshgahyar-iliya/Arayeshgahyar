@@ -85,6 +85,10 @@ export function PlatformLogo({ platform, size = 'md', className = '' }: Platform
   }
 
   if (platform === 'email') {
+    // Atomic Mail mark (the site's mailbox is @atomicmail.io, not Gmail):
+    // green atom symbol on black, redrawn as inline SVG in the brand colors
+    // from Atomic Mail's press kit (#0DF189 on #000000) so it needs no
+    // external file or CDN and always loads in Iran.
     return (
       <svg
         viewBox="0 0 24 24"
@@ -92,27 +96,14 @@ export function PlatformLogo({ platform, size = 'md', className = '' }: Platform
         aria-hidden="true"
         className={`${sizeClass} shrink-0 ${className}`}
       >
-        <rect x="0.5" y="0.5" width="23" height="23" rx="6" fill="#FFFFFF" />
-        <path
-          d="M5.1 17.5H7.7V11.2L4 8.4V16.4C4 17.01 4.49 17.5 5.1 17.5Z"
-          fill="#4285F4"
-        />
-        <path
-          d="M16.3 17.5H18.9C19.51 17.5 20 17.01 20 16.4V8.4L16.3 11.2V17.5Z"
-          fill="#34A853"
-        />
-        <path
-          d="M16.3 7.1V11.2L20 8.4V6.95C20 5.59 18.45 4.81 17.36 5.63L16.3 7.1Z"
-          fill="#FBBC04"
-        />
-        <path
-          d="M7.7 11.2V7.1L12 10.33L16.3 7.1V11.2L12 14.43L7.7 11.2Z"
-          fill="#EA4335"
-        />
-        <path
-          d="M4 6.95V8.4L7.7 11.2V7.1L6.64 5.63C5.55 4.81 4 5.59 4 6.95Z"
-          fill="#C5221F"
-        />
+        <rect x="0.5" y="0.5" width="23" height="23" rx="6" fill="#000000" />
+        <g stroke="#0DF189" strokeWidth="1.45">
+          <ellipse cx="12" cy="12" rx="7.6" ry="3.1" />
+          <ellipse cx="12" cy="12" rx="7.6" ry="3.1" transform="rotate(60 12 12)" />
+          <ellipse cx="12" cy="12" rx="7.6" ry="3.1" transform="rotate(120 12 12)" />
+        </g>
+        <circle cx="12" cy="12" r="1.9" fill="#0DF189" />
+        <circle cx="18.9" cy="9.4" r="1.25" fill="#0DF189" />
       </svg>
     );
   }
