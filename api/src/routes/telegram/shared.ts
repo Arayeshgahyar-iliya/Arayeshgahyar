@@ -260,19 +260,39 @@ export const REPLY_KEYBOARD_LABELS = [
   'نوبت‌های من', 'جستجو', 'پشتیبانی', 'منوی اصلی',
 ] as const;
 
-/** Persistent keyboard under the chat box; it is added, never removed. */
-export function replyKeyboard(): ReplyMarkup {
-  return {
-    keyboard: [
-      [{ text: 'محصولات فروشگاه' }, { text: 'رزرو نوبت' }],
-      [{ text: 'سبد خرید' }, { text: 'سفارش‌های من' }],
-      [{ text: 'نوبت‌های من' }, { text: 'جستجو' }],
-      [{ text: 'پشتیبانی' }, { text: 'منوی اصلی' }],
-    ],
-    resize_keyboard: true,
-    is_persistent: true,
-    input_field_placeholder: 'از منو انتخاب کنید یا / بزنید',
-  };
+/**
+ * The fixed keyboard under the chat box is removed at the owner's request.
+ * Sending remove_keyboard on /start closes it for users who still have it;
+ * the / command list and the Open mini-app button stay.
+ */
+export function removeReplyKeyboard(): ReplyMarkup {
+  return { remove_keyboard: true };
+}
+
+/** Clean one-line summary: cut at a word boundary, never mid-word. */
+export function shortText(raw: string, max = 56): string {
+  const text = (raw ?? '').replace(/\s+/g, ' ').trim();
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  const at = cut.lastIndexOf(' ');
+  return `${(at > max * 0.55 ? cut.slice(0, at) : cut).trim()}…`;
+}
+
+/** Split long text into Telegram-safe message chunks (limit 4096). */
+export function chunkText(raw: string, max = 3800): string[] {
+  const text = (raw ?? '').trim();
+  if (!text) return [];
+  const chunks: string[] = [];
+  let rest = text;
+  while (rest.length > max) {
+    let at = rest.lastIndexOf('\n', max);
+    if (at < max * 0.5) at = rest.lastIndexOf(' ', max);
+    if (at < max * 0.5) at = max;
+    chunks.push(rest.slice(0, at).trim());
+    rest = rest.slice(at).trim();
+  }
+  if (rest) chunks.push(rest);
+  return chunks;
 }
 
 export function miniAppUrl(c: AppContext, tab?: string): string {
@@ -283,17 +303,17 @@ export function miniAppUrl(c: AppContext, tab?: string): string {
 export function mainMenu(c: AppContext): ReplyMarkup {
   return {
     inline_keyboard: [
-      [{ text: 'باز کردن مینی‌اپ فروشگاه و رزرو', web_app: { url: miniAppUrl(c) } }],
+      [{ text: '✨ باز کردن مینی‌اپ فروشگاه و رزرو', web_app: { url: miniAppUrl(c) } }],
       [
-        { text: 'محصولات فروشگاه', callback_data: 'products' },
-        { text: 'رزرو نوبت', web_app: { url: miniAppUrl(c, 'booking') } },
+        { text: '🛍️ محصولات فروشگاه', callback_data: 'products' },
+        { text: '📅 رزرو نوبت', web_app: { url: miniAppUrl(c, 'booking') } },
       ],
       [
-        { text: 'دسته‌بندی‌ها', callback_data: 'cats' },
-        { text: 'جستجو', callback_data: 'search' },
+        { text: '🗂️ دسته‌بندی‌ها', callback_data: 'cats' },
+        { text: '🔍 جستجو', callback_data: 'search' },
       ],
       [
-        { text: 'سبد خرید', callback_data: 'cart' },
+        { text: '🧺 سبد خرید', callback_data: 'cart' },
         { text: 'علاقه‌مندی‌ها', callback_data: 'favorites' },
       ],
       [
@@ -305,7 +325,7 @@ export function mainMenu(c: AppContext): ReplyMarkup {
         { text: 'اعلان‌ها', callback_data: 'notifications' },
       ],
       [
-        { text: 'پشتیبانی', callback_data: 'support' },
+        { text: '💬 پشتیبانی', callback_data: 'support' },
         { text: 'راهنمای خرید', callback_data: 'guide' },
       ],
       [

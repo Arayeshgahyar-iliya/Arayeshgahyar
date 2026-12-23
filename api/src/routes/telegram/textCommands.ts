@@ -46,7 +46,7 @@ import {
   cachedCardSettings,
   PHONE_RE,
   setState,
-  replyKeyboard,
+  removeReplyKeyboard,
   miniAppUrl,
 } from './shared';
 import type { WebhookContext } from './shared';
@@ -152,17 +152,19 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
         mainMenu(c)
       );
     }
-    // All three menus live together: persistent keyboard under the chat
-    // box, the / command list, and the Open mini-app button beside it.
-    void syncBotCommands(c, telegramUserId);
+    // No fixed keyboard under the chat box (owner request): close it for
+    // users who still have it. The / command list and the compact Open
+    // mini-app button beside the chat box stay. Awaited, not fire-and-
+    // forget, so the Worker cannot be torn down before Telegram applies it.
+    await syncBotCommands(c, telegramUserId).catch(() => false);
     if (c.env.TELEGRAM_BOT_TOKEN?.trim()) {
-      await sendTelegramMessage(c.env, chatId, 'منوی سریع زیر چت فعال است؛ با / هم همه دستورها را می‌بینید.', replyKeyboard())
+      await sendTelegramMessage(c.env, chatId, 'با / همه دستورها را می‌بینید و با دکمه Open مینی‌اپ باز می‌شود.', removeReplyKeyboard())
         .catch(() => undefined);
     }
     return reply(
       c,
       chatId,
-      'آرایشگاه‌یار\nپیدا کن، مقایسه کن، نوبت بگیر\n\nفروشگاه و رزرو داخل مینی‌اپ، خرید سریع در ربات و منوی سریع زیر چت، همه با قیمت و موجودی لحظه‌ای سایت.',
+      'آرایشگاه‌یار\nپیدا کن، مقایسه کن، نوبت بگیر\n\nفروشگاه و رزرو داخل مینی‌اپ، خرید سریع در ربات، همه با قیمت و موجودی لحظه‌ای سایت.',
       mainMenu(c)
     );
   }

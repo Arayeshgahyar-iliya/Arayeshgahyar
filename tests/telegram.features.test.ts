@@ -661,11 +661,16 @@ test('bot buttons use official Telegram colours, no coloured circles', async () 
   assert.deepEqual(mixed.inline_keyboard[0].map((b) => b.style), ['danger', 'success', 'danger']);
 });
 
-test('persistent reply keyboard, /app mini app and initData verification', async () => {
+test('reply keyboard removed, /app mini app and initData verification', async () => {
   const { env } = setup(false);
-  const { replyKeyboard, REPLY_KEYBOARD_LABELS } = await import('../api/src/routes/telegram/shared');
-  const kb = replyKeyboard();
-  assert.ok('keyboard' in kb && kb.is_persistent && kb.resize_keyboard);
+  const { removeReplyKeyboard, REPLY_KEYBOARD_LABELS, shortText, chunkText } = await import('../api/src/routes/telegram/shared');
+  assert.deepEqual(removeReplyKeyboard(), { remove_keyboard: true });
+  // Long product names: clean summary, full text chunked under Telegram limits.
+  const longName = 'شامپو تخصصی ضد ریزش و تقویت‌کننده موهای آسیب‌دیده و رنگ‌شده با عصاره‌های گیاهی و ویتامین‌های گروه ب برای استفاده روزانه آقایان و بانوان';
+  const summary = shortText(longName, 52);
+  assert.ok(summary.length <= 53 && summary.endsWith('…') && !summary.endsWith(' …'));
+  const chunks = chunkText('واژه '.repeat(2000));
+  assert.ok(chunks.length > 1 && chunks.every((ch) => ch.length <= 3800));
   const who = { id: 987654321, first_name: 'مینی‌اپ', username: 'miniapp_tester' };
   for (const label of REPLY_KEYBOARD_LABELS) {
     const res = await msg(env, label, who);
