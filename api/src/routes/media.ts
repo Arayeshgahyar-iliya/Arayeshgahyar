@@ -20,6 +20,7 @@ import {
   hasEffectivePermission,
   readJsonBody,
   requireAuth,
+  requireOwner,
   requirePermission,
   writeAuditLog,
 } from '../security';
@@ -527,8 +528,9 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     return c.json({ ok: true });
   });
 
-  // Global site logo upload / delete / serve (requires settings.manage for mutations)
-  router.post('/branding/logo', requirePermission('settings.manage'), async (c: AppContext) => {
+  // Global site logo upload / delete / serve. Mutations are owner-only,
+  // like the rest of site appearance; serving stays public.
+  router.post('/branding/logo', requireOwner(), async (c: AppContext) => {
     const user = c.get('authUser')!;
     let formData: FormData;
     try {
@@ -631,7 +633,7 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     return c.json({ ok: true, id: assetId, siteLogoUrl, width: dims.width, height: dims.height }, 201);
   });
 
-  router.delete('/branding/logo', requirePermission('settings.manage'), async (c: AppContext) => {
+  router.delete('/branding/logo', requireOwner(), async (c: AppContext) => {
     const user = c.get('authUser')!;
     const now = nowUtcIso();
     const prevAssets = await c.env.DB.prepare(
