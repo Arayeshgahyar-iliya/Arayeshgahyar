@@ -3,11 +3,11 @@ import type { AdminSalonDetailModal as AdminSalonDetailModalType } from '../admi
 import type { StoreManagementPanel as StoreManagementPanelType } from '../admin/StoreManagementPanel';
 import { LoadingState } from '../../ui';
 import type { SalonMapPicker as SalonMapPickerType } from '../../SalonMapPicker';
-import type { SiteAppearanceManager as SiteAppearanceManagerType } from '../../SiteAppearanceManager';
 import { PORTAL_ROUTES } from '../../../lib/routes';
 
 // Heavy sub-panels load on first open, not with the panel shell
-// (store manager, appearance editor, salon modal, Leaflet map picker).
+// (store manager, salon modal, Leaflet map picker). Site appearance is
+// owner-only and lives solely in the owner panel.
 const StoreManagementPanelLazy = lazy(() =>
   import('../admin/StoreManagementPanel').then((m) => ({
     default: m.StoreManagementPanel,
@@ -17,16 +17,6 @@ export function StoreManagementPanel(props: React.ComponentProps<typeof StoreMan
   return (
     <Suspense fallback={<LoadingState />}>
       <StoreManagementPanelLazy {...props} />
-    </Suspense>
-  );
-}
-const SiteAppearanceManagerLazy = lazy(() =>
-  import('../../SiteAppearanceManager').then((m) => ({ default: m.SiteAppearanceManager }))
-);
-export function SiteAppearanceManager(props: React.ComponentProps<typeof SiteAppearanceManagerType>) {
-  return (
-    <Suspense fallback={<LoadingState />}>
-      <SiteAppearanceManagerLazy {...props} />
     </Suspense>
   );
 }
@@ -68,7 +58,7 @@ export type AdminSectionId =
   | 'reports'
   | 'content'
   | 'pages'
-  | 'settings';
+  | 'seo';
 
 export const ADMIN_NAV: { id: AdminSectionId; label: string; icon: string; perm: string }[] = [
   { id: 'overview', label: 'نمای کلی و کارهای امروز', icon: 'dashboard', perm: 'reports.view' },
@@ -85,7 +75,7 @@ export const ADMIN_NAV: { id: AdminSectionId; label: string; icon: string; perm:
   { id: 'messages', label: 'پیام‌های تماس', icon: 'mail', perm: 'complaints.manage' },
   { id: 'content', label: 'ارسال اعلان', icon: 'campaign', perm: 'notifications.send' },
   { id: 'pages', label: 'صفحات سایت', icon: 'web_asset', perm: 'settings.manage' },
-  { id: 'settings', label: 'ظاهر و لینک‌های سایت', icon: 'palette', perm: 'settings.manage' },
+  { id: 'seo', label: 'مدیریت سئو', icon: 'travel_explore', perm: 'seo.manage' },
 ];
 
 // Logical grouping: daily queues first, settings last. Empty groups are
@@ -95,7 +85,7 @@ export const ADMIN_NAV_GROUPS: { title: string; ids: AdminSectionId[] }[] = [
   { title: 'سالن‌ها و نوبت‌ها', ids: ['bookings', 'salons', 'partners', 'barbers'] },
   { title: 'فروشگاه و سفارش', ids: ['orders', 'store', 'discounts'] },
   { title: 'کاربران و پشتیبانی', ids: ['complaints', 'messages', 'users'] },
-  { title: 'محتوا و تنظیمات', ids: ['content', 'pages', 'settings'] },
+  { title: 'محتوا و تنظیمات', ids: ['content', 'pages', 'seo'] },
 ];
 
 // Synonyms so staff find a tool with their own words.
@@ -114,7 +104,7 @@ export const ADMIN_TOOL_KEYWORDS: Record<AdminSectionId, string> = {
   messages: 'پیام تماس ایمیل صندوق ورودی',
   content: 'اعلان اطلاع رسانی پیام همگانی نوتیفیکیشن',
   pages: 'صفحه محتوا قوانین درباره تماس',
-  settings: 'ظاهر لوگو لینک رنگ شبکه اجتماعی تلگرام اینستاگرام تنظیمات',
+  seo: 'سئو متا عنوان توضیح کلمه کلیدی مقاله نقشه سایت ایندکس گوگل داده ساخت یافته پیوند داخلی عکس alt هوش مصنوعی',
 };
 
 export const PUBLIC_SITE_PAGES = [
