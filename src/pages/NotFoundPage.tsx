@@ -5,7 +5,7 @@ import { ROUTES } from '../lib/routes';
 export default function NotFoundPage() {
   return (
     <Layout>
-      <main id="main-content" className="flex-1 max-w-3xl w-full mx-auto px-gutter-md md:px-gutter-lg py-16 lg:py-24 flex flex-col items-center justify-center text-center gap-6">
+      <main id="main-content" className="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-10 sm:py-16 lg:py-24 flex flex-col items-center justify-center text-center gap-6">
         <div className="w-20 h-20 rounded-full bg-surface-container border border-primary/40 flex items-center justify-center text-primary shadow-[0_0_28px_rgba(25,230,230,0.18)]">
           <span className="material-symbols-outlined text-[38px]" aria-hidden="true">
             explore_off

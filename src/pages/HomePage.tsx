@@ -151,10 +151,10 @@ export function HomePage() {
 
   return (
     <Layout withAmbientGlow>
-      <main id="main-content" className="flex-1 flex flex-col gap-10 pb-14">
+      <main id="main-content" className="flex-1 flex flex-col gap-6 lg:gap-10 pb-10 lg:pb-14">
         {/* 1. COMPACT FOCUSED HERO */}
-        <section className="max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg pt-8 lg:pt-12">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-stretch">
+        <section className="max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg pt-4 sm:pt-8 lg:pt-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-gutter-xl items-stretch">
             {/* Right Column: Headline, Quick Search, Self-Guiding CTAs */}
             <div
               className={`${
@@ -184,14 +184,14 @@ export function HomePage() {
               {appearance.showHeroQuickSearch !== false && (
                 <form
                   onSubmit={handleQuickSearch}
-                  className="bg-surface-container/75 backdrop-blur-md border border-outline/75 rounded-xl p-2.5 grid grid-cols-1 sm:grid-cols-12 gap-2.5 shadow-lg"
+                  className="bg-surface-container/75 backdrop-blur-md border border-outline/75 rounded-xl p-2 grid grid-cols-2 sm:grid-cols-12 gap-2 shadow-lg"
                 >
-                  <div className="sm:col-span-5">
+                  <div className="sm:col-span-5 min-w-0">
                     <select
                       value={neighborhood}
                       onChange={(e) => setNeighborhood(e.target.value)}
                       aria-label="انتخاب محله در شیراز"
-                      className="w-full min-h-[48px] px-4 bg-surface-container-low border border-outline-variant rounded-lg text-on-surface font-body text-body-md focus:border-gold-verified focus:outline-none"
+                      className="w-full min-w-0 min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-lg text-on-surface font-body text-body-sm sm:text-body-md focus:border-gold-verified focus:outline-none"
                     >
                       <option value="all">همه محله‌های شیراز</option>
                       {neighborhoodOptions.map((nh) => (
@@ -202,12 +202,12 @@ export function HomePage() {
                     </select>
                   </div>
 
-                  <div className="sm:col-span-4">
+                  <div className="sm:col-span-4 min-w-0">
                     <select
                       value={service}
                       onChange={(e) => setService(e.target.value)}
                       aria-label="انتخاب نوع خدمت"
-                      className="w-full min-h-[48px] px-4 bg-surface-container-low border border-outline-variant rounded-lg text-on-surface font-body text-body-md focus:border-gold-verified focus:outline-none"
+                      className="w-full min-w-0 min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-lg text-on-surface font-body text-body-sm sm:text-body-md focus:border-gold-verified focus:outline-none"
                     >
                       <option value="all">همه خدمات آرایشی</option>
                       <option value="اصلاح سر">اصلاح سر — از ۱۸۰٬۰۰۰ تومان</option>
@@ -218,10 +218,10 @@ export function HomePage() {
                     </select>
                   </div>
 
-                  <div className="sm:col-span-3">
+                  <div className="col-span-2 sm:col-span-3">
                     <button
                       type="submit"
-                      className="btn-cta-primary w-full min-h-[48px] px-4 rounded-lg font-label flex items-center justify-center whitespace-nowrap"
+                      className="btn-cta-primary w-full sm:w-full min-h-[44px] px-4 rounded-lg font-label flex items-center justify-center whitespace-nowrap"
                     >
                       <span className="font-label text-label-md">نمایش نتایج</span>
                     </button>
@@ -230,10 +230,10 @@ export function HomePage() {
               )}
 
               {/* Primary Hero CTAs */}
-              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <Link
                   to="/booking"
-                  className="btn-cta-gold w-full sm:w-auto inline-flex items-center justify-center text-center min-h-[48px] px-6 py-3 rounded-xl font-label"
+                  className="btn-cta-gold inline-flex items-center justify-center text-center min-h-[44px] px-5 py-2.5 rounded-xl font-label"
                 >
                   <span className="font-label text-label-lg">
                     {appearance.heroPrimaryCtaLabel || 'رزرو آنلاین نوبت'}
@@ -241,7 +241,7 @@ export function HomePage() {
                 </Link>
                 <Link
                   to={salonsHref}
-                  className="btn-cta-glass w-full sm:w-auto inline-flex items-center justify-center text-center min-h-[48px] px-6 py-3 rounded-xl font-label"
+                  className="btn-cta-glass inline-flex items-center justify-center text-center min-h-[44px] px-5 py-2.5 rounded-xl font-label"
                 >
                   <span className="font-label text-label-lg">
                     {appearance.heroSecondaryCtaLabel || 'جست‌وجوی سالن‌ها روی نقشه'}
@@ -261,7 +261,7 @@ export function HomePage() {
             {/* Left Column: Live Featured Preview */}
             {appearance.showHeroFeaturedCard !== false && (
               <div className="lg:col-span-5">
-                <div className="relative h-full rounded-xl bg-surface-container-low border border-outline p-gutter-lg min-h-[340px] flex flex-col justify-between overflow-hidden">
+                <div className="relative h-full rounded-xl bg-surface-container-low border border-outline p-4 lg:p-gutter-lg min-h-[220px] lg:min-h-[340px] flex flex-col justify-between gap-3 overflow-hidden">
                   <svg
                     viewBox="0 0 460 420"
                     className="absolute inset-0 w-full h-full pointer-events-none"
@@ -332,7 +332,7 @@ export function HomePage() {
 
                   <Link
                     to={featuredSalon ? `/booking/${featuredSalon.id}` : '/booking'}
-                    className="relative z-10 self-end w-full max-w-[270px] mt-10 bg-surface-container/88 backdrop-blur-md border border-gold-verified/40 rounded-lg p-gutter-md shadow-xl transition-transform duration-card-hover hover:-translate-y-1"
+                    className="relative z-10 self-end w-full max-w-[270px] mt-2 lg:mt-10 bg-surface-container/88 backdrop-blur-md border border-gold-verified/40 rounded-lg p-3 lg:p-gutter-md shadow-xl transition-transform duration-card-hover hover:-translate-y-1"
                   >
                     <div className="flex items-center justify-between mb-2.5">
                       <span className="font-label text-label-md text-pearl">رزرو فوری نزدیک‌ترین ساعت</span>
@@ -366,23 +366,23 @@ export function HomePage() {
 
           {/* 4-Card Quick Page Launchers (Prevents excessive vertical scroll by opening dedicated pages directly) */}
           {appearance.showQuickLaunchers !== false && (
-            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 lg:grid-cols-4 gap-3 mt-6">
+            <div className="grid grid-cols-4 lg:grid-cols-4 gap-2 sm:gap-3 mt-4 lg:mt-6">
               <Link
                 to="/salons"
-                className="bg-surface-container/65 border border-outline-variant/65 hover:border-gold-verified/55 hover:bg-surface-container rounded-xl p-4 flex flex-col gap-1 transition-colors"
+                className="bg-surface-container/65 border border-outline-variant/65 hover:border-gold-verified/55 hover:bg-surface-container rounded-xl p-2.5 sm:p-4 flex flex-col items-center text-center sm:items-start sm:text-start gap-1 transition-colors min-w-0"
               >
-                <span className="font-title text-title-md text-pearl">آرایشگاه‌های شیراز</span>
-                <span className="font-body text-body-md text-on-surface-variant">
+                <span className="font-title text-label-md sm:text-title-md text-pearl leading-snug">آرایشگاه‌های شیراز</span>
+                <span className="hidden sm:block font-body text-body-md text-on-surface-variant">
                   فهرست کامل سالن‌ها، قیمت و نقشه
                 </span>
               </Link>
 
               <Link
                 to="/booking"
-                className="bg-surface-container/65 border border-outline-variant/65 hover:border-gold-verified/55 hover:bg-surface-container rounded-xl p-4 flex flex-col gap-1 transition-colors"
+                className="bg-surface-container/65 border border-outline-variant/65 hover:border-gold-verified/55 hover:bg-surface-container rounded-xl p-2.5 sm:p-4 flex flex-col items-center text-center sm:items-start sm:text-start gap-1 transition-colors min-w-0"
               >
-                <span className="font-title text-title-md text-pearl">نوبت‌دهی آنلاین</span>
-                <span className="font-body text-body-md text-on-surface-variant">
+                <span className="font-title text-label-md sm:text-title-md text-pearl leading-snug">نوبت‌دهی آنلاین</span>
+                <span className="hidden sm:block font-body text-body-md text-on-surface-variant">
                   انتخاب خدمت، آرایشگر و ساعت خالی
                 </span>
               </Link>
@@ -390,20 +390,20 @@ export function HomePage() {
               {storeEnabled ? (
                 <Link
                   to="/store"
-                  className="bg-surface-container/65 border border-outline-variant/65 hover:border-[#34d399]/55 hover:bg-surface-container rounded-xl p-4 flex flex-col gap-1 transition-colors"
+                  className="bg-surface-container/65 border border-outline-variant/65 hover:border-[#34d399]/55 hover:bg-surface-container rounded-xl p-2.5 sm:p-4 flex flex-col items-center text-center sm:items-start sm:text-start gap-1 transition-colors min-w-0"
                 >
-                  <span className="font-title text-title-md text-pearl">فروشگاه تخصصی</span>
-                  <span className="font-body text-body-md text-on-surface-variant">
+                  <span className="font-title text-label-md sm:text-title-md text-pearl leading-snug">فروشگاه تخصصی</span>
+                  <span className="hidden sm:block font-body text-body-md text-on-surface-variant">
                     محصولات اصل مراقبت مو، ریش و پوست
                   </span>
                 </Link>
               ) : (
                 <Link
                   to="/verified"
-                  className="bg-surface-container/65 border border-outline-variant/65 hover:border-gold-verified/55 hover:bg-surface-container rounded-xl p-4 flex flex-col gap-1 transition-colors"
+                  className="bg-surface-container/65 border border-outline-variant/65 hover:border-gold-verified/55 hover:bg-surface-container rounded-xl p-2.5 sm:p-4 flex flex-col items-center text-center sm:items-start sm:text-start gap-1 transition-colors min-w-0"
                 >
-                  <span className="font-title text-title-md text-pearl">نشان تأییدشده</span>
-                  <span className="font-body text-body-md text-on-surface-variant">
+                  <span className="font-title text-label-md sm:text-title-md text-pearl leading-snug">نشان تأییدشده</span>
+                  <span className="hidden sm:block font-body text-body-md text-on-surface-variant">
                     بررسی مدارک و استاندارد بهداشتی
                   </span>
                 </Link>
@@ -411,10 +411,10 @@ export function HomePage() {
 
               <Link
                 to="/complaints"
-                className="bg-surface-container/65 border border-outline-variant/65 hover:border-gold-verified/55 hover:bg-surface-container rounded-xl p-4 flex flex-col gap-1 transition-colors"
+                className="bg-surface-container/65 border border-outline-variant/65 hover:border-gold-verified/55 hover:bg-surface-container rounded-xl p-2.5 sm:p-4 flex flex-col items-center text-center sm:items-start sm:text-start gap-1 transition-colors min-w-0"
               >
-                <span className="font-title text-title-md text-pearl">نظرات و پیگیری شکایت</span>
-                <span className="font-body text-body-md text-on-surface-variant">
+                <span className="font-title text-label-md sm:text-title-md text-pearl leading-snug">نظرات و پیگیری شکایت</span>
+                <span className="hidden sm:block font-body text-body-md text-on-surface-variant">
                   ثبت بازخورد و پیگیری با کد پرونده
                 </span>
               </Link>
@@ -426,16 +426,16 @@ export function HomePage() {
         {appearance.showShowcaseTabs !== false && (
         <section
           id="showcase"
-          className="max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg scroll-mt-24 flex flex-col gap-5"
+          className="max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg scroll-mt-32 flex flex-col gap-4"
         >
           <h2 className="sr-only">آرایشگاه‌ها و محصولات منتخب</h2>
           {/* Switchable Section Header */}
           <div className="border-b border-outline-variant/75 pb-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="ay-rail flex items-center gap-2 overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0">
               <button
                 type="button"
                 onClick={() => setActiveShowcase('salons')}
-                className={`min-h-[42px] px-4 py-2 rounded-xl font-label text-label-md inline-flex items-center whitespace-nowrap ${
+                className={`min-h-[40px] px-3.5 py-2 rounded-full font-label text-label-sm sm:text-label-md inline-flex items-center whitespace-nowrap shrink-0 ${
                   activeShowcase === 'salons'
                     ? 'btn-cta-gold shadow-sm'
                     : 'bg-surface-container/70 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
@@ -448,7 +448,7 @@ export function HomePage() {
                 <button
                   type="button"
                   onClick={() => setActiveShowcase('store')}
-                  className={`min-h-[42px] px-4 py-2 rounded-xl font-label text-label-md inline-flex items-center whitespace-nowrap ${
+                  className={`min-h-[40px] px-3.5 py-2 rounded-full font-label text-label-sm sm:text-label-md inline-flex items-center whitespace-nowrap shrink-0 ${
                     activeShowcase === 'store'
                       ? 'btn-cta-emerald shadow-sm'
                       : 'bg-surface-container/70 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
@@ -461,7 +461,7 @@ export function HomePage() {
               <button
                 type="button"
                 onClick={() => setActiveShowcase('trust')}
-                className={`min-h-[42px] px-4 py-2 rounded-xl font-label text-label-md inline-flex items-center whitespace-nowrap ${
+                className={`min-h-[40px] px-3.5 py-2 rounded-full font-label text-label-sm sm:text-label-md inline-flex items-center whitespace-nowrap shrink-0 ${
                   activeShowcase === 'trust'
                     ? 'btn-cta-primary shadow-sm'
                     : 'bg-surface-container/70 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
@@ -529,7 +529,7 @@ export function HomePage() {
                   {[1, 2, 3].map((n) => (
                     <div
                       key={n}
-                      className="h-[380px] rounded-xl bg-surface-container border border-outline-variant animate-pulse"
+                      className="h-[150px] md:h-[380px] rounded-xl bg-surface-container border border-outline-variant animate-pulse"
                     />
                   ))}
                 </div>
@@ -567,14 +567,14 @@ export function HomePage() {
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg items-stretch">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-gutter-lg items-stretch">
                   {pagedSalons.map((salon) => (
                     <article
                       key={salon.id}
-                      className="bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-col justify-between transition-transform duration-card-hover ease-card-hover hover:-translate-y-1 hover:border-primary/50"
+                      className="bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-row md:flex-col justify-between transition-transform duration-card-hover ease-card-hover hover:-translate-y-1 hover:border-primary/50"
                     >
-                      <div>
-                        <div className="relative h-40 bg-surface-container-low overflow-hidden">
+                      <Link to={`/salon/${salon.id}`} aria-label={`مشاهده ${salon.name}`} className="relative w-28 shrink-0 md:w-full md:h-40 bg-surface-container-low overflow-hidden block">
+                        <div className="relative h-full min-h-[132px] md:h-40 bg-surface-container-low overflow-hidden">
                           <SafeImage
                             src={salon.image}
                             alt={`فضای ${salon.name}`}
@@ -589,10 +589,12 @@ export function HomePage() {
                             </div>
                           )}
                         </div>
+                      </Link>
 
-                        <div className="p-gutter-lg flex flex-col gap-2">
+                      <div className="flex-1 min-w-0 flex flex-col justify-between">
+                        <div className="p-3 md:p-gutter-lg flex flex-col gap-1.5">
                           <div className="flex items-start justify-between gap-2">
-                            <h2 className="font-title text-title-lg text-pearl">{salon.name}</h2>
+                            <h2 className="font-title text-title-md md:text-title-lg text-pearl leading-snug"><Link to={`/salon/${salon.id}`} className="hover:text-primary">{salon.name}</Link></h2>
                             <span className="font-label text-label-md text-pearl tabular-nums inline-flex items-center gap-1 shrink-0">
                               <span className="material-symbols-outlined text-label-md text-gold-verified" aria-hidden="true">
                                 star
@@ -611,15 +613,14 @@ export function HomePage() {
                             شروع تعرفه از {formatToman(salon.basePrice)}
                           </p>
                         </div>
-                      </div>
 
-                      <footer className="px-gutter-lg pb-gutter-lg pt-2 flex items-center gap-2 border-t border-outline-variant/60">
+                      <footer className="px-3 pb-3 md:px-gutter-lg md:pb-gutter-lg pt-2 flex items-center gap-2 border-t border-outline-variant/60">
                         <Link
                           to={`/salon/${salon.id}`}
                           aria-label={`مشاهده خدمات و نوبت ${salon.name}`}
-                          className="btn-cta-gold flex-1 min-h-[44px] px-4 rounded-xl font-label text-label-md flex items-center justify-center whitespace-nowrap"
+                          className="btn-cta-gold flex-1 min-h-[40px] px-3 rounded-lg font-label text-label-sm sm:text-label-md flex items-center justify-center whitespace-nowrap"
                         >
-                          مشاهده خدمات و نوبت
+                          مشاهده و رزرو
                         </Link>
                         <button
                           type="button"
@@ -632,11 +633,12 @@ export function HomePage() {
                             })
                           }
                           aria-label={`مسیریابی تا ${salon.name}`}
-                          className="min-h-[44px] px-3.5 rounded-xl bg-surface-container-low border border-outline text-secondary hover:text-primary hover:border-primary transition-colors inline-flex items-center whitespace-nowrap"
+                          className="min-h-[40px] px-3 rounded-lg bg-surface-container-low border border-outline text-secondary hover:text-primary hover:border-primary transition-colors inline-flex items-center whitespace-nowrap shrink-0"
                         >
                           <span className="font-label text-label-md">مسیریابی</span>
                         </button>
                       </footer>
+                      </div>
                     </article>
                   ))}
                 </div>
@@ -669,7 +671,7 @@ export function HomePage() {
                   {[1, 2, 3, 4].map((n) => (
                     <div
                       key={n}
-                      className="h-[420px] rounded-xl bg-surface-container border border-outline-variant animate-pulse"
+                      className="h-[300px] sm:h-[420px] rounded-xl bg-surface-container border border-outline-variant animate-pulse"
                     />
                   ))}
                 </div>
@@ -686,7 +688,7 @@ export function HomePage() {
                   </button>
                 </div>
               ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-gutter-lg items-stretch">
                 {pagedProducts.map((product) => {
                   const outOfStock = (product.stockQty ?? 0) <= 0;
                   return (
@@ -701,12 +703,12 @@ export function HomePage() {
                           focal={product.imageFocal}
                           className="aspect-[4/3] w-full border-b border-outline-variant"
                         />
-                        <div className="p-gutter-md flex flex-col gap-1.5">
-                          <span className="font-label text-label-sm text-on-surface-variant">
+                        <div className="p-2.5 sm:p-gutter-md flex flex-col gap-1">
+                          <span className="font-label text-label-sm text-on-surface-variant truncate">
                             {product.category} ·{' '}
                             {product.supplyType === 'warehouse' ? 'انبار مرکزی' : product.sellerName}
                           </span>
-                          <h2 className="font-title text-title-md text-pearl line-clamp-1">
+                          <h2 className="font-title text-label-lg sm:text-title-md text-pearl line-clamp-2 min-h-[40px] sm:min-h-0">
                             {product.name}
                           </h2>
                           <span className="font-label text-label-lg text-primary tabular-nums">
@@ -715,19 +717,19 @@ export function HomePage() {
                         </div>
                       </Link>
 
-                      <div className="p-gutter-md pt-0 flex flex-col gap-2">
+                      <div className="p-2.5 pt-0 sm:p-gutter-md sm:pt-0 flex items-center gap-2">
                         <button
                           type="button"
                           disabled={outOfStock || addingProductId === product.id}
                           onClick={() => void handleQuickAddCart(product.dbId || product.id)}
-                          className="btn-cta-emerald w-full min-h-[44px] px-4 rounded-xl font-label text-label-md flex items-center justify-center whitespace-nowrap disabled:opacity-50"
+                          className="btn-cta-emerald flex-1 min-w-0 min-h-[40px] px-2 rounded-lg font-label text-label-sm flex items-center justify-center whitespace-nowrap disabled:opacity-50"
                         >
-                          <span>
+                          <span className="truncate">
                             {outOfStock
                               ? 'ناموجود'
                               : addingProductId === product.id
                                 ? 'در حال افزودن...'
-                                : 'افزودن به سبد خرید'}
+                                : 'افزودن به سبد'}
                           </span>
                         </button>
                         <a
@@ -737,18 +739,12 @@ export function HomePage() {
                           )}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="btn-cta-telegram w-full min-h-[42px] py-2 px-3 rounded-xl font-label text-label-sm flex items-center justify-center gap-1.5 text-center leading-snug"
+                          aria-label={appearance.storeTelegramPaymentLabel || 'پرداخت در ربات تلگرام'}
+                          title={appearance.storeTelegramPaymentLabel || 'پرداخت در ربات تلگرام'}
+                          className="btn-cta-telegram w-10 h-10 shrink-0 rounded-lg flex items-center justify-center"
                         >
                           <PlatformLogo platform="telegram" size="xs" />
-                          <span>{appearance.storeTelegramPaymentLabel || 'پرداخت در ربات تلگرام'}</span>
                         </a>
-                        <Link
-                          to={`/product/${product.id}`}
-                          aria-label={`مشخصات ${product.name}`}
-                          className="btn-cta-glass w-full min-h-[40px] px-3 rounded-xl font-label text-label-sm flex items-center justify-center whitespace-nowrap"
-                        >
-                          مشخصات کالا
-                        </Link>
                       </div>
                     </article>
                   );
@@ -769,7 +765,7 @@ export function HomePage() {
           {/* PANEL 3: TRUST, REVIEWS & PARTNER JOIN */}
           {activeShowcase === 'trust' && (
             <div className="flex flex-col gap-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-gutter-md">
                 <article className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-2">
                   <span className="font-label text-label-sm text-primary">۰۱. احراز مدارک</span>
                   <h3 className="font-title text-title-md text-pearl">بررسی پروانه کسب و هویت</h3>
@@ -796,7 +792,7 @@ export function HomePage() {
               </div>
 
               {appearance.showTestimonials !== false && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-gutter-md">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-gutter-md">
                   {testimonials.map((rev) => (
                     <article
                       key={rev.id}

@@ -36,7 +36,7 @@ function ThemeIcon({ preference }: { preference: ThemePreference }) {
   );
 }
 
-export function ThemeToggle() {
+export function ThemeToggle({ variant = 'icon' }: { variant?: 'icon' | 'row' } = {}) {
   const [preference, setPreference] = useState<ThemePreference>(() => readThemePreference());
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -75,7 +75,7 @@ export function ThemeToggle() {
   const current = OPTIONS.find((option) => option.value === preference);
 
   return (
-    <div ref={rootRef} className="relative shrink-0">
+    <div ref={rootRef} className={variant === 'row' ? 'relative w-full' : 'relative shrink-0'}>
       <button
         type="button"
         onClick={() => setOpen((value) => !value)}
@@ -83,15 +83,18 @@ export function ThemeToggle() {
         aria-expanded={open}
         aria-label={`تم سایت: ${current?.label ?? 'خودکار'}؛ برای تغییر بزنید`}
         title="تم سایت"
-        className="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary hover:bg-surface-container-high transition-colors"
+        className={variant === 'row'
+          ? 'flex w-full min-h-[44px] items-center gap-2.5 px-3 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary transition-colors font-label text-label-md'
+          : 'inline-flex items-center justify-center w-11 h-11 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary hover:bg-surface-container-high transition-colors'}
       >
         <ThemeIcon preference={preference} />
+        {variant === 'row' && <span>تم سایت: {current?.label}</span>}
       </button>
       {open && (
         <div
           role="menu"
           aria-label="انتخاب تم سایت"
-          className="absolute left-0 top-[calc(100%+8px)] z-50 w-52 max-w-[calc(100vw-24px)] rounded-2xl border border-outline bg-surface-container-low shadow-2xl p-1.5"
+          className={`absolute ${variant === 'row' ? 'right-0 w-full' : 'left-0 w-52'} top-[calc(100%+8px)] z-50 max-w-[calc(100vw-24px)] rounded-2xl border border-outline bg-surface-container-low shadow-2xl p-1.5`}
         >
           {OPTIONS.map((option) => {
             const selected = option.value === preference;

@@ -636,7 +636,7 @@ export default function BarberPanelPage() {
       {/* Top Bar */}
       <header className="sticky top-0 z-40 w-full bg-surface/92 backdrop-blur-md border-b border-[#32c48d]/35">
         <div className={`h-1 w-full ${PANEL_IDENTITY_META.barber.accentBarClass}`} aria-hidden="true" />
-        <div className="max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg h-[68px] flex items-center justify-between gap-2 sm:gap-4">
+        <div className="max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg h-14 sm:h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <Link to="/" className="flex items-center gap-2 font-title text-title-md text-pearl shrink-0">
               <SafeImage
@@ -705,7 +705,7 @@ export default function BarberPanelPage() {
         </div>
       </header>
 
-      <div className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-5 grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+      <div className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-4 sm:py-5 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-gutter-lg items-start">
         {/* Desktop Sidebar */}
         <aside className="hidden lg:flex lg:col-span-3 flex-col gap-1.5 bg-surface-container-low border border-outline-variant rounded-xl p-3 sticky top-24">
           <div className="px-3 py-2.5 border-b border-outline-variant mb-1 flex items-center gap-2.5">
@@ -750,7 +750,7 @@ export default function BarberPanelPage() {
         </aside>
 
         {/* Main Panel Area */}
-        <main id="main-content" className="lg:col-span-9 min-w-0 flex flex-col gap-gutter-lg">
+        <main id="main-content" className="lg:col-span-9 min-w-0 flex flex-col gap-4 lg:gap-gutter-lg">
           <PanelToolSearch
             items={visibleTabs.map((tab) => ({
               id: tab.id,

@@ -13,6 +13,7 @@ import { PlatformLogo, type PlatformId } from './PlatformLogo';
 import { SafeImage } from './SafeImage';
 import { ThemeToggle } from './ThemeToggle';
 import { GlobalSearch } from './GlobalSearch';
+import { SupportFab } from './SupportFab';
 import { glowStyle } from '../lib/glow';
 
 interface LayoutProps {
@@ -212,7 +213,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
       {/* Sticky Glassmorphic Navbar */}
       <header className="sticky top-0 z-40 w-full bg-surface/85 backdrop-blur-md border-b border-outline-variant">
-        <div className="max-w-7xl mx-auto px-2.5 sm:px-gutter-md md:px-gutter-lg h-[64px] sm:h-[74px] flex items-center justify-between gap-1.5 sm:gap-3 xl:gap-5">
+        <div className="max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg h-14 sm:h-16 flex items-center gap-2 sm:gap-3">
           <Link
             to="/"
             className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-verified rounded-md"
@@ -227,14 +228,14 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 className="w-8 h-8 sm:w-11 sm:h-11 rounded-full object-cover border border-gold-verified/55 shadow-[0_0_16px_rgba(229,193,88,0.18)] shrink-0"
               />
             )}
-            <span className="hidden min-[420px]:inline font-title text-body-md sm:text-title-md text-pearl tracking-tight whitespace-nowrap">
+            <span className="font-title text-body-md sm:text-title-md text-pearl tracking-tight whitespace-nowrap">
               آرایشگاه‌یار
             </span>
           </Link>
 
           <nav
             aria-label="منوی اصلی"
-            className="hidden xl:flex items-center gap-1 min-w-0"
+            className="hidden"
           >
             {navItems.map((item) => {
               const active = item.match(pathname);
@@ -260,9 +261,10 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             })}
           </nav>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <GlobalSearch />
-            <ThemeToggle />
+          <div className="hidden md:block flex-1 min-w-0 max-w-xl mx-1">
+            <GlobalSearch variant="bar" />
+          </div>
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ms-auto md:ms-0">
             {storeEnabled && (
               <button
                 type="button"
@@ -331,7 +333,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
             <Link
               to="/booking"
-              className="btn-cta-gold hidden min-[480px]:inline-flex items-center justify-center min-h-[44px] px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl font-label text-label-sm xl:text-label-md whitespace-nowrap shrink-0"
+              className="btn-cta-gold hidden lg:inline-flex items-center justify-center min-h-[44px] px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl font-label text-label-sm xl:text-label-md whitespace-nowrap shrink-0"
             >
               <span className="sm:hidden">نوبت</span>
               <span className="hidden sm:inline">رزرو نوبت</span>
@@ -340,7 +342,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="باز کردن منوی موبایل"
-              className="xl:hidden inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-xl bg-surface-container border border-outline-variant text-pearl hover:border-primary transition-colors"
+              className="lg:hidden inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-xl bg-surface-container border border-outline-variant text-pearl hover:border-primary transition-colors"
             >
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 menu
@@ -348,6 +350,53 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             </button>
           </div>
         </div>
+        <div className="md:hidden max-w-7xl mx-auto px-3 pb-2.5">
+          <GlobalSearch variant="bar" />
+        </div>
+        <nav aria-label="دسته‌بندی‌های اصلی" className="border-t border-outline-variant/60">
+          <div className="ay-rail max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg flex items-center gap-1 overflow-x-auto">
+            {navItems.map((item) => {
+              const active = item.match(pathname);
+              return (
+                <Link
+                  key={item.to}
+                  to={item.to}
+                  aria-current={active ? 'page' : undefined}
+                  className={`min-h-[40px] px-3 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 font-label text-label-sm border-b-2 ${
+                    active
+                      ? 'border-primary text-primary font-semibold'
+                      : 'border-transparent text-on-surface-variant hover:text-pearl'
+                  }`}
+                >
+                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{item.icon}</span>
+                  {item.label}
+                </Link>
+              );
+            })}
+            <Link
+              to="/booking"
+              className={`min-h-[40px] px-3 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 font-label text-label-sm border-b-2 ${
+                pathname.startsWith('/booking')
+                  ? 'border-gold-verified text-gold-verified font-semibold'
+                  : 'border-transparent text-gold-verified'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>
+              رزرو نوبت
+            </Link>
+            <Link
+              to="/articles"
+              className={`min-h-[40px] px-3 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 font-label text-label-sm border-b-2 ${
+                pathname.startsWith('/articles')
+                  ? 'border-primary text-primary font-semibold'
+                  : 'border-transparent text-on-surface-variant hover:text-pearl'
+              }`}
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">article</span>
+              مقاله‌ها
+            </Link>
+          </div>
+        </nav>
       </header>
 
       {/* Mobile Hamburger Drawer */}
@@ -452,6 +501,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               </nav>
             </div>
             <div className="flex flex-col gap-gutter-sm pt-gutter-md border-t border-outline-variant">
+              <ThemeToggle variant="row" />
               <span className="font-label text-label-sm text-on-surface-variant text-center">
                 {appearance.brandTagline || 'پیدا کن • مقایسه کن • نوبت بگیر'}
               </span>
@@ -464,9 +514,9 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       <div className="flex-1 flex flex-col relative z-10">{children}</div>
 
       {/* Footer — public links only (zero unauthenticated admin/barber links) */}
-      <footer id="footer" className="bg-surface-container-low border-t border-outline-variant pt-14 pb-10 relative z-10">
+      <footer id="footer" className="bg-surface-container-low border-t border-outline-variant pt-8 pb-6 lg:pt-12 lg:pb-10 relative z-10">
         <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg">
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-gutter-xl pb-10 border-b border-outline-variant">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-6 lg:gap-gutter-xl pb-6 lg:pb-10 border-b border-outline-variant">
             <div className="md:col-span-4 flex flex-col gap-3">
               <div className="flex items-center gap-3">
                 {showLogo && (
@@ -488,6 +538,9 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               <span className="font-label text-label-md text-gold-verified">
                 {appearance.brandTagline || 'پیدا کن • مقایسه کن • نوبت بگیر'}
               </span>
+              <div className="max-w-56">
+                <ThemeToggle variant="row" />
+              </div>
             </div>
 
             <div className="md:col-span-3 flex flex-col gap-3">
@@ -638,7 +691,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           aria-label="دسترسی سریع موبایل"
           className="ay-bottom-bar lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/85 backdrop-blur-md border-t border-outline"
         >
-          <div className="grid grid-cols-4 h-16">
+          <div className="grid grid-cols-4 h-14">
             <Link
               to="/"
               className={`flex flex-col items-center justify-center gap-1 ${
@@ -695,6 +748,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
         </nav>
       )}
 
+      <SupportFab />
       <CartDrawer />
       <NavSheetModal />
       <CookieConsentGate />

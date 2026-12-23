@@ -108,7 +108,7 @@ export default function ProductDetailPage() {
   if (featureFlags.store === false) {
     return (
       <Layout>
-        <main id="main-content" className="flex-1 max-w-4xl w-full mx-auto px-gutter-md py-16 text-center flex flex-col items-center gap-3">
+        <main id="main-content" className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-gutter-md py-10 sm:py-16 text-center flex flex-col items-center gap-3">
           <h1 className="font-headline text-headline-md text-pearl">فروشگاه موقتاً غیرفعال است</h1>
           <Link to="/" className="min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center">
             بازگشت به خانه
@@ -121,7 +121,7 @@ export default function ProductDetailPage() {
   if (bootstrapLoading && products.length === 0) {
     return (
       <Layout>
-        <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-16">
+        <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-10 sm:py-16">
           <div className="h-96 rounded-xl bg-surface-container border border-outline-variant animate-pulse" />
         </main>
       </Layout>
@@ -131,7 +131,7 @@ export default function ProductDetailPage() {
   if (!product && bootstrapError && products.length === 0) {
     return (
       <Layout>
-        <main id="main-content" className="flex-1 max-w-4xl w-full mx-auto px-gutter-md py-16 text-center flex flex-col items-center gap-4">
+        <main id="main-content" className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-gutter-md py-10 sm:py-16 text-center flex flex-col items-center gap-4">
           <h1 className="font-headline text-headline-md text-pearl">دریافت اطلاعات کالا ناموفق بود</h1>
           <p className="font-body text-body-md text-on-surface-variant">{bootstrapError}</p>
           <button
@@ -149,7 +149,7 @@ export default function ProductDetailPage() {
   if (!product) {
     return (
       <Layout>
-        <main id="main-content" className="flex-1 max-w-4xl w-full mx-auto px-gutter-md py-16 text-center flex flex-col items-center gap-4">
+        <main id="main-content" className="flex-1 max-w-4xl w-full mx-auto px-3 sm:px-gutter-md py-10 sm:py-16 text-center flex flex-col items-center gap-4">
           <h1 className="font-headline text-headline-md text-pearl">کالای موردنظر یافت نشد</h1>
           <Link
             to="/store"
@@ -224,7 +224,7 @@ export default function ProductDetailPage() {
 
   return (
     <Layout>
-      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-12 flex flex-col gap-12">
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-5 sm:py-8 lg:py-12 flex flex-col gap-6 lg:gap-12">
         {/* Breadcrumb */}
         <nav
           aria-label="مسیر صفحه"
@@ -377,12 +377,12 @@ export default function ProductDetailPage() {
                 <StatusAlert variant="error" message={cartError} onDismiss={() => setCartError(null)} />
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={outOfStock || addingCart}
                   onClick={() => void handleAddToCart()}
-                  className="btn-cta-primary min-h-[52px] px-4 rounded-xl font-label text-label-md flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="btn-cta-primary min-h-[46px] px-3 rounded-xl font-label text-label-md flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   <span className="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
                   <span>{outOfStock ? 'ناموجود' : addingCart ? 'در حال افزودن...' : 'افزودن به سبد خرید'}</span>
@@ -392,7 +392,7 @@ export default function ProductDetailPage() {
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-disabled={outOfStock}
-                  className={`btn-cta-telegram min-h-[52px] px-4 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug ${outOfStock ? 'pointer-events-none opacity-50' : ''}`}
+                  className={`btn-cta-telegram min-h-[46px] px-3 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug ${outOfStock ? 'pointer-events-none opacity-50' : ''}`}
                 >
                   <PlatformLogo platform="telegram" size="sm" />
                   <span>{siteSettings.appearance.storeTelegramPaymentLabel || 'پرداخت محصول در ربات تلگرام'}</span>

@@ -437,7 +437,7 @@ export function SalonsPage() {
 
   return (
     <Layout>
-      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-10">
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-4 sm:py-8 lg:py-10">
         {/* Top Header */}
         <section className="flex flex-col gap-gutter-md mb-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
@@ -765,25 +765,25 @@ export function SalonsPage() {
                   {pagedSalons.map((salon) => (
                     <article
                       key={salon.id}
-                      className="bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-col sm:flex-row transition-transform duration-card-hover hover:-translate-y-0.5 hover:border-primary/50"
+                      className="bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-row transition-transform duration-card-hover hover:-translate-y-0.5 hover:border-primary/50"
                     >
-                      <div className="sm:w-52 h-44 sm:h-auto relative shrink-0 bg-surface-container-low">
+                      <Link to={buildSalonDetailUrl(salon.id)} aria-label={`مشاهده ${salon.name}`} className="w-28 sm:w-52 shrink-0 relative block bg-surface-container-low">
                         <SafeImage
                           src={salon.image}
                           alt={salon.name}
                           className="w-full h-full object-cover opacity-90"
                         />
                         {salon.isVerified && (
-                          <div className="absolute top-3 right-3">
-                            <VerifiedBadge />
+                          <div className="absolute top-2 right-2">
+                            <VerifiedBadge compact />
                           </div>
                         )}
-                      </div>
+                      </Link>
 
-                      <div className="flex-1 p-gutter-lg flex flex-col justify-between gap-gutter-md">
+                      <div className="flex-1 min-w-0 p-3 sm:p-gutter-lg flex flex-col justify-between gap-2.5">
                         <div>
                           <div className="flex items-start justify-between gap-2 mb-1">
-                            <h2 className="font-title text-title-lg text-pearl">{salon.name}</h2>
+                            <h2 className="font-title text-title-md sm:text-title-lg text-pearl leading-snug"><Link to={buildSalonDetailUrl(salon.id)} className="hover:text-primary">{salon.name}</Link></h2>
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-surface-container-high border border-outline text-pearl font-label text-label-md tabular-nums shrink-0">
                               <span className="material-symbols-outlined text-label-md text-gold-verified" aria-hidden="true">
                                 star
@@ -809,13 +809,13 @@ export function SalonsPage() {
                           </div>
                         </div>
 
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-3 border-t border-outline-variant">
+                        <div className="flex items-center gap-2 pt-2.5 border-t border-outline-variant">
                           <Link
                             to={buildSalonDetailUrl(salon.id)}
                             aria-label={`مشاهده خدمات و رزرو نوبت ${salon.name}`}
-                            className="btn-cta-gold w-full sm:flex-1 min-h-[44px] px-4 py-2 rounded-xl font-label text-label-md inline-flex items-center justify-center text-center leading-snug"
+                            className="btn-cta-gold flex-1 min-w-0 min-h-[40px] px-3 py-2 rounded-lg font-label text-label-sm sm:text-label-md inline-flex items-center justify-center text-center leading-snug whitespace-nowrap"
                           >
-                            مشاهده خدمات و رزرو نوبت
+                            مشاهده و رزرو
                           </Link>
                           <button
                             type="button"
@@ -827,7 +827,7 @@ export function SalonsPage() {
                                 lng: salon.lng,
                               })
                             }
-                            className="w-full sm:w-auto min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-secondary hover:text-primary hover:border-primary inline-flex items-center justify-center font-label text-label-md"
+                            className="shrink-0 min-h-[40px] px-3 rounded-lg bg-surface-container-low border border-outline text-secondary hover:text-primary hover:border-primary inline-flex items-center justify-center font-label text-label-sm sm:text-label-md whitespace-nowrap"
                           >
                             مسیریابی
                           </button>

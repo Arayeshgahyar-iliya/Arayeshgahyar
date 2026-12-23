@@ -455,7 +455,7 @@ export default function OwnerPanelPage() {
     <div className="min-h-screen flex flex-col bg-surface text-on-surface ay-page-bottom-pad">
       <header className="sticky top-0 z-40 w-full bg-surface/92 backdrop-blur-md border-b border-[#e5c158]/35">
         <div className={`h-1 w-full ${PANEL_IDENTITY_META.owner.accentBarClass}`} aria-hidden="true" />
-        <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-[72px] flex items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-14 sm:h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3 min-w-0">
             <Link to="/" className="flex items-center gap-2.5 font-title text-title-md text-pearl shrink-0">
               <SafeImage
@@ -502,7 +502,7 @@ export default function OwnerPanelPage() {
         </div>
       </header>
 
-      <div className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-6 grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+      <div className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-gutter-lg items-start">
         <aside className="hidden lg:flex lg:col-span-3 flex-col gap-3 bg-surface-container-low border border-[#e5c158]/30 rounded-2xl p-3 sticky top-24">
           <div className="px-3 py-2.5 rounded-xl bg-[#e5c158]/10 border border-[#e5c158]/35">
             <p className="font-title text-title-sm text-[#f0d680] truncate">کنسول مالک اصلی</p>
@@ -579,7 +579,7 @@ export default function OwnerPanelPage() {
           })}
         </aside>
 
-        <main id="main-content" className="lg:col-span-9 min-w-0 flex flex-col gap-gutter-lg">
+        <main id="main-content" className="lg:col-span-9 min-w-0 flex flex-col gap-4 lg:gap-gutter-lg">
           <PanelToolSearch
             items={OWNER_NAV.map((item) => ({
               id: item.id,

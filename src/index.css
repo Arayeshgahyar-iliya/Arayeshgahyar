@@ -777,3 +777,65 @@ html[data-theme="light"] .ay-golden-glow {
 }
 /* Nothing may push the page sideways on small screens */
 img, video, canvas, svg { max-width: 100%; }
+
+/* --------------------------------------------------------------------------
+   Responsive layout system (Digikala-inspired logic, own brand):
+   compact header + category rail, natural-size buttons, dense product
+   grids, proportionate panels. Nothing stretches or clips on mobile.
+   -------------------------------------------------------------------------- */
+.ay-rail {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.ay-rail::-webkit-scrollbar { display: none; }
+
+/* Cards never force the page wider than the viewport */
+#main-content article,
+#main-content section,
+#main-content aside { min-width: 0; }
+#main-content table { max-width: 100%; }
+
+/* Dialogs always fit small screens */
+[role="dialog"] > div { max-width: calc(100vw - 24px); }
+
+@media (max-width: 767px) {
+  /* Natural buttons: no giant stretched padding on phones */
+  .ay-btn { min-height: 42px; padding-inline: 14px; font-size: 13px; border-radius: 10px; }
+  .ay-btn-lg { min-height: 46px; padding-inline: 18px; font-size: 14px; }
+  .ay-btn-sm { min-height: 38px; padding-inline: 11px; }
+  .ay-card { padding: 12px; border-radius: 14px; }
+  .ay-input { min-height: 44px; padding-inline: 12px; border-radius: 10px; }
+  .ay-chip { min-height: 36px; padding-inline: 12px; }
+  .ay-empty { padding: 24px 14px; }
+
+  /* Panels: proportionate padding/gaps instead of desktop-sized blocks */
+  #main-content [class*="p-gutter-lg"] { padding: 14px; }
+  #main-content [class*="p-gutter-md"] { padding: 12px; }
+  #main-content [class*="px-gutter-lg"] { padding-inline: 14px; }
+  #main-content [class*="px-gutter-md"] { padding-inline: 12px; }
+  #main-content [class*="py-16"] { padding-block: 28px; }
+  #main-content [class*="py-12"] { padding-block: 22px; }
+  #main-content [class*="py-10"] { padding-block: 20px; }
+  #main-content [class*="py-8"] { padding-block: 18px; }
+  #main-content [class*="gap-gutter-xl"] { gap: 16px; }
+  #main-content [class*="gap-gutter-lg"] { gap: 12px; }
+  #main-content [class*="gap-10"] { gap: 22px; }
+  #main-content [class*="gap-12"] { gap: 24px; }
+
+  /* Headings scale down so titles never clip */
+  .text-display-lg-mobile { font-size: 24px; line-height: 36px; }
+  .text-headline-lg-mobile { font-size: 21px; line-height: 32px; }
+  .text-headline-md { font-size: 20px; line-height: 30px; }
+  .text-title-lg { font-size: 17px; line-height: 26px; }
+
+  /* Long words / prices / emails wrap instead of overflowing */
+  #main-content :where(p, h1, h2, h3, span, a, button, li, td, th) {
+    overflow-wrap: break-word;
+  }
+  footer a, footer span { overflow-wrap: anywhere; }
+}
+
+@media (max-width: 1023px) {
+  /* Page bottom reserve matches the compact 56px bottom bar */
+  .ay-page-bottom-pad { padding-bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px)); }
+}
