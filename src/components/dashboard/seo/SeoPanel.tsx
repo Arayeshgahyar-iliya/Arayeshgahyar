@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { StatusAlert } from '../../StatusAlert';
+import { GoogleLogo } from '../../GoogleLogo';
 import { LoadingState } from '../../ui';
 import { toFaDigits } from '../../../data/mockData';
 import { apiFetch, formatJalaliDateTime } from '../../../lib/api';
@@ -50,9 +51,10 @@ interface SeoOverview {
   aiNote: string;
 }
 
-type SeoTab = 'pages' | 'articles' | 'ai' | 'images' | 'links' | 'index' | 'structured';
+type SeoTab = 'guide' | 'pages' | 'articles' | 'ai' | 'images' | 'links' | 'index' | 'structured';
 
 const TABS: { id: SeoTab; label: string; icon: string }[] = [
+  { id: 'guide', label: 'راهنما', icon: 'info' },
   { id: 'pages', label: 'صفحات و متا', icon: 'description' },
   { id: 'articles', label: 'مقاله‌ها', icon: 'article' },
   { id: 'ai', label: 'دستیار هوش مصنوعی', icon: 'auto_awesome' },
@@ -89,7 +91,7 @@ function SeoLogo() {
         <line x1="36" y1="22" x2="41" y2="27" stroke="#ffffff" strokeWidth="3.5" strokeLinecap="round" />
       </svg>
       <span className="flex flex-col">
-        <span className="font-title text-title-md text-slate-900">مدیریت سئو</span>
+        <span className="flex items-center gap-2"><GoogleLogo size={22} /><span className="font-title text-title-md text-slate-900">مدیریت سئو</span></span>
         <span className="font-label text-label-sm text-slate-500">آرایشگاه‌یار • دیده‌شدن در جست‌وجو</span>
       </span>
     </span>
@@ -173,6 +175,7 @@ export function SeoPanel() {
             <LoadingState label="در حال بارگذاری پنل سئو…" />
           ) : data ? (
             <>
+              {tab === 'guide' && <GuideTab go={setTab} />}
               {tab === 'pages' && <PagesTab data={data} busy={busy} run={run} setError={setError} />}
               {tab === 'articles' && <ArticlesTab data={data} busy={busy} run={run} />}
               {tab === 'ai' && (
@@ -187,6 +190,58 @@ export function SeoPanel() {
         </div>
       </div>
     </section>
+  );
+}
+
+const GUIDE_SECTIONS: { title: string; body: string; tab?: SeoTab; cta?: string }[] = [
+  { title: '۱) از اینجا شروع کن: صفحات و متا', tab: 'pages', cta: 'رفتن به صفحات و متا',
+    body: 'برای هر صفحه اصلی سایت، عنوان و توضیحی بنویس که در نتیجه جست‌وجوی گوگل دیده می‌شود. عنوان کوتاه و روشن باشد و مهم‌ترین کلمه را اول بیاورد؛ توضیح در یک یا دو جمله بگوید کاربر در آن صفحه چه چیزی پیدا می‌کند. کلمات کلیدی همان واژه‌هایی‌اند که مشتری واقعاً جست‌وجو می‌کند؛ چند کلمه مرتبط کافی است. ذخیره که کنی، همان لحظه روی سایت اعمال می‌شود.' },
+  { title: '۲) مقاله بساز، اول پیش‌نویس', tab: 'ai', cta: 'رفتن به دستیار هوش مصنوعی',
+    body: 'در «دستیار هوش مصنوعی» موضوع را انتخاب کن تا یک پیش‌نویس طبیعی بر اساس داده واقعی سایت ساخته شود، یا در «مقاله‌ها» خودت از صفر بنویس. پیش‌نویس منتشر نمی‌شود؛ اول آن را کامل بخوان، جمله‌ها را با لحن خودت ویرایش کن، هر ادعایی که مطمئن نیستی حذف کن، بعد در «مقاله‌ها» منتشرش کن. مقاله منتشرشده در صفحه مقاله‌های سایت دیده می‌شود و وارد نقشه سایت می‌شود.' },
+  { title: '۳) متن جایگزین عکس‌ها', tab: 'images', cta: 'رفتن به متن عکس‌ها',
+    body: 'برای هر عکس، در یک جمله کوتاه بگو در عکس چیست؛ مثلاً «قیچی اصلاح حرفه‌ای روی میز آرایشگاه». این متن به گوگل و به کاربر نابینا کمک می‌کند و اگر عکس بارگذاری نشود، جایش دیده می‌شود.' },
+  { title: '۴) پیوندهای داخلی', tab: 'links', cta: 'رفتن به پیوندهای داخلی',
+    body: 'صفحه‌های مهم سایت را به هم وصل کن تا هم کاربر راحت‌تر بچرخد، هم گوگل اهمیتشان را بفهمد؛ مثلاً از مقاله «انتخاب قیچی» به صفحه فروشگاه. متن پیوند باید بگوید مقصد چیست، نه «اینجا کلیک کنید».' },
+  { title: '۵) نقشه سایت و ایندکس', tab: 'index', cta: 'رفتن به نقشه سایت',
+    body: 'اینجا می‌بینی چند صفحه برای گوگل آماده است و نقشه سایت چه نشانی‌هایی دارد. بعد از انتشار مقاله یا صفحه جدید، همین‌جا بررسی کن که در نقشه آمده باشد. دیده‌شدن در گوگل چند روز تا چند هفته طول می‌کشد و فوری نیست.' },
+  { title: '۶) داده ساخت‌یافته', tab: 'structured', cta: 'رفتن به داده ساخت‌یافته',
+    body: 'اطلاعات رسمی کسب‌وکار است: نام، توضیح، لوگو و ایمیل. فقط واقعیت را بنویس؛ گوگل از همین برای نمایش بهتر سایت در نتیجه جست‌وجو استفاده می‌کند. اگر چیزی عوض شد، همین‌جا به‌روزش کن.' },
+];
+
+function GuideTab({ go }: { go: (tab: SeoTab) => void }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <div className={cardCls}>
+        <h3 className="font-title text-title-md text-slate-900">ترتیب درست کار</h3>
+        <p className="text-body-md leading-8 text-slate-600">
+          اول عنوان و توضیح صفحه‌های اصلی را درست کن، بعد هفته‌ای یک مقاله مفید منتشر کن،
+          متن عکس‌ها و پیوندهای داخلی را کامل کن و در پایان نقشه سایت را بررسی کن.
+          هر تغییری اینجا ذخیره شود، روی خود سایت اعمال می‌شود؛ نتیجه‌اش را در نتیجه جست‌وجوی
+          گوگل و در صفحه‌های سایت می‌بینی، ولی اثر سئو تدریجی است و چند هفته طول می‌کشد.
+        </p>
+      </div>
+      {GUIDE_SECTIONS.map((g) => (
+        <details key={g.title} className={cardCls}>
+          <summary className="cursor-pointer font-title text-title-sm text-slate-900">{g.title}</summary>
+          <p className="text-body-md leading-8 text-slate-600">{g.body}</p>
+          {g.tab && (
+            <button type="button" className={btnGhost + ' self-start'} onClick={() => go(g.tab as SeoTab)}>
+              {g.cta}
+            </button>
+          )}
+        </details>
+      ))}
+      <div className={cardCls}>
+        <h3 className="font-title text-title-md text-slate-900">این کارها را نکن</h3>
+        <ul className="list-disc ps-5 text-body-md leading-8 text-slate-600">
+          <li>کلمه کلیدی را پشت سر هم تکرار نکن؛ متن باید طبیعی و برای انسان خوانا باشد.</li>
+          <li>قیمت، امتیاز، نظر مشتری یا خدمتی که واقعاً نداری ننویس؛ ادعای جعلی به سایت آسیب می‌زند.</li>
+          <li>مقاله پیش‌نویس را بدون خواندن و ویرایش منتشر نکن.</li>
+          <li>عنوان و توضیح همه صفحه‌ها را یکسان نکن؛ هر صفحه عنوان خودش را داشته باشد.</li>
+          <li>صفحه‌های خصوصی مثل پنل‌ها و ورود را ایندکس نکن؛ همان پیش‌فرض درست است.</li>
+        </ul>
+      </div>
+    </div>
   );
 }
 

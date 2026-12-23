@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { GoogleLogo } from '../components/GoogleLogo';
 import { AdminAddProductModal } from '../components/dashboard/admin-panel/AdminAddProductModal';
 import { AdminAddSalonModal } from '../components/dashboard/admin-panel/AdminAddSalonModal';
 import {
@@ -944,9 +945,13 @@ export default function AdminPanelPage() {
                     className={`ay-nav-item ${active ? 'ay-nav-item-active' : ''}`}
                   >
                     <span className="inline-flex items-center gap-2.5 truncate">
-                      <span className="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">
-                        {item.icon}
-                      </span>
+                      {item.id === 'seo' ? (
+                          <GoogleLogo size={20} />
+                        ) : (
+                          <span className="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">
+                                                  {item.icon}
+                                                </span>
+                        )}
                       <span className="truncate">{item.label}</span>
                     </span>
                     {badge > 0 && (
@@ -1607,9 +1612,9 @@ export default function AdminPanelPage() {
                               : 'bg-surface-container-low border-outline-variant text-pearl'
                           }`}
                         >
-                          <span className="material-symbols-outlined text-title-sm shrink-0" aria-hidden="true">
-                            {item.icon}
-                          </span>
+                          {item.id === 'seo' ? <GoogleLogo size={18} /> : (
+                            <span className="material-symbols-outlined text-title-sm shrink-0" aria-hidden="true">{item.icon}</span>
+                          )}
                           <span className="truncate">{item.label}</span>
                         </button>
                       );
