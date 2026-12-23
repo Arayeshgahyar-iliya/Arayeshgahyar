@@ -145,12 +145,12 @@ export const DEFAULT_THEME_COLORS: SiteThemeColors = {
     button: '#19e6e6',
   },
   light: {
-    primary: '#0067a3',
-    secondary: '#8a6408',
+    primary: '#005a8f',
+    secondary: '#755307',
     background: '#dfe9f3',
     card: '#ffffff',
     text: '#12263a',
-    button: '#0067a3',
+    button: '#005a8f',
   },
 };
 
@@ -231,7 +231,7 @@ export function validateThemeColorsInput(raw: unknown): ThemeColorsValidation {
         return {
           ok: false,
           field: `themeColors.${theme}.${field}`,
-          message: 'رنگ باید به صورت کد شش‌رقمی مانند #0067a3 باشد.',
+          message: 'رنگ باید به صورت کد شش‌رقمی مانند #005a8f باشد.',
         };
       }
       value[theme][field] = color;
