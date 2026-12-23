@@ -109,7 +109,7 @@ export function SalonDetailPage() {
   if (!salon && bootstrapError && salons.length === 0) {
     return (
       <Layout>
-        <main id="main-content" className="flex-1 max-w-2xl w-full mx-auto px-gutter-md py-16 text-center flex flex-col items-center gap-4">
+        <main id="main-content" className="flex-1 max-w-2xl w-full mx-auto px-3 sm:px-gutter-md py-10 sm:py-16 text-center flex flex-col items-center gap-4">
           <h1 className="font-headline text-headline-md text-pearl">دریافت اطلاعات آرایشگاه ناموفق بود</h1>
           <p className="font-body text-body-md text-on-surface-variant">{bootstrapError}</p>
           <button
@@ -127,7 +127,7 @@ export function SalonDetailPage() {
   if (!salon) {
     return (
       <Layout>
-        <main id="main-content" className="flex-1 max-w-2xl w-full mx-auto px-gutter-md py-16 text-center flex flex-col items-center gap-4">
+        <main id="main-content" className="flex-1 max-w-2xl w-full mx-auto px-3 sm:px-gutter-md py-10 sm:py-16 text-center flex flex-col items-center gap-4">
           <h1 className="font-headline text-headline-md text-pearl">آرایشگاه موردنظر یافت نشد</h1>
           <Link to="/salons" className="min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label inline-flex items-center">
             بازگشت به فهرست آرایشگاه‌ها
