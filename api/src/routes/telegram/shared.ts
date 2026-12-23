@@ -217,9 +217,11 @@ export async function reply(
 }
 
 export function mainMenu(c: AppContext): ReplyMarkup {
+  // One clean grouped menu: shop, my account, help. The / command list
+  // mirrors this; there is no second reply keyboard under the chat box.
   return {
     inline_keyboard: [
-      [{ text: '🛍 محصولات', callback_data: 'products' }],
+      [{ text: '🛍 محصولات فروشگاه', callback_data: 'products' }],
       [
         { text: '🗂 دسته‌بندی‌ها', callback_data: 'cats' },
         { text: '🔎 جستجو', callback_data: 'search' },
@@ -230,19 +232,15 @@ export function mainMenu(c: AppContext): ReplyMarkup {
       ],
       [
         { text: '📦 سفارش‌های من', callback_data: 'myorders' },
-        { text: '🔎 پیگیری سفارش', callback_data: 'track' },
+        { text: '📅 نوبت‌های من', callback_data: 'appointments' },
       ],
       [
         { text: '👤 حساب و اتصال سایت', callback_data: 'profile' },
-        { text: '🎧 پشتیبانی', callback_data: 'support' },
-      ],
-      [
-        { text: '📅 نوبت‌های من', callback_data: 'appointments' },
         { text: '🔔 اعلان‌ها', callback_data: 'notifications' },
       ],
       [
+        { text: '🎧 پشتیبانی', callback_data: 'support' },
         { text: '📖 راهنمای خرید', callback_data: 'guide' },
-        { text: '❓ پرسش‌های پرتکرار', callback_data: 'faq' },
       ],
       [
         { text: '📣 کانال رسمی', url: 'https://t.me/arayeshgahyar' },
