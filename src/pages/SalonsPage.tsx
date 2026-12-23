@@ -437,7 +437,7 @@ export function SalonsPage() {
 
   return (
     <Layout>
-      <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-10">
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-10">
         {/* Top Header */}
         <section className="flex flex-col gap-gutter-md mb-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
@@ -773,9 +773,11 @@ export function SalonsPage() {
                           alt={salon.name}
                           className="w-full h-full object-cover opacity-90"
                         />
-                        <div className="absolute top-3 right-3">
-                          <VerifiedBadge />
-                        </div>
+                        {salon.isVerified && (
+                          <div className="absolute top-3 right-3">
+                            <VerifiedBadge />
+                          </div>
+                        )}
                       </div>
 
                       <div className="flex-1 p-gutter-lg flex flex-col justify-between gap-gutter-md">
@@ -810,6 +812,7 @@ export function SalonsPage() {
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-3 border-t border-outline-variant">
                           <Link
                             to={buildSalonDetailUrl(salon.id)}
+                            aria-label={`مشاهده خدمات و رزرو نوبت ${salon.name}`}
                             className="btn-cta-gold w-full sm:flex-1 min-h-[44px] px-4 py-2 rounded-xl font-label text-label-md inline-flex items-center justify-center text-center leading-snug"
                           >
                             مشاهده خدمات و رزرو نوبت
@@ -906,7 +909,7 @@ export function SalonsPage() {
                         type="button"
                         onClick={() => mapInstanceRef.current?.zoomIn()}
                         aria-label="بزرگ‌نمایی نقشه"
-                        className="w-9 h-9 rounded-md bg-surface-container/90 backdrop-blur-md border border-outline text-pearl hover:border-primary flex items-center justify-center shadow-lg"
+                        className="w-11 h-11 rounded-md bg-surface-container/90 backdrop-blur-md border border-outline text-pearl hover:border-primary flex items-center justify-center shadow-lg"
                       >
                         <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                           add
@@ -916,7 +919,7 @@ export function SalonsPage() {
                         type="button"
                         onClick={() => mapInstanceRef.current?.zoomOut()}
                         aria-label="کوچک‌نمایی نقشه"
-                        className="w-9 h-9 rounded-md bg-surface-container/90 backdrop-blur-md border border-outline text-pearl hover:border-primary flex items-center justify-center shadow-lg"
+                        className="w-11 h-11 rounded-md bg-surface-container/90 backdrop-blur-md border border-outline text-pearl hover:border-primary flex items-center justify-center shadow-lg"
                       >
                         <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                           remove
@@ -939,7 +942,7 @@ export function SalonsPage() {
                           }
                         }}
                         aria-label="بازگشت به نمای کامل شیراز"
-                        className="w-9 h-9 rounded-md bg-surface-container/90 backdrop-blur-md border border-outline text-primary hover:border-primary flex items-center justify-center shadow-lg"
+                        className="w-11 h-11 rounded-md bg-surface-container/90 backdrop-blur-md border border-outline text-primary hover:border-primary flex items-center justify-center shadow-lg"
                       >
                         <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                           my_location
@@ -1015,7 +1018,7 @@ export function SalonsPage() {
                 type="button"
                 onClick={() => setMobileFilterOpen(false)}
                 aria-label="بستن فیلترها"
-                className="w-10 h-10 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center text-secondary"
+                className="w-11 h-11 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center text-secondary"
               >
                 <span className="material-symbols-outlined" aria-hidden="true">
                   close
