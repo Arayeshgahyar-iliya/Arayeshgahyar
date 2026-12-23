@@ -329,6 +329,24 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
   }
 
   if (data === 'appointments') return showAppointments(c, chatId, telegramUserId, callbackId);
+  if (data.startsWith('apptmsg:') || data.startsWith('apptrq:')) {
+    const reschedule = data.startsWith('apptrq:');
+    const apptId = data.split(':')[1];
+    const userId = await linkedUserId(c, telegramUserId);
+    const appt = userId ? await c.env.DB.prepare(
+      `SELECT a.id, a.booking_code, a.barber_name, s.name AS salon_name
+         FROM appointments a JOIN salons s ON s.id = a.salon_id
+        WHERE a.id = ? AND a.customer_user_id = ? AND a.deleted_at IS NULL
+          AND a.status IN ('pending','approved','upcoming')`
+    ).bind(apptId, userId).first<{ id: string; booking_code: string; barber_name: string; salon_name: string }>() : null;
+    if (!appt) return reply(c, chatId, 'این نوبت یافت نشد یا بسته شده است.', mainMenu(c), callbackId);
+    await setState(c, telegramUserId, { step: 'awaiting_appt_message', appointmentId: appt.id });
+    return reply(c, chatId,
+      reschedule
+        ? `درخواست جابه‌جایی نوبت ${appt.booking_code} را برای ${appt.barber_name} در ${appt.salon_name} بنویسید؛ زمان پیشنهادی را هم بگویید. شماره تماس نفرستید، پیام داخل همین ربات می‌ماند. برای انصراف /cancel را بزنید.`
+        : `پیام هماهنگی برای ${appt.barber_name} در ${appt.salon_name} (نوبت ${appt.booking_code}) را بنویسید. شماره تماس نفرستید، پیام داخل همین ربات می‌ماند و پاسخ آرایشگر همین‌جا می‌آید. برای انصراف /cancel را بزنید.`,
+      { inline_keyboard: [[{ text: '🗓️ نوبت‌های من', callback_data: 'appointments' }], homeRow] }, callbackId);
+  }
   if (data === 'notifications') return showNotifications(c, chatId, telegramUserId, callbackId);
   if (data.startsWith('apptcancel:') || data.startsWith('apptcancelok:')) {
     const confirm = data.startsWith('apptcancelok:');
