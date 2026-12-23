@@ -439,8 +439,8 @@ test('End-to-end RBAC, Media, Multi-Salon Isolation, Concurrency Booking, Stock 
   });
   assert.equal(regCustomer.status, 201);
 
-  // 4. Permitted Admin creates Salon A (owned by salonOwnerUserId) and Salon B
-  const createSalonA = await limitedAdmin.json('/api/v1/admin/salons', 'POST', {
+  // 4. Owner creates Salon A with an owner (salons.create alone cannot assign ownership); limited admin creates Salon B
+  const createSalonA = await owner.json('/api/v1/admin/salons', 'POST', {
     name: 'آرایشگاه آلفا شیراز',
     neighborhood: 'معالی‌آباد',
     address: 'بلوار معالی‌آباد، نبش کوچه ۵',
@@ -837,7 +837,7 @@ test('End-to-end RBAC, Media, Multi-Salon Isolation, Concurrency Booking, Stock 
   assert.equal(chConfig.status, 200);
   assert.equal(chConfig.data.mode, 'turnstile');
   assert.equal(chConfig.data.turnstileSiteKey, '0x4AAAAAAGyij5MlJMhNwZa6');
-  assert.equal(chConfig.data.policyVersion, '2026-12-v2');
+  assert.equal(chConfig.data.policyVersion, '2026-12-v3');
 
   // Production environment omits PoW fields and strictly serves official Turnstile config
   const prodEnv: Env = {
