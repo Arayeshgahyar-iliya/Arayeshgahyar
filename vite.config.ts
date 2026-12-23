@@ -10,6 +10,23 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      // GitHub Pages ignores public/_headers, so ship a meta CSP in the
+      // production build as defense-in-depth until the owner adds the
+      // Cloudflare Transform Rule (docs/SECURITY_HEADERS_FA.md). Build
+      // only: a meta CSP would break Vite HMR / AI Studio dev preview.
+      // frame-ancestors/X-Frame-Options cannot be set via meta at all.
+      {
+        name: 'meta-csp-build-only',
+        apply: 'build',
+        transformIndexHtml(html: string): string {
+          const csp =
+            "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self'; img-src 'self' data: blob: https://challenges.cloudflare.com https://accounts.google.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://server.arcgisonline.com; connect-src 'self' https://challenges.cloudflare.com https://accounts.google.com; frame-src https://challenges.cloudflare.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'";
+          return html.replace(
+            '<meta name="referrer" content="strict-origin-when-cross-origin" />',
+            `<meta name="referrer" content="strict-origin-when-cross-origin" />\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`
+          );
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.
@@ -42,6 +59,8 @@ export default defineConfig(() => {
       },
     },
     build: {
+      // React 19 already requires a modern browser; avoid legacy transforms.
+      target: 'es2022',
       rollupOptions: {
         output: {
           manualChunks(id) {
