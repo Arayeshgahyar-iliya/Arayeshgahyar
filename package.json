@@ -12,7 +12,8 @@
     "lint": "tsc --noEmit && tsc -p api/tsconfig.json --noEmit",
     "test": "tsx --test tests/api.integration.test.ts tests/telegram.payment.test.ts tests/security.regression.test.ts tests/panel-tool-search.test.ts tests/telegram.features.test.ts tests/discount-codes.test.ts tests/theme.test.ts tests/seo.test.ts",
     "check:links": "node scripts/check-links.mjs",
-    "sitemap:generate": "node scripts/generate-sitemap.mjs"
+    "sitemap:generate": "node scripts/generate-sitemap.mjs",
+    "postbuild": "node -e \"require('fs').copyFileSync('dist/index.html','dist/miniapp.html')\""
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
