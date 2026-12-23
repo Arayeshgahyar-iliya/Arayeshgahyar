@@ -5,7 +5,6 @@ import { Layout } from '../components/Layout';
 import { PlatformLogo } from '../components/PlatformLogo';
 import { SafeImage } from '../components/SafeImage';
 import { StatusAlert } from '../components/StatusAlert';
-import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
 import { apiFetch, type BotProtectionPayload, type DeliveryMethod, type UserAddressItem } from '../lib/api';
@@ -16,6 +15,8 @@ export default function ProductDetailPage() {
   const {
     products,
     bootstrapLoading,
+    bootstrapError,
+    refreshBootstrap,
     featureFlags,
     siteSettings,
     authUser,
@@ -103,7 +104,7 @@ export default function ProductDetailPage() {
   if (featureFlags.store === false) {
     return (
       <Layout>
-        <main className="flex-1 max-w-4xl w-full mx-auto px-gutter-md py-16 text-center flex flex-col items-center gap-3">
+        <main id="main-content" className="flex-1 max-w-4xl w-full mx-auto px-gutter-md py-16 text-center flex flex-col items-center gap-3">
           <h1 className="font-headline text-headline-md text-pearl">فروشگاه موقتاً غیرفعال است</h1>
           <Link to="/" className="min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center">
             بازگشت به خانه
@@ -116,8 +117,26 @@ export default function ProductDetailPage() {
   if (bootstrapLoading && products.length === 0) {
     return (
       <Layout>
-        <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-16">
+        <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-16">
           <div className="h-96 rounded-xl bg-surface-container border border-outline-variant animate-pulse" />
+        </main>
+      </Layout>
+    );
+  }
+
+  if (!product && bootstrapError && products.length === 0) {
+    return (
+      <Layout>
+        <main id="main-content" className="flex-1 max-w-4xl w-full mx-auto px-gutter-md py-16 text-center flex flex-col items-center gap-4">
+          <h1 className="font-headline text-headline-md text-pearl">دریافت اطلاعات کالا ناموفق بود</h1>
+          <p className="font-body text-body-md text-on-surface-variant">{bootstrapError}</p>
+          <button
+            type="button"
+            onClick={() => void refreshBootstrap()}
+            className="min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-md"
+          >
+            تلاش مجدد
+          </button>
         </main>
       </Layout>
     );
@@ -126,7 +145,7 @@ export default function ProductDetailPage() {
   if (!product) {
     return (
       <Layout>
-        <main className="flex-1 max-w-4xl w-full mx-auto px-gutter-md py-16 text-center flex flex-col items-center gap-4">
+        <main id="main-content" className="flex-1 max-w-4xl w-full mx-auto px-gutter-md py-16 text-center flex flex-col items-center gap-4">
           <h1 className="font-headline text-headline-md text-pearl">کالای موردنظر یافت نشد</h1>
           <Link
             to="/store"
@@ -185,7 +204,7 @@ export default function ProductDetailPage() {
 
   return (
     <Layout>
-      <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-12 flex flex-col gap-12">
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-12 flex flex-col gap-12">
         {/* Breadcrumb */}
         <nav
           aria-label="مسیر صفحه"
@@ -324,7 +343,7 @@ export default function ProductDetailPage() {
                               ارسال مستقیم انبار
                             </span>
                           ) : (
-                            <VerifiedBadge compact />
+                            <span className="px-2 py-0.5 rounded-lg bg-surface-container-high border border-outline text-on-surface-variant font-label text-label-sm shrink-0">سالن همکار</span>
                           )}
                         </div>
                         <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
@@ -525,7 +544,7 @@ export default function ProductDetailPage() {
                   type="button"
                   onClick={() => setOrderOpen(false)}
                   aria-label="بستن"
-                  className="w-10 h-10 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center text-secondary hover:text-primary"
+                  className="w-11 h-11 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center text-secondary hover:text-primary"
                 >
                   <span className="material-symbols-outlined" aria-hidden="true">
                     close
