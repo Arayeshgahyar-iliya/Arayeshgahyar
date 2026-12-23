@@ -105,7 +105,7 @@ export function provinceKeyboard(): ReplyMarkup {
       text: name, callback_data: `prov:${i + j}`,
     })));
   }
-  rows.push([{ text: '🔴 انصراف', callback_data: 'menu' }]);
+  rows.push([{ text: 'انصراف', callback_data: 'menu' }]);
   return { inline_keyboard: rows };
 }
 
@@ -184,7 +184,7 @@ export async function beginCheckoutFlow(
           ...saved.map((a) => [{ text: `${a.title} — ${a.address.slice(0, 40)}`,
             callback_data: `addr:${a.id}` }]),
           [{ text: 'نشانی جدید', callback_data: 'newaddr' }],
-          [{ text: '🔴 انصراف', callback_data: 'menu' }],
+          [{ text: 'انصراف', callback_data: 'menu' }],
         ] }, callbackQueryId);
     }
     return reply(c, chatId, `${summary}\n\nاستان تحویل را انتخاب کنید:`,
@@ -264,7 +264,7 @@ export async function createBotOrder(
         return reply(c, chatId,
           'تلاش‌های ناموفق زیادی برای کد تخفیف ثبت شده است؛ کمی بعد دوباره تلاش کنید.',
           { inline_keyboard: [
-            [{ text: '🔴 حذف کد تخفیف', callback_data: 'discountdel' },
+            [{ text: 'حذف کد تخفیف', callback_data: 'discountdel' },
              { text: 'سبد خرید', callback_data: 'cart' }],
             homeRow,
           ] });
@@ -290,7 +290,7 @@ export async function createBotOrder(
           return reply(c, chatId,
             `️ ${err.message}\nسفارش ثبت نشد. کد تخفیف را حذف کنید یا سبد را اصلاح کنید و دوباره تلاش کنید.`,
             { inline_keyboard: [
-              [{ text: '🔴 حذف کد تخفیف', callback_data: 'discountdel' },
+              [{ text: 'حذف کد تخفیف', callback_data: 'discountdel' },
                { text: 'سبد خرید', callback_data: 'cart' }],
               homeRow,
             ] });
@@ -469,7 +469,7 @@ export async function createBotOrder(
       await setState(c, telegramUserId, {});
       return reply(c, chatId, `${summary}\n\nبرای پرداخت روی دکمه زیر بزنید:`, {
         inline_keyboard: [
-          [{ text: '🟢 پرداخت آنلاین', url: payment.payUrl }],
+          [{ text: 'پرداخت آنلاین', url: payment.payUrl }],
           [{ text: 'سفارش‌های من', callback_data: 'myorders' }],
         ],
       });

@@ -641,3 +641,22 @@ test('every / menu command is handled, never "not understood"', async () => {
     await msg(env, '/cancel');
   }
 });
+
+test('bot buttons use official Telegram colours, no coloured circles', async () => {
+  const { styleButtons, mainMenu } = await import('../api/src/routes/telegram/shared');
+  const menu = styleButtons(mainMenu({ env: { APP_ORIGIN: 'https://arayeshgahyar.ir' } } as never));
+  assert.ok(menu && 'inline_keyboard' in menu);
+  for (const row of menu.inline_keyboard) {
+    for (const b of row) {
+      assert.doesNotMatch(b.text, /[🔵🔴🟢]/);
+      assert.equal(b.style, 'primary', b.text);
+    }
+  }
+  const mixed = styleButtons({ inline_keyboard: [[
+    { text: 'بازگشت', callback_data: 'products' },
+    { text: 'ثبت سفارش و پرداخت', callback_data: 'checkout' },
+    { text: 'خانه', callback_data: 'menu' },
+  ]] });
+  assert.ok(mixed && 'inline_keyboard' in mixed);
+  assert.deepEqual(mixed.inline_keyboard[0].map((b) => b.style), ['danger', 'success', 'danger']);
+});

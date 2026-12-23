@@ -200,8 +200,8 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
     if (card.telegramAdminChatId) {
       const adminMarkup = {
         inline_keyboard: [[
-          { text: '🟢 تأیید پرداخت', callback_data: `adm_ok:${receiptId}` },
-          { text: '🔴 رد رسید', callback_data: `adm_no:${receiptId}` },
+          { text: 'تأیید پرداخت', callback_data: `adm_ok:${receiptId}` },
+          { text: 'رد رسید', callback_data: `adm_no:${receiptId}` },
         ]],
       };
       const caption = `رسید کارت‌به‌کارت جدید\nسفارش: ${owned.order_code}\nمبلغ: ${faNum(owned.total_amount)} تومان\nقبل از تأیید، مبلغ و شماره کارت مقصد روی رسید را با سفارش تطبیق دهید.`;

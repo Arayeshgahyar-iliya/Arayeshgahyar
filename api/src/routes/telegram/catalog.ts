@@ -1,5 +1,5 @@
 import type { AppContext } from '../../types';
-import { mainMenu, listCategories, homeRow, effectivePrice, reply, faNum } from './shared';
+import { mainMenu, listCategories, homeRow, effectivePrice, reply, faNum, styleButtons } from './shared';
 import type { InlineButton, ProductRow } from './shared';
 
 interface ProductFilter { category?: string; categoryId?: string; query?: string }
@@ -154,7 +154,7 @@ export async function showProduct(c: AppContext, chatId: string, productId: stri
     { text: '️ علاقه‌مندی', callback_data: `fav:${p.id}` },
   ]);
   buttons.push([
-    { text: '🔴 بازگشت به محصولات', callback_data: 'products' },
+    { text: 'بازگشت به محصولات', callback_data: 'products' },
     { text: 'مشاهده در سایت', url: `${c.env.APP_ORIGIN.replace(/\/$/, '')}/product/${encodeURIComponent(p.id)}` },
   ]);
   const caption = lines.join('\n').slice(0, 1024);
@@ -179,7 +179,7 @@ export async function showProduct(c: AppContext, chatId: string, productId: stri
           chat_id: chatId,
           photo: photoRef,
           caption,
-          reply_markup: { inline_keyboard: buttons },
+          reply_markup: styleButtons({ inline_keyboard: buttons }),
         }),
       }).catch(() => undefined);
       return c.json({ ok: true });
@@ -189,7 +189,7 @@ export async function showProduct(c: AppContext, chatId: string, productId: stri
       chat_id: chatId,
       photo: photoRef,
       caption,
-      reply_markup: { inline_keyboard: buttons },
+      reply_markup: styleButtons({ inline_keyboard: buttons }),
     });
   }
   return reply(c, chatId,

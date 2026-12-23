@@ -134,7 +134,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
         const payment = await createPaymentForOrderGroup(c.env.DB, c.env, groupId, 'telegram_bot');
         if (payment.ok && payment.payUrl) {
           return reply(c, chatId, `سفارش ${group.order_code} — ${faNum(group.total_amount)} تومان\nبرای پرداخت روی دکمه زیر بزنید:`, {
-            inline_keyboard: [[{ text: '🟢 پرداخت آنلاین', url: payment.payUrl }]],
+            inline_keyboard: [[{ text: 'پرداخت آنلاین', url: payment.payUrl }]],
           });
         }
       }
@@ -520,7 +520,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     return reply(c, chatId, `پیش‌نمایش پیام همگانی:\n\n${text.slice(0, 3000)}`, {
       inline_keyboard: [[
         { text: 'ارسال به کاربران', callback_data: `broadcast_confirm:${broadcastNonce}` },
-        { text: '🔴 لغو', callback_data: 'menu' },
+        { text: 'لغو', callback_data: 'menu' },
       ]],
     });
   }
@@ -603,8 +603,8 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
         `رسید متنی جدید\nسفارش: ${owned.order_code}\nمبلغ: ${faNum(owned.total_amount)} تومان\nمتن رسید: ${text.slice(0, 500)}`,
         {
           inline_keyboard: [[
-            { text: '🟢 تأیید پرداخت', callback_data: `adm_ok:${receiptId}` },
-            { text: '🔴 رد رسید', callback_data: `adm_no:${receiptId}` },
+            { text: 'تأیید پرداخت', callback_data: `adm_ok:${receiptId}` },
+            { text: 'رد رسید', callback_data: `adm_no:${receiptId}` },
           ]],
         }
       );

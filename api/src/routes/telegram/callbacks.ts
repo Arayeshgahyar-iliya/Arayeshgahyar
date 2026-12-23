@@ -212,7 +212,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
       return reply(c, chatId,
         `️ ${appliedDiscount.error}\nبرای ادامه، کد تخفیف را حذف کنید یا سبد را اصلاح کنید.`,
         { inline_keyboard: [
-          [{ text: '🔴 حذف کد تخفیف', callback_data: 'discountdel' },
+          [{ text: 'حذف کد تخفیف', callback_data: 'discountdel' },
            { text: 'سبد خرید', callback_data: 'cart' }],
           homeRow,
         ] }, callbackId);
@@ -286,7 +286,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
     await setState(c, telegramUserId, { ...state, step: 'awaiting_address', province });
     return reply(c, chatId,
       `استان ${province} انتخاب شد. ✅\nحالا نشانی کامل را بنویسید: شهر، محله، خیابان و کد پستی ۱۰ رقمی. برای انصراف /cancel را بزنید.`,
-      { inline_keyboard: [[{ text: '🔴 انصراف', callback_data: 'menu' }]] }, callbackId);
+      { inline_keyboard: [[{ text: 'انصراف', callback_data: 'menu' }]] }, callbackId);
   }
   if (data === 'profile') {
     const me = await c.env.DB.prepare(
@@ -348,8 +348,8 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
       return reply(c, chatId,
         `نوبت ${appt.booking_code} در ${faDateTime(appt.start_at)} لغو شود؟`,
         { inline_keyboard: [[
-          { text: '🔴 بله، لغو کن', callback_data: `apptcancelok:${appt.id}` },
-          { text: '🔵 نه', callback_data: 'appointments' },
+          { text: 'بله، لغو کن', callback_data: `apptcancelok:${appt.id}` },
+          { text: 'نه', callback_data: 'appointments' },
         ]] }, callbackId);
     }
     let history: unknown[] = [];
@@ -720,7 +720,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
     if (payment.alreadyPaid) return reply(c, chatId, 'این سفارش قبلاً پرداخت شده است. ✅', mainMenu(c), callbackId);
     if (payment.ok && payment.payUrl) {
       return reply(c, chatId, 'برای پرداخت روی دکمه زیر بزنید:', {
-        inline_keyboard: [[{ text: '🟢 پرداخت آنلاین', url: payment.payUrl }]],
+        inline_keyboard: [[{ text: 'پرداخت آنلاین', url: payment.payUrl }]],
       }, callbackId);
     }
     return reply(c, chatId, 'پرداخت آنلاین در حال حاضر فعال نیست.', mainMenu(c), callbackId);
