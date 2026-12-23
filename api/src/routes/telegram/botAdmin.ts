@@ -86,7 +86,7 @@ export async function reviewReceipt(
         receipt.telegram_user_id,
         digital.digital_file_id,
         digital.digital_file_type,
-        `✅ پرداخت سفارش ${receipt.order_code} تأیید شد. فایل «${digital.name}» تقدیم شما:`
+        `پرداخت سفارش ${receipt.order_code} تأیید شد. فایل «${digital.name}» تقدیم شما:`
       );
       if (delivered) {
         deliveredAny = true;
@@ -101,7 +101,7 @@ export async function reviewReceipt(
       await sendTelegramMessage(
         c.env,
         receipt.telegram_user_id,
-        `✅ پرداخت سفارش ${receipt.order_code} تأیید شد و سفارش در حال آماده‌سازی است.`
+        `پرداخت سفارش ${receipt.order_code} تأیید شد و سفارش در حال آماده‌سازی است.`
       );
     }
     return `پرداخت سفارش ${receipt.order_code} تأیید شد. ✅`;
@@ -183,8 +183,8 @@ export async function channelGate(
     `برای استفاده از فروشگاه، ابتدا در کانال رسمی آرایشگاه‌یار عضو شوید:\n${joinUrl}\n\nپس از عضویت، دکمه بررسی را بزنید.`,
     {
       inline_keyboard: [
-        [{ text: '📣 عضویت در کانال', url: joinUrl }],
-        [{ text: '✅ عضو شدم، بررسی کن', callback_data: 'menu' }],
+        [{ text: 'عضویت در کانال', url: joinUrl }],
+        [{ text: 'عضو شدم، بررسی کن', callback_data: 'menu' }],
       ],
     }
   );
