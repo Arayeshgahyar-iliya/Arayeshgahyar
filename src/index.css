@@ -462,6 +462,12 @@ input, select, textarea {
   white-space: nowrap;
   direction: ltr;
   vertical-align: middle;
+  /* Never leak the raw icon name (e.g. "location_on") if the icon font
+     fails to load: stay invisible until main.tsx confirms it loaded. */
+  color: transparent;
+}
+html.icons-loaded .material-symbols-outlined {
+  color: inherit;
 }
 
 .leaflet-container {
