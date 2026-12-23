@@ -971,7 +971,7 @@ export function AccountPage() {
 
   return (
     <Layout>
-      <main id="main-content" className="flex-1 max-w-6xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-12 flex flex-col gap-6">
+      <main id="main-content" className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-5 lg:py-10 flex flex-col gap-6">
         <header className="bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             {authUser && (
