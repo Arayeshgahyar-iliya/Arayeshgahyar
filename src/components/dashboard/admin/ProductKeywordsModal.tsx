@@ -305,7 +305,7 @@ export function ProductKeywordsModal({
           <div className="rounded-xl bg-surface-container-low border border-outline-variant p-3.5 flex flex-col gap-2">
             <label className="font-label text-label-sm text-pearl flex items-center gap-1.5">
               <span className="material-symbols-outlined text-title-sm text-primary" aria-hidden="true">
-                science
+                search
               </span>
               <span>آزمایش زنده جستجوی مشتری</span>
             </label>

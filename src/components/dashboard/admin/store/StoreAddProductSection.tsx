@@ -11,6 +11,10 @@ export interface StoreAddProductSectionProps {
   setNewName: Dispatch<SetStateAction<string>>;
   newCat: string;
   setNewCat: Dispatch<SetStateAction<string>>;
+  newBrand: string;
+  setNewBrand: Dispatch<SetStateAction<string>>;
+  newDeliveryType: 'physical' | 'digital' | 'service';
+  setNewDeliveryType: Dispatch<SetStateAction<'physical' | 'digital' | 'service'>>;
   newSupply: 'warehouse' | 'partner';
   setNewSupply: Dispatch<SetStateAction<'warehouse' | 'partner'>>;
   newSellerId: string;
@@ -48,6 +52,10 @@ export interface StoreAddProductSectionProps {
   handleCreateProduct: (e: FormEvent) => Promise<void>;
 }
 
+function FieldHelp({ children }: { children: string }) {
+  return <span className="font-body text-[11px] leading-5 text-on-surface-variant">{children}</span>;
+}
+
 export function StoreAddProductSection({
   data,
   loading,
@@ -56,6 +64,10 @@ export function StoreAddProductSection({
   setNewName,
   newCat,
   setNewCat,
+  newBrand,
+  setNewBrand,
+  newDeliveryType,
+  setNewDeliveryType,
   newSupply,
   setNewSupply,
   newSellerId,
@@ -122,6 +134,35 @@ export function StoreAddProductSection({
                       placeholder="مثلاً روغن آرگان مراقبت ریش"
                       className="min-h-[44px] px-3.5 bg-surface-container-low border border-outline rounded-xl text-on-surface focus:border-primary focus:outline-none"
                     />
+                    <FieldHelp>نام کامل و دقیق محصول را بنویسید؛ همین نام در سایت و ربات تلگرام به مشتری نمایش داده می‌شود.</FieldHelp>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                    <div className="flex flex-col gap-1.5">
+                      <label className="font-label text-label-sm text-on-surface-variant">برند محصول</label>
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={newBrand}
+                        onChange={(e) => setNewBrand(e.target.value)}
+                        placeholder="مثلاً آردن، سینره یا نام برند خارجی"
+                        className="min-h-[44px] px-3.5 bg-surface-container-low border border-outline rounded-xl text-on-surface focus:border-primary focus:outline-none"
+                      />
+                      <FieldHelp>برند در جستجوی سایت و ربات استفاده می‌شود؛ اگر محصول برند مشخصی ندارد خالی بگذارید.</FieldHelp>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label className="font-label text-label-sm text-on-surface-variant">نوع محصول</label>
+                      <select
+                        value={newDeliveryType}
+                        onChange={(e) => setNewDeliveryType(e.target.value as 'physical' | 'digital' | 'service')}
+                        className="min-h-[44px] px-3.5 bg-surface-container-low border border-outline rounded-xl text-on-surface focus:border-primary focus:outline-none"
+                      >
+                        <option value="physical">کالای فیزیکی (ارسال با پست)</option>
+                        <option value="digital">محصول دیجیتال (تحویل فایل)</option>
+                        <option value="service">خدمت (بدون ارسال کالا)</option>
+                      </select>
+                      <FieldHelp>نوع محصول مشخص می‌کند مشتری آدرس پستی بدهد یا محصول به‌صورت دیجیتال/خدمتی تحویل شود.</FieldHelp>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
@@ -140,6 +181,7 @@ export function StoreAddProductSection({
                           </option>
                         ))}
                       </select>
+                      <FieldHelp>دسته‌ای را انتخاب کنید که مشتری در آن دنبال این محصول می‌گردد.</FieldHelp>
                     </div>
 
                     <div className="flex flex-col gap-1.5">
@@ -155,6 +197,7 @@ export function StoreAddProductSection({
                         placeholder="۱۰"
                         className="min-h-[44px] px-3.5 bg-surface-container-low border border-outline rounded-xl text-on-surface tabular-nums focus:border-primary focus:outline-none"
                       />
+                      <FieldHelp>تعداد موجود فعلی انبار؛ با هر سفارش پرداخت‌شده خودکار کم می‌شود و صفر یعنی ناموجود.</FieldHelp>
                     </div>
                   </div>
 
@@ -172,6 +215,7 @@ export function StoreAddProductSection({
                         placeholder="مثلاً ۲۵۰۰۰۰"
                         className="min-h-[44px] px-3.5 bg-surface-container-low border border-outline rounded-xl text-on-surface tabular-nums focus:border-primary focus:outline-none"
                       />
+                      <FieldHelp>قیمت نهایی فروش به تومان، بدون هزینه ارسال؛ حداقل ۱۰٬۰۰۰ تومان.</FieldHelp>
                     </div>
 
                     <div className="flex flex-col gap-1.5">
@@ -186,6 +230,7 @@ export function StoreAddProductSection({
                         placeholder="کمتر از قیمت اصلی"
                         className="min-h-[44px] px-3.5 bg-surface-container-low border border-outline rounded-xl text-on-surface tabular-nums focus:border-primary focus:outline-none"
                       />
+                      <FieldHelp>فقط اگر جشنواره یا تخفیف واقعی دارید پر کنید؛ درصد تخفیف خودکار محاسبه و نمایش داده می‌شود.</FieldHelp>
                     </div>
                   </div>
 
@@ -200,6 +245,7 @@ export function StoreAddProductSection({
                       placeholder="ویژگی‌های اصلی، حجم، برند و نحوه مصرف محصول..."
                       className="p-3.5 bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                     />
+                    <FieldHelp>حجم یا وزن، کاربرد، نحوه مصرف و نکته‌های مهم را بنویسید تا مشتری بدون سؤال تصمیم بگیرد.</FieldHelp>
                   </div>
 
                   {/* Dedicated search keywords launcher */}
@@ -290,7 +336,7 @@ export function StoreAddProductSection({
                         <div className="w-full max-w-[240px] aspect-square rounded-xl overflow-hidden border border-outline bg-surface-container">
                           <img
                             src={coverPreviewUrl}
-                            alt="پیش‌نمایش تصویر اصلی محصول"
+                            alt={newName.trim() ? `عکس اصلی ${newName.trim()}` : 'عکس اصلی محصول'}
                             width={800}
                             height={800}
                             loading="lazy"
@@ -323,11 +369,10 @@ export function StoreAddProductSection({
                           </span>
                         </div>
                         <div className="text-center">
-                          <p className="font-body text-body-sm text-pearl">
-                            تصویر اصلی را بکشید و رها کنید
-                          </p>
-                          <p className="font-body text-[12px] text-on-surface-variant mt-0.5">
-                            یا از دستگاه خود انتخاب کنید
+                          <p className="font-body text-body-sm text-pearl">اینجا جای عکس اصلی محصول است</p>
+                          <p className="font-body text-[12px] leading-5 text-on-surface-variant mt-0.5">
+                            این عکس در فهرست فروشگاه و ربات دیده می‌شود. عکس مربعی و واضح با پس‌زمینه ساده بهترین است؛
+                            فرمت JPG، PNG یا WebP و حداکثر ۵ مگابایت. بکشید و رها کنید یا از دستگاه انتخاب کنید.
                           </p>
                         </div>
                         <button
@@ -490,9 +535,27 @@ export function StoreAddProductSection({
                     }`}
                   >
                     {galleryFiles.length === 0 ? (
-                      <p className="text-center font-body text-body-sm text-on-surface-variant py-2">
-                        می‌توانید چند عکس دیگر از زوایای مختلف محصول را اینجا بکشید و رها کنید یا از دکمه بالا انتخاب کنید.
-                      </p>
+                      <div className="flex flex-col gap-2.5">
+                        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5" aria-hidden="true">
+                          {['نمای روبه‌رو', 'نمای پشت', 'بسته‌بندی', 'جزئیات و بافت', 'حجم و اندازه', 'نحوه استفاده'].map(
+                            (label) => (
+                              <div
+                                key={label}
+                                className="aspect-square rounded-xl border border-dashed border-outline-variant bg-surface-container flex flex-col items-center justify-center gap-1 p-1 text-center"
+                              >
+                                <span className="material-symbols-outlined text-on-surface-variant" aria-hidden="true">
+                                  add_photo_alternate
+                                </span>
+                                <span className="font-body text-[10px] leading-4 text-on-surface-variant">{label}</span>
+                              </div>
+                            )
+                          )}
+                        </div>
+                        <p className="text-center font-body text-body-sm text-on-surface-variant">
+                          این قاب‌ها جای عکس‌های گالری محصول‌اند؛ هر عکس را اینجا بکشید و رها کنید یا از دکمه بالا انتخاب کنید.
+                          فرمت JPG، PNG یا WebP، هر عکس حداکثر ۵ مگابایت.
+                        </p>
+                      </div>
                     ) : (
                       <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
                         {galleryFiles.map((item) => (
@@ -502,7 +565,7 @@ export function StoreAddProductSection({
                           >
                             <img
                               src={item.previewUrl}
-                              alt="تصویر گالری"
+                              alt={newName.trim() ? `عکس گالری ${newName.trim()}` : 'عکس گالری محصول'}
                               width={800}
                               height={800}
                               loading="lazy"

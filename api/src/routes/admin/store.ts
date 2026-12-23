@@ -75,6 +75,10 @@ export function registerAdminStoreRoutes(router: AdminRouter): void {
           ? Math.max(0, Math.min(50, Math.floor(Number(body.commissionRate))))
           : defaultCommRate;
     const searchKeywords = normalizeSearchKeywords(body?.searchKeywords);
+    const brand = String(body?.brand ?? '').trim().slice(0, 80);
+    const deliveryType = ['physical', 'digital', 'service'].includes(String(body?.deliveryType))
+      ? String(body?.deliveryType)
+      : 'physical';
 
     if (name.length < 2) return c.json({ error: 'invalid_name', message: 'نام محصول معتبر نیست.' }, 400);
 
@@ -103,8 +107,8 @@ export function registerAdminStoreRoutes(router: AdminRouter): void {
     await c.env.DB.prepare(
       `INSERT INTO products (
         id, slug, sku, name, category, price, discount_price, discount_percent,
-        supply_type, commission_rate, seller_salon_id, seller_name, description, search_keywords, stock_qty, popularity, is_active
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 50, 1)`
+        supply_type, commission_rate, seller_salon_id, seller_name, description, search_keywords, stock_qty, brand, delivery_type, popularity, is_active
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 50, 1)`
     )
       .bind(
         id,
@@ -121,7 +125,9 @@ export function registerAdminStoreRoutes(router: AdminRouter): void {
         sellerName,
         String(body?.description ?? `${name} عرضه‌شده توسط ${sellerName}`),
         searchKeywords,
-        stockQty
+        stockQty,
+        brand,
+        deliveryType
       )
       .run();
 
