@@ -64,8 +64,8 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
       await sendTelegramMessage(
         c.env,
         card.telegramAdminChatId,
-        `🎧 تیکت پشتیبانی جدید ${ticketCode} از کاربر ${telegramUserId}`,
-        { inline_keyboard: [[{ text: '🎧 مشاهده تیکت‌ها', callback_data: 'adm_tickets' }]] }
+        `تیکت پشتیبانی جدید ${ticketCode} از کاربر ${telegramUserId}`,
+        { inline_keyboard: [[{ text: 'مشاهده تیکت‌ها', callback_data: 'adm_tickets' }]] }
       );
     }
     return reply(c, chatId, `پیام شما ثبت شد. کد پیگیری پشتیبانی: ${ticketCode}`, mainMenu(c));
@@ -200,11 +200,11 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
     if (card.telegramAdminChatId) {
       const adminMarkup = {
         inline_keyboard: [[
-          { text: '✅ تأیید پرداخت', callback_data: `adm_ok:${receiptId}` },
-          { text: '❌ رد رسید', callback_data: `adm_no:${receiptId}` },
+          { text: '🟢 تأیید پرداخت', callback_data: `adm_ok:${receiptId}` },
+          { text: '🔴 رد رسید', callback_data: `adm_no:${receiptId}` },
         ]],
       };
-      const caption = `🧾 رسید کارت‌به‌کارت جدید\nسفارش: ${owned.order_code}\nمبلغ: ${faNum(owned.total_amount)} تومان\nقبل از تأیید، مبلغ و شماره کارت مقصد روی رسید را با سفارش تطبیق دهید.`;
+      const caption = `رسید کارت‌به‌کارت جدید\nسفارش: ${owned.order_code}\nمبلغ: ${faNum(owned.total_amount)} تومان\nقبل از تأیید، مبلغ و شماره کارت مقصد روی رسید را با سفارش تطبیق دهید.`;
       // The admin must SEE the receipt before approving; fall back to a
       // text notice (panel review) if media forwarding fails.
       const forwarded = await sendTelegramMedia(
