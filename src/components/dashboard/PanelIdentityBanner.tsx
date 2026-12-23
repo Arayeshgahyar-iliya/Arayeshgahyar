@@ -20,13 +20,13 @@ interface PanelIdentityMeta {
 
 export const PANEL_IDENTITY_META: Record<PanelIdentityKind, PanelIdentityMeta> = {
   owner: {
-    title: 'کنسول مالک اصلی',
-    shortLabel: 'پنل اصلی مالک',
-    audienceLabel: 'فقط برای شما (مالک کل سامانه)',
-    subtitle: 'میز کار اصلی شما — مدیریت کامل سالن‌ها، فروشگاه، سفارش‌ها، پیام‌ها، کاربران، مدیران و تنظیمات یکجا اینجاست',
-    badgeText: 'شما الان داخل پنل اصلی مالک هستید',
+    title: 'پنل مالک',
+    shortLabel: 'پنل مالک',
+    audienceLabel: 'مالک سامانه',
+    subtitle: 'سالن‌ها، فروشگاه، سفارش‌ها و تنظیمات',
+    badgeText: 'پنل مالک',
     icon: 'workspace_premium',
-    routeLabel: 'مدیریت کامل سطح مالک',
+    routeLabel: 'مالک',
     accentBarClass: 'bg-gradient-to-l from-[#e5c158] via-[#f0d680] to-[#c99e32]',
     bannerBgClass: 'bg-[#e5c158]/10 border-[#e5c158]/40',
     bannerTextClass: 'text-[#f0d680]',
@@ -34,13 +34,13 @@ export const PANEL_IDENTITY_META: Record<PanelIdentityKind, PanelIdentityMeta> =
     dotClass: 'bg-[#e5c158]',
   },
   admin: {
-    title: 'پنل کارمندان و مدیران',
-    shortLabel: 'پنل مدیران استخدامی',
-    audienceLabel: 'فقط برای مدیرانی که شما استخدام می‌کنید',
-    subtitle: 'محیط کاری محدود برای کارمندان پشتیبانی و فروش که فقط بخش‌های مجوزدار خودشان را می‌بینند',
-    badgeText: 'شما الان داخل نمای پنل کارمندان و مدیران هستید',
+    title: 'پنل مدیران',
+    shortLabel: 'پنل مدیران',
+    audienceLabel: 'مدیران و کارمندان',
+    subtitle: 'بخش‌های مجوزدار شما',
+    badgeText: 'پنل مدیران',
     icon: 'admin_panel_settings',
-    routeLabel: 'نمای پنل کارمندان',
+    routeLabel: 'مدیران',
     accentBarClass: 'bg-gradient-to-l from-[#19e6e6] via-[#5ef2f2] to-[#0ca9b8]',
     bannerBgClass: 'bg-[#19e6e6]/10 border-[#19e6e6]/40',
     bannerTextClass: 'text-[#6cf5f5]',
@@ -49,12 +49,12 @@ export const PANEL_IDENTITY_META: Record<PanelIdentityKind, PanelIdentityMeta> =
   },
   barber: {
     title: 'پنل آرایشگاه',
-    shortLabel: 'پنل صاحبان سالن',
-    audienceLabel: 'فقط برای صاحب و آرایشگران هر سالن',
-    subtitle: 'میز کار اختصاصی هر آرایشگاه برای مدیریت تیم، خدمات، ساعات کاری و نوبت‌های همان سالن',
-    badgeText: 'شما الان داخل نمای پنل آرایشگاه هستید',
+    shortLabel: 'پنل آرایشگاه',
+    audienceLabel: 'صاحب و آرایشگران سالن',
+    subtitle: 'تیم، خدمات و نوبت‌های سالن',
+    badgeText: 'پنل آرایشگاه',
     icon: 'content_cut',
-    routeLabel: 'نمای پنل آرایشگاه',
+    routeLabel: 'آرایشگاه',
     accentBarClass: 'bg-gradient-to-l from-[#32c48d] via-[#6ee7b7] to-[#1f9d70]',
     bannerBgClass: 'bg-[#32c48d]/10 border-[#32c48d]/40',
     bannerTextClass: 'text-[#6ee7b7]',
@@ -117,7 +117,7 @@ export function PanelSwitcherBar({ currentPanel, items }: PanelSwitcherProps) {
           <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
             arrow_forward
           </span>
-          <span>بازگشت به پنل اصلی مالک</span>
+          <span>پنل مالک</span>
         </Link>
       )}
 
@@ -131,7 +131,7 @@ export function PanelSwitcherBar({ currentPanel, items }: PanelSwitcherProps) {
         <span className="material-symbols-outlined text-title-sm text-on-surface-variant" aria-hidden="true">
           visibility
         </span>
-        <span className="hidden sm:inline">پیش‌نمایش سایر پنل‌ها</span>
+        <span className="hidden sm:inline">سایر پنل‌ها</span>
         <span className="sm:hidden">پنل‌ها</span>
         <span
           className={`material-symbols-outlined text-title-sm text-on-surface-variant transition-transform ${
@@ -149,10 +149,8 @@ export function PanelSwitcherBar({ currentPanel, items }: PanelSwitcherProps) {
           className="fixed sm:absolute top-[74px] sm:top-full left-3 right-3 sm:right-auto sm:left-0 sm:mt-2 sm:w-80 bg-[#0d181e] border border-outline rounded-2xl p-3 shadow-[0_18px_50px_rgba(0,0,0,0.6)] z-50 flex flex-col gap-2"
         >
           <div className="px-2 pb-2 border-b border-outline-variant">
-            <p className="font-label text-label-sm text-pearl">راهنمای سریع پنل‌های سایت</p>
-            <p className="font-body text-[12px] text-on-surface-variant mt-0.5">
-              برای مدیریت روزانه نیازی به جابه‌جایی ندارید؛ این منو فقط برای دیدن ظاهر پنل دیگران است.
-            </p>
+            <p className="font-label text-label-sm text-pearl">پنل‌ها</p>
+            
           </div>
 
           <div className={`p-2.5 rounded-xl border ${currentMeta.bannerBgClass} flex items-start gap-2.5`}>

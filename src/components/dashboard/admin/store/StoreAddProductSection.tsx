@@ -2,11 +2,12 @@ import type { Dispatch, FormEvent, RefObject, SetStateAction } from 'react';
 import { toFaDigits } from '../../../../data/mockData';
 import type { AdminDashboardPayload } from '../../../../lib/api';
 import type { GalleryImageFile } from './shared';
+import { ProductKeywordsPanel } from '../ProductKeywordsPanel';
 
 export interface StoreAddProductSectionProps {
   data: AdminDashboardPayload | null;
   loading: boolean;
-  setKeywordsModalTarget: Dispatch<SetStateAction<'add' | 'edit' | null>>;
+  setNewKeywords: Dispatch<SetStateAction<string[]>>;
   newName: string;
   setNewName: Dispatch<SetStateAction<string>>;
   newCat: string;
@@ -59,7 +60,7 @@ function FieldHelp({ children }: { children: string }) {
 export function StoreAddProductSection({
   data,
   loading,
-  setKeywordsModalTarget,
+  setNewKeywords,
   newName,
   setNewName,
   newCat,
@@ -248,53 +249,12 @@ export function StoreAddProductSection({
                     <FieldHelp>حجم یا وزن، کاربرد، نحوه مصرف و نکته‌های مهم را بنویسید تا مشتری بدون سؤال تصمیم بگیرد.</FieldHelp>
                   </div>
 
-                  {/* Dedicated search keywords launcher */}
-                  <div className="rounded-xl bg-surface-container-low border border-primary/35 p-3.5 flex flex-col gap-2.5">
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex flex-col gap-0.5">
-                        <span className="font-label text-label-sm text-pearl flex items-center gap-1.5">
-                          <span className="material-symbols-outlined text-primary text-title-sm" aria-hidden="true">
-                            manage_search
-                          </span>
-                          <span>کلمات کلیدی و حالت‌های مختلف جستجو</span>
-                        </span>
-                        <span className="font-body text-[12px] text-on-surface-variant">
-                          نام‌های جایگزین، غلط‌های رایج و مدل‌های انگلیسی را وارد کنید تا مشتری سریع‌تر پیدایش کند.
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setKeywordsModalTarget('add')}
-                        className="min-h-[38px] px-4 rounded-xl bg-primary/15 border border-primary/45 text-primary font-label text-label-sm inline-flex items-center gap-1.5 shrink-0 hover:bg-primary/25"
-                      >
-                        <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
-                          open_in_new
-                        </span>
-                        <span>
-                          {newKeywords.length > 0
-                            ? `ویرایش عبارت‌ها (${toFaDigits(newKeywords.length)})`
-                            : 'باز کردن صفحه کلمات جستجو'}
-                        </span>
-                      </button>
-                    </div>
-                    {newKeywords.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5">
-                        {newKeywords.slice(0, 10).map((kw) => (
-                          <span
-                            key={kw}
-                            className="px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant text-pearl font-body text-[11px]"
-                          >
-                            {kw}
-                          </span>
-                        ))}
-                        {newKeywords.length > 10 && (
-                          <span className="px-2.5 py-1 rounded-lg bg-surface-container border border-outline-variant text-on-surface-variant font-body text-[11px]">
-                            + {toFaDigits(newKeywords.length - 10)} مورد دیگر
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  <ProductKeywordsPanel
+                    productName={newName}
+                    productCategory={newCat}
+                    value={newKeywords}
+                    onChange={setNewKeywords}
+                  />
                 </div>
 
                 {/* Cover Image Dropzone */}

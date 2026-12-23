@@ -52,9 +52,9 @@
         document.documentElement.dataset.themePreference = preference;
         document.documentElement.style.colorScheme = resolved;
         document.documentElement.style.backgroundColor =
-          resolved === 'dark' ? '#06090e' : '#f4f7fa';
+          resolved === 'dark' ? '#06090e' : '#e9e5dc';
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', resolved === 'dark' ? '#06090e' : '#f4f7fa');
+        if (meta) meta.setAttribute('content', resolved === 'dark' ? '#06090e' : '#e9e5dc');
       })();
     </script>
     <meta name="referrer" content="strict-origin-when-cross-origin" />

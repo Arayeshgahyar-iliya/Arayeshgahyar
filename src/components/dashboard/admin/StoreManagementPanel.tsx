@@ -2,7 +2,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom';
 import { StatusAlert } from '../../StatusAlert';
 import { CardPaymentPanel } from './CardPaymentPanel';
-import { ProductKeywordsModal } from './ProductKeywordsModal';
 import { StoreAddProductSection } from './store/StoreAddProductSection';
 import { StoreCategoriesSection } from './store/StoreCategoriesSection';
 import { StoreOrdersSection } from './store/StoreOrdersSection';
@@ -99,8 +98,6 @@ export function StoreManagementPanel({
   const [editCommission, setEditCommission] = useState('');
   const [editKeywords, setEditKeywords] = useState<string[]>([]);
 
-  // Search keywords modal state
-  const [keywordsModalTarget, setKeywordsModalTarget] = useState<'add' | 'edit' | null>(null);
 
   // Category manager state
   const [newCatName, setNewCatName] = useState('');
@@ -923,7 +920,7 @@ export function StoreManagementPanel({
               editCommission={editCommission}
               setEditCommission={setEditCommission}
               editKeywords={editKeywords}
-              setKeywordsModalTarget={setKeywordsModalTarget}
+              setEditKeywords={setEditKeywords}
               canEdit={canEdit}
               canDelete={canDelete}
               loadStoreData={loadStoreData}
@@ -944,7 +941,7 @@ export function StoreManagementPanel({
             <StoreAddProductSection
               data={data}
               loading={loading}
-              setKeywordsModalTarget={setKeywordsModalTarget}
+              setNewKeywords={setNewKeywords}
               newName={newName}
               setNewName={setNewName}
               newCat={newCat}
@@ -1058,21 +1055,6 @@ export function StoreManagementPanel({
         </>
       )}
 
-      <ProductKeywordsModal
-        open={keywordsModalTarget !== null}
-        productName={keywordsModalTarget === 'edit' ? editName : newName}
-        productCategory={keywordsModalTarget === 'edit' ? editCategory : newCat}
-        productSku={keywordsModalTarget === 'edit' ? editSku : newSku}
-        value={keywordsModalTarget === 'edit' ? editKeywords : newKeywords}
-        onClose={() => setKeywordsModalTarget(null)}
-        onSave={(next) => {
-          if (keywordsModalTarget === 'edit') {
-            setEditKeywords(next);
-          } else {
-            setNewKeywords(next);
-          }
-        }}
-      />
     </section>
   );
 }
