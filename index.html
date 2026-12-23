@@ -33,6 +33,30 @@
     <link rel="canonical" href="https://arayeshgahyar.ir/" />
     <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#06090e" />
+    <script>
+      // Apply the saved theme (or the device theme in auto mode) before
+      // first paint so there is no dark/light flash on load.
+      (function () {
+        var preference = 'auto';
+        try {
+          var saved = window.localStorage.getItem('arayeshgahyar-theme');
+          if (saved === 'dark' || saved === 'light' || saved === 'auto') preference = saved;
+        } catch (e) {}
+        var resolved =
+          preference === 'auto'
+            ? window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light'
+            : preference;
+        document.documentElement.dataset.theme = resolved;
+        document.documentElement.dataset.themePreference = preference;
+        document.documentElement.style.colorScheme = resolved;
+        document.documentElement.style.backgroundColor =
+          resolved === 'dark' ? '#06090e' : '#f4f7fa';
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', resolved === 'dark' ? '#06090e' : '#f4f7fa');
+      })();
+    </script>
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <script type="application/ld+json">
       {

@@ -45,7 +45,8 @@ export function CookieConsentGate() {
       role="region"
       aria-label="تنظیمات کوکی‌های آرایشگاه‌یار"
     >
-      <div className="pointer-events-auto mx-auto w-full max-w-3xl rounded-2xl bg-surface-container-low/95 backdrop-blur-md border border-outline shadow-2xl p-4 sm:p-5 flex flex-col gap-3">
+      <div className="ay-cookie-banner pointer-events-auto mx-auto w-full max-w-3xl rounded-2xl bg-surface-container-low px-4 pb-4 pt-6 sm:px-5 sm:pb-5 sm:pt-7 flex flex-col gap-3">
+        <p className="font-title text-title-sm text-pearl">🍪 کوکی‌های آرایشگاه‌یار</p>
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <p className="flex-1 font-body text-body-sm text-on-surface leading-relaxed">
             برای ورود امن و نگهداری سبد خرید از کوکی‌های ضروری استفاده می‌کنیم. کوکی‌های ترجیحات
