@@ -36,9 +36,12 @@ export const IRAN_PROVINCES = [
   'گلستان', 'گیلان', 'لرستان', 'مازندران', 'مرکزی', 'هرمزگان', 'همدان', 'یزد',
 ] as const;
 
-// Short-TTL in-isolate caches. Card settings are owner-editable, so the TTL is
-// deliberately small (30s): a card change propagates within half a minute
-// while repeat bot taps skip the settings query. Categories change rarely.
+// Short-TTL in-isolate caches (max 20s, per owner request for freshness).
+// A periodic Worker restart is neither possible nor useful on Cloudflare:
+// isolates are ephemeral and restarting would only add cold starts. Fresh
+// data instead comes from these short TTLs plus immediate invalidation
+// when the owner changes card settings or categories in the site panel.
+// Products, prices and stock are never cached: every bot read hits D1.
 let cardCache: { at: number; db: unknown; value: Awaited<ReturnType<typeof getCardPaymentSettings>> } | null = null;
 let categoryCache: { at: number; db: unknown; value: Array<{ id: string; name: string }> } | null = null;
 
@@ -139,8 +142,14 @@ export const PAYMENT_FA: Record<string, string> = {
   refunded: 'مستردشده',
 };
 
+/** Drop cached card/category data immediately after a panel change. */
+export function invalidateBotCaches(): void {
+  cardCache = null;
+  categoryCache = null;
+}
+
 export async function cachedCardSettings(db: AppContext['env']['DB']) {
-  if (cardCache && cardCache.db === db && Date.now() - cardCache.at < 30_000) return cardCache.value;
+  if (cardCache && cardCache.db === db && Date.now() - cardCache.at < 15_000) return cardCache.value;
   const value = await getCardPaymentSettings(db);
   cardCache = { at: Date.now(), db, value };
   return value;
@@ -286,7 +295,7 @@ export async function cardPaymentInstructions(
 }
 
 export async function listCategories(c: AppContext) {
-  if (categoryCache && categoryCache.db === c.env.DB && Date.now() - categoryCache.at < 60_000) return categoryCache.value;
+  if (categoryCache && categoryCache.db === c.env.DB && Date.now() - categoryCache.at < 20_000) return categoryCache.value;
   const rows = await c.env.DB.prepare(
     `SELECT id, name FROM product_categories WHERE is_active = 1 ORDER BY sort_order, name`
   ).all<{ id: string; name: string }>().catch(() => ({ results: [] as Array<{ id: string; name: string }> }));
