@@ -42,9 +42,26 @@ async function telegramCall(c: AppContext, method: string, payload: Record<strin
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
-    return res.ok;
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean };
+    return res.ok && data.ok === true;
   } catch {
     return false;
+  }
+}
+
+async function telegramResult(c: AppContext, method: string, payload: Record<string, unknown>) {
+  const token = c.env.TELEGRAM_BOT_TOKEN?.trim();
+  if (!token) return null;
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; result?: Record<string, unknown> };
+    return data.ok ? data.result ?? null : null;
+  } catch {
+    return null;
   }
 }
 
@@ -55,16 +72,24 @@ async function telegramCall(c: AppContext, method: string, payload: Record<strin
  */
 export async function syncBotCommands(c: AppContext, telegramUserId?: string): Promise<boolean> {
   let ok = await telegramCall(c, 'setMyCommands', { commands: PUBLIC_COMMANDS });
-  // Open button beside the chat box: the store mini app inside Telegram.
-  // Typing / still shows the full command list above.
+  // Compact Open button beside the chat box, exactly like BotFather:
+  // short title, mini app inside Telegram. Set globally AND for this
+  // chat (a stale per-chat button would otherwise win), then read it
+  // back from Telegram to confirm it really applied. Typing / still
+  // shows the full command list.
   const origin = (c.env.APP_ORIGIN || 'https://arayeshgahyar.ir').replace(/\/$/, '');
-  await telegramCall(c, 'setChatMenuButton', {
-    menu_button: {
-      type: 'web_app',
-      text: 'Open',
-      web_app: { url: `${origin}/miniapp` },
-    },
-  });
+  const menuButton = {
+    type: 'web_app',
+    text: 'Open',
+    web_app: { url: `${origin}/miniapp` },
+  };
+  ok = (await telegramCall(c, 'setChatMenuButton', { menu_button: menuButton })) && ok;
+  if (telegramUserId) {
+    const chatId = Number(telegramUserId);
+    ok = (await telegramCall(c, 'setChatMenuButton', { chat_id: chatId, menu_button: menuButton })) && ok;
+    const applied = await telegramResult(c, 'getChatMenuButton', { chat_id: chatId });
+    ok = applied?.type === 'web_app' && applied?.text === 'Open' && ok;
+  }
   if (telegramUserId) {
     if (await isBotOwner(c, telegramUserId)) {
       ok = (await telegramCall(c, 'setMyCommands', {
