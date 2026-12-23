@@ -29,7 +29,7 @@ export async function showProducts(
     binds.push(pat, pat, pat, pat);
   }
   const rows = await c.env.DB.prepare(
-    `SELECT id, name, price, discount_price, stock_qty, delivery_type
+    `SELECT id, name, price, discount_price, stock_qty, delivery_type, telegram_photo_file_id, cover_image_key
        FROM products WHERE ${where.join(' AND ')}
       ORDER BY popularity DESC, created_at DESC
       LIMIT ? OFFSET ?`
@@ -38,6 +38,7 @@ export async function showProducts(
     .all<{
       id: string; name: string; price: number; discount_price: number | null;
       stock_qty: number; delivery_type: string;
+      telegram_photo_file_id: string | null; cover_image_key: string;
     }>();
   const hasNext = rows.results.length > pageSize;
   const items = rows.results.slice(0, pageSize);
@@ -55,7 +56,8 @@ export async function showProducts(
     }, callbackQueryId);
   }
   const buttons: InlineButton[][] = items.map((p) => [
-    { text: `${p.name} — ${faNum(effectivePrice(p))} تومان`, callback_data: `p:${p.id}` },
+    { text: `${p.telegram_photo_file_id || p.cover_image_key ? '🖼' : '📦'} ${p.name} — ${faNum(effectivePrice(p))} تومان`,
+      callback_data: `p:${p.id}` },
   ]);
   const nav: InlineButton[] = [];
   const pageCb = (pg: number) =>
@@ -117,7 +119,7 @@ export async function showProduct(c: AppContext, chatId: string, productId: stri
   const p = await c.env.DB.prepare(
     `SELECT id, name, category, price, discount_price, supply_type, commission_rate,
             seller_salon_id, seller_name, description, stock_qty,
-            delivery_type, brand, telegram_photo_file_id, digital_file_id, digital_file_type
+            delivery_type, brand, telegram_photo_file_id, digital_file_id, digital_file_type, cover_image_key
        FROM products WHERE id = ? AND is_active = 1 AND deleted_at IS NULL`
   )
     .bind(productId)
@@ -156,7 +158,11 @@ export async function showProduct(c: AppContext, chatId: string, productId: stri
     { text: '🌐 مشاهده در سایت', url: `${c.env.APP_ORIGIN.replace(/\/$/, '')}/product/${encodeURIComponent(p.id)}` },
   ]);
   const caption = lines.join('\n').slice(0, 1024);
-  if (p.telegram_photo_file_id) {
+  const coverKey = (p as ProductRow & { cover_image_key?: string }).cover_image_key ?? '';
+  const photoRef = p.telegram_photo_file_id
+    || (coverKey.startsWith('http') ? coverKey
+      : coverKey ? `${c.env.APP_ORIGIN.replace(/\/$/, '')}/api/v1/media/${encodeURIComponent(coverKey)}` : '');
+  if (photoRef) {
     const token = c.env.TELEGRAM_BOT_TOKEN?.trim();
     if (token) {
       if (callbackQueryId) {
@@ -171,7 +177,7 @@ export async function showProduct(c: AppContext, chatId: string, productId: stri
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           chat_id: chatId,
-          photo: p.telegram_photo_file_id,
+          photo: photoRef,
           caption,
           reply_markup: { inline_keyboard: buttons },
         }),
@@ -181,10 +187,12 @@ export async function showProduct(c: AppContext, chatId: string, productId: stri
     return c.json({
       method: 'sendPhoto',
       chat_id: chatId,
-      photo: p.telegram_photo_file_id,
+      photo: photoRef,
       caption,
       reply_markup: { inline_keyboard: buttons },
     });
   }
-  return reply(c, chatId, lines.join('\n'), { inline_keyboard: buttons }, callbackQueryId);
+  return reply(c, chatId,
+    `🖼 جای عکس «${p.name}»\nعکس این محصول هنوز ثبت نشده است.\n\n${lines.join('\n')}`,
+    { inline_keyboard: buttons }, callbackQueryId);
 }
