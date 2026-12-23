@@ -8,7 +8,9 @@ import {
   normalizeAppearanceInput,
   normalizePageStatesInput,
   readJsonBody,
+  requireOwner,
   requirePermission,
+  validateThemeColorsInput,
   sanitizeOptionalSocialUrl,
   writeAuditLog,
 } from '../../security';
@@ -66,15 +68,44 @@ export function registerAdminSettingsRoutes(router: AdminRouter): void {
     return c.json({ ok: true, isActive: nextActive === 1 });
   });
 
-  // Site settings & full appearance controls
+  // Site settings & full appearance controls. Appearance (theme colors,
+  // logo, texts, links) is owner-only: no admin, not even a full-permission
+  // executive admin, may change it. Other general settings keep their
+  // existing settings.manage / commissions.manage permissions.
   router.put('/settings', requirePermission('settings.manage', 'commissions.manage'), async (c: AppContext) => {
     const user = c.get('authUser')!;
     const body = await readJsonBody(c);
     const now = nowUtcIso();
 
+    if (body?.appearance !== undefined && user.role !== 'owner') {
+      return c.json(
+        {
+          error: 'owner_only',
+          message: 'تغییر ظاهر سایت فقط توسط مالک اصلی پلتفرم قابل انجام است.',
+        },
+        403
+      );
+    }
+    if (
+      body?.appearance &&
+      typeof body.appearance === 'object' &&
+      !Array.isArray(body.appearance) &&
+      (body.appearance as Record<string, unknown>).themeColors !== undefined
+    ) {
+      const validation = validateThemeColorsInput(
+        (body.appearance as Record<string, unknown>).themeColors
+      );
+      if (!validation.ok) {
+        return c.json(
+          { error: 'invalid_theme_color', field: validation.field, message: validation.message },
+          400
+        );
+      }
+    }
+
     const canSettings = hasPerm(user, 'settings.manage');
     const appearanceJson =
-      canSettings && body?.appearance !== undefined
+      user.role === 'owner' && body?.appearance !== undefined
         ? JSON.stringify(normalizeAppearanceInput(body.appearance))
         : null;
 
@@ -155,14 +186,22 @@ export function registerAdminSettingsRoutes(router: AdminRouter): void {
       action: 'SITE_SETTINGS_UPDATED',
       targetType: 'site_settings',
       targetId: 'default',
-      metadata: { updatedAppearance: Boolean(appearanceJson) },
+      metadata: {
+        updatedAppearance: Boolean(appearanceJson),
+        ...(appearanceJson
+          ? {
+              actionDetail: 'SITE_APPEARANCE_UPDATED',
+              themeColors: normalizeAppearanceInput(body?.appearance).themeColors,
+            }
+          : {}),
+      },
     });
 
     return c.json({ ok: true });
   });
 
-  // Reset full site appearance & site logo to factory defaults
-  router.delete('/settings/appearance', requirePermission('settings.manage'), async (c: AppContext) => {
+  // Reset full site appearance & site logo to factory defaults (owner only)
+  router.delete('/settings/appearance', requireOwner(), async (c: AppContext) => {
     const user = c.get('authUser')!;
     const now = nowUtcIso();
     const prevAssets = await c.env.DB.prepare(
