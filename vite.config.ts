@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import {createHash} from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
@@ -19,8 +20,15 @@ export default defineConfig(() => {
         name: 'meta-csp-build-only',
         apply: 'build',
         transformIndexHtml(html: string): string {
+          // The only inline script is the pre-paint theme script in
+          // index.html; allow it by hash instead of 'unsafe-inline'
+          // (Lighthouse Best Practices / CSP XSS audit). The hash is
+          // computed from the exact built HTML, so it cannot drift.
+          const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+            (m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`
+          );
           const csp =
-            "default-src 'self'; script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; img-src 'self' data: blob: https://challenges.cloudflare.com https://accounts.google.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://server.arcgisonline.com; connect-src 'self' https://challenges.cloudflare.com https://accounts.google.com; frame-src https://challenges.cloudflare.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'";
+            `default-src 'self'; script-src 'self' ${inlineScripts.join(' ')} https://challenges.cloudflare.com https://accounts.google.com; style-src 'self' 'unsafe-inline' https://accounts.google.com; font-src 'self' data:; img-src 'self' data: blob: https://challenges.cloudflare.com https://accounts.google.com https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://server.arcgisonline.com; connect-src 'self' https://challenges.cloudflare.com https://accounts.google.com; frame-src https://challenges.cloudflare.com https://accounts.google.com; object-src 'none'; base-uri 'self'; form-action 'self'`;
           return html.replace(
             '<meta name="referrer" content="strict-origin-when-cross-origin" />',
             `<meta name="referrer" content="strict-origin-when-cross-origin" />\n    <meta http-equiv="Content-Security-Policy" content="${csp}" />`

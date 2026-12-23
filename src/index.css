@@ -547,7 +547,7 @@ html.icons-loaded .material-symbols-outlined {
   .ay-card-subtitle { @apply font-label text-label-md text-on-surface-variant leading-relaxed; }
 
   .ay-input {
-    @apply w-full min-h-[48px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl placeholder:text-on-surface-variant/70;
+    @apply w-full min-h-[48px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl placeholder:text-on-surface-variant;
   }
   .ay-input:focus { @apply outline-none border-primary/70; box-shadow: 0 0 0 3px rgba(25, 230, 230, 0.16); }
   .ay-input:disabled { opacity: 0.5; }
@@ -571,7 +571,7 @@ html.icons-loaded .material-symbols-outlined {
 
   /* Panel navigation: grouped, one visual language for owner/admin/barber/account */
   .ay-nav-group-title {
-    @apply px-3 pt-3 pb-1 font-label text-[11px] font-bold tracking-wide text-on-surface-variant/80;
+    @apply px-3 pt-3 pb-1 font-label text-[11px] font-bold tracking-wide text-on-surface-variant;
   }
   .ay-nav-item {
     @apply w-full min-h-[44px] px-3 rounded-xl font-label text-label-md flex items-center justify-between gap-2 text-right border border-transparent text-on-surface-variant;
@@ -628,39 +628,39 @@ html.icons-loaded .material-symbols-outlined {
    first paint in index.html and by src/lib/theme.ts afterwards.
    -------------------------------------------------------------------------- */
 html[data-theme="light"] {
-  --ay-button: #0067a3;
+  --ay-button: #005a8f;
   --ay-on-button: #ffffff;
-  --ay-button-deep: #004e7a;
+  --ay-button-deep: #00486e;
   --color-surface: #dfe9f3;
-  --color-surface-container-low: #eef4fa;
+  --color-surface-container-low: #f1f5fa;
   --color-surface-container: #ffffff;
-  --color-surface-container-high: #d3e2f0;
+  --color-surface-container-high: #cfd9e4;
   --color-on-surface: #12263a;
-  --color-on-surface-variant: #42586e;
-  --color-primary: #0067a3;
+  --color-on-surface-variant: #4c5f72;
+  --color-primary: #005a8f;
   --color-on-primary: #ffffff;
-  --color-primary-deep: #007a8a;
+  --color-primary-deep: #005482;
   --color-on-primary-deep: #ffffff;
-  --color-secondary: #8a6408;
+  --color-secondary: #755307;
   --color-on-secondary: #ffffff;
   --color-pearl: #102a43;
   --color-on-pearl: #ffffff;
   --color-outline: #9db8cf;
   --color-outline-variant: #bfd2e4;
-  --color-success: #067647;
+  --color-success: #05603a;
   --color-on-success: #ffffff;
-  --color-warning: #9a5b00;
-  --color-error: #c81e3a;
+  --color-warning: #7c4a00;
+  --color-error: #b3122f;
   --color-on-error: #ffffff;
   --color-accent-indigo: #3f51c9;
-  --color-accent-violet: #6d4fc2;
-  --color-info-sky: #0b6cb8;
-  --color-gold-verified: #8a6408;
-  --color-gold-bright: #7a5606;
+  --color-accent-violet: #5f42b5;
+  --color-info-sky: #0a5c94;
+  --color-gold-verified: #755307;
+  --color-gold-bright: #6e4e05;
   --color-gold-deep: #755307;
-  --color-emerald-cta: #067647;
+  --color-emerald-cta: #05603a;
   --color-emerald-deep: #05603a;
-  --color-telegram-sky: #0369a1;
+  --color-telegram-sky: #035e8f;
   --color-telegram-deep: #075985;
   --color-indigo-cta: #4338ca;
   --color-indigo-deep: #3730a3;

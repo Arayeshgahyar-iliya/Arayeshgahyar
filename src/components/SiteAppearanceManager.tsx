@@ -113,7 +113,7 @@ function ColorField({
             if (normalized) onChange(normalized);
           }}
           onBlur={() => setText(value)}
-          placeholder="#0067a3"
+          placeholder="#005a8f"
           className="flex-1 min-w-0 min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
         />
       </span>

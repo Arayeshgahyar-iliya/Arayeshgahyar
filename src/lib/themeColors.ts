@@ -24,12 +24,12 @@ export const DEFAULT_THEME_COLORS: SiteThemeColors = {
     button: '#19e6e6',
   },
   light: {
-    primary: '#0067a3',
-    secondary: '#8a6408',
+    primary: '#005a8f',
+    secondary: '#755307',
     background: '#dfe9f3',
     card: '#ffffff',
     text: '#12263a',
-    button: '#0067a3',
+    button: '#005a8f',
   },
 };
 
@@ -108,19 +108,63 @@ export function readableOn(background: string): string {
     : '#0a1622';
 }
 
+/**
+ * Nudge a color toward black (light surfaces) or white (dark surfaces)
+ * until it reaches WCAG AA contrast (4.5:1) on every given background.
+ * Brand/muted colors are used as small text on the page background, on
+ * cards and on their own 12–15% tints, so checking only the card (the old
+ * behavior) left e.g. light gold at 4.37:1 on the blue-grey page.
+ */
+export function ensureContrast(color: string, backgrounds: string[], min = 4.5): string {
+  const target = luminance(backgrounds[0]) < 0.2 ? '#ffffff' : '#000000';
+  let result = normalizeHexColor(color) ?? color;
+  for (let step = 0; step < 40; step += 1) {
+    if (backgrounds.every((bg) => contrastRatio(result, bg) >= min)) return result;
+    result = mixColors(result, target, 0.06);
+  }
+  return result;
+}
+
 /** CSS custom properties for one theme, derived from the owner's six colors
  * so borders, muted text and raised surfaces stay coherent with them. */
 export function themeColorVars(colors: ThemeColorSet): Record<string, string> {
-  const { primary, secondary, background, card, text, button } = colors;
+  const { background, card, text, button } = colors;
   const isDark = luminance(background) < 0.2;
   const buttonDeep = mixColors(button, '#003b4d', 0.35);
+  const low = mixColors(card, background, 0.45);
+  // Light raised surface keeps the blue-grey identity (background darkened
+  // toward text) instead of turning neutral grey from card+text.
+  const high = isDark ? mixColors(card, text, 0.05) : mixColors(background, text, 0.08);
+  // Text-bearing brand colors must stay readable on the page, on cards and
+  // on their own tints (active nav, announcement bar, time chips), even
+  // when the owner saved a slightly-too-light shade.
+  const primary = ensureContrast(colors.primary, [
+    background,
+    card,
+    low,
+    mixColors(colors.primary, background, 0.86),
+    mixColors(colors.primary, card, 0.85),
+  ]);
+  const secondary = ensureContrast(colors.secondary, [
+    background,
+    card,
+    low,
+    mixColors(colors.secondary, background, 0.88),
+    mixColors(colors.secondary, card, 0.85),
+  ]);
+  const variant = ensureContrast(mixColors(text, background, 0.36), [
+    background,
+    card,
+    low,
+    high,
+  ]);
   return {
     '--color-surface': background,
-    '--color-surface-container-low': mixColors(card, background, 0.35),
+    '--color-surface-container-low': low,
     '--color-surface-container': card,
-    '--color-surface-container-high': mixColors(card, text, isDark ? 0.05 : 0.09),
+    '--color-surface-container-high': high,
     '--color-on-surface': text,
-    '--color-on-surface-variant': mixColors(text, background, 0.36),
+    '--color-on-surface-variant': variant,
     '--color-primary': primary,
     '--color-on-primary': readableOn(primary),
     '--color-primary-deep': buttonDeep,

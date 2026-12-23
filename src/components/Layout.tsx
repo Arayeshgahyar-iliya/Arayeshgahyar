@@ -206,7 +206,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       )}
 
       {siteSettings.showAnnouncement && siteSettings.announcementText && (
-        <div className="bg-gold-verified/12 border-b border-gold-verified/35 text-gold-verified px-4 py-2 text-center font-label text-label-sm z-40">
+        <div className="bg-gold-verified/12 border-b border-gold-verified/35 text-gold-verified px-4 py-2 min-h-[37px] flex items-center justify-center text-center font-label text-label-sm z-40">
           {siteSettings.announcementText}
         </div>
       )}
@@ -494,62 +494,62 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               <h3 className="font-title text-title-md text-pearl">لینک‌های مهم</h3>
               <ul className="flex flex-col gap-2">
                 <li>
-                  <Link to="/salons" className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                  <Link to="/salons" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                     آرایشگاه‌های شیراز
                   </Link>
                 </li>
                 {storeEnabled && (
                   <li>
-                    <Link to="/store" className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                    <Link to="/store" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                       فروشگاه محصولات
                     </Link>
                   </li>
                 )}
                 <li>
-                  <Link to="/verified" className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                  <Link to="/verified" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                     فرآیند نشان تأییدشده
                   </Link>
                 </li>
                 <li>
-                  <Link to={ROUTES.articles} className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                  <Link to={ROUTES.articles} className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                     مقاله‌ها و راهنماها
                   </Link>
                 </li>
                 <li>
-                  <Link to="/complaints" className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                  <Link to="/complaints" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                     شکایات و نظرات
                   </Link>
                 </li>
                 <li>
-                  <Link to="/about" className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                  <Link to="/about" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                     درباره آرایشگاه‌یار
                   </Link>
                 </li>
                 <li>
-                  <Link to="/contact" className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                  <Link to="/contact" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                     تماس با ما و پشتیبانی
                   </Link>
                 </li>
                 <li>
-                  <Link to="/partner-register" className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                  <Link to="/partner-register" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                     ثبت آرایشگاه و همکاری
                   </Link>
                 </li>
                 {authUser ? (
                   <li>
-                    <Link to="/account" className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                    <Link to="/account" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                       حساب کاربری و پیگیری سفارش
                     </Link>
                   </li>
                 ) : (
                   <>
                     <li>
-                      <Link to="/login" className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                      <Link to="/login" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                         ورود به حساب کاربری
                       </Link>
                     </li>
                     <li>
-                      <Link to="/register" className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                      <Link to="/register" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                         ثبت‌نام کاربر جدید
                       </Link>
                     </li>
@@ -568,7 +568,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                       <li key={l.id}>
                         <Link
                           to={l.targetPath}
-                          className="text-body-md text-on-surface-variant hover:text-primary transition-colors"
+                          className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors"
                         >
                           {l.label}
                         </Link>
@@ -604,26 +604,26 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               {appearance.footerCopyright || '© ۱۴۰۵ تمامی حقوق برای پلتفرم آرایشگاه‌یار محفوظ است.'}
             </span>
             <div className="flex flex-wrap items-center justify-center gap-3 font-label text-label-sm">
-              <Link to="/legal/terms" className="hover:text-primary transition-colors">
+              <Link to="/legal/terms" className="inline-flex items-center min-h-[24px] px-1 hover:text-primary transition-colors">
                 شرایط استفاده
               </Link>
               <span>•</span>
-              <Link to="/legal/privacy" className="hover:text-primary transition-colors">
+              <Link to="/legal/privacy" className="inline-flex items-center min-h-[24px] px-1 hover:text-primary transition-colors">
                 حریم خصوصی
               </Link>
               <span>•</span>
-              <Link to="/legal/cookies" className="hover:text-primary transition-colors">
+              <Link to="/legal/cookies" className="inline-flex items-center min-h-[24px] px-1 hover:text-primary transition-colors">
                 سیاست کوکی‌ها
               </Link>
               <span>•</span>
-              <Link to="/legal/payment" className="hover:text-primary transition-colors">
+              <Link to="/legal/payment" className="inline-flex items-center min-h-[24px] px-1 hover:text-primary transition-colors">
                 قوانین پرداخت
               </Link>
               <span>•</span>
               <button
                 type="button"
                 onClick={reopenConsentGate}
-                className="text-primary hover:underline"
+                className="inline-flex items-center min-h-[24px] px-1 text-primary hover:underline"
               >
                 تنظیمات کوکی
               </button>

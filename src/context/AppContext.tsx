@@ -95,7 +95,7 @@ const DEFAULT_SITE_SETTINGS: SiteSettings = {
   freeRegistrationActive: true,
   womenSectionNotice: 'نسخه اول آرایشگاه‌یار ویژه آرایشگاه‌های مردانه فعال است؛ بخش آرایشگاه‌های زنانه به‌زودی فعال می‌شود.',
   announcementText: 'ثبت آرایشگاه در دوره راه‌اندازی شیراز کاملاً رایگان است.',
-  showAnnouncement: false,
+  showAnnouncement: true,
   defaultCommissionRate: 12,
   maintenanceMode: false,
   maintenanceMessage: 'این بخش موقتاً در حال به‌روزرسانی است؛ لطفاً دقایقی دیگر دوباره مراجعه کنید.',
@@ -133,6 +133,25 @@ const DEFAULT_NEIGHBORHOODS: NeighborhoodItem[] = SHIRAZ_NEIGHBORHOODS.map((name
 });
 
 const CONSENT_STORAGE_KEY = 'ay_cookie_consent_v1';
+
+const ANNOUNCEMENT_CACHE_KEY = 'arayeshgahyar-announcement';
+
+/** Last-known announcement bar, painted on first render so bootstrap
+ * cannot push the page down (CLS) when the owner toggles it. */
+function loadCachedAnnouncement(): { showAnnouncement: boolean; announcementText: string } | null {
+  try {
+    const raw = window.localStorage.getItem(ANNOUNCEMENT_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (typeof parsed.showAnnouncement !== 'boolean') return null;
+    return {
+      showAnnouncement: parsed.showAnnouncement,
+      announcementText: String(parsed.announcementText || '').slice(0, 300),
+    };
+  } catch {
+    return null;
+  }
+}
 
 function loadStoredConsent(): CookieConsentState | null {
   try {
@@ -261,7 +280,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }))
   );
   const [neighborhoods, setNeighborhoods] = useState<NeighborhoodItem[]>(DEFAULT_NEIGHBORHOODS);
-  const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(() => {
+    const cached = loadCachedAnnouncement();
+    return cached ? { ...DEFAULT_SITE_SETTINGS, ...cached } : DEFAULT_SITE_SETTINGS;
+  });
   const [featureFlags, setFeatureFlags] = useState<Record<string, boolean>>({
     store: true,
     reviews: true,
@@ -300,6 +322,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setProductCategories(data.productCategories);
       }
       if (data.siteSettings) {
+        try {
+          window.localStorage.setItem(
+            ANNOUNCEMENT_CACHE_KEY,
+            JSON.stringify({
+              showAnnouncement: Boolean(data.siteSettings.showAnnouncement),
+              announcementText: String(data.siteSettings.announcementText || ''),
+            })
+          );
+        } catch {
+          // Cache is only a CLS optimization.
+        }
         setSiteSettings({
           ...DEFAULT_SITE_SETTINGS,
           ...data.siteSettings,
