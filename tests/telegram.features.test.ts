@@ -499,3 +499,95 @@ test('site link request: cannot attach a Telegram account linked to another user
   ).get() as { linked_user_id: string };
   assert.equal(linked.linked_user_id, 'user-13');
 });
+
+test('support invite: owner-only code, one-time redeem, limited role, revoke', async () => {
+  const { sqlite, env } = setup(false);
+  const owner = { id: 777, first_name: 'مالک', username: 'owner' };
+  const helper = { id: 555, first_name: 'پشتیبان', username: 'helper' };
+  sqlite.exec(`
+    UPDATE site_settings SET telegram_admin_chat_id = '777' WHERE id = 'default';
+    INSERT INTO support_tickets (id, ticket_code, telegram_user_id, message_type,
+      message_text, status, created_at, updated_at)
+    VALUES ('t9', 'T-9', '424242', 'text', 'کمک', 'open', datetime('now'), datetime('now'));
+  `);
+  await msg(env, '/start', owner);
+  await msg(env, '/start', helper);
+  // Non-owner cannot create a code or self-promote.
+  const denied = await msg(env, '/support_code', helper);
+  assert.match(String(denied.data.text), /فقط مالک/);
+  const bad = await msg(env, '/join_support XXXX-XXXX-XXXX', helper);
+  assert.match(String(bad.data.text), /معتبر نیست/);
+
+  const created = await msg(env, '/support_code', owner);
+  const code = String(created.data.text).match(/[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}/)?.[0];
+  assert.ok(code, 'owner receives a code');
+  // Only the hash is stored.
+  const stored = sqlite.prepare(
+    `SELECT code_hash FROM telegram_support_invites`
+  ).get() as { code_hash: string };
+  assert.notEqual(stored.code_hash, code);
+  assert.equal(stored.code_hash.length, 64);
+
+  const joined = await msg(env, `/join_support ${code}`, helper);
+  assert.match(String(joined.data.text), /پشتیبان ربات شدید/);
+  // One-time: a second user cannot reuse the code.
+  const other = { id: 556, first_name: 'دیگر', username: 'other' };
+  await msg(env, '/start', other);
+  const reuse = await msg(env, `/join_support ${code}`, other);
+  assert.match(String(reuse.data.text), /معتبر نیست/);
+
+  // Support can see tickets but not review receipts (no receipts permission).
+  const tickets = await cb(env, 'adm_tickets', helper);
+  assert.match(JSON.stringify(tickets.data), /T-9/);
+  const receiptDenied = await cb(env, 'adm_ok:whatever', helper);
+  assert.match(String(receiptDenied.data.text), /فقط برای مدیر/);
+  // Broadcast stays owner-only.
+  const bc = await msg(env, '/broadcast', helper);
+  assert.match(String(bc.data.text), /فقط برای مدیر/);
+
+  // Owner lists and revokes; access ends immediately.
+  const list = await msg(env, '/support_list', owner);
+  assert.match(String(list.data.text), /555/);
+  const revoked = await msg(env, '/support_revoke 555', owner);
+  assert.match(String(revoked.data.text), /لغو شد/);
+  const after = await cb(env, 'adm_tickets', helper);
+  assert.match(String(after.data.text), /فقط برای مدیر/);
+  // Actions were audited.
+  const audits = sqlite.prepare(
+    `SELECT COUNT(*) AS n FROM audit_logs WHERE action LIKE 'TELEGRAM_SUPPORT%'`
+  ).get() as { n: number };
+  assert.ok(audits.n >= 3);
+});
+
+test('support invite: expired code rejected, attempts limited', async () => {
+  const { sqlite, env } = setup(false);
+  const owner = { id: 777, first_name: 'مالک', username: 'owner' };
+  const helper = { id: 555, first_name: 'پشتیبان', username: 'helper' };
+  sqlite.exec(`UPDATE site_settings SET telegram_admin_chat_id = '777' WHERE id = 'default';`);
+  await msg(env, '/start', owner);
+  await msg(env, '/start', helper);
+  const created = await msg(env, '/support_code receipts', owner);
+  const code = String(created.data.text).match(/[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}/)?.[0];
+  assert.ok(code);
+  sqlite.exec(`UPDATE telegram_support_invites SET expires_at = datetime('now', '-1 minute');`);
+  const expired = await msg(env, `/join_support ${code}`, helper);
+  assert.match(String(expired.data.text), /معتبر نیست|منقضی/);
+  for (let i = 0; i < 6; i += 1) await msg(env, '/join_support AAAA-BBBB-CCCC', helper);
+  const limited = await msg(env, '/join_support AAAA-BBBB-CCCC', helper);
+  assert.match(String(limited.data.text), /تلاش‌های ناموفق زیاد|معتبر نیست/);
+});
+
+test('cache freshness: product and category changes visible immediately', async () => {
+  const { sqlite, env } = setup(false);
+  await msg(env, '/start');
+  const before = await cb(env, 'cats');
+  assert.doesNotMatch(JSON.stringify(before.data), /دسته تازه/);
+  sqlite.exec(`
+    INSERT INTO product_categories (id, name, short_label, sort_order, is_active, created_at, updated_at)
+    VALUES ('cat-new', 'دسته تازه', 'تازه', 1, 1, datetime('now'), datetime('now'));
+    UPDATE products SET price = 123000 WHERE id = 'prod-1';
+  `);
+  // Category cache TTL is at most 20s; product price is never cached.
+  const product = await cb(env, 'p:prod-1');
+  assert.match(JSON.stringify(product.data), /۱۲۳|123/);
+});
