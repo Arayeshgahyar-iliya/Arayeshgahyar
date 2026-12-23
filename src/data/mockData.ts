@@ -91,6 +91,7 @@ export interface Salon {
   workingHours?: WorkingHourItem[];
 }
 
+export interface ImageFocal { x: number; y: number; zoom: number }
 export interface Product {
   id: string;
   dbId?: string;
@@ -109,7 +110,9 @@ export interface Product {
   sellerRatingFa: string;
   sellerLocation: string;
   image: string;
-  gallery: { src: string; alt: string }[];
+  imageFocal?: ImageFocal;
+  cardImage?: string;
+  gallery: { src: string; alt: string; focal?: ImageFocal }[];
   description: string;
   searchKeywords?: string;
   specs: { label: string; value: string }[];

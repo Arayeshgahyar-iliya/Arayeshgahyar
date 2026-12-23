@@ -119,7 +119,7 @@ export async function showProduct(c: AppContext, chatId: string, productId: stri
   const p = await c.env.DB.prepare(
     `SELECT id, name, category, price, discount_price, supply_type, commission_rate,
             seller_salon_id, seller_name, description, stock_qty,
-            delivery_type, brand, telegram_photo_file_id, digital_file_id, digital_file_type, cover_image_key
+            delivery_type, brand, telegram_photo_file_id, digital_file_id, digital_file_type, cover_image_key, card_image_key, cover_focal_x, cover_focal_y, cover_zoom
        FROM products WHERE id = ? AND is_active = 1 AND deleted_at IS NULL`
   )
     .bind(productId)
@@ -158,10 +158,14 @@ export async function showProduct(c: AppContext, chatId: string, productId: stri
     { text: 'مشاهده در سایت', url: `${c.env.APP_ORIGIN.replace(/\/$/, '')}/product/${encodeURIComponent(p.id)}` },
   ]);
   const caption = lines.join('\n').slice(0, 1024);
-  const coverKey = (p as ProductRow & { cover_image_key?: string }).cover_image_key ?? '';
-  const photoRef = p.telegram_photo_file_id
-    || (coverKey.startsWith('http') ? coverKey
-      : coverKey ? `${c.env.APP_ORIGIN.replace(/\/$/, '')}/api/v1/media/${encodeURIComponent(coverKey)}` : '');
+  const coverKey = (p as ProductRow & { card_image_key?: string; cover_image_key?: string }).card_image_key || (p as ProductRow & { cover_image_key?: string }).cover_image_key || '';
+  const origin = c.env.APP_ORIGIN.replace(/\/$/, '');
+  const photoRef = (coverKey
+      ? coverKey.startsWith('http') ? coverKey
+        : coverKey.startsWith('/') ? `${origin}${coverKey}`
+        : `${origin}/api/v1/media/${encodeURIComponent(coverKey)}`
+      : '')
+    || p.telegram_photo_file_id || '';
   if (photoRef) {
     const token = c.env.TELEGRAM_BOT_TOKEN?.trim();
     if (token) {

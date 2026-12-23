@@ -99,7 +99,7 @@ export default function MiniAppPage() {
           {bootstrapLoading ? <p className="py-10 text-center">در حال دریافت محصولات…</p> :
           <div className="grid grid-cols-2 gap-3">
             {visible.map((p) => <article key={p.id} className="rounded-3xl overflow-hidden bg-surface-container border border-outline/40">
-              <div className="aspect-square"><ProductImage src={p.image} alt={p.name} className="aspect-square w-full" /></div>
+              <div className="aspect-square"><ProductImage src={p.cardImage || p.image} alt={p.name} focal={p.imageFocal} className="aspect-square w-full" /></div>
               <div className="p-3">
                 <h2 className="font-bold text-sm leading-6 min-h-12">{p.name}</h2>
                 <p className="text-primary font-bold mt-1">{formatToman(p.price)}</p>

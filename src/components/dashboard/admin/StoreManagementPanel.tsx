@@ -14,7 +14,8 @@ import {
   type StoreTab,
 } from './store/shared';
 import { useApp } from '../../../context/AppContext';
-import { STORE_CATEGORIES, toFaDigits } from '../../../data/mockData';
+import { STORE_CATEGORIES, toFaDigits, type ImageFocal } from '../../../data/mockData';
+import { DEFAULT_FOCAL, uploadCardImage } from '../../ProductImageEditor';
 import {
   apiFetch,
   apiUploadFormData,
@@ -130,7 +131,8 @@ export function StoreManagementPanel({
   const [createProgressText, setCreateProgressText] = useState('');
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreviewUrl, setCoverPreviewUrl] = useState<string>('');
-  const [galleryFiles, setGalleryFiles] = useState<{ id: string; file: File; previewUrl: string }[]>([]);
+  const [galleryFiles, setGalleryFiles] = useState<{ id: string; file: File; previewUrl: string; focal: ImageFocal }[]>([]);
+  const [coverFocal, setCoverFocal] = useState<ImageFocal>({ ...DEFAULT_FOCAL });
   const [coverDragging, setCoverDragging] = useState(false);
   const [galleryDragging, setGalleryDragging] = useState(false);
   const coverInputRef = useRef<HTMLInputElement | null>(null);
@@ -187,7 +189,7 @@ export function StoreManagementPanel({
       setErrorMsg('حداکثر ۶ تصویر برای گالری محصول قابل انتخاب است.');
       return;
     }
-    const added: { id: string; file: File; previewUrl: string }[] = [];
+    const added: { id: string; file: File; previewUrl: string; focal: ImageFocal }[] = [];
     for (const file of Array.from(files).slice(0, remainingSlots)) {
       if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
         setErrorMsg(`فایل «${file.name}» مجاز نیست. فقط فرمت‌های تصویر استاندارد پذیرفته می‌شوند.`);
@@ -201,6 +203,7 @@ export function StoreManagementPanel({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
         file,
         previewUrl: URL.createObjectURL(file),
+        focal: { ...DEFAULT_FOCAL },
       });
     }
     if (added.length > 0) {
@@ -547,6 +550,7 @@ export function StoreManagementPanel({
         }
       }
 
+      const uploadedGallery: Array<{ id: string; focal: ImageFocal }> = [];
       if (galleryFiles.length > 0) {
         for (let i = 0; i < galleryFiles.length; i += 1) {
           setCreateProgressText(
@@ -559,7 +563,8 @@ export function StoreManagementPanel({
             fd.append('entityId', res.id);
             fd.append('altText', `${productTitle} - تصویر ${toFaDigits(i + 1)}`);
             fd.append('sortOrder', String(i));
-            await apiUploadFormData('/api/v1/media/upload', fd);
+            const up = await apiUploadFormData<{ id: string }>('/api/v1/media/upload', fd);
+            if (up?.id) uploadedGallery.push({ id: up.id, focal: galleryFiles[i].focal });
           } catch (upErr) {
             uploadWarnings.push(
               upErr instanceof Error
@@ -570,6 +575,13 @@ export function StoreManagementPanel({
         }
       }
 
+      try {
+        await apiFetch(`/api/v1/media/product-images/${encodeURIComponent(res.id)}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ cover: coverFocal, gallery: uploadedGallery.map((g) => ({ id: g.id, ...g.focal })) }),
+        });
+        if (coverPreviewUrl) await uploadCardImage(res.id, coverPreviewUrl, coverFocal).catch(() => false);
+      } catch { uploadWarnings.push('تنظیم نقطه تمرکز عکس‌ها ذخیره نشد؛ از ویرایش محصول دوباره تنظیم کنید.'); }
       // Clean form completely and prepare next auto SKU / commission
       setNewName('');
       setNewSku('');
@@ -582,6 +594,7 @@ export function StoreManagementPanel({
       setNewStock('10');
       setNewCommission(String(configuredCommissionRate));
       clearCoverFile();
+      setCoverFocal({ ...DEFAULT_FOCAL });
       for (const item of galleryFiles) URL.revokeObjectURL(item.previewUrl);
       setGalleryFiles([]);
 
@@ -971,6 +984,9 @@ export function StoreManagementPanel({
               createProgressText={createProgressText}
               coverPreviewUrl={coverPreviewUrl}
               galleryFiles={galleryFiles}
+              setGalleryFiles={setGalleryFiles}
+              coverFocal={coverFocal}
+              setCoverFocal={setCoverFocal}
               coverDragging={coverDragging}
               setCoverDragging={setCoverDragging}
               galleryDragging={galleryDragging}

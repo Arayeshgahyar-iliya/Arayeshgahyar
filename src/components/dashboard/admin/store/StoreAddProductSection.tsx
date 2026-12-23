@@ -1,5 +1,6 @@
 import type { Dispatch, FormEvent, RefObject, SetStateAction } from 'react';
-import { toFaDigits } from '../../../../data/mockData';
+import { toFaDigits, type ImageFocal } from '../../../../data/mockData';
+import { ProductImageEditor } from '../../../ProductImageEditor';
 import type { AdminDashboardPayload } from '../../../../lib/api';
 import type { GalleryImageFile } from './shared';
 import { ProductKeywordsPanel } from '../ProductKeywordsPanel';
@@ -37,6 +38,9 @@ export interface StoreAddProductSectionProps {
   createProgressText: string;
   coverPreviewUrl: string;
   galleryFiles: GalleryImageFile[];
+  setGalleryFiles: Dispatch<SetStateAction<GalleryImageFile[]>>;
+  coverFocal: ImageFocal;
+  setCoverFocal: Dispatch<SetStateAction<ImageFocal>>;
   coverDragging: boolean;
   setCoverDragging: Dispatch<SetStateAction<boolean>>;
   galleryDragging: boolean;
@@ -90,6 +94,9 @@ export function StoreAddProductSection({
   createProgressText,
   coverPreviewUrl,
   galleryFiles,
+  setGalleryFiles,
+  coverFocal,
+  setCoverFocal,
   coverDragging,
   setCoverDragging,
   galleryDragging,
@@ -348,6 +355,10 @@ export function StoreAddProductSection({
                       </>
                     )}
                   </div>
+                  {coverPreviewUrl && (
+                    <ProductImageEditor src={coverPreviewUrl} alt="عکس اصلی محصول" label="تنظیم عکس اصلی در کارت فروشگاه"
+                      value={coverFocal} onChange={setCoverFocal} />
+                  )}
                 </div>
               </div>
 
@@ -547,6 +558,11 @@ export function StoreAddProductSection({
                       </div>
                     )}
                   </div>
+                  {galleryFiles.map((item, i) => (
+                    <ProductImageEditor key={item.id} src={item.previewUrl} alt={`عکس گالری ${i + 1}`}
+                      label={`تنظیم عکس گالری ${toFaDigits(i + 1)}`} value={item.focal}
+                      onChange={(focal) => setGalleryFiles((prev) => prev.map((x) => x.id === item.id ? { ...x, focal } : x))} />
+                  ))}
                 </div>
               </div>
 

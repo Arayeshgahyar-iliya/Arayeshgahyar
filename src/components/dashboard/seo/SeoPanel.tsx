@@ -197,7 +197,7 @@ const GUIDE_SECTIONS: { title: string; body: string; tab?: SeoTab; cta?: string 
   { title: '۱) از اینجا شروع کن: صفحات و متا', tab: 'pages', cta: 'رفتن به صفحات و متا',
     body: 'برای هر صفحه اصلی سایت، عنوان و توضیحی بنویس که در نتیجه جست‌وجوی گوگل دیده می‌شود. عنوان کوتاه و روشن باشد و مهم‌ترین کلمه را اول بیاورد؛ توضیح در یک یا دو جمله بگوید کاربر در آن صفحه چه چیزی پیدا می‌کند. کلمات کلیدی همان واژه‌هایی‌اند که مشتری واقعاً جست‌وجو می‌کند؛ چند کلمه مرتبط کافی است. ذخیره که کنی، همان لحظه روی سایت اعمال می‌شود.' },
   { title: '۲) مقاله بساز، اول پیش‌نویس', tab: 'ai', cta: 'رفتن به دستیار هوش مصنوعی',
-    body: 'در «دستیار هوش مصنوعی» موضوع را انتخاب کن تا یک پیش‌نویس طبیعی بر اساس داده واقعی سایت ساخته شود، یا در «مقاله‌ها» خودت از صفر بنویس. پیش‌نویس منتشر نمی‌شود؛ اول آن را کامل بخوان، جمله‌ها را با لحن خودت ویرایش کن، هر ادعایی که مطمئن نیستی حذف کن، بعد در «مقاله‌ها» منتشرش کن. مقاله منتشرشده در صفحه مقاله‌های سایت دیده می‌شود و وارد نقشه سایت می‌شود.' },
+    body: 'در «دستیار هوش مصنوعی» موضوع را انتخاب کن تا یک پیش‌نویس طبیعی بر اساس داده واقعی سایت ساخته شود، یا از فهرست دستیارهای بیرونی مثل Claude و ChatGPT و Gemini و Grok پرامپت آماده فارسی را کپی کن و آنجا بچسبان؛ اتصال مستقیم نیست و پاسخ را خودت برمی‌گردانی. یا در «مقاله‌ها» خودت از صفر بنویس. پیش‌نویس منتشر نمی‌شود؛ اول آن را کامل بخوان، جمله‌ها را با لحن خودت ویرایش کن، هر ادعایی که مطمئن نیستی حذف کن، بعد در «مقاله‌ها» منتشرش کن. مقاله منتشرشده در صفحه مقاله‌های سایت دیده می‌شود و وارد نقشه سایت می‌شود.' },
   { title: '۳) متن جایگزین عکس‌ها', tab: 'images', cta: 'رفتن به متن عکس‌ها',
     body: 'برای هر عکس، در یک جمله کوتاه بگو در عکس چیست؛ مثلاً «قیچی اصلاح حرفه‌ای روی میز آرایشگاه». این متن به گوگل و به کاربر نابینا کمک می‌کند و اگر عکس بارگذاری نشود، جایش دیده می‌شود.' },
   { title: '۴) پیوندهای داخلی', tab: 'links', cta: 'رفتن به پیوندهای داخلی',
@@ -612,12 +612,88 @@ function AiTab({ data, busy, run, goArticles }: {
           </button>
         </div>
       </div>
+      <ExternalAiAssistants data={data} />
       <div className={cardCls}>
         <h3 className="font-title text-title-sm text-slate-900">پیشنهاد متا</h3>
         <p className="font-body text-body-md text-slate-600">
           در بخش «صفحات و متا» برای هر صفحه دکمه «پیشنهاد دستیار هوش مصنوعی» هست؛
           پیشنهاد فقط فرم را پر می‌کند و تا شما ذخیره نکنید روی سایت نمی‌رود.
         </p>
+      </div>
+    </div>
+  );
+}
+
+
+const AI_ASSISTANTS: { name: string; url: string; bestFor: string; task: string }[] = [
+  { name: 'Claude', url: 'https://claude.ai', bestFor: 'مقاله طبیعی و ویرایش لحن فارسی', task: 'یک مقاله فارسی طبیعی و انسانی بنویس؛ جمله‌ها متنوع باشند و متن بوی متن ماشینی ندهد.' },
+  { name: 'ChatGPT', url: 'https://chatgpt.com', bestFor: 'ایده موضوع، ساختار مقاله و متا', task: 'چند عنوان و ساختار مقاله پیشنهاد بده و بهترین را با دلیل انتخاب کن.' },
+  { name: 'Google Gemini', url: 'https://gemini.google.com', bestFor: 'تحقیق موضوع و پاسخ به پرسش‌های کاربران', task: 'پرسش‌های واقعی کاربران درباره این موضوع را دسته‌بندی و برای هرکدام پاسخ کوتاه و دقیق آماده کن.' },
+  { name: 'Google AI Studio', url: 'https://aistudio.google.com', bestFor: 'آزمایش پرامپت و تولید چند نسخه متا', task: 'پنج نسخه متفاوت عنوان و توضیح متا بده و برای هرکدام بگو برای چه کاربری بهتر است.' },
+  { name: 'Grok', url: 'https://grok.com', bestFor: 'ایده‌های تازه و زاویه متفاوت محتوا', task: 'زاویه‌های تازه و کمتر تکراری برای این موضوع پیشنهاد بده، بدون ادعای اثبات‌نشده.' },
+  { name: 'Perplexity', url: 'https://www.perplexity.ai', bestFor: 'تحقیق با منبع و بررسی واقعیت‌ها', task: 'درباره موضوع تحقیق کن و فقط نکته‌هایی را بیاور که منبع معتبر دارند؛ منبع هر نکته را بنویس.' },
+  { name: 'Microsoft Copilot', url: 'https://copilot.microsoft.com', bestFor: 'خلاصه‌سازی و بازنویسی سریع', task: 'متن موجود را خلاصه و روان بازنویسی کن، بدون تغییر واقعیت‌ها.' },
+  { name: 'DeepSeek', url: 'https://chat.deepseek.com', bestFor: 'تحلیل ساختار و کلمات کلیدی', task: 'کلمات کلیدی اصلی و فرعی و قصد جست‌وجوی کاربر را تحلیل کن.' },
+  { name: 'Qwen', url: 'https://chat.qwen.ai', bestFor: 'متن فارسی و چندزبانه', task: 'متن فارسی روان برای این صفحه بنویس و نسخه کوتاه آن را هم بده.' },
+  { name: 'Mistral Le Chat', url: 'https://chat.mistral.ai', bestFor: 'بازنویسی و کوتاه‌کردن متن', task: 'متن را کوتاه‌تر و خواناتر کن و تیترهای میانی مناسب پیشنهاد بده.' },
+  { name: 'Meta AI', url: 'https://www.meta.ai', bestFor: 'ایده محتوا برای شبکه اجتماعی و سایت', task: 'از این موضوع چند ایده محتوا برای سایت و شبکه اجتماعی بده که به هم پیوند بخورند.' },
+  { name: 'Poe', url: 'https://poe.com', bestFor: 'مقایسه پاسخ چند مدل در یک جا', task: 'برای این کار سه رویکرد متفاوت پیشنهاد بده و مزیت و ضعف هرکدام را بگو.' },
+  { name: 'Google Search Console', url: 'https://search.google.com/search-console', bestFor: 'دیدن جست‌وجوهای واقعی و خطاهای ایندکس', task: 'این ابزار هوش مصنوعی نیست؛ برای دیدن کلمه‌هایی که سایت با آن دیده شده و خطاهای ایندکس از آن استفاده کن.' },
+  { name: 'Ahrefs', url: 'https://ahrefs.com', bestFor: 'تحقیق کلمه کلیدی و رقبا', task: 'ابزار تخصصی سئو است؛ حجم جست‌وجو و سختی کلمه کلیدی و صفحه‌های رقیب را با آن بررسی کن.' },
+  { name: 'Semrush', url: 'https://www.semrush.com', bestFor: 'تحقیق کلمه کلیدی و ممیزی سئو', task: 'ابزار تخصصی سئو است؛ فرصت‌های کلمه کلیدی و خطاهای فنی صفحه را با آن پیدا کن.' },
+  { name: 'Moz', url: 'https://moz.com', bestFor: 'اعتبار دامنه و بررسی پیوندها', task: 'ابزار تخصصی سئو است؛ اعتبار دامنه و کیفیت پیوندهای ورودی را با آن بسنج.' },
+  { name: 'Screaming Frog', url: 'https://www.screamingfrog.co.uk/seo-spider/', bestFor: 'ممیزی فنی و پیدا کردن لینک خراب', task: 'ابزار ممیزی فنی است؛ لینک خراب، عنوان تکراری و متای گمشده را با آن پیدا کن.' },
+  { name: 'AlsoAsked', url: 'https://alsoasked.com', bestFor: 'پرسش‌های واقعی مردم', task: 'پرسش‌های واقعی مردم درباره موضوع را پیدا کن و برای مقاله به کار ببر.' },
+  { name: 'AnswerThePublic', url: 'https://answerthepublic.com', bestFor: 'ایده موضوع از جست‌وجوی مردم', task: 'از عبارت‌های جست‌وجوی مردم ایده مقاله و بخش پرسش‌های پرتکرار بساز.' },
+  { name: 'PageSpeed Insights', url: 'https://pagespeed.web.dev', bestFor: 'سرعت و لایت‌هاوس', task: 'سرعت موبایل و دسکتاپ و خطاهای دسترس‌پذیری و سئو را با آن اندازه بگیر.' },
+];
+
+function ExternalAiAssistants({ data }: { data: SeoOverview }) {
+  const [pageKey, setPageKey] = useState(data.pages[0]?.key ?? 'home');
+  const [keyword, setKeyword] = useState('');
+  const [copied, setCopied] = useState('');
+  const page = data.pages.find((p) => p.key === pageKey) ?? data.pages[0];
+  const promptFor = (a: (typeof AI_ASSISTANTS)[number]) => [
+    'تو دستیار سئوی سایت «آرایشگاه‌یار» هستی؛ پلتفرم معرفی آرایشگاه‌های تأییدشده، رزرو آنلاین نوبت و فروشگاه تخصصی محصولات آرایشی، شروع از شیراز.',
+    `صفحه هدف: ${page?.label ?? ''} (${page?.path ?? '/'})`,
+    `عنوان فعلی: ${page?.title ?? ''}`,
+    `توضیح فعلی: ${page?.description ?? ''}`,
+    keyword.trim() ? `کلمه کلیدی هدف: ${keyword.trim()}` : 'کلمه کلیدی هدف را از عنوان صفحه برداشت کن.',
+    `داده واقعی سایت: ${data.indexStatus.activeSalons} سالن فعال، ${data.indexStatus.activeProducts} محصول فعال، ${data.indexStatus.publishedArticles} مقاله منتشرشده.`,
+    `کار تو: ${a.task}`,
+    'قانون‌ها: فارسی طبیعی و انسانی بنویس؛ کلمه کلیدی را تکرار نکن؛ قیمت، امتیاز، نظر مشتری یا خدمتی که در داده بالا نیست اختراع نکن؛ خروجی را آماده کپی در پنل سئو بده: عنوان متا، توضیح متا، کلمات کلیدی و اگر مقاله خواستم متن کامل با تیترهای میانی و پیوند داخلی پیشنهادی به صفحه‌های سایت.',
+  ].join('\n');
+  return (
+    <div className={cardCls}>
+      <h3 className="font-title text-title-md text-slate-900">دستیارهای هوش مصنوعی بیرونی سئو</h3>
+      <p className="font-body text-body-md text-slate-600 leading-relaxed">
+        اتصال مستقیم به این سرویس‌ها وجود ندارد و چیزی خودکار ارسال نمی‌شود. برای هرکدام پرامپت آماده فارسی
+        با داده واقعی صفحه ساخته می‌شود؛ آن را کپی کن، در سایت همان دستیار بچسبان، پاسخ را بخوان و ویرایش کن،
+        بعد نتیجه را در همین پنل ذخیره کن. هیچ پاسخی بدون خواندن تو منتشر نمی‌شود.
+      </p>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <label className="flex flex-col gap-1.5"><span className={labelCls}>صفحه هدف</span>
+          <select className={inputCls} value={pageKey} onChange={(e) => setPageKey(e.target.value)}>
+            {data.pages.map((p) => <option key={p.key} value={p.key}>{p.label} ({p.path})</option>)}
+          </select></label>
+        <label className="flex flex-col gap-1.5"><span className={labelCls}>کلمه کلیدی هدف (اختیاری)</span>
+          <input className={inputCls} value={keyword} maxLength={80} onChange={(e) => setKeyword(e.target.value)}
+            placeholder="مثلاً رزرو آرایشگاه شیراز" /></label>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        {AI_ASSISTANTS.map((a) => (
+          <article key={a.name} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <b dir="ltr" className="text-slate-900">{a.name}</b>
+              <a href={a.url} target="_blank" rel="noreferrer" className="text-teal-700 font-label text-label-sm hover:underline">سایت رسمی</a>
+            </div>
+            <p className="text-body-sm text-slate-600">بهترین برای: {a.bestFor}</p>
+            <button type="button" className={btnGhost + ' self-start'}
+              onClick={() => { void navigator.clipboard?.writeText(promptFor(a)).then(() => setCopied(a.name)).catch(() => setCopied('')); }}>
+              {copied === a.name ? 'پرامپت کپی شد' : 'کپی پرامپت آماده فارسی'}
+            </button>
+          </article>
+        ))}
       </div>
     </div>
   );

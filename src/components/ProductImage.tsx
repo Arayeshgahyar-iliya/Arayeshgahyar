@@ -9,6 +9,9 @@ interface ProductImageProps {
   fetchPriority?: 'high' | 'low' | 'auto';
   /** Compact frames (thumbs, cart) get tighter padding and no caption. */
   compact?: boolean;
+  focal?: { x: number; y: number; zoom: number };
+  /** Detail page: always show the complete original photo. */
+  full?: boolean;
 }
 
 /**
@@ -24,6 +27,8 @@ export function ProductImage({
   eager = false,
   fetchPriority,
   compact = false,
+  focal,
+  full = false,
 }: ProductImageProps) {
   const [failed, setFailed] = useState(false);
 
@@ -73,9 +78,12 @@ export function ProductImage({
           fetchPriority={fetchPriority}
           referrerPolicy="no-referrer"
           onError={() => setFailed(true)}
-          className={`absolute inset-0 h-full w-full object-contain ${
-            compact ? 'p-1' : 'p-3 sm:p-4'
-          } transition-transform duration-card-hover group-hover:scale-[1.03]`}
+          style={full ? undefined : {
+            objectPosition: `${focal?.x ?? 50}% ${focal?.y ?? 50}%`,
+            transform: `scale(${Math.max(1, Math.min(3, focal?.zoom ?? 1))})`,
+            transformOrigin: `${focal?.x ?? 50}% ${focal?.y ?? 50}%`,
+          }}
+          className={`absolute inset-0 h-full w-full ${full ? 'object-contain p-2 sm:p-4' : 'object-cover'}`}
         />
       )}
     </span>

@@ -1,3 +1,4 @@
+import type { ImageFocal } from '../../../../data/mockData';
 export type StoreTab = 'overview' | 'products' | 'add' | 'categories' | 'receipts' | 'orders';
 export type ProductFilter = 'all' | 'warehouse' | 'partner' | 'low_stock' | 'inactive';
 export type OrderStatusFilter = 'all' | 'pending' | 'confirmed' | 'preparing' | 'shipped' | 'delivered' | 'canceled';
@@ -45,4 +46,5 @@ export interface GalleryImageFile {
   id: string;
   file: File;
   previewUrl: string;
+  focal: ImageFocal;
 }

@@ -45,12 +45,11 @@ export function CookieConsentGate() {
       role="region"
       aria-label="تنظیمات کوکی‌های آرایشگاه‌یار"
     >
-      <div className="ay-cookie-banner pointer-events-auto mx-auto w-full max-w-3xl rounded-2xl bg-surface-container-low px-4 pb-4 pt-6 sm:px-5 sm:pb-5 sm:pt-7 flex flex-col gap-3">
-        <p className="font-title text-title-sm text-pearl">🍪 کوکی‌های آرایشگاه‌یار</p>
+      <div className="ay-cookie-banner pointer-events-auto mx-auto w-full max-w-xl rounded-[22px] bg-surface-container-low/95 px-4 py-4 sm:px-5 flex flex-col gap-3">
+        <p className="font-title text-title-sm text-pearl">کوکی‌ها</p>
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
           <p className="flex-1 font-body text-body-sm text-on-surface leading-relaxed">
-            برای ورود امن و نگهداری سبد خرید از کوکی‌های ضروری استفاده می‌کنیم. کوکی‌های ترجیحات
-            فقط با اجازه‌ی شما فعال می‌شوند.{' '}
+            کوکی ضروری برای ورود و سبد خرید لازم است؛ ترجیحات فقط با اجازه شما فعال می‌شود.{' '}
             <button
               type="button"
               onClick={() => openLegalModal('cookies')}
@@ -67,12 +66,12 @@ export function CookieConsentGate() {
               حریم خصوصی
             </button>
           </p>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="grid grid-cols-3 gap-2 shrink-0 w-full sm:w-auto">
             <button
               type="button"
               disabled={submitting}
               onClick={() => void save(false)}
-              className="min-h-[44px] px-4 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-md hover:border-primary disabled:opacity-60"
+              className="min-h-[44px] px-2 sm:px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-md hover:border-primary disabled:opacity-60"
             >
               فقط ضروری‌ها
             </button>
@@ -80,7 +79,7 @@ export function CookieConsentGate() {
               type="button"
               disabled={submitting}
               onClick={() => void save(true)}
-              className="min-h-[44px] px-5 rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md disabled:opacity-60"
+              className="min-h-[44px] px-2 sm:px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
             >
               {submitting ? 'در حال ثبت...' : 'پذیرش همه'}
             </button>
@@ -88,7 +87,7 @@ export function CookieConsentGate() {
               type="button"
               aria-expanded={expanded}
               onClick={() => setExpanded((v) => !v)}
-              className="min-h-[44px] px-3 rounded-full text-on-surface-variant font-label text-label-md hover:text-primary"
+              className="min-h-[44px] px-2 sm:px-3 rounded-xl text-on-surface-variant font-label text-label-md hover:text-primary"
             >
               تنظیمات
             </button>

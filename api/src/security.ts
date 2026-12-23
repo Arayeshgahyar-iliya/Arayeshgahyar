@@ -268,6 +268,9 @@ export interface SiteAppearanceConfig {
   buttonThemePreset: ButtonThemePreset;
   themeColors: SiteThemeColors;
   showAmbientGlow: boolean;
+  glowColor: string;
+  glowIntensity: number;
+  glowSize: number;
   hideSiteLogo: boolean;
   brandTagline: string;
   heroEyebrow: string;
@@ -301,6 +304,9 @@ export const DEFAULT_SITE_APPEARANCE: SiteAppearanceConfig = {
     light: { ...DEFAULT_THEME_COLORS.light },
   },
   showAmbientGlow: true,
+  glowColor: '#e5c158',
+  glowIntensity: 55,
+  glowSize: 520,
   hideSiteLogo: false,
   brandTagline: 'نوبت‌دهی تخصصی شیراز',
   heroEyebrow: 'آرایشگاه‌یار • استاندارد شفاف خدمات آرایشی شیراز',
@@ -400,6 +406,9 @@ export function normalizeAppearanceInput(raw: unknown): SiteAppearanceConfig {
           light: { ...DEFAULT_THEME_COLORS.light },
         },
     showAmbientGlow: typeof obj.showAmbientGlow === 'boolean' ? obj.showAmbientGlow : base.showAmbientGlow,
+    glowColor: typeof obj.glowColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(obj.glowColor) ? obj.glowColor.toLowerCase() : base.glowColor,
+    glowIntensity: Number.isFinite(Number(obj.glowIntensity)) ? Math.max(0, Math.min(100, Math.round(Number(obj.glowIntensity)))) : base.glowIntensity,
+    glowSize: Number.isFinite(Number(obj.glowSize)) ? Math.max(240, Math.min(900, Math.round(Number(obj.glowSize)))) : base.glowSize,
     hideSiteLogo: typeof obj.hideSiteLogo === 'boolean' ? obj.hideSiteLogo : base.hideSiteLogo,
     brandTagline: cleanStr(obj.brandTagline, base.brandTagline, 80),
     heroEyebrow: cleanStr(obj.heroEyebrow, base.heroEyebrow, 120),

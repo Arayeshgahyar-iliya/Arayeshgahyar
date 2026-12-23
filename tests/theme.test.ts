@@ -108,3 +108,15 @@ test('derived vars keep AA contrast for defaults and previously saved colors', (
     }
   }
 });
+
+test('owner glow settings are validated and clamped', async () => {
+  const { normalizeAppearanceInput } = await import('../api/src/security');
+  const good = normalizeAppearanceInput({ glowColor: '#AABBCC', glowIntensity: 250, glowSize: 5000, showAmbientGlow: false });
+  assert.equal(good.glowColor, '#aabbcc');
+  assert.equal(good.glowIntensity, 100);
+  assert.equal(good.glowSize, 900);
+  assert.equal(good.showAmbientGlow, false);
+  const bad = normalizeAppearanceInput({ glowColor: 'red;evil', glowIntensity: 'x', glowSize: 1 });
+  assert.equal(bad.glowColor, '#e5c158');
+  assert.equal(bad.glowSize, 240);
+});

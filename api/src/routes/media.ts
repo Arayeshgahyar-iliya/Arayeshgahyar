@@ -115,7 +115,7 @@ async function authorizeMediaMutation(
     return { ok: false, resolvedEntityId: svc.id };
   }
 
-  if (entityType === 'product_cover' || entityType === 'product_gallery') {
+  if (entityType === 'product_cover' || entityType === 'product_cover_card' || entityType === 'product_gallery') {
     const prod = await c.env.DB.prepare(
       `SELECT id, seller_salon_id FROM products WHERE (id = ? OR slug = ?) AND deleted_at IS NULL`
     )
@@ -192,6 +192,11 @@ async function syncEntityImageOnUpload(
         .bind(params.url, now, params.entityId)
         .run();
       break;
+    case 'product_cover_card':
+      await c.env.DB.prepare(`UPDATE products SET card_image_key = ?, updated_at = ? WHERE id = ?`)
+        .bind(params.url, now, params.entityId)
+        .run();
+      break;
     case 'product_gallery':
       await c.env.DB.prepare(
         `INSERT INTO product_gallery (id, product_id, image_key, alt_text, sort_order, created_at)
@@ -210,6 +215,58 @@ async function syncEntityImageOnUpload(
 
 export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariables }> {
   const router = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+
+
+  const focal = (v: unknown, fallback: number, min: number, max: number) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+  };
+  async function productImageAuth(c: AppContext, rawId: string) {
+    const user = c.get('authUser');
+    if (!user) return null;
+    const prod = await c.env.DB.prepare(
+      `SELECT id, name, cover_image_key, cover_focal_x, cover_focal_y, cover_zoom
+         FROM products WHERE (id = ? OR slug = ?) AND deleted_at IS NULL`
+    ).bind(rawId, rawId).first<Record<string, unknown>>();
+    if (!prod) return null;
+    const authz = await authorizeMediaMutation(c, user, 'product_cover', String(prod.id));
+    return authz.ok ? prod : null;
+  }
+  router.get('/product-images/:id', requireAuth(), async (c: AppContext) => {
+    const prod = await productImageAuth(c, c.req.param('id') ?? '');
+    if (!prod) return c.json({ error: 'forbidden_or_not_found' }, 403);
+    const gallery = await c.env.DB.prepare(
+      `SELECT id, image_key, alt_text, focal_x, focal_y, zoom FROM product_gallery
+        WHERE product_id = ? AND deleted_at IS NULL ORDER BY sort_order, created_at`
+    ).bind(String(prod.id)).all<Record<string, unknown>>();
+    return c.json({
+      cover: { src: String(prod.cover_image_key || ''), focal: { x: Number(prod.cover_focal_x ?? 50), y: Number(prod.cover_focal_y ?? 50), zoom: Number(prod.cover_zoom ?? 1) } },
+      gallery: gallery.results.map((g) => ({ id: String(g.id), src: String(g.image_key), alt: String(g.alt_text),
+        focal: { x: Number(g.focal_x ?? 50), y: Number(g.focal_y ?? 50), zoom: Number(g.zoom ?? 1) } })),
+    });
+  });
+  router.patch('/product-images/:id', requireAuth(), async (c: AppContext) => {
+    const prod = await productImageAuth(c, c.req.param('id') ?? '');
+    if (!prod) return c.json({ error: 'forbidden_or_not_found' }, 403);
+    const body = await readJsonBody(c);
+    const cover = (body?.cover ?? {}) as Record<string, unknown>;
+    const stmts = [c.env.DB.prepare(
+      `UPDATE products SET cover_focal_x = ?, cover_focal_y = ?, cover_zoom = ?, updated_at = ? WHERE id = ?`
+    ).bind(focal(cover.x, 50, 0, 100), focal(cover.y, 50, 0, 100), focal(cover.zoom, 1, 1, 3), nowUtcIso(), String(prod.id))];
+    if (Array.isArray(body?.gallery)) {
+      for (const item of body.gallery.slice(0, 12)) {
+        if (!item || typeof item !== 'object') continue;
+        const g = item as Record<string, unknown>;
+        stmts.push(c.env.DB.prepare(
+          `UPDATE product_gallery SET focal_x = ?, focal_y = ?, zoom = ? WHERE id = ? AND product_id = ? AND deleted_at IS NULL`
+        ).bind(focal(g.x, 50, 0, 100), focal(g.y, 50, 0, 100), focal(g.zoom, 1, 1, 3), String(g.id ?? ''), String(prod.id)));
+      }
+    }
+    await c.env.DB.batch(stmts);
+    await writeAuditLog(c, { actorUserId: c.get('authUser')!.id, actorRole: c.get('authUser')!.role,
+      action: 'PRODUCT_IMAGE_FOCAL_UPDATED', targetType: 'products', targetId: String(prod.id) }).catch(() => undefined);
+    return c.json({ ok: true });
+  });
 
   // List media items attached to an entity
   router.get('/entity/:entityType/:entityId', async (c: AppContext) => {

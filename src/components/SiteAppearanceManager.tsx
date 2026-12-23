@@ -21,6 +21,7 @@ import {
   readableOn,
   type ThemeColorField,
 } from '../lib/themeColors';
+import { glowStyle } from '../lib/glow';
 
 interface SiteAppearanceManagerProps {
   onSaved?: (msg: string) => void;
@@ -530,6 +531,40 @@ export function SiteAppearanceManager({ onSaved }: SiteAppearanceManagerProps) {
               </button>
             );
           })}
+        </div>
+        <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4 flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-title text-title-md text-pearl">نور محو بالای صفحه</h3>
+              <p className="text-body-sm text-on-surface-variant">فقط مالک؛ رنگ، شدت و اندازه با پیش‌نمایش زنده در هر دو تم. با ذخیره فوری روی سایت اعمال می‌شود.</p>
+            </div>
+            <button type="button" className="min-h-[44px] px-4 rounded-xl border border-outline"
+              onClick={() => { updateAppearance('glowColor', '#e5c158'); updateAppearance('glowIntensity', 55); updateAppearance('glowSize', 520); updateAppearance('showAmbientGlow', true); }}>
+              برگشت به پیش‌فرض
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <label className="flex flex-col gap-2 text-label-sm">رنگ نور
+              <span className="flex items-center gap-2">
+                <input type="color" value={appearance.glowColor} onChange={(e) => updateAppearance('glowColor', e.target.value)} className="w-14 h-11 rounded-lg bg-transparent cursor-pointer" />
+                <input dir="ltr" value={appearance.glowColor} onChange={(e) => updateAppearance('glowColor', e.target.value)} className="min-h-[44px] flex-1 px-3 rounded-xl bg-surface-container border border-outline-variant" />
+              </span>
+            </label>
+            <label className="flex flex-col gap-2 text-label-sm">شدت نور: {toFaDigits(appearance.glowIntensity)}٪
+              <input type="range" min={0} max={100} value={appearance.glowIntensity} onChange={(e) => updateAppearance('glowIntensity', Number(e.target.value))} className="min-h-[44px] accent-[#e5c158]" />
+            </label>
+            <label className="flex flex-col gap-2 text-label-sm">اندازه نور: {toFaDigits(appearance.glowSize)} پیکسل
+              <input type="range" min={240} max={900} step={20} value={appearance.glowSize} onChange={(e) => updateAppearance('glowSize', Number(e.target.value))} className="min-h-[44px] accent-[#e5c158]" />
+            </label>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {([['#06090e','#eef4f6','پیش‌نمایش تم تیره'],['#dfe9f3','#10222f','پیش‌نمایش تم روشن']] as const).map(([bg,fg,label]) => (
+              <div key={label} className="relative overflow-hidden rounded-2xl border border-outline-variant h-40" style={{ background: bg, color: fg }}>
+                {appearance.showAmbientGlow && <div aria-hidden="true" className="absolute inset-x-0 top-0" style={glowStyle(appearance.glowColor, appearance.glowIntensity, appearance.glowSize)} />}
+                <div className="relative p-4"><b>آرایشگاه‌یار</b><p className="text-sm opacity-75 mt-1">{label}</p></div>
+              </div>
+            ))}
+          </div>
         </div>
       </section>
 
