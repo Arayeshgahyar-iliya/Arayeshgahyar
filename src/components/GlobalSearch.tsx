@@ -42,7 +42,7 @@ const BARBER: [string, string, string][] = [
   ['سفارش‌های سالن', 'orders', 'سفارش ارسال'], ['نظرات مشتریان', 'reviews', 'نظر امتیاز'],
 ];
 
-export function GlobalSearch() {
+export function GlobalSearch({ variant = 'icon' }: { variant?: 'icon' | 'bar' } = {}) {
   const { salons, products, authUser, hasPermission } = useApp();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -98,12 +98,19 @@ export function GlobalSearch() {
 
   return (
     <>
+      {variant === 'bar' ? (
+        <button type="button" onClick={() => setOpen(true)} aria-label="جستجوی سراسری سایت"
+          className="flex w-full min-w-0 items-center gap-2 h-11 px-3.5 rounded-xl bg-surface-container border border-outline text-right hover:border-primary transition-colors">
+          <span className="material-symbols-outlined text-title-md text-primary shrink-0" aria-hidden="true">search</span>
+          <span className="truncate font-label text-label-md text-on-surface-variant">جستجوی سالن، خدمت یا محصول…</span>
+          <kbd className="hidden xl:inline ms-auto font-label text-[10px] text-on-surface-variant border border-outline rounded px-1 shrink-0" dir="ltr">Ctrl K</kbd>
+        </button>
+      ) : (
       <button type="button" onClick={() => setOpen(true)} aria-label="جستجوی سراسری سایت"
-        className="inline-flex items-center justify-center gap-2 w-11 lg:w-auto h-11 lg:px-3.5 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary transition-colors shrink-0">
+        className="inline-flex items-center justify-center gap-2 w-11 h-11 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary transition-colors shrink-0">
         <span className="material-symbols-outlined text-title-md" aria-hidden="true">search</span>
-        <span className="hidden lg:inline font-label text-label-sm text-on-surface-variant">جستجو…</span>
-        <kbd className="hidden xl:inline font-label text-[10px] text-on-surface-variant border border-outline rounded px-1" dir="ltr">Ctrl K</kbd>
       </button>
+      )}
       {open && (
         <div className="fixed inset-0 z-[70] flex items-start justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-label="جستجوی سراسری">
           <button type="button" aria-label="بستن جستجو" className="absolute inset-0 bg-black/55 backdrop-blur-sm" onClick={() => setOpen(false)} />
