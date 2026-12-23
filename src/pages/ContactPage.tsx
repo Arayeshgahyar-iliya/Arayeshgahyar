@@ -7,15 +7,14 @@ import { SafeImage } from '../components/SafeImage';
 import { StatusAlert } from '../components/StatusAlert';
 import { useApp } from '../context/AppContext';
 import { apiFetch, type BotProtectionPayload } from '../lib/api';
-import { resolveSiteLogo, resolveTelegramBotUrl } from '../lib/telegram';
+import { resolveEmailHref, resolveSiteLogo, resolveSocialUrl, resolveTelegramBotUrl } from '../lib/telegram';
 
 function cleanHandle(url: string | null | undefined): string {
   return (url || '').replace(/^https?:\/\//, '');
 }
 
-function optionalExternalUrl(raw: string | undefined): string {
-  const val = (raw || '').trim();
-  return /^https?:\/\//i.test(val) ? val : '';
+function optionalExternalUrl(platform: string, raw: string | undefined): string {
+  return resolveSocialUrl(platform, raw);
 }
 
 export default function ContactPage() {
@@ -56,9 +55,20 @@ export default function ContactPage() {
               {
                 name: 'تلگرام',
                 handle: cleanHandle(siteSettings.supportTelegram),
-                href: optionalExternalUrl(siteSettings.supportTelegram),
+                href: optionalExternalUrl('telegram', siteSettings.supportTelegram),
                 platform: 'telegram' as const,
                 external: true,
+              },
+            ]
+          : []),
+        ...(siteSettings.supportEmail?.trim()
+          ? [
+              {
+                name: 'ایمیل',
+                handle: siteSettings.supportEmail.trim(),
+                href: resolveEmailHref(siteSettings.supportEmail),
+                platform: 'email' as const,
+                external: false,
               },
             ]
           : []),
@@ -67,7 +77,7 @@ export default function ContactPage() {
               {
                 name: 'اینستاگرام',
                 handle: cleanHandle(siteSettings.instagramHandle),
-                href: optionalExternalUrl(siteSettings.instagramHandle),
+                href: optionalExternalUrl('instagram', siteSettings.instagramHandle),
                 platform: 'instagram' as const,
                 external: true,
               },
@@ -78,7 +88,7 @@ export default function ContactPage() {
               {
                 name: 'بله',
                 handle: cleanHandle(siteSettings.baleHandle),
-                href: optionalExternalUrl(siteSettings.baleHandle),
+                href: optionalExternalUrl('bale', siteSettings.baleHandle),
                 platform: 'bale' as const,
                 external: true,
               },
@@ -89,7 +99,7 @@ export default function ContactPage() {
               {
                 name: 'ایتا',
                 handle: cleanHandle(siteSettings.eitaaHandle),
-                href: optionalExternalUrl(siteSettings.eitaaHandle),
+                href: optionalExternalUrl('eitaa', siteSettings.eitaaHandle),
                 platform: 'eitaa' as const,
                 external: true,
               },
@@ -100,7 +110,7 @@ export default function ContactPage() {
               {
                 name: 'روبیکا',
                 handle: cleanHandle(siteSettings.rubikaHandle),
-                href: optionalExternalUrl(siteSettings.rubikaHandle),
+                href: optionalExternalUrl('rubika', siteSettings.rubikaHandle),
                 platform: 'rubika' as const,
                 external: true,
               },
@@ -137,7 +147,7 @@ export default function ContactPage() {
 
   return (
     <Layout>
-      <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-10 lg:py-16 flex flex-col gap-14">
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-10 lg:py-16 flex flex-col gap-14">
         <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex flex-col gap-3">
             <h1 className="font-display text-display-lg-mobile lg:text-display-lg text-pearl">
