@@ -24,6 +24,7 @@ import {
   sendTelegramMessage,
 } from '../../payments';
 import type { AppContext } from '../../types';
+import { invalidateBotCaches } from '../telegram/shared';
 import type { AdminRouter } from './shared';
 
 export function registerAdminPaymentRoutes(router: AdminRouter): void {
@@ -316,6 +317,7 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
         user.id
       )
       .run();
+    invalidateBotCaches();
     await writeAuditLog(c, {
       actorUserId: user.id,
       actorRole: user.role,
