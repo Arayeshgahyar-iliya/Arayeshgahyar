@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
+import { IMAGES } from '../data/mockData';
 import { resolveSiteLogo } from '../lib/telegram';
 
 type AboutTab = 'how' | 'trust' | 'roadmap';
@@ -13,7 +14,7 @@ export default function AboutPage() {
 
   return (
     <Layout withAmbientGlow>
-      <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-10 lg:py-14 flex flex-col gap-10">
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-10 lg:py-14 flex flex-col gap-10">
         {/* Hero */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
           <div className="lg:col-span-7 flex flex-col gap-4">
@@ -32,8 +33,14 @@ export default function AboutPage() {
               {!siteSettings.appearance.hideSiteLogo && (
                 <div className="h-44 rounded-xl bg-surface flex items-center justify-center p-4 border border-outline-variant">
                   <SafeImage
-                    src={resolveSiteLogo(siteSettings)}
+                    src={
+                      resolveSiteLogo(siteSettings) === IMAGES.logo
+                        ? IMAGES.logoLarge
+                        : resolveSiteLogo(siteSettings)
+                    }
                     alt="هویت بصری آرایشگاه‌یار"
+                    width={512}
+                    height={512}
                     className="w-36 h-36 rounded-full object-cover border border-gold-verified/50 shadow-[0_0_32px_rgba(229,193,88,0.18)]"
                   />
                 </div>
