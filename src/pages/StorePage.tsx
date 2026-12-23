@@ -6,7 +6,6 @@ import { PaginationControls } from '../components/PaginationControls';
 import { PlatformLogo } from '../components/PlatformLogo';
 import { StatusAlert } from '../components/StatusAlert';
 import { SafeImage } from '../components/SafeImage';
-import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
 import { formatToman, Product, toFaDigits } from '../data/mockData';
 import { apiFetch, type BotProtectionPayload, type DeliveryMethod, type UserAddressItem } from '../lib/api';
@@ -21,6 +20,8 @@ export default function StorePage() {
     productCategories,
     salons,
     bootstrapLoading,
+    bootstrapError,
+    refreshBootstrap,
     featureFlags,
     siteSettings,
     authUser,
@@ -272,7 +273,7 @@ export default function StorePage() {
 
   return (
     <Layout>
-      <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-12 flex flex-col gap-gutter-xl">
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-12 flex flex-col gap-gutter-xl">
         {/* Short Hero */}
         <section className="relative overflow-hidden rounded-xl bg-surface-container-low border border-outline p-gutter-lg md:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex flex-col gap-2">
@@ -587,6 +588,18 @@ export default function StorePage() {
                     />
                   ))}
                 </section>
+              ) : bootstrapError && products.length === 0 ? (
+                <section className="bg-surface-container-low border border-error/40 rounded-xl p-10 text-center flex flex-col items-center gap-3">
+                  <h2 className="font-title text-title-lg text-pearl">دریافت محصولات فروشگاه ناموفق بود</h2>
+                  <p className="font-body text-body-md text-on-surface-variant">{bootstrapError}</p>
+                  <button
+                    type="button"
+                    onClick={() => void refreshBootstrap()}
+                    className="mt-2 min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-lg"
+                  >
+                    تلاش مجدد
+                  </button>
+                </section>
               ) : filteredProducts.length > 0 ? (
                 <>
                   <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
@@ -670,7 +683,7 @@ export default function StorePage() {
                                     تأمین مستقیم
                                   </span>
                                 ) : (
-                                  <VerifiedBadge compact />
+                                  <span className="px-2 py-0.5 rounded-lg bg-surface-container-high border border-outline text-on-surface-variant font-label text-label-sm shrink-0">سالن همکار</span>
                                 )}
                               </div>
                             </div>
@@ -705,6 +718,7 @@ export default function StorePage() {
                             <div className="grid grid-cols-2 gap-2">
                               <Link
                                 to={`/product/${product.id}`}
+                                aria-label={`مشخصات و بررسی ${product.name}`}
                                 className="btn-cta-glass min-h-[40px] rounded-xl font-label text-label-sm flex items-center justify-center whitespace-nowrap"
                               >
                                 مشخصات و بررسی
@@ -773,7 +787,7 @@ export default function StorePage() {
                   type="button"
                   onClick={() => setOrderingProduct(null)}
                   aria-label="بستن"
-                  className="w-9 h-9 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center text-secondary hover:text-primary"
+                  className="w-11 h-11 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center text-secondary hover:text-primary"
                 >
                   <span className="material-symbols-outlined" aria-hidden="true">
                     close
