@@ -1,5 +1,5 @@
 import type { AppContext } from '../../types';
-import { mainMenu, listCategories, homeRow, effectivePrice, reply, faNum, styleButtons } from './shared';
+import { mainMenu, listCategories, homeRow, effectivePrice, reply, faNum, styleButtons, shortText, chunkText } from './shared';
 import type { InlineButton, ProductRow } from './shared';
 
 interface ProductFilter { category?: string; categoryId?: string; query?: string }
@@ -55,8 +55,10 @@ export async function showProducts(
       ],
     }, callbackQueryId);
   }
+  // Long names stay readable: clean word-boundary summary in the list,
+  // full name and description on the product page itself.
   const buttons: InlineButton[][] = items.map((p) => [
-    { text: `${p.telegram_photo_file_id || p.cover_image_key ? '' : ''} ${p.name} — ${faNum(effectivePrice(p))} تومان`,
+    { text: `${shortText(p.name, 52)} — ${faNum(effectivePrice(p))} تومان`,
       callback_data: `p:${p.id}` },
   ]);
   const nav: InlineButton[] = [];
@@ -108,7 +110,7 @@ export async function showFavorites(c: AppContext, chatId: string, telegramUserI
     }, callbackQueryId);
   }
   const buttons: InlineButton[][] = rows.results.map((p) => [
-    { text: `${p.name} — ${faNum(effectivePrice(p))} تومان`, callback_data: `p:${p.id}` },
+    { text: `${shortText(p.name, 48)} — ${faNum(effectivePrice(p))} تومان`, callback_data: `p:${p.id}` },
     { text: '➕', callback_data: `cartadd:${p.id}` },
   ]);
   buttons.push([{ text: 'سبد خرید', callback_data: 'cart' }], homeRow);
@@ -132,7 +134,7 @@ export async function showProduct(c: AppContext, chatId: string, productId: stri
     p.name,
     p.brand ? `برند: ${p.brand}` : '',
     '',
-    p.description?.slice(0, 500) ?? '',
+    (p.description ?? '').trim(),
     '',
     `قیمت: ${faNum(price)} تومان`,
     `نوع تحویل: ${typeFa}`,
@@ -157,7 +159,14 @@ export async function showProduct(c: AppContext, chatId: string, productId: stri
     { text: 'بازگشت به محصولات', callback_data: 'products' },
     { text: 'مشاهده در سایت', url: `${c.env.APP_ORIGIN.replace(/\/$/, '')}/product/${encodeURIComponent(p.id)}` },
   ]);
-  const caption = lines.join('\n').slice(0, 1024);
+  const fullText = lines.join('\n');
+  // Photo captions cap at 1024 chars in Telegram: keep a clean summary
+  // on the photo and send the complete text as follow-up message(s),
+  // so long names/descriptions are never cut mid-word or lost.
+  const caption = fullText.length <= 1024
+    ? fullText
+    : [shortText(p.name, 120), p.brand ? `برند: ${p.brand}` : '', `قیمت: ${faNum(price)} تومان`, 'توضیح کامل در پیام بعدی آمده است.']
+        .filter(Boolean).join('\n');
   const coverKey = (p as ProductRow & { card_image_key?: string; cover_image_key?: string }).card_image_key || (p as ProductRow & { cover_image_key?: string }).cover_image_key || '';
   const origin = c.env.APP_ORIGIN.replace(/\/$/, '');
   const photoRef = (coverKey
@@ -183,9 +192,27 @@ export async function showProduct(c: AppContext, chatId: string, productId: stri
           chat_id: chatId,
           photo: photoRef,
           caption,
-          reply_markup: styleButtons({ inline_keyboard: buttons }),
+          ...(fullText.length <= 1024
+            ? { reply_markup: styleButtons({ inline_keyboard: buttons }) }
+            : {}),
         }),
       }).catch(() => undefined);
+      if (fullText.length > 1024) {
+        const chunks = chunkText(fullText);
+        for (let i = 0; i < chunks.length; i += 1) {
+          await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: chatId,
+              text: chunks[i],
+              ...(i === chunks.length - 1
+                ? { reply_markup: styleButtons({ inline_keyboard: buttons }) }
+                : {}),
+            }),
+          }).catch(() => undefined);
+        }
+      }
       return c.json({ ok: true });
     }
     return c.json({
@@ -196,7 +223,12 @@ export async function showProduct(c: AppContext, chatId: string, productId: stri
       reply_markup: styleButtons({ inline_keyboard: buttons }),
     });
   }
-  return reply(c, chatId,
-    `جای عکس «${p.name}»\nعکس این محصول هنوز ثبت نشده است.\n\n${lines.join('\n')}`,
-    { inline_keyboard: buttons }, callbackQueryId);
+  const chunks = chunkText(`جای عکس «${shortText(p.name, 120)}»\nعکس این محصول هنوز ثبت نشده است.\n\n${fullText}`);
+  let last: Response | undefined;
+  for (let i = 0; i < chunks.length; i += 1) {
+    last = await reply(c, chatId, chunks[i],
+      i === chunks.length - 1 ? { inline_keyboard: buttons } : undefined,
+      i === 0 ? callbackQueryId : undefined);
+  }
+  return last ?? reply(c, chatId, fullText, { inline_keyboard: buttons }, callbackQueryId);
 }
