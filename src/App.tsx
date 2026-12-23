@@ -5,7 +5,6 @@ import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppProvider } from './context/AppContext';
 import { PORTAL_ROUTES, ROUTES } from './lib/routes';
 import { HomePage } from './pages/HomePage';
-import { LoginPage } from './pages/LoginPage';
 
 const CHUNK_RELOAD_KEY = 'ay_chunk_reload_v1';
 
@@ -42,6 +41,9 @@ function lazyWithRetry<T extends ComponentType<any>>(
 }
 
 // Secondary public routes loaded on-demand so homepage keeps minimal initial JS/CSS (no Leaflet on /)
+const LoginPage = lazyWithRetry(() =>
+  import('./pages/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
 const SalonsPage = lazyWithRetry(() =>
   import('./pages/SalonsPage').then((m) => ({ default: m.SalonsPage }))
 );
@@ -75,6 +77,163 @@ function RouteLoadingFallback() {
       <p className="font-body text-body-md text-on-surface-variant">در حال بارگذاری صفحه...</p>
     </div>
   );
+}
+
+
+const SITE_ORIGIN = 'https://arayeshgahyar.ir';
+const DEFAULT_TITLE = 'آرایشگاه‌یار | پیدا کن • مقایسه کن • نوبت بگیر';
+const DEFAULT_DESCRIPTION =
+  'پلتفرم معرفی آرایشگاه‌های تأییدشده، مقایسه شفاف خدمات و قیمت، نوبت‌دهی آنلاین و فروشگاه تخصصی؛ شروع از شیراز.';
+
+// Per-route title/description/canonical/robots for JS-rendering crawlers and
+// browser tabs/history. Static index.html meta remains the fallback for
+// scrapers that do not execute JavaScript (SPA limitation, see audit report).
+const ROUTE_META: Array<{ prefix: string; title: string; description: string; noindex?: boolean }> = [
+  { prefix: '/salons', title: 'آرایشگاه‌های شیراز | آرایشگاه‌یار', description: 'فهرست آرایشگاه‌های تأییدشده شیراز؛ مقایسه خدمات، تعرفه و امتیاز و رزرو آنلاین نوبت.' },
+  { prefix: '/salon/', title: 'مشخصات آرایشگاه | آرایشگاه‌یار', description: 'خدمات، تعرفه، استادکاران و رزرو آنلاین نوبت در آرایشگاه‌یار.' },
+  { prefix: '/booking', title: 'رزرو آنلاین نوبت | آرایشگاه‌یار', description: 'رزرو آنلاین و رایگان نوبت آرایشگاه در شیراز با انتخاب استادکار و خدمت.' },
+  { prefix: '/store', title: 'فروشگاه تخصصی | آرایشگاه‌یار', description: 'خرید محصولات مراقبتی و تخصصی آرایشی از انبار مرکزی و سالن‌های همکار تأییدشده.' },
+  { prefix: '/product/', title: 'مشخصات محصول | آرایشگاه‌یار', description: 'مشخصات، قیمت و موجودی محصول در فروشگاه تخصصی آرایشگاه‌یار.' },
+  { prefix: '/verified', title: 'نشان تأیید آرایشگاه‌یار', description: 'نشان تأیید پلتفرم آرایشگاه‌یار چگونه و پس از چه بررسی‌هایی صادر می‌شود؟' },
+  { prefix: '/complaints', title: 'شکایات و نظرات | آرایشگاه‌یار', description: 'ثبت و پیگیری شکایت یا نظر درباره خدمات آرایشگاه‌ها و سفارش‌های فروشگاه با کد پیگیری.' },
+  { prefix: '/partner-register', title: 'همکاری آرایشگاه‌ها | آرایشگاه‌یار', description: 'ثبت درخواست همکاری آرایشگاه‌ها و استادکاران با پلتفرم آرایشگاه‌یار.' },
+  { prefix: '/about', title: 'درباره ما | آرایشگاه‌یار', description: 'آرایشگاه‌یار؛ پلتفرم معرفی آرایشگاه‌های تأییدشده، نوبت‌دهی آنلاین و فروشگاه تخصصی، شروع از شیراز.' },
+  { prefix: '/contact', title: 'تماس با ما | آرایشگاه‌یار', description: 'راه‌های تماس با پشتیبانی آرایشگاه‌یار و پاسخ پرسش‌های پرتکرار.' },
+  { prefix: '/legal', title: 'قوانین و سیاست‌ها | آرایشگاه‌یار', description: 'شرایط استفاده، حریم خصوصی، کوکی‌ها و قوانین پرداخت و مرجوعی آرایشگاه‌یار.' },
+  { prefix: '/terms', title: 'شرایط استفاده | آرایشگاه‌یار', description: 'شرایط و قوانین استفاده از پلتفرم آرایشگاه‌یار.' },
+  { prefix: '/privacy', title: 'حریم خصوصی | آرایشگاه‌یار', description: 'سیاست حریم خصوصی و حفاظت از داده‌های کاربران آرایشگاه‌یار.' },
+  { prefix: '/login', title: 'ورود | آرایشگاه‌یار', description: DEFAULT_DESCRIPTION, noindex: true },
+  { prefix: '/signin', title: 'ورود | آرایشگاه‌یار', description: DEFAULT_DESCRIPTION, noindex: true },
+  { prefix: '/auth', title: 'ورود | آرایشگاه‌یار', description: DEFAULT_DESCRIPTION, noindex: true },
+  { prefix: '/register', title: 'ثبت‌نام | آرایشگاه‌یار', description: DEFAULT_DESCRIPTION, noindex: true },
+  { prefix: '/signup', title: 'ثبت‌نام | آرایشگاه‌یار', description: DEFAULT_DESCRIPTION, noindex: true },
+  { prefix: '/forgot-password', title: 'بازیابی رمز عبور | آرایشگاه‌یار', description: DEFAULT_DESCRIPTION, noindex: true },
+  { prefix: '/reset-password', title: 'بازیابی رمز عبور | آرایشگاه‌یار', description: DEFAULT_DESCRIPTION, noindex: true },
+  { prefix: '/account', title: 'حساب کاربری | آرایشگاه‌یار', description: DEFAULT_DESCRIPTION, noindex: true },
+  { prefix: '/claim', title: 'تحویل پنل آرایشگاه | آرایشگاه‌یار', description: DEFAULT_DESCRIPTION, noindex: true },
+  { prefix: '/claim-salon', title: 'تحویل پنل آرایشگاه | آرایشگاه‌یار', description: DEFAULT_DESCRIPTION, noindex: true },
+];
+
+// Legacy alias routes render the same page as a canonical route; point
+// their canonical/og:url at the canonical path so search engines index
+// one URL per page instead of duplicates. /legal/terms and /legal/privacy
+// are the tab URLs of the same documents served at /terms and /privacy.
+const ALIAS_CANONICAL: Record<string, string> = {
+  '/about-us': ROUTES.about,
+  '/contact-us': ROUTES.contact,
+  '/support': ROUTES.contact,
+  '/signin': ROUTES.login,
+  '/auth': ROUTES.login,
+  '/signup': ROUTES.register,
+  '/reset-password': ROUTES.forgotPassword,
+  '/claim-salon': ROUTES.claimSalon,
+  '/legal/terms': ROUTES.terms,
+  '/legal/privacy': ROUTES.privacy,
+};
+
+// Every path the router actually serves (mirrors <Routes> below, without
+// the catch-all). Anything else is the 404 page and must be noindex
+// instead of inheriting the homepage's index,follow meta.
+const KNOWN_ROUTE_PATTERNS: string[] = [
+  ROUTES.home,
+  '/index.html',
+  ROUTES.salons,
+  ROUTES.salonDetail,
+  ROUTES.booking,
+  ROUTES.bookingWithSalon,
+  ROUTES.store,
+  ROUTES.productDetail,
+  ROUTES.verified,
+  ROUTES.complaints,
+  ROUTES.partnerRegister,
+  ROUTES.about,
+  '/about-us',
+  ROUTES.contact,
+  '/contact-us',
+  '/support',
+  ROUTES.legal,
+  ROUTES.legalTab,
+  ROUTES.terms,
+  ROUTES.privacy,
+  ROUTES.login,
+  '/signin',
+  '/auth',
+  ROUTES.register,
+  '/signup',
+  ROUTES.forgotPassword,
+  '/reset-password',
+  ROUTES.account,
+  ROUTES.claimSalon,
+  ROUTES.claimSalonWithCode,
+  '/claim-salon',
+  PORTAL_ROUTES.barber,
+  '/salon-panel',
+  PORTAL_ROUTES.admin,
+  `${PORTAL_ROUTES.admin}/:section`,
+  PORTAL_ROUTES.owner,
+  `${PORTAL_ROUTES.owner}/:section`,
+];
+
+function isKnownRoute(pathname: string): boolean {
+  const segs = pathname.split('/').filter(Boolean);
+  return KNOWN_ROUTE_PATTERNS.some((pattern) => {
+    const patternSegs = pattern.split('/').filter(Boolean);
+    return (
+      patternSegs.length === segs.length &&
+      patternSegs.every((seg, i) => seg.startsWith(':') || seg === segs[i])
+    );
+  });
+}
+
+function setMeta(selector: string, attr: string, value: string) {
+  const el = document.head.querySelector(selector);
+  if (el) el.setAttribute(attr, value);
+}
+
+function RouteMeta() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const cleanPath = pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
+    // Alias/duplicate URLs canonicalize to their primary path; a salon-
+    // specific booking URL is the same page as /booking with a preselection.
+    const canonicalPath =
+      ALIAS_CANONICAL[cleanPath] ??
+      (cleanPath.startsWith(`${ROUTES.booking}/`) ? ROUTES.booking : cleanPath);
+    // Segment-aware prefix match: '/salons' must not claim '/salons-foo'
+    // (an unknown route), while '/salon/' and '/legal' cover their children.
+    // Look up by canonical path so aliases inherit the primary page's meta.
+    const meta = ROUTE_META.find(
+      (m) =>
+        canonicalPath === m.prefix ||
+        canonicalPath.startsWith(m.prefix.endsWith('/') ? m.prefix : `${m.prefix}/`)
+    );
+    const legalTab = cleanPath.startsWith(`${ROUTES.legal}/`)
+      ? cleanPath.slice(ROUTES.legal.length + 1)
+      : null;
+    const isInvalidLegalTab =
+      legalTab !== null && !['terms', 'privacy', 'cookies', 'payment'].includes(legalTab);
+    const isNotFound = !isKnownRoute(cleanPath);
+    const isPrivate =
+      isNotFound ||
+      isInvalidLegalTab ||
+      Boolean(meta?.noindex) ||
+      cleanPath.startsWith(PORTAL_ROUTES.owner) ||
+      cleanPath.startsWith(PORTAL_ROUTES.admin) ||
+      cleanPath.startsWith(PORTAL_ROUTES.barber) ||
+      cleanPath === '/salon-panel';
+    const title = isNotFound ? 'صفحه پیدا نشد | آرایشگاه‌یار' : (meta?.title ?? DEFAULT_TITLE);
+    const description = meta?.description ?? DEFAULT_DESCRIPTION;
+    document.title = title;
+    setMeta('meta[name="description"]', 'content', description);
+    setMeta('meta[property="og:title"]', 'content', title);
+    setMeta('meta[property="og:description"]', 'content', description);
+    setMeta('meta[property="og:url"]', 'content', SITE_ORIGIN + canonicalPath);
+    setMeta('meta[name="twitter:title"]', 'content', title);
+    setMeta('meta[name="twitter:description"]', 'content', description);
+    setMeta('link[rel="canonical"]', 'href', SITE_ORIGIN + canonicalPath);
+    setMeta('meta[name="robots"]', 'content', isPrivate ? 'noindex, nofollow' : 'index, follow');
+  }, [pathname]);
+  return null;
 }
 
 function ScrollToTop() {
@@ -145,6 +304,7 @@ export function App() {
       <AppProvider>
         <BrowserRouter>
           <ScrollToTop />
+          <RouteMeta />
           <Suspense fallback={<RouteLoadingFallback />}>
             <Routes>
               <Route
