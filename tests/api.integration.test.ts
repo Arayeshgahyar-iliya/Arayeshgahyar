@@ -1041,7 +1041,7 @@ test('End-to-end RBAC, Media, Multi-Salon Isolation, Concurrency Booking, Stock 
     dark: Record<string, string>;
   };
   assert.equal(resetColors.light.background, '#dfe9f3');
-  assert.equal(resetColors.light.primary, '#0067a3');
+  assert.equal(resetColors.light.primary, '#005a8f');
   assert.equal(resetColors.dark.primary, '#19e6e6');
 
   // Appearance changes and reset are recorded in the audit log.
