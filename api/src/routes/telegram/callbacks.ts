@@ -75,7 +75,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
       c,
       chatId,
       [
-        '📖 راهنمای خرید',
+        'راهنمای خرید',
         '',
         '۱. محصول را از «محصولات»، دسته‌بندی‌ها یا جستجو پیدا کنید و به سبد خرید اضافه کنید.',
         '۲. تعداد و مشخصات تحویل را ثبت کنید؛ سفارش با قیمت و موجودی لحظه‌ای سایت ساخته می‌شود.',
@@ -93,7 +93,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
     return reply(
       c,
       chatId,
-      '🎧 پیام پشتیبانی خود را بنویسید و بفرستید (متن، عکس یا فایل). برای انصراف /cancel را بزنید.',
+      'پیام پشتیبانی خود را بنویسید و بفرستید (متن، عکس یا فایل). برای انصراف /cancel را بزنید.',
       undefined,
       callbackId
     );
@@ -103,7 +103,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
     return reply(
       c,
       chatId,
-      '🔎 کد سفارش را بفرستید (مثل ORD-1234-ABC). برای انصراف /cancel را بزنید.',
+      'کد سفارش را بفرستید (مثل ORD-1234-ABC). برای انصراف /cancel را بزنید.',
       undefined,
       callbackId
     );
@@ -120,7 +120,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
   }
   if (data === 'search') {
     await setState(c, telegramUserId, { step: 'awaiting_search' });
-    return reply(c, chatId, '🔎 نام محصول یا برند را بنویسید و بفرستید. برای انصراف /cancel را بزنید.',
+    return reply(c, chatId, 'نام محصول یا برند را بنویسید و بفرستید. برای انصراف /cancel را بزنید.',
       { inline_keyboard: [homeRow] }, callbackId);
   }
   if (data === 'cart') {
@@ -132,14 +132,14 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
     if (!lines.length) return showCart(c, chatId, telegramUserId, callbackId);
     await setState(c, telegramUserId, { step: 'awaiting_discount' });
     return reply(c, chatId,
-      '🎟 کد تخفیف را بنویسید و بفرستید. برای انصراف /cancel را بزنید.',
-      { inline_keyboard: [[{ text: '🛒 سبد خرید', callback_data: 'cart' }], homeRow] },
+      'کد تخفیف را بنویسید و بفرستید. برای انصراف /cancel را بزنید.',
+      { inline_keyboard: [[{ text: 'سبد خرید', callback_data: 'cart' }], homeRow] },
       callbackId);
   }
   if (data === 'discountdel') {
     await clearCartDiscount(c, telegramUserId);
     if (state.step === 'awaiting_discount') await setState(c, telegramUserId, {});
-    return showCart(c, chatId, telegramUserId, callbackId, '🗑 کد تخفیف حذف شد.');
+    return showCart(c, chatId, telegramUserId, callbackId, 'کد تخفیف حذف شد.');
   }
   if (data === 'favorites') return showFavorites(c, chatId, telegramUserId, callbackId);
   if (data.startsWith('cartadd:') || data.startsWith('cartinc:') ||
@@ -205,15 +205,15 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
     const t = cartTotals(lines);
     if (!t.valid) {
       return reply(c, chatId, 'موجودی یکی از محصولات سبد کافی نیست؛ سبد را اصلاح کنید.',
-        { inline_keyboard: [[{ text: '🛒 سبد خرید', callback_data: 'cart' }], homeRow] }, callbackId);
+        { inline_keyboard: [[{ text: 'سبد خرید', callback_data: 'cart' }], homeRow] }, callbackId);
     }
     const appliedDiscount = await evaluateCartDiscount(c, telegramUserId, lines);
     if (appliedDiscount?.error) {
       return reply(c, chatId,
-        `⚠️ ${appliedDiscount.error}\nبرای ادامه، کد تخفیف را حذف کنید یا سبد را اصلاح کنید.`,
+        `️ ${appliedDiscount.error}\nبرای ادامه، کد تخفیف را حذف کنید یا سبد را اصلاح کنید.`,
         { inline_keyboard: [
-          [{ text: '🗑 حذف کد تخفیف', callback_data: 'discountdel' },
-           { text: '🛒 سبد خرید', callback_data: 'cart' }],
+          [{ text: '🔴 حذف کد تخفیف', callback_data: 'discountdel' },
+           { text: 'سبد خرید', callback_data: 'cart' }],
           homeRow,
         ] }, callbackId);
     }
@@ -235,15 +235,15 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
         `DELETE FROM telegram_favorites WHERE telegram_user_id = ? AND product_id = ?`
       ).bind(telegramUserId, productId).run();
       return reply(c, chatId, 'از علاقه‌مندی‌ها حذف شد.',
-        { inline_keyboard: [[{ text: '❤️ علاقه‌مندی‌ها', callback_data: 'favorites' }], homeRow] }, callbackId);
+        { inline_keyboard: [[{ text: '️ علاقه‌مندی‌ها', callback_data: 'favorites' }], homeRow] }, callbackId);
     }
     await c.env.DB.prepare(
       `INSERT OR IGNORE INTO telegram_favorites (telegram_user_id, product_id, created_at)
        SELECT ?, id, ? FROM products WHERE id = ? AND is_active = 1 AND deleted_at IS NULL`
     ).bind(telegramUserId, nowUtcIso(), productId).run();
-    return reply(c, chatId, '❤️ به علاقه‌مندی‌ها اضافه شد.',
-      { inline_keyboard: [[{ text: '❤️ علاقه‌مندی‌ها', callback_data: 'favorites' },
-                           { text: '🛒 سبد خرید', callback_data: 'cart' }], homeRow] }, callbackId);
+    return reply(c, chatId, '️ به علاقه‌مندی‌ها اضافه شد.',
+      { inline_keyboard: [[{ text: '️ علاقه‌مندی‌ها', callback_data: 'favorites' },
+                           { text: 'سبد خرید', callback_data: 'cart' }], homeRow] }, callbackId);
   }
   if (data.startsWith('reorder:')) {
     const groupId = data.slice('reorder:'.length);
@@ -286,14 +286,14 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
     await setState(c, telegramUserId, { ...state, step: 'awaiting_address', province });
     return reply(c, chatId,
       `استان ${province} انتخاب شد. ✅\nحالا نشانی کامل را بنویسید: شهر، محله، خیابان و کد پستی ۱۰ رقمی. برای انصراف /cancel را بزنید.`,
-      { inline_keyboard: [[{ text: '❌ انصراف', callback_data: 'menu' }]] }, callbackId);
+      { inline_keyboard: [[{ text: '🔴 انصراف', callback_data: 'menu' }]] }, callbackId);
   }
   if (data === 'profile') {
     const me = await c.env.DB.prepare(
       `SELECT phone, display_name, linked_user_id FROM telegram_users WHERE telegram_user_id = ?`
     ).bind(telegramUserId).first<{ phone: string | null; display_name: string | null; linked_user_id: string | null }>();
     return reply(c, chatId, [
-      '👤 حساب شما',
+      'حساب شما',
       `نام: ${me?.display_name || customerName}`,
       `شماره تماس: ${me?.phone ?? 'ثبت نشده'}`,
       `اتصال به حساب سایت: ${me?.linked_user_id ? 'متصل ✅' : 'متصل نیست'}`,
@@ -302,10 +302,10 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
         : 'برای اتصال، در سایت از «حساب من ← رمز و امنیت» کد بگیرید و اینجا وارد کنید.',
     ].join('\n'), {
       inline_keyboard: [
-        [{ text: '✏️ ویرایش نام', callback_data: 'rename' }],
+        [{ text: '️ ویرایش نام', callback_data: 'rename' }],
         ...(me?.linked_user_id
-          ? [[{ text: '🔌 قطع اتصال سایت', callback_data: 'unlink' }]]
-          : [[{ text: '🔗 واردکردن کد اتصال', callback_data: 'link' }]]),
+          ? [[{ text: 'قطع اتصال سایت', callback_data: 'unlink' }]]
+          : [[{ text: 'واردکردن کد اتصال', callback_data: 'link' }]]),
         homeRow,
       ],
     }, callbackId);
@@ -318,7 +318,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
   if (data === 'link') {
     await setState(c, telegramUserId, { step: 'awaiting_link' });
     return reply(c, chatId,
-      '🔗 کد اتصال ۸ نویسه‌ای را که در سایت گرفته‌اید بفرستید. کد فقط ۱۰ دقیقه اعتبار دارد. برای انصراف /cancel را بزنید.',
+      'کد اتصال ۸ نویسه‌ای را که در سایت گرفته‌اید بفرستید. کد فقط ۱۰ دقیقه اعتبار دارد. برای انصراف /cancel را بزنید.',
       { inline_keyboard: [homeRow] }, callbackId);
   }
   if (data === 'unlink') {
@@ -348,8 +348,8 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
       return reply(c, chatId,
         `نوبت ${appt.booking_code} در ${faDateTime(appt.start_at)} لغو شود؟`,
         { inline_keyboard: [[
-          { text: '✅ بله، لغو کن', callback_data: `apptcancelok:${appt.id}` },
-          { text: '🔙 نه', callback_data: 'appointments' },
+          { text: '🔴 بله، لغو کن', callback_data: `apptcancelok:${appt.id}` },
+          { text: '🔵 نه', callback_data: 'appointments' },
         ]] }, callbackId);
     }
     let history: unknown[] = [];
@@ -378,7 +378,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
       metadata: { bookingCode: appt.booking_code, via: 'telegram' },
     });
     return reply(c, chatId, `نوبت ${appt.booking_code} لغو شد.`,
-      { inline_keyboard: [[{ text: '📅 نوبت‌های من', callback_data: 'appointments' }], homeRow] },
+      { inline_keyboard: [[{ text: 'نوبت‌های من', callback_data: 'appointments' }], homeRow] },
       callbackId);
   }
   if (data === 'newaddr') {
@@ -408,7 +408,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
   }
   if (data === 'faq') {
     return reply(c, chatId, [
-      '❓ پرسش‌های پرتکرار', '',
+      'پرسش‌های پرتکرار', '',
       '• پرداخت چطور است؟ کارت‌به‌کارت؛ پس از ثبت سفارش شماره کارت و مبلغ دقیق نمایش داده می‌شود و عکس رسید را همین‌جا می‌فرستید.',
       '• هزینه ارسال؟ ۶۵٬۰۰۰ تومان و برای خریدهای بالای ۱٬۵۰۰٬۰۰۰ تومان رایگان است. محصول دیجیتال و خدماتی هزینه ارسال ندارد.',
       '• محصول دیجیتال کی می‌رسد؟ بلافاصله پس از تأیید رسید، در همین ربات.',
@@ -419,8 +419,8 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
       'پاسخ سؤالتان را پیدا نکردید؟ از «پشتیبانی» پیام بفرستید.',
     ].join('\n'), {
       inline_keyboard: [
-        [{ text: '🎧 پشتیبانی', callback_data: 'support' },
-         { text: '📖 راهنمای خرید', callback_data: 'guide' }],
+        [{ text: 'پشتیبانی', callback_data: 'support' },
+         { text: 'راهنمای خرید', callback_data: 'guide' }],
         homeRow,
       ],
     }, callbackId);
@@ -470,7 +470,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
           new Date(dayStart.getTime() + 86400_000).toISOString()).first<{ n: number }>(),
       ]);
       return reply(c, chatId, [
-        '📊 خلاصه امروز',
+        'خلاصه امروز',
         `سفارش‌های ثبت‌شده: ${faNum(orders?.n ?? 0)}`,
         `سفارش‌های پرداخت‌شده: ${faNum(paid?.n ?? 0)} — ${faNum(paid?.total ?? 0)} تومان`,
         `رسیدهای در انتظار بررسی: ${faNum(receipts?.n ?? 0)}`,
@@ -478,8 +478,8 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
         `نوبت‌های امروز: ${faNum(appts?.n ?? 0)}`,
       ].join('\n'), {
         inline_keyboard: [
-          [{ text: '📦 سفارش‌های در انتظار', callback_data: 'adm_orders' },
-           { text: '🎧 تیکت‌های باز', callback_data: 'adm_tickets' }],
+          [{ text: 'سفارش‌های در انتظار', callback_data: 'adm_orders' },
+           { text: 'تیکت‌های باز', callback_data: 'adm_tickets' }],
           homeRow,
         ],
       }, callbackId);
@@ -501,11 +501,11 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
         { text: `${o.order_code} — ${o.product_name.slice(0, 20)} (${STATUS_FA[o.status] ?? o.status})`,
           callback_data: 'adm_orders' },
         o.status === 'shipped'
-          ? { text: '✅ تحویل شد', callback_data: `adm_deliver:${o.id}` }
-          : { text: '🚚 ارسال شد', callback_data: `adm_ship:${o.id}` },
+          ? { text: 'تحویل شد', callback_data: `adm_deliver:${o.id}` }
+          : { text: 'ارسال شد', callback_data: `adm_ship:${o.id}` },
       ]);
       buttons.push(homeRow);
-      return reply(c, chatId, '📦 سفارش‌های پرداخت‌شده:', { inline_keyboard: buttons }, callbackId);
+      return reply(c, chatId, 'سفارش‌های پرداخت‌شده:', { inline_keyboard: buttons }, callbackId);
     }
     if (data.startsWith('adm_ship:') || data.startsWith('adm_deliver:')) {
       const deliver = data.startsWith('adm_deliver:');
@@ -543,13 +543,13 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
         `سفارش ${order.order_code} ${deliver ? 'تحویل‌شده' : 'ارسال‌شده'} ثبت شد`, { sensitive: true });
       if (order.telegram_user_id) {
         await sendTelegramMessage(c.env, order.telegram_user_id, deliver
-          ? `✅ سفارش ${order.order_code} تحویل داده شد. از خرید شما سپاسگزاریم.`
-          : `🚚 سفارش ${order.order_code} ارسال شد و در راه است.`);
+          ? `سفارش ${order.order_code} تحویل داده شد. از خرید شما سپاسگزاریم.`
+          : `سفارش ${order.order_code} ارسال شد و در راه است.`);
       }
       return reply(c, chatId,
         deliver ? `سفارش ${order.order_code} تحویل‌شده ثبت شد. ✅`
                 : `سفارش ${order.order_code} ارسال‌شده ثبت شد. 🚚`,
-        { inline_keyboard: [[{ text: '📦 سفارش‌های در انتظار', callback_data: 'adm_orders' }], homeRow] },
+        { inline_keyboard: [[{ text: 'سفارش‌های در انتظار', callback_data: 'adm_orders' }], homeRow] },
         callbackId);
     }
     if (data === 'adm_tickets') {
@@ -565,7 +565,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
           callback_data: `adm_ticket:${t.id}` },
       ]);
       buttons.push(homeRow);
-      return reply(c, chatId, '🎧 تیکت‌های باز پشتیبانی:', { inline_keyboard: buttons }, callbackId);
+      return reply(c, chatId, 'تیکت‌های باز پشتیبانی:', { inline_keyboard: buttons }, callbackId);
     }
     if (data.startsWith('adm_ticket:') || data.startsWith('adm_reply:') ||
         data.startsWith('adm_close:')) {
@@ -596,20 +596,20 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
             `تیکت پشتیبانی ${ticket.ticket_code} بسته شد. اگر نیاز دیگری دارید، تیکت جدید ثبت کنید.`);
         }
         return reply(c, chatId, `تیکت ${ticket.ticket_code} بسته شد.`,
-          { inline_keyboard: [[{ text: '🎧 تیکت‌های باز', callback_data: 'adm_tickets' }], homeRow] },
+          { inline_keyboard: [[{ text: 'تیکت‌های باز', callback_data: 'adm_tickets' }], homeRow] },
           callbackId);
       }
       return reply(c, chatId, [
-        `🎧 تیکت ${ticket.ticket_code}`,
+        `تیکت ${ticket.ticket_code}`,
         `وضعیت: ${ticket.status === 'open' ? 'باز' : 'بسته'}`,
         '',
         ticket.message_text || '(پیام رسانه‌ای؛ در پنل سایت ببینید)',
         ticket.reply_text ? `\nپاسخ قبلی: ${ticket.reply_text}` : '',
       ].filter(Boolean).join('\n'), {
         inline_keyboard: [
-          [{ text: '✏️ پاسخ', callback_data: `adm_reply:${ticket.id}` },
-           { text: '✅ بستن تیکت', callback_data: `adm_close:${ticket.id}` }],
-          [{ text: '🔙 تیکت‌ها', callback_data: 'adm_tickets' }],
+          [{ text: '️ پاسخ', callback_data: `adm_reply:${ticket.id}` },
+           { text: 'بستن تیکت', callback_data: `adm_close:${ticket.id}` }],
+          [{ text: 'تیکت‌ها', callback_data: 'adm_tickets' }],
           homeRow,
         ],
       }, callbackId);
@@ -720,7 +720,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
     if (payment.alreadyPaid) return reply(c, chatId, 'این سفارش قبلاً پرداخت شده است. ✅', mainMenu(c), callbackId);
     if (payment.ok && payment.payUrl) {
       return reply(c, chatId, 'برای پرداخت روی دکمه زیر بزنید:', {
-        inline_keyboard: [[{ text: '💳 پرداخت آنلاین', url: payment.payUrl }]],
+        inline_keyboard: [[{ text: '🟢 پرداخت آنلاین', url: payment.payUrl }]],
       }, callbackId);
     }
     return reply(c, chatId, 'پرداخت آنلاین در حال حاضر فعال نیست.', mainMenu(c), callbackId);
