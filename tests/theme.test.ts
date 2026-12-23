@@ -47,9 +47,14 @@ test('theme color vars map owner colors onto site tokens', () => {
   assert.equal(vars['--color-surface'], '#e8eef5');
   assert.equal(vars['--color-surface-container'], '#ffffff');
   assert.equal(vars['--color-on-surface'], '#102030');
-  assert.equal(vars['--color-primary'], '#0055aa');
   assert.equal(vars['--ay-button'], '#007a8a');
-  assert.equal(vars['--color-gold-verified'], '#8a6408');
+  // Brand colors used as small text are darkened until AA on page + card
+  // (saved #8a6408 gold was only 4.37:1 on the blue-grey background).
+  for (const key of ['--color-primary', '--color-gold-verified', '--color-on-surface-variant']) {
+    assert.ok(contrastRatio(vars[key], vars['--color-surface']) >= 4.5, key);
+    assert.ok(contrastRatio(vars[key], vars['--color-surface-container']) >= 4.5, key);
+    assert.ok(contrastRatio(vars[key], vars['--color-surface-container-low']) >= 4.5, key);
+  }
 });
 
 test('mergeThemeColors fills defaults and drops invalid colors', () => {
@@ -84,5 +89,22 @@ test('server validates theme colors strictly', () => {
     { dark: { primary: '#101820' } },
   ]) {
     assert.equal(validateThemeColorsInput(bad).ok, false, JSON.stringify(bad));
+  }
+});
+
+test('derived vars keep AA contrast for defaults and previously saved colors', () => {
+  const sets = [
+    DEFAULT_THEME_COLORS.light,
+    DEFAULT_THEME_COLORS.dark,
+    // Colors saved in production before the contrast fix.
+    { primary: '#0067a3', secondary: '#8a6408', background: '#dfe9f3', card: '#ffffff', text: '#12263a', button: '#0067a3' },
+  ];
+  for (const colors of sets) {
+    const vars = themeColorVars(colors);
+    for (const key of ['--color-primary', '--color-secondary', '--color-on-surface-variant']) {
+      for (const bg of ['--color-surface', '--color-surface-container', '--color-surface-container-low', '--color-surface-container-high']) {
+        assert.ok(contrastRatio(vars[key], vars[bg]) >= 4.5, `${key} on ${bg}: ${vars[key]} / ${vars[bg]}`);
+      }
+    }
   }
 });
