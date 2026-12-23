@@ -348,7 +348,7 @@ export function SalonsPage() {
         routeRef.current = null;
       };
     } catch (err) {
-      console.error('Map initialization warning:', err);
+      console.warn('Map initialization warning:', err);
       return undefined;
     }
   }, [salons]);
@@ -399,7 +399,7 @@ export function SalonsPage() {
         }
       });
     } catch (err) {
-      console.error('Map update warning:', err);
+      console.warn('Map update warning:', err);
     }
   }, [selectedSalon, salons]);
 
