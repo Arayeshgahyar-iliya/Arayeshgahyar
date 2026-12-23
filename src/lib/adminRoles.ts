@@ -38,6 +38,7 @@ export const PERM_LABELS: Record<string, string> = {
   'reports.view': 'مشاهده داشبورد و گزارش‌های آماری',
   'audit.view': 'مشاهده گزارش رویدادها و ممیزی امنیتی',
   'commissions.manage': 'تنظیم نرخ کمیسیون و تسویه فروش',
+  'discounts.manage': 'ساخت و مدیریت کدهای تخفیف و جشنواره‌های مناسبتی',
   'flags.manage': 'کنترل کلیدهای امکانات سایت',
   'pages.manage': 'تنظیم وضعیت دسترسی صفحات سایت',
   'integrations.manage': 'مدیریت اتصال سرویس‌های خارجی',
@@ -76,6 +77,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       'orders.view',
       'orders.manage',
       'commissions.manage',
+      'discounts.manage',
     ],
   },
   {
@@ -118,6 +120,7 @@ export const ADMIN_ROLE_PRESETS: AdminRolePreset[] = [
       'products.delete',
       'orders.view',
       'orders.manage',
+      'discounts.manage',
       'reports.view',
     ],
   },
@@ -171,6 +174,7 @@ export const ADMIN_ROLE_PRESETS: AdminRolePreset[] = [
       'products.view',
       'salons.view',
       'commissions.manage',
+      'discounts.manage',
     ],
   },
   {
