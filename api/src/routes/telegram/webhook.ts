@@ -15,20 +15,20 @@ import { maybeSendAppointmentReminders } from './account';
 import { channelGate } from './botAdmin';
 import { handleCallback } from './callbacks';
 import { handleMediaUploads } from './media';
-import { reply, setState } from './shared';
+import { reply, setState, telegramWebhookSecretToken } from './shared';
 import type { BotState, TelegramRouter, WebhookContext } from './shared';
 import { handleTextMessage } from './textCommands';
 
 export function registerTelegramWebhook(router: TelegramRouter): void {
   router.post('/webhook', async (c: AppContext) => {
     const secretHeader = c.req.header('X-Telegram-Bot-Api-Secret-Token') || '';
-    const webhookSecret = c.env.TELEGRAM_WEBHOOK_SECRET ?? '';
     // The secret is a full-impersonation key (forge any from.id, incl.
     // admin), so in production require a long random value and throttle
-    // failed attempts per IP.
+    // failed attempts per IP. The wire value is derived inside the Worker
+    // (Telegram restricts secret_token characters).
+    const webhookSecret = await telegramWebhookSecretToken(c.env);
     const secretOk =
-      webhookSecret.length >= (c.env.ENVIRONMENT === 'production' ? 32 : 1) &&
-      timingSafeEqualStr(secretHeader, webhookSecret);
+      webhookSecret.length > 0 && timingSafeEqualStr(secretHeader, webhookSecret);
     if (!secretOk) {
       const failAllowed = await checkRateLimit(c, 'telegram_secret_fail', getClientIp(c), 30, 600);
       return c.json({ error: 'unauthorized' }, failAllowed ? 401 : 429);
