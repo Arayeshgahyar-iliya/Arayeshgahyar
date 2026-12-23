@@ -327,7 +327,7 @@ export default function BookingPage() {
 
   return (
     <Layout hideMobileBar>
-      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-12">
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-5 sm:py-8 lg:py-12">
         {!authUser ? (
           <div className="py-6">
             <AuthRequiredGate
