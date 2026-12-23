@@ -783,3 +783,18 @@ html[data-theme="light"] .ay-cookie-banner {
     0 0 0 1px rgba(138, 100, 8, 0.25),
     0 0 32px -6px rgba(138, 100, 8, 0.3);
 }
+
+/* Static soft golden light at the top of the page, fading gradually.
+   Pure radial gradients: no animation, no blur filter, no layout cost. */
+.ay-golden-glow {
+  background:
+    radial-gradient(ellipse 90% 340px at 50% -120px, rgba(229, 193, 88, 0.20), rgba(229, 193, 88, 0.07) 45%, transparent 72%),
+    radial-gradient(ellipse 55% 260px at 82% -80px, rgba(25, 230, 230, 0.06), transparent 70%);
+}
+html[data-theme="light"] .ay-golden-glow {
+  background:
+    radial-gradient(ellipse 90% 340px at 50% -120px, rgba(212, 160, 32, 0.28), rgba(212, 160, 32, 0.10) 45%, transparent 72%),
+    radial-gradient(ellipse 55% 260px at 82% -80px, rgba(0, 90, 143, 0.08), transparent 70%);
+}
+/* Nothing may push the page sideways on small screens */
+img, video, canvas, svg { max-width: 100%; }
