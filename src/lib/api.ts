@@ -251,8 +251,23 @@ export interface SiteTestimonialItem {
   text: string;
 }
 
+export interface ThemeColorSet {
+  primary: string;
+  secondary: string;
+  background: string;
+  card: string;
+  text: string;
+  button: string;
+}
+
+export interface SiteThemeColors {
+  dark: ThemeColorSet;
+  light: ThemeColorSet;
+}
+
 export interface SiteAppearanceConfig {
   buttonThemePreset: ButtonThemePreset;
+  themeColors: SiteThemeColors;
   showAmbientGlow: boolean;
   hideSiteLogo: boolean;
   brandTagline: string;
