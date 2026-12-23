@@ -101,7 +101,7 @@ export default function MiniAppPage() {
             {visible.map((p) => <article key={p.id} className="rounded-3xl overflow-hidden bg-surface-container border border-outline/40">
               <div className="aspect-square"><ProductImage src={p.cardImage || p.image} alt={p.name} focal={p.imageFocal} className="aspect-square w-full" /></div>
               <div className="p-3">
-                <h2 className="font-bold text-sm leading-6 min-h-12">{p.name}</h2>
+                <h2 title={p.name} className="font-bold text-sm leading-6 min-h-12 line-clamp-3 break-words">{p.name}</h2>
                 <p className="text-primary font-bold mt-1">{formatToman(p.price)}</p>
                 <p className="text-xs text-on-surface-variant">{(p.stockQty ?? 1) > 0 ? 'موجود' : 'ناموجود'}</p>
                 <button disabled={(p.stockQty ?? 1) <= 0} onClick={async () => { await addToCart(p.dbId || p.id); setNotice('به سبد خرید اضافه شد.'); }}
