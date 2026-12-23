@@ -591,3 +591,27 @@ test('cache freshness: product and category changes visible immediately', async 
   const product = await cb(env, 'p:prod-1');
   assert.match(JSON.stringify(product.data), /۱۲۳|123/);
 });
+
+test('fast pay deep link, product photo placeholder, legacy menu texts', async () => {
+  const { sqlite, env } = setup(false);
+  await msg(env, '/start');
+  // Website deep link lands directly on checkout summary for that product.
+  const fast = await msg(env, '/start product_prod-1_2');
+  assert.match(String(fast.data.text), /ماشین اصلاح تست × ۲/);
+  assert.match(String(fast.data.text), /قابل پرداخت/);
+  await msg(env, '/cancel');
+  // Product without photo shows a meaningful placeholder, not a blank page.
+  const detail = await cb(env, 'p:prod-1');
+  assert.match(String(detail.data.text), /جای عکس/);
+  // Product with a Telegram photo is sent as a photo.
+  sqlite.exec(`UPDATE products SET telegram_photo_file_id = 'photo-file-1' WHERE id = 'prod-1';`);
+  const withPhoto = await cb(env, 'p:prod-1');
+  assert.equal(withPhoto.data.method, 'sendPhoto');
+  assert.equal(withPhoto.data.photo, 'photo-file-1');
+  // Legacy reply-keyboard labels and old prefilled payment text never dead-end.
+  const legacy = await msg(env, 'محصولات');
+  assert.match(JSON.stringify(legacy.data), /ماشین اصلاح تست/);
+  const oldPay = await msg(env, 'پرداخت محصول: ماشین اصلاح تست - تعداد 1');
+  assert.match(String(oldPay.data.text), /پرداخت سریع/);
+  assert.doesNotMatch(String(oldPay.data.text), /داخل تصویر/);
+});
