@@ -469,7 +469,7 @@ export default function StorePage() {
                     }`}
                   >
                     <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                      inventory
+                      inventory_2
                     </span>
                     <span>فقط موجودها</span>
                   </button>
@@ -514,7 +514,7 @@ export default function StorePage() {
                       className="min-h-[34px] px-3 rounded-lg border border-error/40 bg-error/10 text-error font-label text-[12px] inline-flex items-center gap-1"
                     >
                       <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                        filter_alt_off
+                        filter_alt
                       </span>
                       <span>پاک کردن فیلترها ({toFaDigits(activeFilterCount)})</span>
                     </button>
