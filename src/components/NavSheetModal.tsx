@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { toFaDigits } from '../data/mockData';
+import { useDialogFocus } from './useDialogFocus';
 
 function isValidIranCoords(lat: unknown, lng: unknown): lat is number {
   return (
@@ -23,6 +24,7 @@ export function NavSheetModal() {
   const [userOrigin, setUserOrigin] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
+  const dialogRef = useDialogFocus(Boolean(navTarget), closeNavigation);
 
   useEffect(() => {
     setCopied(false);
@@ -92,6 +94,7 @@ export function NavSheetModal() {
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center"
       role="dialog"
       aria-modal="true"
@@ -146,7 +149,7 @@ export function NavSheetModal() {
                   type="button"
                   disabled={locating}
                   onClick={handleRequestLocation}
-                  className="min-h-[34px] px-3 rounded-lg bg-surface-container/90 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center gap-1"
+                  className="min-h-[44px] px-3 rounded-lg bg-surface-container/90 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center gap-1"
                 >
                   <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                     my_location
