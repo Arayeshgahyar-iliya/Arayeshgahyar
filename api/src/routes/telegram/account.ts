@@ -50,8 +50,8 @@ export async function showAppointments(c: AppContext, chatId: string, telegramUs
   const userId = await linkedUserId(c, telegramUserId);
   if (!userId) {
     return reply(c, chatId,
-      '📅 برای دیدن نوبت‌ها، حساب تلگرام را به حساب سایت متصل کنید: در سایت از «حساب من ← رمز و امنیت» کد بگیرید.',
-      { inline_keyboard: [[{ text: '🔗 واردکردن کد اتصال', callback_data: 'link' }], homeRow] },
+      'برای دیدن نوبت‌ها، حساب تلگرام را به حساب سایت متصل کنید: در سایت از «حساب من ← رمز و امنیت» کد بگیرید.',
+      { inline_keyboard: [[{ text: 'واردکردن کد اتصال', callback_data: 'link' }], homeRow] },
       callbackQueryId);
   }
   const rows = await c.env.DB.prepare(
@@ -65,18 +65,18 @@ export async function showAppointments(c: AppContext, chatId: string, telegramUs
   ).bind(userId, nowUtcIso()).all<{ id: string; booking_code: string; salon_name: string;
     services_text: string; barber_name: string; start_at: string; price: number; status: string }>();
   if (!rows.results.length) {
-    return reply(c, chatId, '📅 نوبت آینده‌ای ندارید.', {
+    return reply(c, chatId, 'نوبت آینده‌ای ندارید.', {
       inline_keyboard: [
-        [{ text: '🌐 رزرو نوبت در سایت', url: `${c.env.APP_ORIGIN.replace(/\/$/, '')}/booking` }],
+        [{ text: 'رزرو نوبت در سایت', url: `${c.env.APP_ORIGIN.replace(/\/$/, '')}/booking` }],
         homeRow,
       ],
     }, callbackQueryId);
   }
   const buttons: InlineButton[][] = rows.results.map((a) => [
-    { text: `❌ لغو نوبت ${a.booking_code}`, callback_data: `apptcancel:${a.id}` },
+    { text: `لغو نوبت ${a.booking_code}`, callback_data: `apptcancel:${a.id}` },
   ]);
   buttons.push(homeRow);
-  const text = ['📅 نوبت‌های آینده شما', '',
+  const text = ['نوبت‌های آینده شما', '',
     ...rows.results.map((a) =>
       `• ${a.booking_code} — ${a.salon_name}\n  ${a.services_text} | آرایشگر: ${a.barber_name}\n  ${faDateTime(a.start_at)} | ${faNum(a.price)} تومان | ${APPT_FA[a.status] ?? a.status}`),
   ].join('\n\n');
@@ -92,14 +92,14 @@ export async function showNotifications(c: AppContext, chatId: string, telegramU
   ).bind(telegramUserId, userId, userId)
     .all<{ id: string; title: string; body: string; status: string; created_at: string }>();
   if (!rows.results.length) {
-    return reply(c, chatId, '🔔 اعلانی ندارید.', { inline_keyboard: [homeRow] }, callbackQueryId);
+    return reply(c, chatId, 'اعلانی ندارید.', { inline_keyboard: [homeRow] }, callbackQueryId);
   }
   await c.env.DB.prepare(
     `UPDATE notifications SET status = 'read', read_at = ?
       WHERE (telegram_user_id = ? OR (? IS NOT NULL AND user_id = ?))
         AND status IN ('queued', 'sent')`
   ).bind(nowUtcIso(), telegramUserId, userId, userId).run().catch(() => undefined);
-  const text = ['🔔 آخرین اعلان‌ها', '',
+  const text = ['آخرین اعلان‌ها', '',
     ...rows.results.map((n) => `• ${n.title ? `${n.title}\n  ` : ''}${n.body.slice(0, 300)}`),
   ].join('\n\n');
   return reply(c, chatId, text, { inline_keyboard: [homeRow] }, callbackQueryId);
@@ -187,7 +187,7 @@ export async function redeemLinkCode(
     metadata: { telegramUserId },
   });
   return reply(c, chatId,
-    '✅ حساب تلگرام شما به حساب سایت متصل شد. سفارش‌های ربات از این پس در حساب سایت هم دیده می‌شوند.',
+    'حساب تلگرام شما به حساب سایت متصل شد. سفارش‌های ربات از این پس در حساب سایت هم دیده می‌شوند.',
     mainMenu(c));
 }
 
@@ -202,7 +202,7 @@ interface LinkRequestRow {
 }
 
 const LINK_WELCOME =
-  'سلام! به ربات فروشگاه آرایشگاه‌یار خوش آمدید. 👋\n✅ حساب تلگرام شما به حساب سایت متصل شد. سفارش‌ها و نوبت‌های شما از این پس در هر دو یکسان است.';
+  'سلام! به ربات فروشگاه آرایشگاه‌یار خوش آمدید. 👋\nحساب تلگرام شما به حساب سایت متصل شد. سفارش‌ها و نوبت‌های شما از این پس در هر دو یکسان است.';
 
 /** Claim a link request once and finalize; shared by confirm/deep-link. */
 export async function claimLinkRequest(
