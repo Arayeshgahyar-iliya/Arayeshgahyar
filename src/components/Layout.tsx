@@ -10,6 +10,7 @@ import { LegalPolicyModal } from './LegalPolicyModal';
 import { NavSheetModal } from './NavSheetModal';
 import { PlatformLogo, type PlatformId } from './PlatformLogo';
 import { SafeImage } from './SafeImage';
+import { ThemeToggle } from './ThemeToggle';
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -251,6 +252,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           </nav>
 
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <ThemeToggle />
             {storeEnabled && (
               <button
                 type="button"
