@@ -21,9 +21,20 @@ import {
 } from '../../discounts';
 import { redeemLinkCode, redeemLinkDeepLink } from './account';
 import { isBotAdmin } from './botAdmin';
+import {
+  auditSupportAction,
+  createSupportInvite,
+  hasSupportPermission,
+  listSupportAdmins,
+  redeemSupportInvite,
+  revokeSupportAdmin,
+  supportPermissions,
+  type SupportPermission,
+} from './support';
 import { cartLines, discountUserKey, cartDiscountLines, showCart } from './cart';
 import { showProducts, showCategories, showFavorites, showProduct } from './catalog';
-import { showMyOrders, createBotOrder } from './checkout';
+import { showMyOrders, createBotOrder, startCheckout } from './checkout';
+import { syncBotCommands } from './commands';
 import {
   mainMenu,
   cardPaymentInstructions,
@@ -57,7 +68,16 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       );
     }
     if (payload.startsWith('product_')) {
-      return showProduct(c, chatId, payload.slice('product_'.length));
+      // Fast pay path from the website: product_<id>_<qty> lands directly
+      // on the checkout summary for that exact product and quantity; the
+      // user never re-picks the product or re-enters known information.
+      const rest = payload.slice('product_'.length);
+      const qtyMatch = rest.match(/^(.*)_(\d{1,2})$/);
+      if (qtyMatch) {
+        const qty = Math.max(1, Math.min(50, Number(qtyMatch[2]) || 1));
+        return startCheckout(c, chatId, telegramUserId, qtyMatch[1], qty);
+      }
+      return showProduct(c, chatId, rest);
     }
     if (payload.startsWith('order_')) {
       // Deep link from website checkout: link that order group to this
@@ -130,12 +150,46 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
         mainMenu(c)
       );
     }
+    // Refresh the / command menu and drop the legacy reply keyboard
+    // under the chat box; the inline menu below is the single menu.
+    void syncBotCommands(c, telegramUserId);
+    if (c.env.TELEGRAM_BOT_TOKEN?.trim()) {
+      await sendTelegramMessage(c.env, chatId, '⌨️ منوی ربات به‌روز شد.', { remove_keyboard: true })
+        .catch(() => undefined);
+    }
     return reply(
       c,
       chatId,
-      'سلام! به فروشگاه آرایشگاه‌یار خوش آمدید. 🛍\nمحصولات، قیمت و موجودی مستقیم از سایت خوانده می‌شود و سفارش شما در همان سامانه ثبت می‌گردد.',
+      'سلام! به فروشگاه آرایشگاه‌یار خوش آمدید. 🛍\nمحصولات، قیمت و موجودی مستقیم از سایت خوانده می‌شود و سفارش شما در همان سامانه ثبت می‌گردد.\n\nاز منوی زیر انتخاب کنید یا با تایپ / دستورها را ببینید:',
       mainMenu(c)
     );
+  }
+
+  // Legacy bot reply-keyboard labels and old website prefilled texts:
+  // never dead-end the user or tell them to pick from a picture menu.
+  const legacyMap: Record<string, () => Promise<Response>> = {
+    'محصولات': () => showProducts(c, chatId),
+    '🛍 محصولات': () => showProducts(c, chatId),
+    'مشاهده محصولات': () => showProducts(c, chatId),
+    'دسته‌بندی‌ها': () => showCategories(c, chatId),
+    'سبد خرید': () => showCart(c, chatId, telegramUserId),
+    '🛒 سبد خرید': () => showCart(c, chatId, telegramUserId),
+    'سفارش‌های من': () => showMyOrders(c, chatId, telegramUserId),
+    'پیگیری سفارش': () => showMyOrders(c, chatId, telegramUserId),
+    'پشتیبانی': async () => {
+      await setState(c, telegramUserId, { step: 'awaiting_support' });
+      return reply(c, chatId, '🎧 پیام پشتیبانی خود را بنویسید و بفرستید. برای انصراف /cancel را بزنید.');
+    },
+    'منوی اصلی': async () => reply(c, chatId, 'منوی اصلی فروشگاه:', mainMenu(c)),
+    'خانه': async () => reply(c, chatId, 'منوی اصلی فروشگاه:', mainMenu(c)),
+    'علاقه‌مندی‌ها': () => showFavorites(c, chatId, telegramUserId),
+  };
+  if (!state.step && legacyMap[text]) return legacyMap[text]();
+  if (!state.step && /^پرداخت (محصول|سفارش)/.test(text)) {
+    return reply(c, chatId,
+      'برای پرداخت سریع، محصول را از فهرست زیر انتخاب کنید تا مستقیم به مرحله پرداخت بروید:',
+      { inline_keyboard: [[{ text: '🛍 محصولات', callback_data: 'products' }],
+        [{ text: '📦 سفارش‌های من', callback_data: 'myorders' }], homeRow] });
   }
   if (command === '/products' || command === '/shop') return showProducts(c, chatId);
   if (command === '/orders' || command === '/myorders') {
@@ -200,9 +254,84 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     ).bind(nowUtcIso(), telegramUserId).run();
     return reply(c, chatId, 'دریافت پیام‌های همگانی فعال شد. ✅', mainMenu(c));
   }
+
+  if (command === '/support_code') {
+    if (!(await isBotAdmin(c, telegramUserId))) {
+      return reply(c, chatId, 'فقط مالک ربات می‌تواند کد پشتیبان بسازد.', mainMenu(c));
+    }
+    const withReceipts = /receipts|رسید/.test(text);
+    const permissions: SupportPermission[] = withReceipts
+      ? ['tickets', 'orders', 'receipts']
+      : ['tickets', 'orders'];
+    const code = await createSupportInvite(c, telegramUserId, permissions);
+    return reply(c, chatId, [
+      '🔐 کد دعوت پشتیبان ربات (یک‌بارمصرف، ۱۵ دقیقه اعتبار):',
+      code,
+      '',
+      `دسترسی‌ها: تیکت پشتیبانی و سفارش‌ها${withReceipts ? ' و بررسی رسیدها' : ''}.`,
+      'این کد را فقط به همان شخص بدهید؛ او در ربات بنویسد:',
+      '/join_support ' + code,
+      '',
+      'پشتیبان به پنل سایت، دیتابیس، تنظیمات کارت و سکرت‌ها دسترسی ندارد.',
+      'برای ساخت کد با دسترسی رسید: /support_code receipts',
+    ].join('\n'), mainMenu(c));
+  }
+  if (command === '/support_list') {
+    if (!(await isBotAdmin(c, telegramUserId))) {
+      return reply(c, chatId, 'این بخش فقط برای مالک ربات است.', mainMenu(c));
+    }
+    const admins = await listSupportAdmins(c);
+    if (!admins.length) return reply(c, chatId, 'هنوز پشتیبانی اضافه نشده است. با /support_code کد بسازید.', mainMenu(c));
+    return reply(c, chatId, [
+      '🛡 پشتیبان‌های ربات:',
+      ...admins.map((a) => `${a.is_active ? '✅' : '⛔'} ${a.telegram_user_id} — ${a.permissions_json}`),
+      '',
+      'لغو فوری: /support_revoke شناسه',
+    ].join('\n'), mainMenu(c));
+  }
+  if (command === '/support_revoke') {
+    if (!(await isBotAdmin(c, telegramUserId))) {
+      return reply(c, chatId, 'این بخش فقط برای مالک ربات است.', mainMenu(c));
+    }
+    const target = text.split(/\s+/)[1]?.replace(/[^\d-]/g, '') ?? '';
+    if (!target) return reply(c, chatId, 'شناسه پشتیبان را بنویسید: /support_revoke شناسه', mainMenu(c));
+    const done = await revokeSupportAdmin(c, telegramUserId, target);
+    return reply(c, chatId, done ? `دسترسی پشتیبان ${target} لغو شد. ⛔` : 'پشتیبان فعالی با این شناسه یافت نشد.', mainMenu(c));
+  }
+  if (command === '/join_support') {
+    const code = text.split(/\s+/)[1] ?? '';
+    if (!code) {
+      const perms = await supportPermissions(c, telegramUserId);
+      return reply(c, chatId, perms.length && !(await isBotAdmin(c, telegramUserId))
+        ? `شما پشتیبان ربات هستید. دسترسی‌ها: ${perms.join('، ')}. با /admin ابزارها را ببینید.`
+        : 'اگر مالک ربات به شما کد دعوت داده است، بنویسید:\n/support کد', mainMenu(c));
+    }
+    const result = await redeemSupportInvite(c, telegramUserId, code);
+    if (!result.ok) {
+      return reply(c, chatId, result.error === 'rate_limited'
+        ? 'تلاش‌های ناموفق زیاد است؛ کمی بعد دوباره تلاش کنید.'
+        : result.error === 'already_owner'
+          ? 'شما مالک ربات هستید و نیازی به کد پشتیبان ندارید.'
+          : 'این کد معتبر نیست یا منقضی شده است.', mainMenu(c));
+    }
+    return reply(c, chatId, [
+      '✅ شما پشتیبان ربات شدید.',
+      `دسترسی‌ها: ${result.permissions.join('، ')}`,
+      'با /admin ابزارهای پشتیبانی را ببینید. اقدام‌های شما ثبت و به مالک گزارش می‌شود.',
+    ].join('\n'), mainMenu(c));
+  }
   if (command === '/admin' || command === '/stats') {
     if (!(await isBotAdmin(c, telegramUserId))) {
-      return reply(c, chatId, 'این بخش فقط برای مدیر فروشگاه است.', mainMenu(c));
+      const perms = await supportPermissions(c, telegramUserId);
+      if (!perms.length) {
+        return reply(c, chatId, 'این بخش فقط برای مدیر فروشگاه است.', mainMenu(c));
+      }
+      const buttons = [];
+      if (perms.includes('orders')) buttons.push([{ text: '📦 سفارش‌های در انتظار ارسال', callback_data: 'adm_orders' }]);
+      if (perms.includes('tickets')) buttons.push([{ text: '🎧 تیکت‌های باز', callback_data: 'adm_tickets' }]);
+      buttons.push(homeRow);
+      return reply(c, chatId, `🛡 ابزارهای پشتیبانی شما: ${perms.join('، ')}`,
+        { inline_keyboard: buttons });
     }
     const [users, products, pendingReceipts, openTickets, paid] = await Promise.all([
       c.env.DB.prepare(`SELECT COUNT(*) AS n FROM telegram_users`).first<{ n: number }>(),
@@ -304,7 +433,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     return redeemLinkCode(c, chatId, telegramUserId, text.trim().toUpperCase());
   }
   if (state.step === 'awaiting_ticket_reply' && text && state.ticketId) {
-    if (!(await isBotAdmin(c, telegramUserId))) {
+    if (!(await hasSupportPermission(c, telegramUserId, 'tickets'))) {
       await setState(c, telegramUserId, {});
       return reply(c, chatId, 'این عملیات فقط برای مدیر فروشگاه است.', mainMenu(c));
     }
@@ -320,6 +449,8 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       `UPDATE support_tickets SET reply_text = ?, replied_at = ?, updated_at = ?
         WHERE id = ? AND status = 'open'`
     ).bind(answer, nowUtcIso(), nowUtcIso(), state.ticketId).run();
+    await auditSupportAction(c, telegramUserId, 'TICKET_REPLIED',
+      `پاسخ به تیکت ${ticket.ticket_code} ارسال شد`);
     await sendTelegramMessage(c.env, ticket.telegram_user_id,
       `🎧 پاسخ پشتیبانی به تیکت ${ticket.ticket_code}:\n${answer}`);
     return reply(c, chatId, `پاسخ تیکت ${ticket.ticket_code} ارسال شد. ✅`,

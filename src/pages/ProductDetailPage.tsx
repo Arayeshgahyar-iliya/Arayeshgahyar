@@ -8,7 +8,7 @@ import { StatusAlert } from '../components/StatusAlert';
 import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
 import { apiFetch, type BotProtectionPayload, type DeliveryMethod, type UserAddressItem } from '../lib/api';
-import { resolveSiteLogo, resolveTelegramBotUrl } from '../lib/telegram';
+import { buildTelegramStartUrl, resolveSiteLogo } from '../lib/telegram';
 
 export default function ProductDetailPage() {
   const { id } = useParams<{ id?: string }>();
@@ -461,10 +461,7 @@ export default function ProductDetailPage() {
               </div>
 
               <a
-                href={resolveTelegramBotUrl(
-                  siteSettings,
-                  `پرداخت محصول: ${product.name} - تعداد ${ordQty} - مبلغ ${formatToman(product.price * ordQty)}`
-                )}
+                href={buildTelegramStartUrl(siteSettings, `product_${product.id}_${ordQty}`)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="btn-cta-telegram w-full min-h-[48px] px-5 py-2.5 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug"
@@ -715,10 +712,7 @@ export default function ProductDetailPage() {
                     سفارش شما با موفقیت ثبت شد و از طریق {product.sellerName} قابل پیگیری است.
                   </p>
                   <a
-                    href={resolveTelegramBotUrl(
-                      siteSettings,
-                      `پرداخت سفارش ${orderCode} - ${product.name} (${toFaDigits(ordQty)} عدد - ${formatToman(product.price * ordQty)})`
-                    )}
+                    href={buildTelegramStartUrl(siteSettings, `product_${product.id}_${ordQty}`)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn-cta-telegram w-full min-h-[46px] px-4 py-2.5 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug"
