@@ -10,7 +10,17 @@ import {
   type SiteAppearanceConfig,
   type SiteSettings,
   type SiteTestimonialItem,
+  type ThemeColorSet,
 } from '../lib/api';
+import {
+  THEME_COLOR_FIELDS,
+  contrastRatio,
+  mergeThemeColors,
+  mixColors,
+  normalizeHexColor,
+  readableOn,
+  type ThemeColorField,
+} from '../lib/themeColors';
 
 interface SiteAppearanceManagerProps {
   onSaved?: (msg: string) => void;
@@ -45,15 +55,139 @@ const PRESET_CARDS: {
 function mergeAppearance(raw?: SiteAppearanceConfig): SiteAppearanceConfig {
   const base = DEFAULT_SITE_APPEARANCE;
   if (!raw) {
-    return { ...base, testimonials: base.testimonials.map((t) => ({ ...t })) };
+    return {
+      ...base,
+      themeColors: mergeThemeColors(undefined),
+      testimonials: base.testimonials.map((t) => ({ ...t })),
+    };
   }
   return {
     ...base,
     ...raw,
+    themeColors: mergeThemeColors(raw.themeColors),
     testimonials: Array.isArray(raw.testimonials)
       ? raw.testimonials.map((t) => ({ ...t }))
       : base.testimonials.map((t) => ({ ...t })),
   };
+}
+
+const THEME_COLOR_LABELS: Record<ThemeColorField, string> = {
+  primary: 'رنگ اصلی (لینک و تأکید)',
+  secondary: 'رنگ فرعی (نشان و طلایی)',
+  background: 'پس‌زمینه صفحه',
+  card: 'کارت و پنل',
+  text: 'متن',
+  button: 'دکمه اصلی',
+};
+
+function ColorField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-label-sm text-on-surface-variant">{label}</span>
+      <span className="flex items-center gap-2">
+        <input
+          type="color"
+          aria-label={label}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="w-11 h-11 shrink-0 rounded-lg border border-outline bg-surface-container-low cursor-pointer p-0.5"
+        />
+        <input
+          type="text"
+          dir="ltr"
+          aria-label={`${label} (کد رنگ)`}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            const normalized = normalizeHexColor(e.target.value);
+            if (normalized) onChange(normalized);
+          }}
+          onBlur={() => setText(value)}
+          placeholder="#0067a3"
+          className="flex-1 min-w-0 min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
+        />
+      </span>
+    </label>
+  );
+}
+
+function ThemePreview({ title, colors }: { title: string; colors: ThemeColorSet }) {
+  const muted = mixColors(colors.text, colors.background, 0.36);
+  const lowContrast =
+    contrastRatio(colors.text, colors.background) < 4.5 ||
+    contrastRatio(colors.text, colors.card) < 4.5 ||
+    contrastRatio(colors.primary, colors.card) < 3 ||
+    contrastRatio(colors.secondary, colors.card) < 3;
+  return (
+    <div
+      className="rounded-2xl border p-3 flex flex-col gap-3"
+      style={{ backgroundColor: colors.background, borderColor: mixColors(colors.card, colors.text, 0.25) }}
+    >
+      <div
+        className="rounded-xl px-3 py-2.5 flex items-center justify-between gap-2 border"
+        style={{
+          backgroundColor: colors.card,
+          borderColor: colors.primary,
+          color: colors.text,
+        }}
+      >
+        <span className="font-title text-title-sm">آرایشگاه‌یار</span>
+        <span className="flex items-center gap-2">
+          <span className="font-label text-label-sm" style={{ color: colors.primary }}>
+            آرایشگاه‌ها
+          </span>
+          <span
+            className="px-2 py-0.5 rounded-full font-label text-label-sm border"
+            style={{ color: colors.secondary, borderColor: colors.secondary }}
+          >
+            تأییدشده
+          </span>
+        </span>
+      </div>
+      <div
+        className="rounded-xl p-3.5 flex flex-col gap-2 border"
+        style={{
+          backgroundColor: colors.card,
+          borderColor: mixColors(colors.card, colors.text, 0.2),
+          color: colors.text,
+        }}
+      >
+        <span className="font-title text-title-md">پیش‌نمایش {title}</span>
+        <span className="font-body text-body-sm" style={{ color: muted }}>
+          متن توضیحی کارت و پنل با همین رنگ‌ها نمایش داده می‌شود.
+        </span>
+        <span className="flex flex-wrap items-center gap-2 pt-1">
+          <span
+            className="min-h-[40px] px-4 rounded-xl inline-flex items-center font-label text-label-sm"
+            style={{ backgroundColor: colors.button, color: readableOn(colors.button) }}
+          >
+            رزرو نوبت
+          </span>
+          <span
+            className="min-h-[40px] px-4 rounded-xl inline-flex items-center font-label text-label-sm border"
+            style={{ color: colors.primary, borderColor: colors.primary }}
+          >
+            مشاهده سالن‌ها
+          </span>
+        </span>
+      </div>
+      {lowContrast && (
+        <p className="font-label text-label-sm text-error">
+          کنتراست این ترکیب کافی نیست و سرور آن را ذخیره نمی‌کند؛ رنگ متن یا اصلی/فرعی را پررنگ‌تر کنید.
+        </p>
+      )}
+    </div>
+  );
 }
 
 export function SiteAppearanceManager({ onSaved }: SiteAppearanceManagerProps) {
@@ -92,6 +226,28 @@ export function SiteAppearanceManager({ onSaved }: SiteAppearanceManagerProps) {
         [key]: value,
       },
     }));
+  };
+
+  const updateThemeColor = (
+    theme: 'dark' | 'light',
+    field: ThemeColorField,
+    value: string
+  ) => {
+    const normalized = normalizeHexColor(value);
+    if (!normalized) return;
+    setDraft((prev) => {
+      const current = mergeAppearance(prev.appearance);
+      return {
+        ...prev,
+        appearance: {
+          ...current,
+          themeColors: {
+            ...current.themeColors,
+            [theme]: { ...current.themeColors[theme], [field]: normalized },
+          },
+        },
+      };
+    });
   };
 
   const handleUploadLogo = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -377,10 +533,57 @@ export function SiteAppearanceManager({ onSaved }: SiteAppearanceManagerProps) {
         </div>
       </section>
 
-      {/* 3. Announcement Banner & General Rules */}
+
+      {/* 3. Light & dark theme colors (owner only) */}
       <section className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant pb-3">
-          <h2 className="font-title text-title-lg text-pearl">۳. بنر اطلاعیه و وضعیت ثبت‌نام</h2>
+          <div>
+            <h2 className="font-title text-title-lg text-pearl">۳. رنگ‌های تم روشن و تیره</h2>
+            <p className="font-body text-body-sm text-on-surface-variant">
+              فقط مالک می‌تواند این رنگ‌ها را عوض کند؛ مدیر کل و مدیران دیگر دسترسی ندارند. با ذخیره، بلافاصله روی کل سایت اعمال می‌شود.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => updateAppearance('themeColors', mergeThemeColors(undefined))}
+            className="min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm shrink-0"
+          >
+            برگشت رنگ‌ها به پیش‌فرض
+          </button>
+        </div>
+
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+          {(
+            [
+              ['light', 'تم روشن'],
+              ['dark', 'تم تیره'],
+            ] as const
+          ).map(([theme, title]) => (
+            <div key={theme} className="flex flex-col gap-3">
+              <h3 className="font-title text-title-md text-pearl">{title}</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {THEME_COLOR_FIELDS.map((field) => (
+                  <ColorField
+                    key={field}
+                    label={THEME_COLOR_LABELS[field]}
+                    value={appearance.themeColors[theme][field]}
+                    onChange={(value) => updateThemeColor(theme, field, value)}
+                  />
+                ))}
+              </div>
+              <ThemePreview title={title} colors={appearance.themeColors[theme]} />
+            </div>
+          ))}
+        </div>
+        <p className="font-body text-body-sm text-on-surface-variant">
+          پیش‌فرض تم روشن آبی‌خاکستری با آبی و فیروزه‌ای و طلایی برند است و تم تیره همان ظاهر فعلی سایت را نگه می‌دارد. برای اعمال برگشت به پیش‌فرض، بعد از زدن دکمه بالا ذخیره کنید.
+        </p>
+      </section>
+
+      {/* 4. Announcement Banner & General Rules */}
+      <section className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant pb-3">
+          <h2 className="font-title text-title-lg text-pearl">۴. بنر اطلاعیه و وضعیت ثبت‌نام</h2>
           <label className="inline-flex items-center gap-2 cursor-pointer font-label text-label-sm text-pearl">
             <input
               type="checkbox"
@@ -443,7 +646,7 @@ export function SiteAppearanceManager({ onSaved }: SiteAppearanceManagerProps) {
       {/* 4. Homepage Hero & Section Visibility */}
       <section className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-4">
         <h2 className="font-title text-title-lg text-pearl border-b border-outline-variant pb-3">
-          ۴. متون و نمایش بخش‌های صفحه اصلی
+          ۵. متون و نمایش بخش‌های صفحه اصلی
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -524,7 +727,7 @@ export function SiteAppearanceManager({ onSaved }: SiteAppearanceManagerProps) {
       <section className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-4">
         <div className="flex items-center justify-between gap-2 border-b border-outline-variant pb-3">
           <h2 className="font-title text-title-lg text-pearl">
-            ۵. مدیریت دیدگاه‌های صفحه اصلی ({toFaDigits(appearance.testimonials.length)})
+            ۶. مدیریت دیدگاه‌های صفحه اصلی ({toFaDigits(appearance.testimonials.length)})
           </h2>
         </div>
 
@@ -608,7 +811,7 @@ export function SiteAppearanceManager({ onSaved }: SiteAppearanceManagerProps) {
       {/* 6. Storefront & Telegram Bot Payment + Footer & Social Channels */}
       <section className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-4">
         <h2 className="font-title text-title-lg text-pearl border-b border-outline-variant pb-3">
-          ۶. فروشگاه، دکمه ربات تلگرام، فوتر و شبکه‌های ارتباطی
+          ۷. فروشگاه، دکمه ربات تلگرام، فوتر و شبکه‌های ارتباطی
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
