@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { sha256Hex } from '../../auth';
 import { nowUtcIso } from '../../db/client';
 import {
   formatCardNumber,
@@ -9,6 +10,18 @@ import type {
   AppVariables,
   Env,
 } from '../../types';
+
+/**
+ * Telegram only accepts [A-Za-z0-9_-] in secret_token, but the owner may
+ * have generated a secret with other characters. Derive the wire value
+ * deterministically inside the Worker so any strong secret works and the
+ * raw secret never leaves the Worker.
+ */
+export async function telegramWebhookSecretToken(env: Env): Promise<string> {
+  const raw = env.TELEGRAM_WEBHOOK_SECRET ?? '';
+  if (raw.length < 32) return env.ENVIRONMENT === 'production' ? '' : raw;
+  return sha256Hex(new TextEncoder().encode(`arayeshgahyar-telegram-webhook:${raw}`));
+}
 
 export const PHONE_RE = /^09\d{9}$/;
 export const SHIPPING_FEE_TOMAN = 65_000;

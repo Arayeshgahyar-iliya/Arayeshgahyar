@@ -12,6 +12,7 @@ import {
   writeAuditLog,
 } from '../security';
 import { ADMIN_PERMISSIONS, type AppContext, type AppVariables, type Env } from '../types';
+import { telegramWebhookSecretToken } from './telegram/shared';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^09\d{9}$/;
@@ -70,8 +71,8 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     if (!(await canManageTelegramWebhook(c))) {
       return c.json({ error: 'unauthorized' }, 401);
     }
-    const secret = c.env.TELEGRAM_WEBHOOK_SECRET ?? '';
-    if (!c.env.TELEGRAM_BOT_TOKEN?.trim() || secret.length < 32) {
+    const secret = await telegramWebhookSecretToken(c.env);
+    if (!c.env.TELEGRAM_BOT_TOKEN?.trim() || secret.length !== 64) {
       return c.json({ error: 'telegram_secrets_not_configured' }, 503);
     }
     const set = await telegramBotApi(c.env, 'setWebhook', {
