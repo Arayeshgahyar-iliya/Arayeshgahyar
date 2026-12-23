@@ -283,6 +283,15 @@ test('appointments and notifications require link; cancel frees slot', async () 
   const notifs = await cb(env, 'notifications');
   assert.match(String(notifs.data.text), /اعلان تست سایت/);
 
+  const msgAsk = await cb(env, 'apptmsg:appt-1');
+  assert.match(String(msgAsk.data.text), /پیام هماهنگی/);
+  const sent = await msg(env, 'سلام، شماره من 09171234567 است، کمی دیر می‌رسم');
+  assert.match(String(sent.data.text), /ثبت و ارسال شد/);
+  const stored = sqlite.prepare(
+    `SELECT body, sender_role FROM appointment_messages WHERE appointment_id = 'appt-1'`
+  ).get() as { body: string; sender_role: string };
+  assert.equal(stored.sender_role, 'customer');
+  assert.doesNotMatch(stored.body, /09171234567/);
   const ask = await cb(env, 'apptcancel:appt-1');
   assert.match(String(ask.data.text), /لغو شود/);
   const done = await cb(env, 'apptcancelok:appt-1');
@@ -619,9 +628,10 @@ test('fast pay deep link, product photo placeholder, legacy menu texts', async (
 test('every / menu command is handled, never "not understood"', async () => {
   const { env } = setup(false);
   const commands = [
-    '/start', '/products', '/categories', '/search', '/cart', '/favorites',
-    '/orders', '/appointments', '/notifications', '/track', '/name',
-    '/link', '/support', '/menu', '/help', '/cancel',
+    '/start', '/app', '/products', '/categories', '/search', '/cart', '/favorites',
+    '/orders', '/book', '/appointments', '/message', '/notifications', '/track', '/name',
+    '/link', '/support', '/checkout', '/discount', '/profile', '/address',
+    '/channel', '/website', '/unlink', '/menu', '/help', '/cancel',
   ];
   for (const command of commands) {
     const res = await msg(env, command);
