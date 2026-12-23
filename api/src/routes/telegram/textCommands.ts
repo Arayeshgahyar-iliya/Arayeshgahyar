@@ -33,7 +33,8 @@ import {
 } from './support';
 import { cartLines, discountUserKey, cartDiscountLines, showCart } from './cart';
 import { showProducts, showCategories, showFavorites, showProduct } from './catalog';
-import { showMyOrders, createBotOrder } from './checkout';
+import { showMyOrders, createBotOrder, startCheckout } from './checkout';
+import { syncBotCommands } from './commands';
 import {
   mainMenu,
   cardPaymentInstructions,
@@ -67,7 +68,16 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       );
     }
     if (payload.startsWith('product_')) {
-      return showProduct(c, chatId, payload.slice('product_'.length));
+      // Fast pay path from the website: product_<id>_<qty> lands directly
+      // on the checkout summary for that exact product and quantity; the
+      // user never re-picks the product or re-enters known information.
+      const rest = payload.slice('product_'.length);
+      const qtyMatch = rest.match(/^(.*)_(\d{1,2})$/);
+      if (qtyMatch) {
+        const qty = Math.max(1, Math.min(50, Number(qtyMatch[2]) || 1));
+        return startCheckout(c, chatId, telegramUserId, qtyMatch[1], qty);
+      }
+      return showProduct(c, chatId, rest);
     }
     if (payload.startsWith('order_')) {
       // Deep link from website checkout: link that order group to this
@@ -140,12 +150,46 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
         mainMenu(c)
       );
     }
+    // Refresh the / command menu and drop the legacy reply keyboard
+    // under the chat box; the inline menu below is the single menu.
+    void syncBotCommands(c, telegramUserId);
+    if (c.env.TELEGRAM_BOT_TOKEN?.trim()) {
+      await sendTelegramMessage(c.env, chatId, '⌨️ منوی ربات به‌روز شد.', { remove_keyboard: true })
+        .catch(() => undefined);
+    }
     return reply(
       c,
       chatId,
-      'سلام! به فروشگاه آرایشگاه‌یار خوش آمدید. 🛍\nمحصولات، قیمت و موجودی مستقیم از سایت خوانده می‌شود و سفارش شما در همان سامانه ثبت می‌گردد.',
+      'سلام! به فروشگاه آرایشگاه‌یار خوش آمدید. 🛍\nمحصولات، قیمت و موجودی مستقیم از سایت خوانده می‌شود و سفارش شما در همان سامانه ثبت می‌گردد.\n\nاز منوی زیر انتخاب کنید یا با تایپ / دستورها را ببینید:',
       mainMenu(c)
     );
+  }
+
+  // Legacy bot reply-keyboard labels and old website prefilled texts:
+  // never dead-end the user or tell them to pick from a picture menu.
+  const legacyMap: Record<string, () => Promise<Response>> = {
+    'محصولات': () => showProducts(c, chatId),
+    '🛍 محصولات': () => showProducts(c, chatId),
+    'مشاهده محصولات': () => showProducts(c, chatId),
+    'دسته‌بندی‌ها': () => showCategories(c, chatId),
+    'سبد خرید': () => showCart(c, chatId, telegramUserId),
+    '🛒 سبد خرید': () => showCart(c, chatId, telegramUserId),
+    'سفارش‌های من': () => showMyOrders(c, chatId, telegramUserId),
+    'پیگیری سفارش': () => showMyOrders(c, chatId, telegramUserId),
+    'پشتیبانی': async () => {
+      await setState(c, telegramUserId, { step: 'awaiting_support' });
+      return reply(c, chatId, '🎧 پیام پشتیبانی خود را بنویسید و بفرستید. برای انصراف /cancel را بزنید.');
+    },
+    'منوی اصلی': async () => reply(c, chatId, 'منوی اصلی فروشگاه:', mainMenu(c)),
+    'خانه': async () => reply(c, chatId, 'منوی اصلی فروشگاه:', mainMenu(c)),
+    'علاقه‌مندی‌ها': () => showFavorites(c, chatId, telegramUserId),
+  };
+  if (!state.step && legacyMap[text]) return legacyMap[text]();
+  if (!state.step && /^پرداخت (محصول|سفارش)/.test(text)) {
+    return reply(c, chatId,
+      'برای پرداخت سریع، محصول را از فهرست زیر انتخاب کنید تا مستقیم به مرحله پرداخت بروید:',
+      { inline_keyboard: [[{ text: '🛍 محصولات', callback_data: 'products' }],
+        [{ text: '📦 سفارش‌های من', callback_data: 'myorders' }], homeRow] });
   }
   if (command === '/products' || command === '/shop') return showProducts(c, chatId);
   if (command === '/orders' || command === '/myorders') {
