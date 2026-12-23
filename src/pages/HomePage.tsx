@@ -42,12 +42,15 @@ export function HomePage() {
   const {
     salons,
     products,
+    bootstrapLoading,
     neighborhoodOptions,
     siteSettings,
     featureFlags,
     openNavigation,
     addToCart,
     openCartDrawer,
+    bootstrapError,
+    refreshBootstrap,
   } = useApp();
 
   const [neighborhood, setNeighborhood] = useState('all');
@@ -147,7 +150,7 @@ export function HomePage() {
 
   return (
     <Layout withAmbientGlow>
-      <main id="top" className="flex-1 flex flex-col gap-10 pb-14">
+      <main id="main-content" className="flex-1 flex flex-col gap-10 pb-14">
         {/* 1. COMPACT FOCUSED HERO */}
         <section className="max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg pt-8 lg:pt-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-stretch">
@@ -311,7 +314,7 @@ export function HomePage() {
                       <span className="font-title text-title-md text-pearl truncate">
                         {featuredSalon ? featuredSalon.name : 'آرایشگاه‌های تأییدشده شیراز'}
                       </span>
-                      <VerifiedBadge compact />
+                      {featuredSalon?.isVerified && <VerifiedBadge compact />}
                     </div>
                     <div className="flex items-center justify-between text-on-surface-variant font-body text-body-md">
                       <span>
@@ -321,7 +324,7 @@ export function HomePage() {
                         <span className="material-symbols-outlined text-label-md text-gold-verified" aria-hidden="true">
                           star
                         </span>
-                        {featuredSalon ? featuredSalon.ratingFa : '۴٫۹'}
+                        {featuredSalon ? featuredSalon.ratingFa : '—'}
                       </span>
                     </div>
                   </Link>
@@ -436,7 +439,7 @@ export function HomePage() {
                     : 'bg-surface-container/70 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
                 }`}
               >
-                <span>آرایشگاه‌های منتخب ({toFaDigits(visibleSalons.length)})</span>
+                <span>آرایشگاه‌های منتخب ({bootstrapLoading ? '…' : toFaDigits(visibleSalons.length)})</span>
               </button>
 
               {storeEnabled && (
@@ -449,7 +452,7 @@ export function HomePage() {
                       : 'bg-surface-container/70 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
                   }`}
                 >
-                  <span>فروشگاه برگزیده ({toFaDigits(products.length)})</span>
+                  <span>فروشگاه برگزیده ({bootstrapLoading ? '…' : toFaDigits(products.length)})</span>
                 </button>
               )}
 
@@ -515,7 +518,34 @@ export function HomePage() {
                 </div>
               )}
 
-              {pagedSalons.length === 0 ? (
+              {bootstrapLoading && salons.length === 0 ? (
+                <div
+                  className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg"
+                  aria-busy="true"
+                  aria-label="در حال بارگذاری آرایشگاه‌ها"
+                >
+                  {[1, 2, 3].map((n) => (
+                    <div
+                      key={n}
+                      className="h-[380px] rounded-xl bg-surface-container border border-outline-variant animate-pulse"
+                    />
+                  ))}
+                </div>
+              ) : bootstrapError && salons.length === 0 ? (
+                <div className="bg-surface-container border border-error/40 rounded-xl p-8 text-center flex flex-col items-center gap-3">
+                  <p className="font-title text-title-md text-pearl">
+                    دریافت فهرست آرایشگاه‌ها ناموفق بود.
+                  </p>
+                  <p className="font-body text-body-md text-on-surface-variant">{bootstrapError}</p>
+                  <button
+                    type="button"
+                    onClick={() => void refreshBootstrap()}
+                    className="min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md"
+                  >
+                    تلاش مجدد
+                  </button>
+                </div>
+              ) : pagedSalons.length === 0 ? (
                 <div className="bg-surface-container border border-outline-variant rounded-xl p-8 text-center flex flex-col items-center gap-3">
                   <p className="font-title text-title-md text-pearl">
                     با فیلتر انتخاب‌شده سالنی یافت نشد.
@@ -546,12 +576,16 @@ export function HomePage() {
                           <SafeImage
                             src={salon.image}
                             alt={`فضای ${salon.name}`}
+                            width={800}
+                            height={450}
                             className="w-full h-full object-cover opacity-90"
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-surface-container via-surface-container/30 to-transparent" />
-                          <div className="absolute top-3 right-3">
-                            <VerifiedBadge />
-                          </div>
+                          {salon.isVerified && (
+                            <div className="absolute top-3 right-3">
+                              <VerifiedBadge />
+                            </div>
+                          )}
                         </div>
 
                         <div className="p-gutter-lg flex flex-col gap-2">
@@ -580,6 +614,7 @@ export function HomePage() {
                       <footer className="px-gutter-lg pb-gutter-lg pt-2 flex items-center gap-2 border-t border-outline-variant/60">
                         <Link
                           to={`/salon/${salon.id}`}
+                          aria-label={`مشاهده خدمات و نوبت ${salon.name}`}
                           className="btn-cta-gold flex-1 min-h-[44px] px-4 rounded-xl font-label text-label-md flex items-center justify-center whitespace-nowrap"
                         >
                           مشاهده خدمات و نوبت
@@ -619,6 +654,32 @@ export function HomePage() {
           {/* PANEL 2: PAGINATED FEATURED PRODUCTS */}
           {activeShowcase === 'store' && storeEnabled && (
             <div className="flex flex-col gap-4">
+              {bootstrapLoading && products.length === 0 ? (
+                <div
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg"
+                  aria-busy="true"
+                  aria-label="در حال بارگذاری محصولات"
+                >
+                  {[1, 2, 3, 4].map((n) => (
+                    <div
+                      key={n}
+                      className="h-[420px] rounded-xl bg-surface-container border border-outline-variant animate-pulse"
+                    />
+                  ))}
+                </div>
+              ) : bootstrapError && products.length === 0 ? (
+                <div className="bg-surface-container border border-error/40 rounded-xl p-8 text-center flex flex-col items-center gap-3">
+                  <p className="font-title text-title-md text-pearl">دریافت محصولات ناموفق بود.</p>
+                  <p className="font-body text-body-md text-on-surface-variant">{bootstrapError}</p>
+                  <button
+                    type="button"
+                    onClick={() => void refreshBootstrap()}
+                    className="min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md"
+                  >
+                    تلاش مجدد
+                  </button>
+                </div>
+              ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
                 {pagedProducts.map((product) => {
                   const outOfStock = (product.stockQty ?? 0) <= 0;
@@ -632,6 +693,8 @@ export function HomePage() {
                           <SafeImage
                             src={product.image}
                             alt={product.name}
+                            width={700}
+                            height={440}
                             className="w-full h-full object-cover"
                             fallbackIcon="shopping_bag"
                           />
@@ -679,6 +742,7 @@ export function HomePage() {
                         </a>
                         <Link
                           to={`/product/${product.id}`}
+                          aria-label={`مشخصات ${product.name}`}
                           className="btn-cta-glass w-full min-h-[40px] px-3 rounded-xl font-label text-label-sm flex items-center justify-center whitespace-nowrap"
                         >
                           مشخصات کالا
@@ -688,6 +752,7 @@ export function HomePage() {
                   );
                 })}
               </div>
+              )}
 
               <PaginationControls
                 currentPage={currentProductPage}
