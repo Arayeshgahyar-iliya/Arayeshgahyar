@@ -15,7 +15,7 @@ import type {
   R2ObjectLike,
   SqlParam,
 } from '../api/src/db/client';
-import type { Env } from '../api/src/types';
+import { ADMIN_PERMISSIONS, type Env } from '../api/src/types';
 
 function createD1Adapter(sqlite: DatabaseSync): D1DatabaseLike {
   const wrapStmt = (query: string, bound: SqlParam[] = []): D1PreparedStatementLike => ({
@@ -883,6 +883,24 @@ test('End-to-end RBAC, Media, Multi-Salon Isolation, Concurrency Booking, Stock 
     instagramHandle: '',
     appearance: {
       buttonThemePreset: 'classic_emerald',
+      themeColors: {
+        light: {
+          primary: '#0055aa',
+          secondary: '#8a6408',
+          background: '#e3edf7',
+          card: '#ffffff',
+          text: '#102a43',
+          button: '#007a8a',
+        },
+        dark: {
+          primary: '#19e6e6',
+          secondary: '#e5c158',
+          background: '#06090e',
+          card: '#111b26',
+          text: '#eef3f8',
+          button: '#00b8c8',
+        },
+      },
       showAmbientGlow: false,
       hideSiteLogo: false,
       brandTagline: 'تجربه لوکس نوبت‌دهی',
@@ -913,8 +931,28 @@ test('End-to-end RBAC, Media, Multi-Salon Isolation, Concurrency Booking, Stock 
   assert.equal(appearance.showAmbientGlow, false);
   assert.equal(appearance.showTestimonials, false);
   assert.equal(appearance.storeTelegramPaymentLabel, 'پرداخت فوری محصول در ربات تلگرام');
+  const savedThemeColors = appearance.themeColors as {
+    light: Record<string, string>;
+    dark: Record<string, string>;
+  };
+  assert.equal(savedThemeColors.light.primary, '#0055aa');
+  assert.equal(savedThemeColors.light.button, '#007a8a');
+  assert.equal(savedThemeColors.dark.button, '#00b8c8');
 
-  // Permitted admin with settings.manage can also delete branding logo or reset appearance
+  // Invalid / unreadable theme colors are rejected server-side, even for owner
+  for (const themeColors of [
+    { light: { primary: 'blue' } },
+    { light: { text: '#ffffff', background: '#e3edf7', card: '#ffffff' } },
+  ]) {
+    const invalid = await owner.json('/api/v1/admin/settings', 'PUT', {
+      appearance: { themeColors },
+    });
+    assert.equal(invalid.status, 400);
+    assert.equal(invalid.data.error, 'invalid_theme_color');
+  }
+
+  // Appearance is owner-only: a regular admin with settings.manage cannot
+  // change theme colors, reset appearance, or touch the site logo.
   const settingsAdmin = new TestClient(env, '127.0.0.25');
   assert.equal(
     (
@@ -922,7 +960,7 @@ test('End-to-end RBAC, Media, Multi-Salon Isolation, Concurrency Booking, Stock 
         full_name: 'مدیر ظاهر',
         email: 'visual.admin@arayeshgahyar.ir',
         phone: '09170000099',
-        password: 'VisualAdminPassword!123',
+        password: 'VisualAdminPass123!',
         permissions: ['settings.manage'],
       })
     ).status,
@@ -933,7 +971,7 @@ test('End-to-end RBAC, Media, Multi-Salon Isolation, Concurrency Booking, Stock 
     (
       await settingsAdmin.json('/api/v1/auth/login', 'POST', {
         email: 'visual.admin@arayeshgahyar.ir',
-        password: 'VisualAdminPassword!123',
+        password: 'VisualAdminPass123!',
         accept_policies: true,
         ...vCh,
       })
@@ -941,11 +979,84 @@ test('End-to-end RBAC, Media, Multi-Salon Isolation, Concurrency Booking, Stock 
     200
   );
 
-  assert.equal((await settingsAdmin.json('/api/v1/admin/settings/appearance', 'DELETE')).status, 200);
+  // Even a full-permission executive admin (مدیر کل) cannot change appearance.
+  const superAdmin = new TestClient(env, '127.0.0.26');
+  assert.equal(
+    (
+      await owner.json('/api/v1/owner/admins', 'POST', {
+        full_name: 'مدیر کل اجرایی',
+        email: 'super.admin@arayeshgahyar.ir',
+        phone: '09170000098',
+        password: 'SuperAdminPass123!',
+        permissions: [...ADMIN_PERMISSIONS],
+      })
+    ).status,
+    201
+  );
+  const sCh = await superAdmin.solveBotChallenge();
+  assert.equal(
+    (
+      await superAdmin.json('/api/v1/auth/login', 'POST', {
+        email: 'super.admin@arayeshgahyar.ir',
+        password: 'SuperAdminPass123!',
+        accept_policies: true,
+        ...sCh,
+      })
+    ).status,
+    200
+  );
+
+  for (const adminClient of [settingsAdmin, superAdmin, limitedAdmin]) {
+    const attempt = await adminClient.json('/api/v1/admin/settings', 'PUT', {
+      appearance: { themeColors: { light: { primary: '#0055aa' } } },
+    });
+    assert.equal(attempt.status, 403);
+    if (adminClient !== limitedAdmin) assert.equal(attempt.data.error, 'owner_only');
+    assert.equal((await adminClient.json('/api/v1/admin/settings/appearance', 'DELETE')).status, 403);
+    assert.equal((await adminClient.json('/api/v1/media/branding/logo', 'DELETE')).status, 403);
+    const logoAttempt = new FormData();
+    logoAttempt.set('file', new File([validPng], 'site-logo.png', { type: 'image/png' }));
+    assert.equal(
+      (await adminClient.fetch('/api/v1/media/branding/logo', { method: 'POST', body: logoAttempt })).status,
+      403
+    );
+  }
+
+  // Admin attempts changed nothing; owner reset restores factory defaults.
+  const bootBeforeReset = await anon.json('/api/v1/bootstrap', 'GET');
+  const beforeReset = bootBeforeReset.data.siteSettings as Record<string, unknown>;
+  assert.equal(
+    ((beforeReset.appearance as Record<string, unknown>).themeColors as { light: Record<string, string> })
+      .light.primary,
+    '#0055aa'
+  );
+  assert.equal((await owner.json('/api/v1/admin/settings/appearance', 'DELETE')).status, 200);
   const bootReset = await anon.json('/api/v1/bootstrap', 'GET');
   const resetSettings = bootReset.data.siteSettings as Record<string, unknown>;
   assert.equal(resetSettings.siteLogoUrl, '');
-  assert.equal((resetSettings.appearance as Record<string, unknown>).buttonThemePreset, 'luxury_gold');
+  const resetAppearance = resetSettings.appearance as Record<string, unknown>;
+  assert.equal(resetAppearance.buttonThemePreset, 'luxury_gold');
+  const resetColors = resetAppearance.themeColors as {
+    light: Record<string, string>;
+    dark: Record<string, string>;
+  };
+  assert.equal(resetColors.light.background, '#dfe9f3');
+  assert.equal(resetColors.light.primary, '#0067a3');
+  assert.equal(resetColors.dark.primary, '#19e6e6');
+
+  // Appearance changes and reset are recorded in the audit log.
+  const auditRows = sqlite
+    .prepare(
+      `SELECT action, metadata_json FROM audit_logs
+       WHERE action IN ('SITE_SETTINGS_UPDATED', 'SITE_APPEARANCE_RESET')`
+    )
+    .all() as { action: string; metadata_json: string }[];
+  assert.ok(auditRows.some((r) => r.action === 'SITE_APPEARANCE_RESET'));
+  assert.ok(
+    auditRows.some(
+      (r) => r.action === 'SITE_SETTINGS_UPDATED' && r.metadata_json.includes('themeColors')
+    )
+  );
 
   sqlite.close();
 });

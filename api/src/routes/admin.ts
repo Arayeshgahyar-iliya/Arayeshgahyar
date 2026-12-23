@@ -9,6 +9,7 @@ import { registerAdminStoreRoutes } from './admin/store';
 import { registerAdminPaymentRoutes } from './admin/payments';
 import { registerAdminSupportRoutes } from './admin/support';
 import { registerAdminSettingsRoutes } from './admin/settings';
+import { registerAdminSeoRoutes } from './seo';
 
 export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariables }> {
   const router = new Hono<{ Bindings: Env; Variables: AppVariables }>();
@@ -22,6 +23,7 @@ export function buildAdminRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
   registerAdminPaymentRoutes(router);
   registerAdminSupportRoutes(router);
   registerAdminSettingsRoutes(router);
+  registerAdminSeoRoutes(router);
 
   return router;
 }

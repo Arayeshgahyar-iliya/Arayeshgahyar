@@ -1,9 +1,10 @@
-import React, { Suspense, lazy, useEffect, type ComponentType } from 'react';
+import React, { Suspense, lazy, useEffect, useState, type ComponentType } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { PageGate } from './components/PageGate';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppProvider } from './context/AppContext';
 import { PORTAL_ROUTES, ROUTES } from './lib/routes';
+import { applyImageAlts, getSeoConfig, type PublicSeoConfig } from './lib/seo';
 import { HomePage } from './pages/HomePage';
 
 const CHUNK_RELOAD_KEY = 'ay_chunk_reload_v1';
@@ -64,6 +65,12 @@ const AccountPage = lazyWithRetry(() =>
 );
 const ClaimSalonPage = lazyWithRetry(() => import('./pages/ClaimSalonPage'));
 const NotFoundPage = lazyWithRetry(() => import('./pages/NotFoundPage'));
+const ArticlesPage = lazyWithRetry(() =>
+  import('./pages/ArticlesPage').then((m) => ({ default: m.ArticlesPage }))
+);
+const ArticleDetailPage = lazyWithRetry(() =>
+  import('./pages/ArticlesPage').then((m) => ({ default: m.ArticleDetailPage }))
+);
 
 // Privileged management bundles isolated so public visitors never download Barber/Admin/Owner JS code
 const BarberPanelPage = lazyWithRetry(() => import('./pages/BarberPanelPage'));
@@ -94,6 +101,7 @@ const ROUTE_META: Array<{ prefix: string; title: string; description: string; no
   { prefix: '/booking', title: 'رزرو آنلاین نوبت | آرایشگاه‌یار', description: 'رزرو آنلاین و رایگان نوبت آرایشگاه در شیراز با انتخاب استادکار و خدمت.' },
   { prefix: '/store', title: 'فروشگاه تخصصی | آرایشگاه‌یار', description: 'خرید محصولات مراقبتی و تخصصی آرایشی از انبار مرکزی و سالن‌های همکار تأییدشده.' },
   { prefix: '/product/', title: 'مشخصات محصول | آرایشگاه‌یار', description: 'مشخصات، قیمت و موجودی محصول در فروشگاه تخصصی آرایشگاه‌یار.' },
+  { prefix: '/articles', title: 'مقاله‌ها و راهنماها | آرایشگاه‌یار', description: 'راهنماهای کاربردی انتخاب آرایشگاه، رزرو نوبت و مراقبت مو و پوست.' },
   { prefix: '/verified', title: 'نشان تأیید آرایشگاه‌یار', description: 'نشان تأیید پلتفرم آرایشگاه‌یار چگونه و پس از چه بررسی‌هایی صادر می‌شود؟' },
   { prefix: '/complaints', title: 'شکایات و نظرات | آرایشگاه‌یار', description: 'ثبت و پیگیری شکایت یا نظر درباره خدمات آرایشگاه‌ها و سفارش‌های فروشگاه با کد پیگیری.' },
   { prefix: '/partner-register', title: 'همکاری آرایشگاه‌ها | آرایشگاه‌یار', description: 'ثبت درخواست همکاری آرایشگاه‌ها و استادکاران با پلتفرم آرایشگاه‌یار.' },
@@ -144,6 +152,8 @@ const KNOWN_ROUTE_PATTERNS: string[] = [
   ROUTES.store,
   ROUTES.productDetail,
   ROUTES.verified,
+  ROUTES.articles,
+  ROUTES.articleDetail,
   ROUTES.complaints,
   ROUTES.partnerRegister,
   ROUTES.about,
@@ -190,8 +200,34 @@ function setMeta(selector: string, attr: string, value: string) {
   if (el) el.setAttribute(attr, value);
 }
 
+function setNamedMeta(name: string, value: string) {
+  let el = document.head.querySelector(`meta[name="${name}"]`);
+  if (!el) {
+    el = document.createElement('meta');
+    el.setAttribute('name', name);
+    document.head.appendChild(el);
+  }
+  el.setAttribute('content', value);
+}
+
 function RouteMeta() {
   const { pathname } = useLocation();
+  // Meta/keywords/robots/canonical/OG/JSON-LD/image alts saved in the SEO
+  // panel (owner / executive admin) are applied here on the real pages.
+  const [seoConfig, setSeoConfig] = useState<PublicSeoConfig | null>(null);
+  useEffect(() => {
+    let alive = true;
+    let stopAlts: (() => void) | undefined;
+    void getSeoConfig().then((config) => {
+      if (!alive || !config) return;
+      setSeoConfig(config);
+      stopAlts = applyImageAlts(config.imageAlts);
+    });
+    return () => {
+      alive = false;
+      stopAlts?.();
+    };
+  }, []);
   useEffect(() => {
     const cleanPath = pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
     // Alias/duplicate URLs canonicalize to their primary path; a salon-
@@ -221,18 +257,75 @@ function RouteMeta() {
       cleanPath.startsWith(PORTAL_ROUTES.admin) ||
       cleanPath.startsWith(PORTAL_ROUTES.barber) ||
       cleanPath === '/salon-panel';
-    const title = isNotFound ? 'صفحه پیدا نشد | آرایشگاه‌یار' : (meta?.title ?? DEFAULT_TITLE);
-    const description = meta?.description ?? DEFAULT_DESCRIPTION;
+    let title = isNotFound ? 'صفحه پیدا نشد | آرایشگاه‌یار' : (meta?.title ?? DEFAULT_TITLE);
+    let description = meta?.description ?? DEFAULT_DESCRIPTION;
+    let keywords = '';
+    let robots = isPrivate ? 'noindex, nofollow' : 'index, follow';
+    let canonical = canonicalPath;
+    let ogImage = '';
+    let articleJsonLd: Record<string, unknown> | null = null;
+    if (seoConfig && !isPrivate) {
+      const pageConfig = seoConfig.pages.find((p) => p.path === canonicalPath);
+      if (pageConfig) {
+        title = pageConfig.title || title;
+        description = pageConfig.description || description;
+        keywords = pageConfig.keywords || '';
+        robots = pageConfig.robots || robots;
+        canonical = pageConfig.canonicalPath || canonical;
+        ogImage = pageConfig.ogImage || '';
+      }
+      const articleSlug = canonicalPath.startsWith('/articles/')
+        ? canonicalPath.slice('/articles/'.length)
+        : null;
+      const article = articleSlug
+        ? seoConfig.articles.find((a) => a.slug === articleSlug)
+        : undefined;
+      if (article) {
+        title = article.metaTitle || `${article.title} | آرایشگاه‌یار`;
+        description = article.metaDescription || article.excerpt || description;
+        keywords = article.keywords || keywords;
+        articleJsonLd = {
+          '@type': 'Article',
+          headline: article.title,
+          description,
+          inLanguage: 'fa-IR',
+          mainEntityOfPage: SITE_ORIGIN + canonicalPath,
+          ...(article.publishedAt ? { datePublished: article.publishedAt } : {}),
+          author: { '@type': 'Organization', name: 'آرایشگاه‌یار' },
+          publisher: { '@id': `${SITE_ORIGIN}/#organization` },
+        };
+      }
+      // Structured data managed in the SEO panel replaces the static block.
+      const ldScript = document.head.querySelector('script[type="application/ld+json"]');
+      if (ldScript) {
+        const graph = Array.isArray(
+          (seoConfig.structuredData as { '@graph'?: unknown[] })['@graph']
+        )
+          ? [...((seoConfig.structuredData as { '@graph': unknown[] })['@graph'])]
+          : [];
+        if (articleJsonLd) graph.push(articleJsonLd);
+        ldScript.textContent = JSON.stringify({
+          '@context': 'https://schema.org',
+          '@graph': graph,
+        });
+      }
+    }
     document.title = title;
     setMeta('meta[name="description"]', 'content', description);
+    setNamedMeta('keywords', keywords);
     setMeta('meta[property="og:title"]', 'content', title);
     setMeta('meta[property="og:description"]', 'content', description);
-    setMeta('meta[property="og:url"]', 'content', SITE_ORIGIN + canonicalPath);
+    setMeta('meta[property="og:url"]', 'content', SITE_ORIGIN + canonical);
+    if (ogImage) {
+      const absolute = ogImage.startsWith('/') ? SITE_ORIGIN + ogImage : ogImage;
+      setMeta('meta[property="og:image"]', 'content', absolute);
+      setMeta('meta[name="twitter:image"]', 'content', absolute);
+    }
     setMeta('meta[name="twitter:title"]', 'content', title);
     setMeta('meta[name="twitter:description"]', 'content', description);
-    setMeta('link[rel="canonical"]', 'href', SITE_ORIGIN + canonicalPath);
-    setMeta('meta[name="robots"]', 'content', isPrivate ? 'noindex, nofollow' : 'index, follow');
-  }, [pathname]);
+    setMeta('link[rel="canonical"]', 'href', SITE_ORIGIN + canonical);
+    setMeta('meta[name="robots"]', 'content', robots);
+  }, [pathname, seoConfig]);
   return null;
 }
 
@@ -372,6 +465,8 @@ export function App() {
                   </PageGate>
                 }
               />
+              <Route path={ROUTES.articles} element={<ArticlesPage />} />
+              <Route path={ROUTES.articleDetail} element={<ArticleDetailPage />} />
               <Route
                 path={ROUTES.complaints}
                 element={

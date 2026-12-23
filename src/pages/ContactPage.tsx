@@ -64,7 +64,9 @@ export default function ContactPage() {
         ...(siteSettings.supportEmail?.trim()
           ? [
               {
-                name: 'ایمیل',
+                name: siteSettings.supportEmail.trim().toLowerCase().endsWith('@atomicmail.io')
+                  ? 'ایمیل Atomic Mail'
+                  : 'ایمیل',
                 handle: siteSettings.supportEmail.trim(),
                 href: resolveEmailHref(siteSettings.supportEmail),
                 platform: 'email' as const,

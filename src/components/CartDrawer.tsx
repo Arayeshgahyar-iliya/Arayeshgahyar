@@ -7,7 +7,7 @@ import { apiFetch, type BotProtectionPayload, type DeliveryMethod, type UserAddr
 import { buildTelegramStartUrl, resolveTelegramBotUrl } from '../lib/telegram';
 import { BotProtectionWidget } from './BotProtectionWidget';
 import { PlatformLogo } from './PlatformLogo';
-import { SafeImage } from './SafeImage';
+import { ProductImage } from './ProductImage';
 import { useDialogFocus } from './useDialogFocus';
 
 export function CartDrawer() {
@@ -323,10 +323,11 @@ export function CartDrawer() {
                     key={item.productId}
                     className="bg-surface-container border border-outline-variant rounded-lg p-3 flex flex-wrap items-center gap-3"
                   >
-                    <SafeImage
+                    <ProductImage
                       src={item.image}
                       alt={item.name}
-                      className="w-16 h-16 rounded-md object-cover border border-outline-variant shrink-0"
+                      compact
+                      className="w-16 h-16 rounded-md border border-outline-variant shrink-0"
                     />
                     <div className="flex-1 min-w-[120px]">
                       <h3 className="font-title text-label-lg text-pearl truncate">{item.name}</h3>

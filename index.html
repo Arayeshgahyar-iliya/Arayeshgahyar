@@ -52,9 +52,34 @@
         document.documentElement.dataset.themePreference = preference;
         document.documentElement.style.colorScheme = resolved;
         document.documentElement.style.backgroundColor =
-          resolved === 'dark' ? '#06090e' : '#e9e5dc';
+          resolved === 'dark' ? '#06090e' : '#dfe9f3';
         var meta = document.querySelector('meta[name="theme-color"]');
-        if (meta) meta.setAttribute('content', resolved === 'dark' ? '#06090e' : '#e9e5dc');
+        if (meta) meta.setAttribute('content', resolved === 'dark' ? '#06090e' : '#dfe9f3');
+        // Owner-saved theme colors, cached as computed CSS variables by
+        // src/lib/themeColors.ts, paint before first render (no flash).
+        // Only whitelisted variable names with plain hex values are applied.
+        try {
+          var cached = JSON.parse(
+            window.localStorage.getItem('arayeshgahyar-theme-vars') || 'null'
+          );
+          var vars = cached && cached[resolved];
+          if (vars && typeof vars === 'object') {
+            Object.keys(vars).forEach(function (name) {
+              var value = vars[name];
+              if (
+                /^--(color|ay)-[a-z-]+$/.test(name) &&
+                typeof value === 'string' &&
+                /^#[0-9a-fA-F]{6}$/.test(value)
+              ) {
+                document.documentElement.style.setProperty(name, value);
+              }
+            });
+            if (typeof vars['--color-surface'] === 'string') {
+              document.documentElement.style.backgroundColor = vars['--color-surface'];
+              if (meta) meta.setAttribute('content', vars['--color-surface']);
+            }
+          }
+        } catch (e) {}
       })();
     </script>
     <meta name="referrer" content="strict-origin-when-cross-origin" />

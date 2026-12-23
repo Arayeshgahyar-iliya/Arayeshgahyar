@@ -64,7 +64,8 @@ export type OwnerSectionId =
   | 'flags'
   | 'integrations'
   | 'ledger'
-  | 'audit';
+  | 'audit'
+  | 'seo';
 
 export type OwnerNavCategory =
   | 'overview'
@@ -108,6 +109,7 @@ export const OWNER_NAV: {
   { id: 'appearance', category: 'system', label: 'ظاهر و لینک‌های سایت', shortLabel: 'ظاهر سایت', icon: 'palette' },
   { id: 'pages', category: 'system', label: 'صفحات سایت', shortLabel: 'صفحات سایت', icon: 'web_asset' },
   { id: 'flags', category: 'system', label: 'امکانات سایت', shortLabel: 'امکانات سایت', icon: 'toggle_on' },
+  { id: 'seo', category: 'system', label: 'مدیریت سئو', shortLabel: 'سئو', icon: 'travel_explore' },
 ];
 
 // Synonyms so the owner finds a tool with their own words.
@@ -128,6 +130,7 @@ export const OWNER_TOOL_KEYWORDS: Record<OwnerSectionId, string> = {
   appearance: 'ظاهر لوگو لینک رنگ شبکه اجتماعی تلگرام اینستاگرام بله ایتا روبیکا',
   pages: 'صفحه محتوا قوانین درباره تماس',
   flags: 'امکانات قابلیت روشن خاموش فعال غیرفعال فروشگاه ربات',
+  seo: 'سئو متا عنوان توضیح کلمه کلیدی مقاله نقشه سایت ایندکس گوگل داده ساخت یافته پیوند داخلی عکس alt هوش مصنوعی',
 };
 
 export const ROLE_LABELS_FA: Record<string, string> = {

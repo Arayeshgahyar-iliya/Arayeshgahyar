@@ -17,6 +17,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AdminBarbersDirectoryPanel } from '../components/dashboard/admin/AdminBarbersDirectoryPanel';
 import { CustomerSupportPanel } from '../components/dashboard/admin/CustomerSupportPanel';
 import { DiscountCodesPanel } from '../components/dashboard/admin/DiscountCodesPanel';
+import { SeoPanel } from '../components/dashboard/seo/SeoPanel';
 import { PartnerApplicationsPanel } from '../components/dashboard/admin/PartnerApplicationsPanel';
 import { OwnerUsersPanel } from '../components/dashboard/owner/OwnerUsersPanel';
 import { PanelToolSearch } from '../components/dashboard/PanelToolSearch';
@@ -668,6 +669,7 @@ export default function OwnerPanelPage() {
                 <StoreManagementPanel initialTab="overview" onDataChanged={() => void loadDashboard()} />
               )}
               {activeSection === 'discounts' && <DiscountCodesPanel />}
+              {activeSection === 'seo' && <SeoPanel />}
               {activeSection === 'orders' && (
                 <StoreManagementPanel initialTab="orders" onDataChanged={() => void loadDashboard()} />
               )}

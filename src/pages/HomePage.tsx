@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { PaginationControls } from '../components/PaginationControls';
 import { PlatformLogo } from '../components/PlatformLogo';
+import { ProductImage } from '../components/ProductImage';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
@@ -688,17 +689,12 @@ export function HomePage() {
                       key={product.id}
                       className="bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1 hover:border-primary/50"
                     >
-                      <Link to={`/product/${product.id}`} className="block">
-                        <div className="h-44 bg-surface overflow-hidden">
-                          <SafeImage
-                            src={product.image}
-                            alt={product.name}
-                            width={700}
-                            height={440}
-                            className="w-full h-full object-cover"
-                            fallbackIcon="shopping_bag"
-                          />
-                        </div>
+                      <Link to={`/product/${product.id}`} className="group block">
+                        <ProductImage
+                          src={product.image}
+                          alt={product.name}
+                          className="aspect-[4/3] w-full border-b border-outline-variant"
+                        />
                         <div className="p-gutter-md flex flex-col gap-1.5">
                           <span className="font-label text-label-sm text-on-surface-variant">
                             {product.category} ·{' '}

@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { toFaDigits } from '../data/mockData';
-import { PORTAL_ROUTES } from '../lib/routes';
+import { PORTAL_ROUTES, ROUTES } from '../lib/routes';
+import { getSeoConfig, type SeoInternalLink } from '../lib/seo';
 import { resolveEmailHref, resolveSiteLogo, resolveSocialUrl, resolveTelegramBotUrl } from '../lib/telegram';
 import { CartDrawer } from './CartDrawer';
 import { CookieConsentGate } from './CookieConsentGate';
@@ -24,6 +25,15 @@ function optionalExternalHref(platform: string, raw: string | null | undefined):
 
 export function Layout({ children, hideMobileBar = false, withAmbientGlow = false }: LayoutProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  // Internal links managed in the SEO panel, shown in the footer.
+  const [seoLinks, setSeoLinks] = useState<SeoInternalLink[]>([]);
+  useEffect(() => {
+    let alive = true;
+    void getSeoConfig().then((config) => {
+      if (alive && config) setSeoLinks(config.internalLinks);
+    });
+    return () => { alive = false; };
+  }, []);
   const { pathname } = useLocation();
   const {
     authUser,
@@ -501,6 +511,11 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   </Link>
                 </li>
                 <li>
+                  <Link to={ROUTES.articles} className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                    مقاله‌ها و راهنماها
+                  </Link>
+                </li>
+                <li>
                   <Link to="/complaints" className="text-body-md text-on-surface-variant hover:text-primary transition-colors">
                     شکایات و نظرات
                   </Link>
@@ -542,6 +557,26 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 )}
               </ul>
             </div>
+
+            {seoLinks.filter((l) => l.sourcePath === '*' || l.sourcePath === pathname).length > 0 && (
+              <div className="md:col-span-3 flex flex-col gap-3">
+                <h3 className="font-title text-title-md text-pearl">پیوندهای مرتبط</h3>
+                <ul className="flex flex-col gap-2">
+                  {seoLinks
+                    .filter((l) => l.sourcePath === '*' || l.sourcePath === pathname)
+                    .map((l) => (
+                      <li key={l.id}>
+                        <Link
+                          to={l.targetPath}
+                          className="text-body-md text-on-surface-variant hover:text-primary transition-colors"
+                        >
+                          {l.label}
+                        </Link>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            )}
 
             {footerChannels.length > 0 && (
               <div className="md:col-span-5 flex flex-col gap-3">

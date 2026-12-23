@@ -8,7 +8,6 @@ import { AdminSalonsSection } from '../components/dashboard/admin-panel/AdminSal
 import { AdminUsersSection } from '../components/dashboard/admin-panel/AdminUsersSection';
 import {
   StoreManagementPanel,
-  SiteAppearanceManager,
   AdminSalonDetailModal,
   type AdminSectionId,
   ADMIN_NAV,
@@ -25,6 +24,7 @@ import {
 import { AdminBarbersDirectoryPanel } from '../components/dashboard/admin/AdminBarbersDirectoryPanel';
 import { CustomerSupportPanel } from '../components/dashboard/admin/CustomerSupportPanel';
 import { DiscountCodesPanel } from '../components/dashboard/admin/DiscountCodesPanel';
+import { SeoPanel } from '../components/dashboard/seo/SeoPanel';
 import { PartnerApplicationsPanel } from '../components/dashboard/admin/PartnerApplicationsPanel';
 import { PanelToolSearch } from '../components/dashboard/PanelToolSearch';
 import {
@@ -1271,6 +1271,7 @@ export default function AdminPanelPage() {
               )}
 
               {activeSection === 'discounts' && <DiscountCodesPanel />}
+              {activeSection === 'seo' && <SeoPanel />}
 
               {/* 7. COMPLAINTS & REVIEWS MODERATION */}
               {activeSection === 'complaints' && (
@@ -1404,10 +1405,7 @@ export default function AdminPanelPage() {
                 <PageControlsManager endpoint="/api/v1/admin/page-controls" onSaved={showToast} />
               )}
 
-              {/* 13. FULL APPEARANCE, LOGO, THEME & LINKS */}
-              {activeSection === 'settings' && (
-                <SiteAppearanceManager onSaved={showToast} />
-              )}
+              {/* Site appearance is owner-only (owner panel), never here. */}
             </>
           )}
         </main>

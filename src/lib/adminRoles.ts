@@ -42,8 +42,9 @@ export const PERM_LABELS: Record<string, string> = {
   'flags.manage': 'کنترل کلیدهای امکانات سایت',
   'pages.manage': 'تنظیم وضعیت دسترسی صفحات سایت',
   'integrations.manage': 'مدیریت اتصال سرویس‌های خارجی',
-  'settings.manage': 'تنظیمات عمومی و لینک‌های شبکه اجتماعی',
+  'settings.manage': 'تنظیمات عمومی سایت (ظاهر سایت فقط دست مالک است)',
   'users.manage': 'مدیریت وضعیت فعال/غیرفعال کاربران',
+  'seo.manage': 'مدیریت سئو: متا، مقاله، نقشه سایت و داده ساخت‌یافته',
 };
 
 export const PERMISSION_GROUPS: PermissionGroup[] = [
@@ -102,6 +103,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       'flags.manage',
       'settings.manage',
       'integrations.manage',
+      'seo.manage',
     ],
   },
 ];
@@ -181,7 +183,7 @@ export const ADMIN_ROLE_PRESETS: AdminRolePreset[] = [
     id: 'executive_manager',
     label: 'مدیر اجرایی کامل',
     shortLabel: 'مدیر کل اجرایی',
-    description: 'دسترسی کامل به تمامی بخش‌های مدیریتی و عملیاتی سایت',
+    description: 'دسترسی کامل به بخش‌های مدیریتی و عملیاتی سایت، به‌جز ظاهر سایت که فقط دست مالک است',
     icon: 'admin_panel_settings',
     permissions: Object.keys(PERM_LABELS),
   },

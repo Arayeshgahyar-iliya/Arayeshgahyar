@@ -17,6 +17,7 @@ import {
   type SiteAppearanceConfig,
   type SiteSettings,
 } from '../lib/api';
+import { DEFAULT_THEME_COLORS, applyThemeColors, mergeThemeColors } from '../lib/themeColors';
 
 export interface NavigationTarget {
   salon: string;
@@ -27,6 +28,10 @@ export interface NavigationTarget {
 
 export const DEFAULT_SITE_APPEARANCE: SiteAppearanceConfig = {
   buttonThemePreset: 'luxury_gold',
+  themeColors: {
+    dark: { ...DEFAULT_THEME_COLORS.dark },
+    light: { ...DEFAULT_THEME_COLORS.light },
+  },
   showAmbientGlow: true,
   hideSiteLogo: false,
   brandTagline: 'نوبت‌دهی تخصصی شیراز',
@@ -301,6 +306,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           appearance: {
             ...DEFAULT_SITE_APPEARANCE,
             ...(data.siteSettings.appearance ?? {}),
+            themeColors: mergeThemeColors(data.siteSettings.appearance?.themeColors),
           },
         });
       }
@@ -317,6 +323,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setBootstrapLoading(false);
     }
   }, []);
+
+  // Owner theme colors apply immediately site-wide and follow light/dark
+  // switching (ThemeToggle flips html[data-theme]).
+  useEffect(() => {
+    // Wait for bootstrap so defaults do not overwrite the cached custom
+    // colors index.html already painted.
+    if (bootstrapLoading) return;
+    const colors = mergeThemeColors(siteSettings.appearance.themeColors);
+    applyThemeColors(colors);
+    const observer = new MutationObserver(() => applyThemeColors(colors));
+    observer.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['data-theme'],
+    });
+    return () => observer.disconnect();
+  }, [bootstrapLoading, siteSettings.appearance.themeColors]);
 
   const refreshCart = useCallback(async () => {
     try {
