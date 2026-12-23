@@ -22,7 +22,7 @@ export function PasswordInput({
           type={visible ? 'text' : 'password'}
           dir="ltr"
           autoComplete={rest.autoComplete || 'current-password'}
-          className={`w-full min-h-[48px] pl-12 pr-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md transition-colors focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none ${inputClassName}`}
+          className={`w-full min-h-[48px] pl-14 pr-3.5 text-right bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md transition-colors focus:border-primary focus:ring-1 focus:ring-primary focus:outline-none ${inputClassName}`}
         />
         <button
           type="button"
@@ -30,7 +30,7 @@ export function PasswordInput({
           aria-label={visible ? 'مخفی کردن رمز عبور' : 'نمایش رمز عبور'}
           aria-pressed={visible}
           title={visible ? 'مخفی کردن رمز عبور (نقطه‌ای)' : 'نمایش حروف رمز عبور'}
-          className="absolute left-1.5 w-10 h-10 rounded-md flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="absolute left-1.5 w-11 h-11 rounded-md flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <span className="material-symbols-outlined text-title-md" aria-hidden="true">
             {visible ? 'visibility' : 'visibility_off'}

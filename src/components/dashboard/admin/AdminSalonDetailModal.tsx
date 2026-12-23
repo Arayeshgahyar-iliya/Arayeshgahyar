@@ -586,7 +586,7 @@ export function AdminSalonDetailModal({
               type="button"
               onClick={onClose}
               aria-label="بستن پرونده سالن"
-              className="w-10 h-10 rounded-xl bg-surface-container-low border border-outline text-pearl flex items-center justify-center"
+              className="w-11 h-11 rounded-xl bg-surface-container-low border border-outline text-pearl flex items-center justify-center"
             >
               <span className="material-symbols-outlined">close</span>
             </button>

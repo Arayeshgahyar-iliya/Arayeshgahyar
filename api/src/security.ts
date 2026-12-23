@@ -5,7 +5,7 @@ import { newUlid, nowUtcIso } from './db/client';
 import { getUserSalonMemberships } from './db/salonAccess';
 import type { AppContext, AppVariables, AuthUser, Env, UserRole } from './types';
 
-export const CURRENT_POLICY_VERSION = '2026-12-v2';
+export const CURRENT_POLICY_VERSION = '2026-12-v3';
 
 export const SITE_PAGE_KEYS = [
   'home',
@@ -569,18 +569,23 @@ export async function verifyFallbackMathChallenge(
 }
 
 export function isSecureRequest(c: AppContext): boolean {
+  // Production is only served over HTTPS at the Cloudflare edge. Never let
+  // a client-supplied forwarding header downgrade cookie security there.
+  if (c.env.ENVIRONMENT === 'production') return true;
   const proto = c.req.header('x-forwarded-proto');
   if (proto) return proto.split(',')[0].trim() === 'https';
-  if (c.req.url.startsWith('https://')) return true;
-  return c.env.ENVIRONMENT === 'production';
+  return c.req.url.startsWith('https://');
 }
 
 export function isPreviewIframeHost(c: AppContext): boolean {
-  const host = (c.req.header('X-Forwarded-Host') || c.req.header('Host') || '').toLowerCase();
+  // SameSite=None is only for non-production preview iframes. In production
+  // a spoofed Host/X-Forwarded-Host must never weaken session cookies.
+  if (c.env.ENVIRONMENT === 'production') return false;
+  const host = (c.req.header('Host') || '').toLowerCase().split(':')[0];
   return (
-    host.includes('.run.app') ||
-    host.includes('.aistudio') ||
-    host.includes('.googleusercontent.com')
+    host.endsWith('.run.app') ||
+    host.endsWith('.aistudio') ||
+    host.endsWith('.googleusercontent.com')
   );
 }
 
@@ -604,16 +609,51 @@ export function guestCookieName(c: AppContext): string {
 }
 
 export function getClientIp(c: AppContext): string {
-  return (
-    c.req.header('CF-Connecting-IP') ||
-    c.req.header('X-Forwarded-For')?.split(',')[0].trim() ||
-    '127.0.0.1'
-  );
+  // Behind Cloudflare, CF-Connecting-IP is set by the edge and cannot be
+  // spoofed by the client. X-Forwarded-For is client-controlled, so it is
+  // only trusted outside production (local dev / tests); trusting it in
+  // production would let attackers rotate fake IPs to bypass rate limits
+  // and poison audit logs.
+  const cfIp = c.req.header('CF-Connecting-IP')?.trim();
+  if (cfIp) return cfIp;
+  if (c.env.ENVIRONMENT !== 'production') {
+    const forwarded = c.req.header('X-Forwarded-For')?.split(',')[0].trim();
+    if (forwarded) return forwarded;
+  }
+  return '127.0.0.1';
 }
+
+const MAX_JSON_BODY_BYTES = 256 * 1024;
 
 export async function readJsonBody(c: AppContext): Promise<Record<string, unknown> | null> {
   try {
-    const body: unknown = await c.req.json();
+    const declared = Number(c.req.header('Content-Length') ?? '');
+    if (Number.isFinite(declared) && declared > MAX_JSON_BODY_BYTES) return null;
+    // Stream with a hard byte cap: Content-Length can be absent/chunked and
+    // text.length counts UTF-16 code units, not bytes.
+    const stream = c.req.raw.body;
+    if (!stream) return null;
+    const reader = stream.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > MAX_JSON_BODY_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      chunks.push(value);
+    }
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    const body: unknown = JSON.parse(new TextDecoder().decode(bytes));
     return body !== null && typeof body === 'object' && !Array.isArray(body)
       ? (body as Record<string, unknown>)
       : null;
@@ -635,9 +675,27 @@ export async function checkRateLimit(
   if (c.env.KV) {
     try {
       const existing = await c.env.KV.get(key);
-      const count = existing ? Number.parseInt(existing, 10) || 0 : 0;
+      let count = 0;
+      let resetAt = nowSec + windowSeconds;
+      if (existing) {
+        try {
+          const parsed = JSON.parse(existing) as { count?: unknown; resetAt?: unknown };
+          if (typeof parsed.count === 'number' && typeof parsed.resetAt === 'number' && parsed.resetAt > nowSec) {
+            count = parsed.count;
+            resetAt = parsed.resetAt;
+          }
+        } catch {
+          // Legacy plain-count values: keep counting, start a fresh window.
+          count = Number.parseInt(existing, 10) || 0;
+        }
+      }
       if (count >= maxRequests) return false;
-      await c.env.KV.put(key, String(count + 1), { expirationTtl: windowSeconds });
+      // Fixed window: TTL is the remaining window, not reset on every hit
+      // (resetting would extend lockouts indefinitely under continued hits).
+      // KV read-modify-write is still racy; see audit report residual risk.
+      await c.env.KV.put(key, JSON.stringify({ count: count + 1, resetAt }), {
+        expirationTtl: Math.max(60, resetAt - nowSec),
+      });
       return true;
     } catch {
       // Fall through to isolate limiter
@@ -789,7 +847,7 @@ export async function writeAuditLog(
       )
       .run();
   } catch (err) {
-    console.error('Audit log insert failed:', err);
+    console.error('Audit log insert failed:', err instanceof Error ? err.name : 'unknown');
   }
 }
 
@@ -823,6 +881,7 @@ export async function resolveAuthSession(c: AppContext): Promise<AuthUser | null
        s.id AS session_id,
        s.totp_verified,
        s.last_seen_at,
+       s.created_at AS session_created_at,
        u.id,
        u.email,
        u.phone,
@@ -848,6 +907,7 @@ export async function resolveAuthSession(c: AppContext): Promise<AuthUser | null
       session_id: string;
       totp_verified: number;
       last_seen_at: string | null;
+      session_created_at: string | null;
       id: string;
       email: string | null;
       phone: string | null;
@@ -863,6 +923,19 @@ export async function resolveAuthSession(c: AppContext): Promise<AuthUser | null
     }>();
 
   if (!row) return null;
+
+  // Sessions that never completed 2FA are not authenticated at all. Login
+  // does not create a session before 2FA verification, so such rows can
+  // only be legacy sessions from before 2FA was enabled; treating them as
+  // logged-out closes every route at once, including handlers that read
+  // authUser directly without a guard.
+  if (row.totp_enabled === 1 && row.totp_verified !== 1) return null;
+
+  // Idle timeout in addition to absolute expiry: privileged sessions die
+  // after 24h idle, customer sessions after 14 days idle.
+  const lastActivityMs = Date.parse(row.last_seen_at ?? row.session_created_at ?? '');
+  const idleLimitMs = (row.role === 'owner' || row.role === 'admin' ? 24 * 3600 : 14 * 86_400) * 1000;
+  if (Number.isFinite(lastActivityMs) && Date.now() - lastActivityMs > idleLimitMs) return null;
 
   const [permissions, memberships] = await Promise.all([
     getUserPermissions(c, row.id, row.role),
@@ -999,20 +1072,53 @@ export const csrfOriginGuard: MiddlewareHandler<{ Bindings: Env; Variables: AppV
   c,
   next
 ) => {
-  c.header('Cache-Control', 'no-store');
-  c.header('X-Content-Type-Options', 'nosniff');
-  c.header('Referrer-Policy', 'strict-origin-when-cross-origin');
+  const securityHeaders: Record<string, string> = {
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    // API responses are JSON or proxied media, never embeddable documents.
+    'X-Frame-Options': 'DENY',
+    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; sandbox",
+    'Cross-Origin-Resource-Policy': 'same-origin',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
+    ...(c.env.ENVIRONMENT === 'production'
+      ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' }
+      : {}),
+  };
+  for (const [name, value] of Object.entries(securityHeaders)) c.header(name, value);
+
+  // Hono drops context headers when a handler returns a raw Response
+  // (media/document downloads), so re-apply any missing security header
+  // to the final response. Handler-set values (e.g. public media
+  // Cache-Control) always win.
+  const applyToFinalResponse = () => {
+    try {
+      for (const [name, value] of Object.entries(securityHeaders)) {
+        if (!c.res.headers.has(name)) c.res.headers.set(name, value);
+      }
+    } catch {
+      // Immutable response headers: handler headers already applied.
+    }
+  };
+
+  // Reject oversized bodies before handlers buffer them. Largest legitimate
+  // upload is a 5 MiB file plus multipart overhead.
+  const declaredLength = Number(c.req.header('Content-Length') ?? '');
+  if (Number.isFinite(declaredLength) && declaredLength > 8 * 1024 * 1024) {
+    return c.json({ error: 'payload_too_large', message: 'حجم درخواست بیش از حد مجاز است.' }, 413);
+  }
 
   // Allow webhook secret endpoint to bypass browser Origin check
   if (c.req.path === '/api/v1/telegram/webhook') {
     await next();
+    applyToFinalResponse();
     return;
   }
 
   if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) {
     const origin = c.req.header('Origin');
     if (origin) {
-      const host = c.req.header('X-Forwarded-Host') || c.req.header('Host');
+      const host = c.env.ENVIRONMENT === 'production' ? null : c.req.header('Host');
       let allowed = origin === c.env.APP_ORIGIN;
       if (!allowed && c.env.APP_ORIGIN) {
         try {
@@ -1045,6 +1151,7 @@ export const csrfOriginGuard: MiddlewareHandler<{ Bindings: Env; Variables: AppV
   }
 
   await next();
+  applyToFinalResponse();
 };
 
 export function requireAuth(): MiddlewareHandler<{ Bindings: Env; Variables: AppVariables }> {
@@ -1052,6 +1159,14 @@ export function requireAuth(): MiddlewareHandler<{ Bindings: Env; Variables: App
     const user = c.get('authUser');
     if (!user) {
       return c.json({ error: 'unauthorized', message: 'لطفاً وارد حساب کاربری خود شوید.' }, 401);
+    }
+    // A session that has not completed 2FA must not reach ANY authenticated
+    // route (profile, password/email change, 2FA management, media, ...).
+    // Previously only role/permission guards checked this, so a pre-2FA or
+    // stolen session could change the password/email or replace the TOTP
+    // secret without ever proving the second factor.
+    if (user.totp_enabled && !user.totp_verified) {
+      return c.json({ error: '2fa_required', message: 'تأیید ورود دو مرحله‌ای برای این نشست الزامی است.' }, 401);
     }
     await next();
   };
@@ -1163,7 +1278,16 @@ export function requireSalonPortalAccess(): MiddlewareHandler<{ Bindings: Env; V
       return c.json({ error: '2fa_required', message: 'تأیید ورود دو مرحله‌ای برای این نشست الزامی است.' }, 401);
     }
     const hasMembership = (user.salon_memberships?.length ?? 0) > 0;
-    if (['barber', 'admin', 'owner'].includes(user.role) || hasMembership || Boolean(user.salon_id)) {
+    const adminWithSalonManage =
+      user.role === 'admin' &&
+      (user.permissions.includes('*') || user.permissions.includes('salons.manage'));
+    if (
+      user.role === 'barber' ||
+      user.role === 'owner' ||
+      adminWithSalonManage ||
+      hasMembership ||
+      Boolean(user.salon_id)
+    ) {
       await next();
       return;
     }
@@ -1173,4 +1297,43 @@ export function requireSalonPortalAccess(): MiddlewareHandler<{ Bindings: Env; V
 
 export function requireOwner(): MiddlewareHandler<{ Bindings: Env; Variables: AppVariables }> {
   return requireRole('owner');
+}
+
+let lastRetentionCleanupAt = 0;
+
+/**
+ * Opportunistic retention cleanup (no cron/deployment change): expired
+ * sessions/tokens/guest sessions and old webhook dedupe rows carry IP/UA
+ * and contact PII and must not accumulate forever. Throttled per isolate
+ * to at most once an hour; failures are swallowed by callers.
+ */
+export async function cleanupExpiredSecurityData(c: AppContext): Promise<void> {
+  const nowMs = Date.now();
+  if (nowMs - lastRetentionCleanupAt < 3600_000) return;
+  lastRetentionCleanupAt = nowMs;
+  const now = nowUtcIso();
+  const weekAgo = new Date(nowMs - 7 * 86_400_000).toISOString();
+  const monthAgo = new Date(nowMs - 30 * 86_400_000).toISOString();
+  await c.env.DB.batch([
+    c.env.DB.prepare(`DELETE FROM sessions WHERE expires_at < ? OR (revoked_at IS NOT NULL AND revoked_at < ?)`).bind(now, monthAgo),
+    c.env.DB.prepare(`DELETE FROM auth_tokens WHERE expires_at < ?`).bind(now),
+    c.env.DB.prepare(`DELETE FROM guest_sessions WHERE expires_at < ?`).bind(now),
+    c.env.DB.prepare(`DELETE FROM used_security_challenges WHERE expires_at < ?`).bind(now),
+    c.env.DB.prepare(`DELETE FROM telegram_updates WHERE received_at < ?`).bind(weekAgo),
+    c.env.DB.prepare(
+      `DELETE FROM notifications WHERE status IN ('sent', 'read', 'failed', 'canceled') AND created_at < ?`
+    ).bind(new Date(nowMs - 180 * 86_400_000).toISOString()),
+    c.env.DB.prepare(`DELETE FROM support_tickets WHERE status = 'closed' AND updated_at < ?`).bind(
+      new Date(nowMs - 180 * 86_400_000).toISOString()
+    ),
+    c.env.DB.prepare(
+      `UPDATE telegram_users SET state_json = '{}' WHERE state_json != '{}' AND updated_at < ?`
+    ).bind(monthAgo),
+    // Hard-delete chunks of media soft-deleted over 30 days ago; the asset
+    // row stays as a tombstone so old URLs keep returning 404.
+    c.env.DB.prepare(
+      `DELETE FROM media_chunks WHERE media_id IN
+         (SELECT id FROM media_assets WHERE deleted_at IS NOT NULL AND deleted_at < ?)`
+    ).bind(monthAgo),
+  ]);
 }

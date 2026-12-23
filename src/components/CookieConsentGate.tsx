@@ -1,25 +1,22 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { StatusAlert } from './StatusAlert';
 import { useApp } from '../context/AppContext';
 
+/**
+ * Compact, non-blocking cookie banner.
+ * Essential cookies need no consent gate; optional preference cookies stay
+ * off unless the visitor explicitly accepts them. Terms/privacy acceptance
+ * happens at signup and checkout, not by blocking the homepage.
+ */
 export function CookieConsentGate() {
   const { pathname } = useLocation();
-  const {
-    consentGateOpen,
-    cookieConsent,
-    saveCookieConsent,
-    openLegalModal,
-    securityConfig,
-  } = useApp();
+  const { consentGateOpen, cookieConsent, saveCookieConsent, openLegalModal, securityConfig } =
+    useApp();
 
-  const [prefsEnabled, setPrefsEnabled] = useState(cookieConsent?.cookiesPreferences ?? true);
-  const [hasReadAgreed, setHasReadAgreed] = useState(Boolean(cookieConsent?.accepted));
-  const [error, setError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [prefsEnabled, setPrefsEnabled] = useState(cookieConsent?.cookiesPreferences ?? false);
   const [submitting, setSubmitting] = useState(false);
 
-  // Let users view full /legal pages and /login auth forms freely without blocking overlay
-  // (LoginPage enforces its own mandatory legal policy consent checkbox directly inside the form)
   const isUnblockedRoute =
     pathname.startsWith('/legal') ||
     pathname === '/terms' ||
@@ -33,18 +30,10 @@ export function CookieConsentGate() {
     pathname === '/reset-password';
   if (!consentGateOpen || isUnblockedRoute) return null;
 
-  const handleConfirm = async (acceptAllPreferences: boolean) => {
-    if (!hasReadAgreed) {
-      setError('لطفاً ابتدا تیک مطالعه و پذیرش قوانین، حریم خصوصی و کوکی‌ها را فعال کنید.');
-      return;
-    }
-    setError(null);
+  const save = async (cookiesPreferences: boolean) => {
     setSubmitting(true);
     try {
-      await saveCookieConsent({
-        cookiesPreferences: acceptAllPreferences,
-        syncServer: true,
-      });
+      await saveCookieConsent({ cookiesPreferences, syncServer: true });
     } finally {
       setSubmitting(false);
     }
@@ -52,152 +41,127 @@ export function CookieConsentGate() {
 
   return (
     <div
-      className="fixed inset-0 z-[65] flex items-end sm:items-center justify-center p-3 sm:p-5"
-      role="dialog"
-      aria-modal="true"
-      aria-label="پذیرش قوانین و سیاست کوکی‌های آرایشگاه‌یار"
+      className="fixed inset-x-0 bottom-[calc(4rem_+_env(safe-area-inset-bottom,0px))] lg:bottom-0 z-[65] px-3 pb-3 sm:px-5 sm:pb-5 pointer-events-none"
+      role="region"
+      aria-label="تنظیمات کوکی‌های آرایشگاه‌یار"
     >
-      <div className="absolute inset-0 bg-surface/85 backdrop-blur-md" />
-
-      <div className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-2xl bg-surface-container-low border border-outline shadow-2xl p-5 sm:p-6 flex flex-col gap-4">
-        {/* Title Row */}
-        <div className="flex items-start justify-between gap-3">
-          <div>
-            <h2 className="font-title text-title-lg text-pearl">
-              حریم خصوصی، قوانین و تنظیمات کوکی
-            </h2>
-            <p className="font-label text-label-sm text-on-surface-variant">
-              آرایشگاه‌یار • نسخه {securityConfig.policyVersion}
-            </p>
-          </div>
-          <span className="px-2.5 py-1 rounded-md bg-primary/10 border border-primary/30 text-primary font-label text-label-sm shrink-0">
-            حفاظت امنیتی
-          </span>
-        </div>
-
-        <p className="font-body text-body-md text-on-surface leading-relaxed">
-          برای امنیت حساب کاربری، نگهداری سبد خرید و شفافیت در نوبت‌دهی و سفارش‌ها، لطفاً قوانین و تنظیمات کوکی زیر را بررسی و تأیید کنید.
-        </p>
-
-        {/* Cookie Breakdown */}
-        <div className="flex flex-col gap-2.5">
-          <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant flex items-center justify-between gap-3">
-            <div className="flex flex-col gap-0.5">
-              <span className="font-label text-label-md text-pearl">
-                کوکی‌های ضروری و امنیت ورود
-              </span>
-              <span className="font-body text-body-sm text-on-surface-variant">
-                برای ورود امن به حساب، حفظ سبد خرید و محافظت از فرم‌ها لازم است
-              </span>
-            </div>
-            <span className="px-3 py-1 rounded-md bg-success/15 text-success border border-success/30 font-label text-label-sm shrink-0">
-              همیشه فعال
-            </span>
-          </div>
-
-          <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant flex items-center justify-between gap-3">
-            <div className="flex flex-col gap-0.5">
-              <span className="font-label text-label-md text-pearl">
-                کوکی‌ها و حافظه ترجیحات کاربری
-              </span>
-              <span className="font-body text-body-sm text-on-surface-variant">
-                ذخیره انتخاب محله‌ها و تنظیمات نمایشی سایت
-              </span>
-            </div>
+      <div className="pointer-events-auto mx-auto w-full max-w-3xl rounded-2xl bg-surface-container-low/95 backdrop-blur-md border border-outline shadow-2xl p-4 sm:p-5 flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <p className="flex-1 font-body text-body-sm text-on-surface leading-relaxed">
+            برای ورود امن و نگهداری سبد خرید از کوکی‌های ضروری استفاده می‌کنیم. کوکی‌های ترجیحات
+            فقط با اجازه‌ی شما فعال می‌شوند.{' '}
             <button
               type="button"
-              role="switch"
-              aria-checked={prefsEnabled}
-              onClick={() => setPrefsEnabled((prev) => !prev)}
-              className={`w-12 h-7 rounded-full p-1 transition-colors shrink-0 flex items-center ${
-                prefsEnabled ? 'bg-primary justify-start' : 'bg-surface border border-outline justify-end'
-              }`}
+              onClick={() => openLegalModal('cookies')}
+              className="text-primary hover:underline"
             >
-              <span className="w-5 h-5 rounded-full bg-surface-container-low shadow-sm" />
+              سیاست کوکی‌ها
+            </button>
+            {' · '}
+            <button
+              type="button"
+              onClick={() => openLegalModal('privacy')}
+              className="text-primary hover:underline"
+            >
+              حریم خصوصی
+            </button>
+          </p>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void save(false)}
+              className="min-h-[44px] px-4 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-md hover:border-primary disabled:opacity-60"
+            >
+              فقط ضروری‌ها
+            </button>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => void save(true)}
+              className="min-h-[44px] px-5 rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-md disabled:opacity-60"
+            >
+              {submitting ? 'در حال ثبت...' : 'پذیرش همه'}
+            </button>
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((v) => !v)}
+              className="min-h-[44px] px-3 rounded-full text-on-surface-variant font-label text-label-md hover:text-primary"
+            >
+              تنظیمات
             </button>
           </div>
         </div>
 
-        {/* Policy Links */}
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => openLegalModal('terms')}
-            className="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-label-sm text-pearl hover:border-primary hover:text-primary transition-colors inline-flex items-center"
-          >
-            شرایط استفاده
-          </button>
-          <button
-            type="button"
-            onClick={() => openLegalModal('privacy')}
-            className="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-label-sm text-pearl hover:border-primary hover:text-primary transition-colors inline-flex items-center"
-          >
-            حریم خصوصی
-          </button>
-          <button
-            type="button"
-            onClick={() => openLegalModal('cookies')}
-            className="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-label-sm text-pearl hover:border-primary hover:text-primary transition-colors inline-flex items-center"
-          >
-            سیاست کوکی‌ها
-          </button>
-          <button
-            type="button"
-            onClick={() => openLegalModal('payment')}
-            className="px-3 py-1.5 rounded-lg bg-surface-container border border-outline-variant text-label-sm text-pearl hover:border-primary hover:text-primary transition-colors inline-flex items-center"
-          >
-            قوانین پرداخت و مرجوعی
-          </button>
-          <Link
-            to="/legal"
-            className="px-3 py-1.5 rounded-lg text-label-sm text-primary hover:underline inline-flex items-center gap-1"
-          >
-            <span>صفحه کامل قوانین</span>
-          </Link>
-        </div>
-
-        {/* Mandatory Consent Checkbox */}
-        <label className="p-3 rounded-xl bg-surface-container/80 border border-outline cursor-pointer flex items-start gap-2.5 select-none">
-          <input
-            type="checkbox"
-            checked={hasReadAgreed}
-            onChange={(e) => {
-              setHasReadAgreed(e.target.checked);
-              if (e.target.checked) setError(null);
-            }}
-            className="mt-1 w-4 h-4 accent-primary rounded shrink-0"
-          />
-          <span className="font-body text-body-sm text-pearl leading-relaxed">
-            قوانین و شرایط استفاده، سیاست حریم خصوصی، سیاست کوکی‌ها و مقررات پرداخت و نوبت‌دهی آرایشگاه‌یار را مطالعه کرده و می‌پذیرم.
-          </span>
-        </label>
-
-        {error && (
-          <StatusAlert variant="error" message={error} onDismiss={() => setError(null)} />
+        {expanded && (
+          <div className="flex flex-col gap-2.5 border-t border-outline-variant pt-3">
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-body text-body-sm text-on-surface-variant">
+                کوکی‌های ضروری و امنیت ورود
+              </span>
+              <span className="px-3 py-1 rounded-md bg-success/15 text-success border border-success/30 font-label text-label-sm shrink-0">
+                همیشه فعال
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <span className="font-body text-body-sm text-on-surface-variant">
+                ذخیره‌ی ترجیحات نمایشی و محله‌های انتخابی
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={prefsEnabled}
+                aria-label="کوکی‌های ترجیحات کاربری"
+                onClick={() => setPrefsEnabled((prev) => !prev)}
+                className="min-w-[48px] min-h-[44px] shrink-0 flex items-center justify-center"
+              >
+                <span
+                  className={`w-12 h-7 rounded-full p-1 transition-colors flex items-center ${
+                    prefsEnabled
+                      ? 'bg-primary justify-start'
+                      : 'bg-surface border border-outline justify-end'
+                  }`}
+                >
+                  <span className="w-5 h-5 rounded-full bg-surface-container-low shadow-sm" />
+                </span>
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void save(prefsEnabled)}
+                className="min-h-[44px] px-5 rounded-full bg-surface-container border border-primary/50 text-primary font-label text-label-md hover:border-primary disabled:opacity-60"
+              >
+                ذخیره‌ی انتخاب من
+              </button>
+              <button
+                type="button"
+                onClick={() => openLegalModal('terms')}
+                className="px-3 py-1.5 rounded-lg text-label-sm text-on-surface-variant hover:text-primary"
+              >
+                شرایط استفاده
+              </button>
+              <button
+                type="button"
+                onClick={() => openLegalModal('payment')}
+                className="px-3 py-1.5 rounded-lg text-label-sm text-on-surface-variant hover:text-primary"
+              >
+                قوانین پرداخت و مرجوعی
+              </button>
+              <Link
+                to="/legal"
+                className="px-3 py-1.5 rounded-lg text-label-sm text-primary hover:underline"
+              >
+                صفحه‌ی کامل قوانین
+              </Link>
+              <span className="font-label text-label-sm text-on-surface-variant">
+                نسخه‌ی قوانین {securityConfig.policyVersion}
+              </span>
+            </div>
+          </div>
         )}
-
-        {/* Action Buttons */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 pt-1">
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => void handleConfirm(prefsEnabled)}
-            className="flex-1 min-h-[46px] px-5 rounded-full bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg disabled:opacity-60"
-          >
-            {submitting ? 'در حال ثبت...' : 'پذیرش قوانین و ورود به سایت'}
-          </button>
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => {
-              setPrefsEnabled(false);
-              void handleConfirm(false);
-            }}
-            className="min-h-[46px] px-5 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-md hover:border-primary disabled:opacity-60"
-          >
-            فقط کوکی‌های ضروری
-          </button>
-        </div>
       </div>
     </div>
   );

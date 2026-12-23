@@ -41,6 +41,9 @@ export async function bookTimeSlotAtomic(
   }
 
   const uniqueServiceIds = Array.from(new Set(input.serviceIds));
+  if (uniqueServiceIds.length > 10) {
+    return { ok: false, code: 'INVALID_SERVICES', message: 'حداکثر ۱۰ خدمت در هر نوبت قابل انتخاب است.' };
+  }
   const placeholders = uniqueServiceIds.map(() => '?').join(', ');
 
   const servicesRes = await db
@@ -62,7 +65,7 @@ export async function bookTimeSlotAtomic(
 
   const slotRow = await db
     .prepare(
-      `SELECT ts.id, ts.salon_id, ts.barber_id, ts.start_at, ts.status,
+      `SELECT ts.id, ts.salon_id, ts.barber_id, ts.start_at, ts.end_at, ts.status,
               ts.held_until, ts.held_by_user_id, ts.held_by_guest_id,
               sb.name AS barber_name
        FROM time_slots ts
@@ -79,6 +82,7 @@ export async function bookTimeSlotAtomic(
       salon_id: string;
       barber_id: string;
       start_at: string;
+      end_at: string;
       status: string;
       held_until: string | null;
       held_by_user_id: string | null;
@@ -87,6 +91,13 @@ export async function bookTimeSlotAtomic(
     }>();
 
   const now = nowUtcIso();
+  if (slotRow && slotRow.start_at <= now) {
+    return {
+      ok: false,
+      code: 'SLOT_UNAVAILABLE',
+      message: 'این بازه زمانی گذشته است؛ بازه دیگری انتخاب کنید.',
+    };
+  }
   const isAvailable =
     slotRow &&
     (slotRow.status === 'available' ||
@@ -105,6 +116,15 @@ export async function bookTimeSlotAtomic(
 
   const totalPrice = servicesRes.results.reduce((sum, s) => sum + s.price, 0);
   const totalDurationMins = servicesRes.results.reduce((sum, s) => sum + s.duration_mins, 0);
+  const slotMinutes =
+    (new Date(slotRow.end_at).getTime() - new Date(slotRow.start_at).getTime()) / 60_000;
+  if (Number.isFinite(slotMinutes) && totalDurationMins > slotMinutes) {
+    return {
+      ok: false,
+      code: 'INVALID_SERVICES',
+      message: 'مجموع مدت خدمات انتخابی از مدت این بازه زمانی بیشتر است؛ بازه طولانی‌تر یا خدمات کمتری انتخاب کنید.',
+    };
+  }
   const servicesText = servicesRes.results.map((s) => s.name).join('، ');
   const appointmentId = newUlid();
   const randomDigits = new Uint32Array(1);

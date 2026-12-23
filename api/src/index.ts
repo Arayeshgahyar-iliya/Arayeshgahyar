@@ -23,7 +23,7 @@ app.route('/telegram', buildTelegramRoutes());
 app.route('/', buildPublicRoutes());
 
 app.onError((error, c) => {
-  console.error('Worker error:', error);
+  console.error('Worker error:', error instanceof Error ? error.name : 'unknown');
   return c.json({ error: 'server_error', message: 'خطای داخلی سرور رخ داد.' }, 500);
 });
 

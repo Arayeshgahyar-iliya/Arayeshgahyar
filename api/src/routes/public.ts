@@ -29,9 +29,28 @@ import {
   verifyBotProtection,
   writeAuditLog,
 } from '../security';
+import { stripImageMetadata } from '../media';
 import { storePrivateDocument, validateFileMagicBytes } from '../storage';
 import { isEmailOtpReady } from '../email';
 import { listNeighborhoods } from '../neighborhoods';
+import {
+  createPaymentForOrderGroup,
+  getCardPaymentSettings,
+  isPaymentConfigured,
+  verifyPaymentCallback,
+} from '../payments';
+import {
+  DiscountError,
+  discountAttemptsAllowed,
+  evaluateDiscount,
+  maybeReleaseDiscountForCanceledGroup,
+  recordFailedDiscountAttempt,
+  redemptionInsertStatement,
+  reserveDiscountUsage,
+  rollbackDiscountReservation,
+  writeDiscountAudit,
+  type DiscountReservation,
+} from '../discounts';
 import type { AppContext, AppVariables, DeliveryMethod, Env } from '../types';
 
 const PHONE_RE = /^09\d{9}$/;
@@ -223,7 +242,7 @@ async function buildCartResponse(c: AppContext) {
   const productIds = items.map((i) => i.productId);
   const placeholders = productIds.map(() => '?').join(', ');
   const productsRes = await c.env.DB.prepare(
-    `SELECT id, slug, name, price, discount_price, supply_type, seller_name, cover_image_key, stock_qty, commission_rate
+    `SELECT id, slug, name, category, price, discount_price, supply_type, seller_name, cover_image_key, stock_qty, commission_rate
      FROM products WHERE is_active = 1 AND deleted_at IS NULL AND (id IN (${placeholders}) OR slug IN (${placeholders}))`
   )
     .bind(...productIds, ...productIds)
@@ -231,6 +250,7 @@ async function buildCartResponse(c: AppContext) {
       id: string;
       slug: string;
       name: string;
+      category: string;
       price: number;
       discount_price: number | null;
       supply_type: string;
@@ -255,6 +275,7 @@ async function buildCartResponse(c: AppContext) {
         productId: prod.id,
         slug: prod.slug,
         name: prod.name,
+        category: prod.category,
         unitPrice,
         quantity: qty,
         lineTotal: unitPrice * qty,
@@ -280,6 +301,14 @@ async function buildCartResponse(c: AppContext) {
     deliveryMethod,
     deliveryAddress,
   };
+}
+
+
+async function telegramOrderClaimPayload(c: AppContext, groupId: string, expiresAtIso?: string | null): Promise<string> {
+  const exp = Math.floor((expiresAtIso ? Date.parse(expiresAtIso) : Date.now() + 2 * 3600_000) / 1000);
+  const exp36 = exp.toString(36);
+  const sig = (await hashWithPepper(`telegram-order-claim:${groupId}:${exp36}`, c.env.SESSION_PEPPER)).slice(0, 16);
+  return `order_${groupId}_${exp36}_${sig}`;
 }
 
 export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariables }> {
@@ -472,7 +501,10 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
             storeBotHandle:
               sanitizeOptionalSocialUrl(settingsRow.store_bot_handle, 'https://t.me') ||
               'https://t.me/ArayeshgahyarStoreBot',
-            supportEmail: '',
+            supportEmail:
+              /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(settingsRow.support_email || '').trim())
+                ? String(settingsRow.support_email).trim()
+                : 'arayeshgahyar@atomicmail.io',
             instagramHandle:
               sanitizeOptionalSocialUrl(settingsRow.instagram_handle, 'https://instagram.com') ||
               (parsedAppearance.showInstagram !== false ? 'https://instagram.com/arayeshgahyar' : ''),
@@ -711,7 +743,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const salonKey = String(body?.salonId ?? '').trim();
     const barberId = String(body?.barberId ?? '').trim();
     const slotId = String(body?.slotId ?? '').trim();
-    const customerName = String(body?.customerName ?? user?.full_name ?? '').trim();
+    const customerName = String(body?.customerName ?? user?.full_name ?? '').trim().slice(0, 80);
     const customerPhone = String(body?.customerPhone ?? user?.phone ?? '').trim();
     const serviceIds = Array.isArray(body?.serviceIds)
       ? body!.serviceIds.map((x) => String(x))
@@ -859,13 +891,13 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     const stmts = [
       c.env.DB.prepare(
-        `UPDATE appointments SET status = 'canceled', status_history_json = ?, updated_at = ? WHERE id = ?`
+        `UPDATE appointments SET status = 'canceled', status_history_json = ?, updated_at = ? WHERE id = ? AND status IN ('pending','approved','upcoming')`
       ).bind(JSON.stringify(history), now, appt.id),
     ];
     if (appt.slot_id) {
       stmts.push(
         c.env.DB.prepare(
-          `UPDATE time_slots SET status = 'available', updated_at = ? WHERE id = ?`
+          `UPDATE time_slots SET status = 'available', updated_at = ? WHERE id = ? AND status = 'booked'`
         ).bind(now, appt.slot_id)
       );
     }
@@ -961,7 +993,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     if (appt.slot_id) {
       stmts.push(
         c.env.DB.prepare(
-          `UPDATE time_slots SET status = 'available', updated_at = ? WHERE id = ?`
+          `UPDATE time_slots SET status = 'available', updated_at = ? WHERE id = ? AND status = 'booked'`
         ).bind(now, appt.slot_id)
       );
     }
@@ -1021,6 +1053,9 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
   });
 
   router.post('/cart/items', async (c: AppContext) => {
+    if (!(await checkRateLimit(c, 'cart_write', getClientIp(c), 60, 600))) {
+      return c.json({ error: 'rate_limited' }, 429);
+    }
     const actor = c.get('authUser');
     if (actor?.role !== 'owner' && actor?.role !== 'admin') {
       const pageCheck = await checkPublicPageAvailable(c, 'store');
@@ -1033,7 +1068,8 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     }
     const body = await readJsonBody(c);
     const productKey = String(body?.productId ?? '').trim();
-    const qty = Math.max(1, Math.min(50, Math.floor(Number(body?.quantity ?? 1))));
+    const rawQty = Number(body?.quantity ?? 1);
+    const qty = Number.isFinite(rawQty) ? Math.max(1, Math.min(50, Math.floor(rawQty))) : 1;
 
     const prod = await c.env.DB.prepare(
       `SELECT id, stock_qty FROM products WHERE (id = ? OR slug = ?) AND is_active = 1 AND deleted_at IS NULL`
@@ -1058,6 +1094,10 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
           .run();
         cart = { id: cartId };
       }
+      const lineCount = await c.env.DB.prepare(
+        `SELECT COUNT(*) AS n FROM cart_items WHERE cart_id = ? AND product_id != ?`
+      ).bind(cart.id, prod.id).first<{ n: number }>();
+      if ((lineCount?.n ?? 0) >= 50) return c.json({ error: 'cart_full', message: 'سبد خرید حداکثر ۵۰ قلم دارد.' }, 400);
       await c.env.DB.prepare(
         `INSERT INTO cart_items (id, cart_id, product_id, quantity, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?)
@@ -1081,9 +1121,10 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       }
       const idx = items.findIndex((i) => i.productId === prod.id);
       if (idx >= 0) {
-        items[idx].quantity = Math.min(prod.stock_qty, items[idx].quantity + qty);
+        items[idx].quantity = Math.min(50, prod.stock_qty, items[idx].quantity + qty);
       } else {
-        items.push({ productId: prod.id, quantity: Math.min(prod.stock_qty, qty) });
+        if (items.length >= 50) return c.json({ error: 'cart_full', message: 'سبد خرید حداکثر ۵۰ قلم دارد.' }, 400);
+        items.push({ productId: prod.id, quantity: Math.min(50, prod.stock_qty, qty) });
       }
       await c.env.DB.prepare(`UPDATE guest_sessions SET cart_json = ?, updated_at = ? WHERE id = ?`)
         .bind(JSON.stringify(items), now, guestId!)
@@ -1096,7 +1137,8 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
   router.patch('/cart/items/:productId', async (c: AppContext) => {
     const productKey = c.req.param('productId') ?? '';
     const body = await readJsonBody(c);
-    const qty = Math.floor(Number(body?.quantity ?? 1));
+    const rawQty = Number(body?.quantity ?? 1);
+    const qty = Number.isFinite(rawQty) ? Math.floor(rawQty) : 0;
     const user = c.get('authUser');
     const now = nowUtcIso();
 
@@ -1118,7 +1160,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
             .run();
         } else {
           await c.env.DB.prepare(`UPDATE cart_items SET quantity = ?, updated_at = ? WHERE cart_id = ? AND product_id = ?`)
-            .bind(Math.min(prod?.stock_qty ?? 50, qty), now, cart.id, prodId)
+            .bind(Math.min(50, prod?.stock_qty ?? 50, qty), now, cart.id, prodId)
             .run();
         }
       }
@@ -1138,7 +1180,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
           qty <= 0
             ? items.filter((i) => i.productId !== prodId)
             : items.map((i) =>
-                i.productId === prodId ? { ...i, quantity: Math.min(prod?.stock_qty ?? 50, qty) } : i
+                i.productId === prodId ? { ...i, quantity: Math.min(50, prod?.stock_qty ?? 50, qty) } : i
               );
         await c.env.DB.prepare(`UPDATE guest_sessions SET cart_json = ?, updated_at = ? WHERE id = ?`)
           .bind(JSON.stringify(items), now, guestId)
@@ -1187,6 +1229,54 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     return c.json(await buildCartResponse(c));
   });
 
+
+  // Validate a discount code against the CURRENT server-side cart. Nothing
+  // is reserved here; capacity is claimed atomically at checkout. Amounts
+  // from the client are ignored entirely.
+  router.post('/cart/discount-code', async (c: AppContext) => {
+    const body = await readJsonBody(c);
+    const user = c.get('authUser');
+    const guestId = user ? null : await ensureOrReadGuestSession(c, false);
+    const userKey = user ? `user:${user.id}` : guestId ? `guest:${guestId}` : `ip:${getClientIp(c)}`;
+    const attemptIds = [userKey, `ip:${getClientIp(c)}`];
+    if (!(await discountAttemptsAllowed(c, attemptIds))) {
+      return c.json(
+        { error: 'rate_limited', message: 'تلاش‌های ناموفق زیادی ثبت شده است؛ کمی بعد دوباره تلاش کنید.' },
+        429
+      );
+    }
+    const cart = await buildCartResponse(c);
+    if (cart.items.length === 0) {
+      return c.json({ error: 'empty_cart', message: 'سبد خرید خالی است.' }, 400);
+    }
+    try {
+      const evaluated = await evaluateDiscount(
+        c.env.DB,
+        body?.code,
+        cart.items.map((i) => ({ productId: i.productId, category: i.category, lineTotal: i.lineTotal })),
+        userKey,
+        // Precise reasons only for signed-in users; guests get a uniform
+        // error so code existence/state cannot be enumerated.
+        { preciseErrors: Boolean(user) }
+      );
+      return c.json({
+        ok: true,
+        code: evaluated.code,
+        discountAmount: evaluated.discountAmount,
+        subtotal: cart.subtotal,
+        shippingFee: cart.shippingFee,
+        totalAmount: cart.subtotal + cart.shippingFee - evaluated.discountAmount,
+        occasion: evaluated.occasion,
+      });
+    } catch (err) {
+      if (err instanceof DiscountError) {
+        await recordFailedDiscountAttempt(c, attemptIds);
+        return c.json({ error: err.code, message: err.message }, 400);
+      }
+      throw err;
+    }
+  });
+
   // Server-authoritative Checkout (supports Cart OR Direct Single Item)
   router.post('/orders/checkout', async (c: AppContext) => {
     const actor = c.get('authUser');
@@ -1222,11 +1312,63 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       );
     }
     const guestId: string | null = null;
-    const customerName = String(body?.customerName ?? user?.full_name ?? '').trim();
+    const customerName = String(body?.customerName ?? user?.full_name ?? '').trim().slice(0, 80);
     const customerPhone = String(body?.customerPhone ?? user?.phone ?? '').trim();
     const deliveryMethod = normalizeDeliveryMethod(body?.deliveryMethod);
-    const deliveryAddress = String(body?.deliveryAddress ?? '').trim() || deliveryLabel(deliveryMethod);
+    const deliveryAddress = String(body?.deliveryAddress ?? '').trim().slice(0, 500) || deliveryLabel(deliveryMethod);
     const idempotencyKey = body?.idempotencyKey ? String(body.idempotencyKey).slice(0, 80) : null;
+    // Idempotent replay FIRST (before empty-cart / discount checks): a
+    // retried checkout with the same key returns the original order —
+    // cart already cleared, discount already consumed exactly once —
+    // instead of decrementing stock or discount capacity again.
+    if (idempotencyKey) {
+      const existing = await c.env.DB.prepare(
+        `SELECT o.order_code, o.order_group_id AS group_id, g.group_code, g.total_amount, g.payment_expires_at,
+                g.discount_amount, g.discount_code_text
+           FROM store_orders o
+           LEFT JOIN order_groups g ON g.id = o.order_group_id
+          WHERE o.customer_user_id = ?
+            AND substr(o.idempotency_key, 1, length(?) + 1) = ? || ':'
+            AND o.deleted_at IS NULL
+          ORDER BY o.created_at ASC`
+      )
+        .bind(user.id, idempotencyKey, idempotencyKey)
+        .all<{ order_code: string; group_id: string | null; group_code: string | null; total_amount: number | null; payment_expires_at: string | null; discount_amount: number | null; discount_code_text: string | null }>();
+      if (existing.results.length > 0) {
+        const codes = existing.results.map((r) => r.order_code);
+        return c.json(
+          {
+            orderCode: codes[0],
+            orderCodes: codes,
+            groupCode: existing.results[0].group_code,
+            groupId: existing.results[0].group_id,
+            telegramStartPayload: existing.results[0].group_id
+              ? await telegramOrderClaimPayload(c, existing.results[0].group_id, existing.results[0].payment_expires_at)
+              : null,
+            totalAmount: existing.results[0].total_amount,
+            discountAmount: existing.results[0].discount_amount ?? 0,
+            discountCode: existing.results[0].discount_code_text ?? null,
+            paymentMode: 'offline_test_no_gateway',
+            idempotentReplay: true,
+          },
+          200
+        );
+      }
+    }
+
+    // Optional discount code; any client-supplied amount is ignored, the
+    // server recomputes from DB prices at reservation time.
+    const discountCodeRaw =
+      typeof body?.discountCode === 'string' && body.discountCode.trim()
+        ? body.discountCode
+        : null;
+    const discountAttemptIds = [`user:${user.id}`, `ip:${getClientIp(c)}`];
+    if (discountCodeRaw && !(await discountAttemptsAllowed(c, discountAttemptIds))) {
+      return c.json(
+        { error: 'rate_limited', message: 'تلاش‌های ناموفق زیادی ثبت شده است؛ کمی بعد دوباره تلاش کنید.' },
+        429
+      );
+    }
 
     if (customerName.length < 2 || !PHONE_RE.test(customerPhone)) {
       return c.json({ error: 'invalid_customer', message: 'نام و شماره موبایل معتبر وارد کنید.' }, 400);
@@ -1236,24 +1378,38 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     let requestedItems: { productId: string; quantity: number }[] = [];
     const directProductId = body?.productId ? String(body.productId).trim() : null;
     if (directProductId) {
-      requestedItems = [{ productId: directProductId, quantity: Math.max(1, Math.min(50, Number(body?.quantity ?? 1))) }];
+      const rawQty = Number(body?.quantity ?? 1);
+      const quantity = Number.isFinite(rawQty) ? Math.max(1, Math.min(50, Math.floor(rawQty))) : 1;
+      requestedItems = [{ productId: directProductId, quantity }];
     } else {
       const cartData = await buildCartResponse(c);
       requestedItems = cartData.items.map((i) => ({ productId: i.productId, quantity: i.quantity }));
     }
 
-    if (requestedItems.length === 0) {
-      return c.json({ error: 'empty_cart', message: 'سبد خرید خالی است.' }, 400);
+    if (requestedItems.length === 0 || requestedItems.length > 50) {
+      return c.json({ error: 'empty_cart', message: 'سبد خرید خالی یا بیش از حد بزرگ است.' }, 400);
+    }
+    const unpaid = await c.env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM order_groups
+        WHERE customer_user_id = ? AND payment_status IN ('unpaid', 'pending')`
+    ).bind(user.id).first<{ n: number }>();
+    if ((unpaid?.n ?? 0) >= 3 && !idempotencyKey) {
+      return c.json({ error: 'too_many_unpaid', message: 'چند سفارش پرداخت‌نشده دارید؛ ابتدا آن‌ها را پرداخت یا لغو کنید.' }, 429);
     }
 
     const now = nowUtcIso();
+    const cardSettings = await getCardPaymentSettings(c.env.DB);
+    const paymentExpiresAt = new Date(
+      Date.now() + cardSettings.expiryMinutes * 60_000
+    ).toISOString();
     const groupId = newUlid();
     const rndGroup = crypto.getRandomValues(new Uint32Array(1))[0];
-    const groupCode = `GRP-${1000 + (rndGroup % 9000)}`;
+    const groupCode = `GRP-${1000 + (rndGroup % 9000)}-${groupId.slice(-6)}`;
 
     const resolvedLines: {
       id: string;
       name: string;
+      category: string;
       price: number;
       supply_type: 'warehouse' | 'partner';
       commission_rate: number;
@@ -1264,13 +1420,14 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     for (const reqItem of requestedItems) {
       const prod = await c.env.DB.prepare(
-        `SELECT id, name, price, discount_price, supply_type, commission_rate, seller_salon_id, seller_name, stock_qty
+        `SELECT id, name, category, price, discount_price, supply_type, commission_rate, seller_salon_id, seller_name, stock_qty
          FROM products WHERE (id = ? OR slug = ?) AND is_active = 1 AND deleted_at IS NULL`
       )
         .bind(reqItem.productId, reqItem.productId)
         .first<{
           id: string;
           name: string;
+          category: string;
           price: number;
           discount_price: number | null;
           supply_type: 'warehouse' | 'partner';
@@ -1291,6 +1448,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       resolvedLines.push({
         id: prod.id,
         name: prod.name,
+        category: prod.category,
         price: effectiveUnit,
         supply_type: prod.supply_type,
         commission_rate: prod.commission_rate,
@@ -1299,6 +1457,32 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         quantity: reqItem.quantity,
       });
     }
+
+    // Claim discount capacity atomically BEFORE touching stock; if any later
+    // step fails, both the reservation and the stock are rolled back.
+    let discountReservation: DiscountReservation | null = null;
+    if (discountCodeRaw) {
+      try {
+        discountReservation = await reserveDiscountUsage(c.env.DB, {
+          rawCode: discountCodeRaw,
+          lines: resolvedLines.map((l) => ({
+            productId: l.id,
+            category: l.category,
+            lineTotal: l.price * l.quantity,
+          })),
+          userKey: `user:${user.id}`,
+          userId: user.id,
+          preciseErrors: true,
+        });
+      } catch (err) {
+        if (err instanceof DiscountError) {
+          await recordFailedDiscountAttempt(c, discountAttemptIds);
+          return c.json({ error: err.code, message: err.message }, 400);
+        }
+        throw err;
+      }
+    }
+    const discountAmount = discountReservation?.discountAmount ?? 0;
 
     // Atomic conditional stock decrement BEFORE inserting orders to guarantee zero overselling
     const decrementedLines: { id: string; quantity: number }[] = [];
@@ -1319,6 +1503,9 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
             .bind(prev.quantity, now, prev.id)
             .run();
         }
+        if (discountReservation) {
+          await rollbackDiscountReservation(c.env.DB, discountReservation);
+        }
         return c.json(
           { error: 'insufficient_stock', message: `موجودی «${line.name}» هم‌اکنون کافی نیست.` },
           409
@@ -1329,14 +1516,15 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     const subtotal = resolvedLines.reduce((s, l) => s + l.price * l.quantity, 0);
     const shippingFee = deliveryMethod === 'salon_pickup' || subtotal >= 1_500_000 ? 0 : 65_000;
-    const totalGroupAmount = subtotal + shippingFee;
+    const totalGroupAmount = subtotal + shippingFee - discountAmount;
 
     const stmts = [
       c.env.DB.prepare(
         `INSERT INTO order_groups
           (id, group_code, customer_user_id, guest_session_id, subtotal_amount, shipping_fee, discount_amount, total_amount,
-           delivery_method, delivery_address, customer_name, customer_phone, payment_status, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 'unpaid', ?)`
+           delivery_method, delivery_address, customer_name, customer_phone, payment_status, payment_expires_at, created_at,
+           discount_code_id, discount_code_text)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpaid', ?, ?, ?, ?)`
       ).bind(
         groupId,
         groupCode,
@@ -1344,21 +1532,28 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         user ? null : guestId,
         subtotal,
         shippingFee,
+        discountAmount,
         totalGroupAmount,
         deliveryMethod,
         deliveryAddress,
         customerName,
         customerPhone,
-        now
+        paymentExpiresAt,
+        now,
+        discountReservation?.discountCodeId ?? null,
+        discountReservation?.code ?? null
       ),
     ];
+    if (discountReservation) {
+      stmts.push(redemptionInsertStatement(c.env.DB, discountReservation, groupId));
+    }
 
     const createdOrders: { id: string; code: string }[] = [];
 
     for (const line of resolvedLines) {
       const orderId = newUlid();
       const rndOrd = crypto.getRandomValues(new Uint32Array(1))[0];
-      const orderCode = `ORD-${1000 + (rndOrd % 9000)}-${orderId.slice(-3)}`;
+      const orderCode = `ORD-${1000 + (rndOrd % 9000)}-${orderId.slice(-6)}`;
       createdOrders.push({ id: orderId, code: orderCode });
 
       const unitPrice = line.price;
@@ -1460,7 +1655,24 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       );
     }
 
-    await c.env.DB.batch(stmts);
+    try {
+      await c.env.DB.batch(stmts);
+    } catch (err) {
+      // Stock was decremented before this batch; restore it on any failure
+      // (code collision, constraint, crash) so inventory never leaks.
+      for (const line of decrementedLines) {
+        await c.env.DB.prepare(
+          `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ?`
+        )
+          .bind(line.quantity, nowUtcIso(), line.id)
+          .run()
+          .catch(() => undefined);
+      }
+      if (discountReservation) {
+        await rollbackDiscountReservation(c.env.DB, discountReservation);
+      }
+      throw err;
+    }
     for (const ord of createdOrders) {
       await recordOrderStatusEvent(c.env.DB, {
         orderId: ord.id,
@@ -1473,6 +1685,15 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     }
 
     const createdCodes = createdOrders.map((o) => o.code);
+    if (discountReservation) {
+      await writeDiscountAudit(c.env.DB, {
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: 'DISCOUNT_CODE_REDEEMED',
+        discountCodeId: discountReservation.discountCodeId,
+        metadata: { orderGroupId: groupId, discountAmount, channel: 'online_web' },
+      });
+    }
     await writeAuditLog(c, {
       actorUserId: user?.id ?? null,
       actorRole: user?.role ?? 'anonymous',
@@ -1487,11 +1708,53 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         orderCode: createdCodes[0],
         orderCodes: createdCodes,
         groupCode,
+        groupId,
+        telegramStartPayload: await telegramOrderClaimPayload(c, groupId, paymentExpiresAt),
         totalAmount: totalGroupAmount,
+        discountAmount,
+        discountCode: discountReservation?.code ?? null,
         paymentMode: 'offline_test_no_gateway',
       },
       201
     );
+  });
+
+  // --- Online payment (shared with the Telegram bot; inert until
+  // PAYMENT_ENABLED=true and the gateway merchant secret is configured) ---
+  router.post('/orders/group/:groupId/pay', async (c: AppContext) => {
+    const user = c.get('authUser');
+    if (!user) return c.json({ error: 'auth_required', message: 'ابتدا وارد حساب کاربری شوید.' }, 401);
+    if (!isPaymentConfigured(c.env)) {
+      return c.json({ error: 'payment_disabled', message: 'پرداخت آنلاین در حال حاضر فعال نیست.' }, 503);
+    }
+    const groupId = c.req.param('groupId') ?? '';
+    const group = await c.env.DB.prepare(
+      `SELECT id, customer_user_id, payment_status FROM order_groups WHERE id = ?`
+    )
+      .bind(groupId)
+      .first<{ id: string; customer_user_id: string | null; payment_status: string }>();
+    if (!group || (group.customer_user_id !== user.id && user.role !== 'owner' && !(user.permissions ?? []).includes('orders.manage') && !(user.permissions ?? []).includes('*'))) {
+      return c.json({ error: 'not_found', message: 'سفارش یافت نشد.' }, 404);
+    }
+    const payment = await createPaymentForOrderGroup(c.env.DB, c.env, groupId, 'online_web');
+    if (payment.alreadyPaid) return c.json({ ok: true, alreadyPaid: true });
+    if (!payment.ok || !payment.payUrl) {
+      return c.json({ error: 'gateway_error', message: 'ایجاد درخواست پرداخت ناموفق بود؛ دوباره تلاش کنید.' }, 502);
+    }
+    return c.json({ ok: true, payUrl: payment.payUrl });
+  });
+
+  // Gateway return URL. Amount/authority trust comes from payment_attempts,
+  // never from query parameters; verification happens server-side here.
+  router.get('/payments/zarinpal/callback', async (c: AppContext) => {
+    const authority = c.req.query('Authority') ?? '';
+    const status = c.req.query('Status') ?? '';
+    const result = await verifyPaymentCallback(c.env.DB, c.env, authority, status);
+    const origin = c.env.APP_ORIGIN.replace(/\/$/, '');
+    const target = result.ok
+      ? `${origin}/account?payment=success${result.refId ? `&ref=${encodeURIComponent(result.refId)}` : ''}`
+      : `${origin}/account?payment=failed`;
+    return c.redirect(target, 302);
   });
 
   router.get('/my/orders', async (c: AppContext) => {
@@ -1502,8 +1765,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const rows = user
       ? await c.env.DB.prepare(
           `SELECT id, order_code, order_group_id, product_id, product_name, quantity, unit_price, total_price,
-                  supply_type, commission_rate, commission_amount, platform_net_share, seller_payout,
-                  seller_salon_id, seller_name, customer_name, customer_phone, delivery_address,
+                  supply_type, seller_salon_id, seller_name, customer_name, customer_phone, delivery_address,
                   delivery_method, channel, payment_status,
                   COALESCE(NULLIF(fulfillment_stage, ''), status) AS status,
                   tracking_note, tracking_code_post, rejection_reason, created_at
@@ -1513,8 +1775,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
           .all()
       : await c.env.DB.prepare(
           `SELECT id, order_code, order_group_id, product_id, product_name, quantity, unit_price, total_price,
-                  supply_type, commission_rate, commission_amount, platform_net_share, seller_payout,
-                  seller_salon_id, seller_name, customer_name, customer_phone, delivery_address,
+                  supply_type, seller_salon_id, seller_name, customer_name, customer_phone, delivery_address,
                   delivery_method, channel, payment_status,
                   COALESCE(NULLIF(fulfillment_stage, ''), status) AS status,
                   tracking_note, tracking_code_post, rejection_reason, created_at
@@ -1566,7 +1827,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     const id = c.req.param('id') ?? '';
     const order = await c.env.DB.prepare(
-      `SELECT id, order_code, product_id, quantity, customer_user_id, guest_session_id,
+      `SELECT id, order_code, order_group_id, product_id, quantity, customer_user_id, guest_session_id, payment_status,
               COALESCE(NULLIF(fulfillment_stage, ''), status) AS current_stage, status_history_json
        FROM store_orders WHERE id = ? AND deleted_at IS NULL`
     )
@@ -1574,10 +1835,12 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       .first<{
         id: string;
         order_code: string;
+        order_group_id: string | null;
         product_id: string;
         quantity: number;
         customer_user_id: string | null;
         guest_session_id: string | null;
+        payment_status: string;
         current_stage: string;
         status_history_json: string;
       }>();
@@ -1587,6 +1850,16 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       (user && order.customer_user_id === user.id) ||
       (!user && guestId && order.guest_session_id === guestId);
     if (!owns) return c.json({ error: 'forbidden', message: 'دسترسی مجاز نیست.' }, 403);
+
+    if (order.payment_status === 'paid') {
+      return c.json(
+        {
+          error: 'paid_order_refund_via_support',
+          message: 'این سفارش پرداخت شده است؛ برای لغو و بازپرداخت با پشتیبانی در تماس باشید.',
+        },
+        409
+      );
+    }
 
     if (!['pending', 'confirmed', 'preparing'].includes(order.current_stage)) {
       return c.json(
@@ -1604,14 +1877,25 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     }
     history.push({ from: order.current_stage, to: 'canceled', at: now, by: user?.id ?? 'guest', note: 'لغو توسط مشتری' });
 
+    // Conditional gate first: only the request that actually transitions
+    // the order may restore stock, so parallel cancels cannot double-restore.
+    const gate = await c.env.DB.prepare(
+      `UPDATE store_orders
+       SET status = 'canceled', fulfillment_stage = 'canceled',
+           rejection_reason = 'لغو توسط مشتری پیش از ارسال',
+           status_history_json = ?, updated_at = ?
+       WHERE id = ? AND payment_status != 'paid'
+         AND COALESCE(NULLIF(fulfillment_stage, ''), status) IN ('pending', 'confirmed', 'preparing')`
+    )
+      .bind(JSON.stringify(history), now, order.id)
+      .run();
+    if (gate.meta.changes !== 1) {
+      return c.json(
+        { error: 'cannot_cancel_after_shipped', message: 'این سفارش دیگر قابل لغو نیست.' },
+        409
+      );
+    }
     await c.env.DB.batch([
-      c.env.DB.prepare(
-        `UPDATE store_orders
-         SET status = 'canceled', fulfillment_stage = 'canceled',
-             rejection_reason = 'لغو توسط مشتری پیش از ارسال',
-             status_history_json = ?, updated_at = ?
-         WHERE id = ?`
-      ).bind(JSON.stringify(history), now, order.id),
       c.env.DB.prepare(
         `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ?`
       ).bind(order.quantity, now, order.product_id),
@@ -1619,6 +1903,12 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         `UPDATE financial_ledger SET status = 'reversed' WHERE order_id = ?`
       ).bind(order.id),
     ]);
+    // Give the discount usage back only if every line of the unpaid group
+    // is now canceled (single-line cancel of a multi-line group keeps it).
+    await maybeReleaseDiscountForCanceledGroup(c.env.DB, order.order_group_id, {
+      actorUserId: user?.id ?? null,
+      actorRole: user?.role ?? 'customer',
+    });
 
     await recordOrderStatusEvent(c.env.DB, {
       orderId: order.id,
@@ -1734,10 +2024,10 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     const appId = c.req.param('id') ?? '';
     const appRow = await c.env.DB.prepare(
-      `SELECT id, applicant_user_id FROM partner_applications WHERE id = ? AND deleted_at IS NULL`
+      `SELECT id, applicant_user_id, status FROM partner_applications WHERE id = ? AND deleted_at IS NULL`
     )
       .bind(appId)
-      .first<{ id: string; applicant_user_id: string | null }>();
+      .first<{ id: string; applicant_user_id: string | null; status: string }>();
 
     if (!appRow) return c.json({ error: 'application_not_found' }, 404);
 
@@ -1759,6 +2049,16 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     if (!authorizedUpload) {
       return c.json({ error: 'forbidden_upload', message: 'مجوز بارگذاری مدارک برای این پرونده معتبر نیست.' }, 403);
     }
+    if (appRow.status !== 'pending') {
+      return c.json({ error: 'application_closed', message: 'این پرونده دیگر در حال بررسی نیست.' }, 409);
+    }
+    const docQuota = await c.env.DB.prepare(
+      `SELECT COUNT(*) AS n, COALESCE(SUM(size_bytes), 0) AS bytes
+         FROM partner_documents WHERE application_id = ? AND deleted_at IS NULL`
+    ).bind(appId).first<{ n: number; bytes: number }>();
+    if ((docQuota?.n ?? 0) >= 8 || (docQuota?.bytes ?? 0) >= 20 * 1024 * 1024) {
+      return c.json({ error: 'document_quota', message: 'سقف تعداد/حجم مدارک این پرونده پر شده است.' }, 413);
+    }
 
     const docTypeRaw = String(formData.get('docType') ?? 'license');
     const docType = ['license', 'deed', 'national_id', 'salon_photo'].includes(docTypeRaw)
@@ -1778,14 +2078,18 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       );
     }
 
-    const bytes = new Uint8Array(await file.arrayBuffer());
-    if (!validateFileMagicBytes(bytes, file.type)) {
+    const rawBytes = new Uint8Array(await file.arrayBuffer());
+    if (!validateFileMagicBytes(rawBytes, file.type)) {
       return c.json(
         { error: 'invalid_file_signature', message: 'محتوای فایل با فرمت انتخاب‌شده مطابقت ندارد.' },
         400
       );
     }
 
+    // Private docs are admin-only, but EXIF/GPS in an ID/license photo
+    // must not be retained at all. PDFs are stored as-is.
+    const bytes =
+      file.type === 'application/pdf' ? rawBytes : stripImageMetadata(rawBytes, file.type);
     const digest = await sha256Hex(bytes.buffer as ArrayBuffer);
     const docId = newUlid();
     const safeExt =
@@ -1803,16 +2107,16 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       applicationId: appId,
       docType,
       storageKey,
-      originalFilename: file.name.slice(0, 120),
+      originalFilename: `document.${safeExt}`,
       mimeType: file.type,
-      sizeBytes: file.size,
+      sizeBytes: bytes.length,
       sha256: digest,
       uploadedBy: user?.id ?? null,
       bytes,
     });
 
     return c.json(
-      { id: docId, docType, storageProvider: provider, originalFilename: file.name, sizeBytes: file.size },
+      { id: docId, docType, storageProvider: provider, sizeBytes: bytes.length },
       201
     );
   });
@@ -1929,6 +2233,9 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     const code = (c.req.query('code') ?? '').trim().toUpperCase();
     const phone = normalizeIranPhone(c.req.query('phone'));
+    if (code && !(await checkRateLimit(c, 'complaint_track_code', `${code}:${phone}`, 10, 3600))) {
+      return c.json({ error: 'rate_limited' }, 429);
+    }
     if (!code) return c.json({ error: 'missing_code', message: 'کد پیگیری را وارد کنید.' }, 400);
     if (!PHONE_RE.test(phone)) {
       return c.json(
@@ -2056,17 +2363,19 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
   // Customer Submitted Complaints / Feedback History
   router.get('/my/complaints', requireAuth(), async (c: AppContext) => {
     const user = c.get('authUser')!;
-    const phone = (user.phone || '').trim();
+    // Match by account only: profile phone is unverified and user-settable,
+    // so matching complaints by phone would let anyone read another
+    // person's complaints by claiming their number.
     const rows = await c.env.DB.prepare(
       `SELECT id, tracking_code, type, salon_name, topic, description,
               status, admin_reply, created_at, updated_at
        FROM complaints
        WHERE deleted_at IS NULL
-         AND (sender_user_id = ? OR (? != '' AND sender_phone = ?))
+         AND sender_user_id = ?
        ORDER BY created_at DESC
        LIMIT 50`
     )
-      .bind(user.id, phone, phone)
+      .bind(user.id)
       .all();
     return c.json({ complaints: rows.results });
   });

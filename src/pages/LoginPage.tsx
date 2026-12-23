@@ -558,7 +558,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
 
   return (
     <Layout withAmbientGlow>
-      <main className="flex-1 max-w-lg w-full mx-auto px-3 sm:px-gutter-md py-6 sm:py-10 lg:py-16 flex flex-col justify-center">
+      <main id="main-content" className="flex-1 max-w-lg w-full mx-auto px-3 sm:px-gutter-md py-6 sm:py-10 lg:py-16 flex flex-col justify-center">
         {authUser ? (
           <section className="bg-surface-container/90 backdrop-blur-md border border-primary/40 rounded-2xl p-5 sm:p-gutter-xl flex flex-col gap-5 text-center items-center shadow-2xl">
             {!siteSettings.appearance.hideSiteLogo && (
@@ -726,7 +726,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                 <button
                   type="button"
                   onClick={() => switchView('signin')}
-                  className={`min-h-[42px] rounded-lg font-label text-label-md transition-all duration-200 ${
+                  className={`min-h-[42px] rounded-lg font-label text-label-md transition-colors duration-200 ${
                     viewMode === 'signin'
                       ? 'bg-primary text-on-primary shadow-sm'
                       : 'text-on-surface-variant hover:text-pearl'
@@ -737,7 +737,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                 <button
                   type="button"
                   onClick={() => switchView('register')}
-                  className={`min-h-[42px] rounded-lg font-label text-label-md transition-all duration-200 ${
+                  className={`min-h-[42px] rounded-lg font-label text-label-md transition-colors duration-200 ${
                     viewMode === 'register'
                       ? 'bg-primary text-on-primary shadow-sm'
                       : 'text-on-surface-variant hover:text-pearl'

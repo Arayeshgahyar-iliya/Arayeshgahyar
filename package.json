@@ -9,7 +9,10 @@
     "build": "vite build",
     "preview": "vite preview",
     "clean": "rm -rf dist .local-dev",
-    "lint": "tsc --noEmit && tsc -p api/tsconfig.json --noEmit"
+    "lint": "tsc --noEmit && tsc -p api/tsconfig.json --noEmit",
+    "test": "tsx --test tests/api.integration.test.ts tests/telegram.payment.test.ts tests/security.regression.test.ts tests/panel-tool-search.test.ts tests/telegram.features.test.ts tests/discount-codes.test.ts",
+    "check:links": "node scripts/check-links.mjs",
+    "sitemap:generate": "node scripts/generate-sitemap.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
@@ -18,8 +21,6 @@
     "@vitejs/plugin-react": "^6.1.1",
     "hono": "^4.6.0",
     "leaflet": "^1.9.4",
-    "lucide-react": "^0.546.0",
-    "motion": "^12.23.24",
     "qrcode": "^1.5.4",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",

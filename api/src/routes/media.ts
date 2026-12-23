@@ -9,6 +9,7 @@ import {
   extractImageDimensions,
   readBrandingAssetBytes,
   readPublicMediaAssetBytes,
+  stripImageMetadata,
   storeBrandingAsset,
   storePublicMediaAsset,
   type MediaEntityType,
@@ -216,6 +217,12 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     if (!(MEDIA_ENTITY_TYPES as readonly string[]).includes(entityType)) {
       return c.json({ error: 'invalid_entity_type', message: 'نوع رسانه معتبر نیست.' }, 400);
     }
+    if (entityType === 'user_avatar') {
+      const user = c.get('authUser');
+      if (!user) return c.json({ error: 'unauthorized' }, 401);
+      const authz = await authorizeMediaMutation(c, user, 'user_avatar', entityId);
+      if (!authz.ok) return c.json({ error: 'forbidden' }, 403);
+    }
 
     const rows = await c.env.DB.prepare(
       `SELECT id, entity_type, entity_id, mime_type, size_bytes, width, height, original_filename, alt_text, sort_order, created_at
@@ -241,7 +248,7 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     return c.json({
       items: rows.results.map((r) => ({
         id: r.id,
-        url: mediaServeUrl(r.id, r.original_filename),
+        url: mediaServeUrl(r.id, `image.${r.mime_type === 'image/png' ? 'png' : r.mime_type === 'image/webp' ? 'webp' : 'jpg'}`),
         entityType: r.entity_type,
         entityId: r.entity_id,
         mimeType: r.mime_type,
@@ -291,7 +298,14 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       return c.json({ error: 'invalid_file_type', message: 'فقط فرمت‌های JPG، PNG و WebP مجاز هستند.' }, 400);
     }
 
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const mediaQuota = await c.env.DB.prepare(
+      `SELECT COALESCE(SUM(size_bytes), 0) AS bytes FROM media_assets
+        WHERE uploaded_by = ? AND deleted_at IS NULL`
+    ).bind(user.id).first<{ bytes: number }>();
+    if (user.role !== 'owner' && (mediaQuota?.bytes ?? 0) + file.size > 50 * 1024 * 1024) {
+      return c.json({ error: 'media_quota', message: 'سقف حجم رسانه‌های شما پر شده است؛ ابتدا تصاویر قدیمی را حذف کنید.' }, 413);
+    }
+    const bytes = stripImageMetadata(new Uint8Array(await file.arrayBuffer()), file.type);
     const dims = extractImageDimensions(bytes, file.type);
     if (!dims) {
       return c.json(
@@ -304,7 +318,7 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     const mediaId = newUlid();
     const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
     const storageKey = `public-media/${entityType}/${authz.resolvedEntityId}/${mediaId}.${ext}`;
-    const originalFilename = file.name.slice(0, 120) || `image.${ext}`;
+    const originalFilename = `image.${ext}`; // never retain uploader filename
 
     const storageProvider = await storePublicMediaAsset(c.env, {
       mediaId,
@@ -312,7 +326,7 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       entityType,
       entityId: authz.resolvedEntityId,
       mimeType: file.type,
-      sizeBytes: file.size,
+      sizeBytes: bytes.length,
       width: dims.width,
       height: dims.height,
       sha256: digest,
@@ -339,7 +353,7 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       action: 'MEDIA_UPLOADED',
       targetType: 'media_assets',
       targetId: mediaId,
-      metadata: { entityType, entityId: authz.resolvedEntityId, storageProvider, sizeBytes: file.size, ...dims },
+      metadata: { entityType, entityId: authz.resolvedEntityId, storageProvider, sizeBytes: bytes.length, ...dims },
     });
 
     return c.json(
@@ -349,7 +363,7 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
         entityType,
         entityId: authz.resolvedEntityId,
         mimeType: file.type,
-        sizeBytes: file.size,
+        sizeBytes: bytes.length,
         width: dims.width,
         height: dims.height,
         storageProvider,
@@ -366,7 +380,7 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     const body = await readJsonBody(c);
     const entityTypeRaw = String(body?.entityType ?? '').trim();
     const entityIdRaw = String(body?.entityId ?? '').trim();
-    const orderedIds = Array.isArray(body?.orderedIds) ? body!.orderedIds.map(String) : [];
+    const orderedIds = Array.isArray(body?.orderedIds) ? body!.orderedIds.map(String).slice(0, 100) : [];
 
     if (!(MEDIA_ENTITY_TYPES as readonly string[]).includes(entityTypeRaw) || !entityIdRaw || orderedIds.length === 0) {
       return c.json({ error: 'invalid_input', message: 'اطلاعات مرتب‌سازی نامعتبر است.' }, 400);
@@ -433,6 +447,7 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     const now = nowUtcIso();
     const stmts = [
       c.env.DB.prepare(`UPDATE media_assets SET deleted_at = ? WHERE id = ?`).bind(now, asset.id),
+      c.env.DB.prepare(`DELETE FROM media_chunks WHERE media_id = ?`).bind(asset.id),
     ];
 
     if (asset.entity_type === 'salon_gallery') {
@@ -539,7 +554,14 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       );
     }
 
-    const bytes = new Uint8Array(await file.arrayBuffer());
+    const mediaQuota = await c.env.DB.prepare(
+      `SELECT COALESCE(SUM(size_bytes), 0) AS bytes FROM media_assets
+        WHERE uploaded_by = ? AND deleted_at IS NULL`
+    ).bind(user.id).first<{ bytes: number }>();
+    if (user.role !== 'owner' && (mediaQuota?.bytes ?? 0) + file.size > 50 * 1024 * 1024) {
+      return c.json({ error: 'media_quota', message: 'سقف حجم رسانه‌های شما پر شده است؛ ابتدا تصاویر قدیمی را حذف کنید.' }, 413);
+    }
+    const bytes = stripImageMetadata(new Uint8Array(await file.arrayBuffer()), file.type);
     const dims = extractImageDimensions(bytes, file.type);
     if (!dims) {
       return c.json(
@@ -587,9 +609,10 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
 
     for (const prev of prevAssets.results) {
       if (prev.id !== assetId) {
-        await c.env.DB.prepare(`UPDATE site_branding_assets SET deleted_at = ? WHERE id = ?`)
-          .bind(now, prev.id)
-          .run();
+        await c.env.DB.batch([
+          c.env.DB.prepare(`UPDATE site_branding_assets SET deleted_at = ? WHERE id = ?`).bind(now, prev.id),
+          c.env.DB.prepare(`DELETE FROM site_branding_chunks WHERE asset_id = ?`).bind(prev.id),
+        ]);
         if (prev.storage_provider === 'r2' && c.env.R2) {
           await c.env.R2.delete?.(prev.storage_key);
         }
@@ -622,9 +645,10 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       .run();
 
     for (const prev of prevAssets.results) {
-      await c.env.DB.prepare(`UPDATE site_branding_assets SET deleted_at = ? WHERE id = ?`)
-        .bind(now, prev.id)
-        .run();
+      await c.env.DB.batch([
+        c.env.DB.prepare(`UPDATE site_branding_assets SET deleted_at = ? WHERE id = ?`).bind(now, prev.id),
+        c.env.DB.prepare(`DELETE FROM site_branding_chunks WHERE asset_id = ?`).bind(prev.id),
+      ]);
       if (prev.storage_provider === 'r2' && c.env.R2) {
         await c.env.R2.delete?.(prev.storage_key);
       }
@@ -664,7 +688,8 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       headers: {
         'Content-Type': asset.mime_type,
         'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'public, max-age=86400, immutable',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Cache-Control': 'public, max-age=31536000, immutable',
       },
     });
   }
@@ -676,7 +701,7 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
   async function serveMedia(c: AppContext) {
     const id = c.req.param('id') ?? '';
     const media = await c.env.DB.prepare(
-      `SELECT id, storage_key, storage_provider, mime_type, original_filename
+      `SELECT id, storage_key, storage_provider, mime_type, entity_type
        FROM media_assets WHERE id = ? AND deleted_at IS NULL`
     )
       .bind(id)
@@ -685,7 +710,7 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
         storage_key: string;
         storage_provider: string;
         mime_type: string;
-        original_filename: string;
+        entity_type: string;
       }>();
 
     if (!media) {
@@ -702,7 +727,8 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       headers: {
         'Content-Type': media.mime_type,
         'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'public, max-age=86400, immutable',
+        'Content-Security-Policy': "default-src 'none'; sandbox",
+        'Cache-Control': media.entity_type === 'user_avatar' ? 'private, no-store' : 'public, max-age=31536000, immutable',
       },
     });
   }

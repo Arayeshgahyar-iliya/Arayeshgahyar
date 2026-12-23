@@ -1,4 +1,5 @@
 import React, { useId } from 'react';
+import { EITAA_LOGO, RUBIKA_LOGO } from '../assets/platformLogos';
 
 export type PlatformId =
   | 'telegram'
@@ -154,7 +155,11 @@ export function PlatformLogo({ platform, size = 'md', className = '' }: Platform
       >
         <span aria-hidden="true" className="absolute inset-[3%] rounded-[24%] bg-white" />
         <img
-          src={`${import.meta.env.BASE_URL}assets/aistudio/Eitaa-Logo-1030x1030_56341884.webp`}
+          src={EITAA_LOGO}
+          width={128}
+          height={128}
+          loading="lazy"
+          decoding="async"
           alt="لوگوی رسمی ایتا"
           className="relative z-10 w-full h-full object-contain scale-[2.12]"
         />
@@ -166,7 +171,11 @@ export function PlatformLogo({ platform, size = 'md', className = '' }: Platform
   return (
     <span className={`${sizeClass} shrink-0 inline-flex items-center justify-center overflow-hidden rounded-md ${className}`}>
       <img
-        src={`${import.meta.env.BASE_URL}assets/aistudio/Rubika-App-Logo-1030x1030_1b4fafcc.webp`}
+        src={RUBIKA_LOGO}
+          width={128}
+          height={128}
+          loading="lazy"
+          decoding="async"
         alt="لوگوی رسمی روبیکا"
         className="w-full h-full object-contain scale-[1.08]"
       />

@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { toFaDigits } from '../data/mockData';
 import { PORTAL_ROUTES } from '../lib/routes';
-import { resolveSiteLogo, resolveTelegramBotUrl } from '../lib/telegram';
+import { resolveEmailHref, resolveSiteLogo, resolveSocialUrl, resolveTelegramBotUrl } from '../lib/telegram';
 import { CartDrawer } from './CartDrawer';
 import { CookieConsentGate } from './CookieConsentGate';
 import { LegalPolicyModal } from './LegalPolicyModal';
@@ -17,10 +17,8 @@ interface LayoutProps {
   withAmbientGlow?: boolean;
 }
 
-function optionalExternalHref(raw: string | null | undefined): string {
-  const val = (raw || '').trim();
-  if (/^https?:\/\//i.test(val)) return val;
-  return '';
+function optionalExternalHref(platform: string, raw: string | null | undefined): string {
+  return resolveSocialUrl(platform, raw);
 }
 
 export function Layout({ children, hideMobileBar = false, withAmbientGlow = false }: LayoutProps) {
@@ -53,7 +51,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           {
             key: 'telegram',
             label: 'تلگرام',
-            href: optionalExternalHref(siteSettings.supportTelegram),
+            href: optionalExternalHref('telegram', siteSettings.supportTelegram),
             platform: 'telegram' as const,
           },
         ]
@@ -63,10 +61,18 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           {
             key: 'store-bot',
             label: 'ربات فروشگاه',
-            href: optionalExternalHref(siteSettings.storeBotHandle)
-              ? resolveTelegramBotUrl(siteSettings)
-              : '',
+            href: resolveTelegramBotUrl(siteSettings),
             platform: 'telegram' as const,
+          },
+        ]
+      : []),
+    ...(siteSettings.supportEmail?.trim()
+      ? [
+          {
+            key: 'email',
+            label: siteSettings.supportEmail.trim(),
+            href: resolveEmailHref(siteSettings.supportEmail),
+            platform: 'email' as const,
           },
         ]
       : []),
@@ -75,7 +81,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           {
             key: 'instagram',
             label: 'اینستاگرام',
-            href: optionalExternalHref(siteSettings.instagramHandle),
+            href: optionalExternalHref('instagram', siteSettings.instagramHandle),
             platform: 'instagram' as const,
           },
         ]
@@ -85,7 +91,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           {
             key: 'bale',
             label: 'بله',
-            href: optionalExternalHref(siteSettings.baleHandle),
+            href: optionalExternalHref('bale', siteSettings.baleHandle),
             platform: 'bale' as const,
           },
         ]
@@ -95,7 +101,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           {
             key: 'eitaa',
             label: 'ایتا',
-            href: optionalExternalHref(siteSettings.eitaaHandle),
+            href: optionalExternalHref('eitaa', siteSettings.eitaaHandle),
             platform: 'eitaa' as const,
           },
         ]
@@ -105,7 +111,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           {
             key: 'rubika',
             label: 'روبیکا',
-            href: optionalExternalHref(siteSettings.rubikaHandle),
+            href: optionalExternalHref('rubika', siteSettings.rubikaHandle),
             platform: 'rubika' as const,
           },
         ]
@@ -151,10 +157,10 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
         ]
       : []),
     {
-      to: '/verified',
-      label: 'نشان اعتماد',
-      icon: 'verified',
-      match: (p: string) => p.startsWith('/verified'),
+      to: '/partner-register',
+      label: 'همکاری با ما',
+      icon: 'add_business',
+      match: (p: string) => p.startsWith('/partner-register'),
     },
     { to: '/about', label: 'درباره ما', icon: 'info', match: (p: string) => p.startsWith('/about') },
     { to: '/contact', label: 'تماس با ما', icon: 'support_agent', match: (p: string) => p.startsWith('/contact') },
@@ -173,8 +179,14 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
   return (
     <div
       data-theme-preset={appearance.buttonThemePreset}
-      className="min-h-screen flex flex-col relative pb-20 lg:pb-0"
+      className="min-h-screen flex flex-col relative ay-page-bottom-pad"
     >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:right-2 focus:z-[80] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-primary focus:text-on-primary font-label text-label-md"
+      >
+        پرش به محتوای اصلی
+      </a>
       {withAmbientGlow && appearance.showAmbientGlow && (
         <div aria-hidden="true" className="pointer-events-none hidden md:block fixed inset-x-0 top-0 h-[540px] overflow-hidden z-0">
           <div className="absolute -top-44 right-1/4 w-[500px] h-[500px] rounded-full bg-gold-verified/10 blur-[130px]" />
@@ -220,7 +232,8 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 <Link
                   key={item.to}
                   to={item.to}
-                  className={`min-h-[38px] px-3 xl:px-3.5 rounded-lg font-label text-label-sm xl:text-label-md inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
+                  aria-current={active ? 'page' : undefined}
+                  className={`min-h-[44px] px-3 xl:px-3.5 rounded-lg font-label text-label-sm xl:text-label-md inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
                     active
                       ? 'bg-primary/14 text-primary font-semibold'
                       : item.featured
@@ -243,7 +256,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 type="button"
                 onClick={openCartDrawer}
                 aria-label="باز کردن سبد خرید"
-                className="relative inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary hover:bg-surface-container-high transition-colors"
+                className="relative inline-flex items-center justify-center w-11 h-11 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary hover:bg-surface-container-high transition-colors"
               >
                 <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                   shopping_cart
@@ -261,7 +274,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 <Link
                   to="/account"
                   aria-label="حساب کاربری"
-                  className="sm:hidden relative inline-flex items-center justify-center w-10 h-10 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary transition-colors"
+                  className="sm:hidden relative inline-flex items-center justify-center w-11 h-11 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary transition-colors"
                 >
                   <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                     person
@@ -276,14 +289,14 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   {panelShortcut && (
                     <Link
                       to={panelShortcut.to}
-                      className="inline-flex items-center justify-center min-h-[42px] px-3.5 py-2 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm xl:text-label-md hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap shrink-0"
+                      className="inline-flex items-center justify-center min-h-[44px] px-3.5 py-2 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm xl:text-label-md hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap shrink-0"
                     >
                       {panelShortcut.label}
                     </Link>
                   )}
                   <Link
                     to="/account"
-                    className="relative inline-flex items-center justify-center gap-2 min-h-[42px] px-3.5 py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md hover:border-primary hover:bg-surface-container-high transition-colors whitespace-nowrap shrink-0"
+                    className="relative inline-flex items-center justify-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md hover:border-primary hover:bg-surface-container-high transition-colors whitespace-nowrap shrink-0"
                   >
                     <span className="max-w-[110px] truncate">{authUser.full_name}</span>
                     {unreadNotificationCount > 0 && (
@@ -297,7 +310,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             ) : (
               <Link
                 to="/login"
-                className="inline-flex items-center justify-center min-h-[40px] sm:min-h-[42px] px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md transition-colors duration-state-change hover:border-primary hover:bg-surface-container-high whitespace-nowrap shrink-0"
+                className="inline-flex items-center justify-center min-h-[44px] px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md transition-colors duration-state-change hover:border-primary hover:bg-surface-container-high whitespace-nowrap shrink-0"
               >
                 <span className="sm:hidden">ورود</span>
                 <span className="hidden sm:inline">ورود یا ثبت‌نام</span>
@@ -306,7 +319,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
             <Link
               to="/booking"
-              className="btn-cta-gold inline-flex items-center justify-center min-h-[40px] sm:min-h-[42px] px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl font-label text-label-sm xl:text-label-md whitespace-nowrap shrink-0"
+              className="btn-cta-gold inline-flex items-center justify-center min-h-[44px] px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl font-label text-label-sm xl:text-label-md whitespace-nowrap shrink-0"
             >
               <span className="sm:hidden">نوبت</span>
               <span className="hidden sm:inline">رزرو نوبت</span>
@@ -315,7 +328,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="باز کردن منوی موبایل"
-              className="lg:hidden inline-flex items-center justify-center w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-surface-container border border-outline-variant text-pearl hover:border-primary transition-colors"
+              className="lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-xl bg-surface-container border border-outline-variant text-pearl hover:border-primary transition-colors"
             >
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 menu
@@ -351,7 +364,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   type="button"
                   onClick={() => setDrawerOpen(false)}
                   aria-label="بستن منو"
-                  className="w-10 h-10 rounded-full bg-surface-container border border-outline-variant flex items-center justify-center text-secondary hover:text-primary"
+                  className="w-11 h-11 rounded-full bg-surface-container border border-outline-variant flex items-center justify-center text-secondary hover:text-primary"
                 >
                   <span className="material-symbols-outlined" aria-hidden="true">
                     close
@@ -536,8 +549,8 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                     <a
                       key={ch.key}
                       href={ch.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      target={ch.href.startsWith('mailto:') ? undefined : '_blank'}
+                      rel={ch.href.startsWith('mailto:') ? undefined : 'noopener noreferrer'}
                       className="px-3.5 py-2 rounded-xl bg-surface-container/65 border border-outline-variant/60 text-label-md text-on-surface hover:border-gold-verified/60 hover:text-gold-verified inline-flex items-center gap-2 transition-colors"
                     >
                       <PlatformLogo platform={ch.platform} size="xs" />
@@ -586,7 +599,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       {!hideMobileBar && (
         <nav
           aria-label="دسترسی سریع موبایل"
-          className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/85 backdrop-blur-md border-t border-outline"
+          className="ay-bottom-bar lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/85 backdrop-blur-md border-t border-outline"
         >
           <div className="grid grid-cols-4 h-16">
             <Link

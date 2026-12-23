@@ -1,0 +1,716 @@
+import { timingSafeEqualStr } from '../../auth';
+import { nowUtcIso } from '../../db/client';
+import {
+  createPaymentForOrderGroup,
+  getPayableGroup,
+  sendTelegramMessage,
+  sendTelegramMessageDetailed,
+} from '../../payments';
+import { writeAuditLog } from '../../security';
+import {
+  linkedUserId,
+  savedAddresses,
+  faDateTime,
+  showAppointments,
+  showNotifications,
+  handleLinkRequestButton,
+} from './account';
+import { isBotAdmin, reviewReceipt } from './botAdmin';
+import {
+  cartLines,
+  cartTotals,
+  clearCartDiscount,
+  evaluateCartDiscount,
+  showCart,
+} from './cart';
+import { showProducts, showCategories, showFavorites, showProduct } from './catalog';
+import {
+  showMyOrders,
+  provinceKeyboard,
+  startCheckout,
+  beginCheckoutFlow,
+  createBotOrder,
+} from './checkout';
+import {
+  mainMenu,
+  cardPaymentInstructions,
+  listCategories,
+  STATUS_FA,
+  editTargets,
+  homeRow,
+  effectivePrice,
+  reply,
+  faNum,
+  IRAN_PROVINCES,
+  PHONE_RE,
+  setState,
+} from './shared';
+import type { InlineButton, WebhookContext } from './shared';
+
+export async function handleCallback(ctx: WebhookContext): Promise<Response | null> {
+  const { c, callback, telegramUserId, chatId, state, customerName } = ctx;
+  // --- Inline button callbacks ---
+  if (!callback?.data) return null;
+  const data = String(callback.data);
+  const cbMsg = callback.message as Record<string, unknown> | undefined;
+  if (typeof cbMsg?.message_id === 'number' && !cbMsg.photo) {
+    editTargets.set(c, { messageId: cbMsg.message_id, consumed: false });
+  }
+  const callbackId = callback.id ? String(callback.id) : undefined;
+  if (data.startsWith('linkreq:') || data.startsWith('linkreq_no:')) {
+    const approve = data.startsWith('linkreq:');
+    return handleLinkRequestButton(
+      c, chatId, telegramUserId,
+      data.slice(approve ? 'linkreq:'.length : 'linkreq_no:'.length),
+      approve, callbackId
+    );
+  }
+  if (data === 'products') return showProducts(c, chatId, callbackId);
+  if (data.startsWith('products:')) {
+    return showProducts(c, chatId, callbackId, Number(data.slice('products:'.length)) || 0);
+  }
+  if (data === 'guide') {
+    return reply(
+      c,
+      chatId,
+      [
+        '📖 راهنمای خرید',
+        '',
+        '۱. محصول را از «محصولات»، دسته‌بندی‌ها یا جستجو پیدا کنید و به سبد خرید اضافه کنید.',
+        '۲. تعداد و مشخصات تحویل را ثبت کنید؛ سفارش با قیمت و موجودی لحظه‌ای سایت ساخته می‌شود.',
+        '۳. مبلغ دقیق را کارت‌به‌کارت واریز و عکس رسید را همین‌جا ارسال کنید.',
+        '۴. پس از تأیید رسید، سفارش آماده و ارسال می‌شود؛ محصول دیجیتال بلافاصله پس از تأیید در همین ربات تحویل داده می‌شود.',
+        '',
+        'موجودی تا پایان مهلت پرداخت برای شما رزرو است. وضعیت سفارش از «سفارش‌های من» یا «پیگیری سفارش» قابل مشاهده است.',
+      ].join('\n'),
+      mainMenu(c),
+      callbackId
+    );
+  }
+  if (data === 'support') {
+    await setState(c, telegramUserId, { step: 'awaiting_support' });
+    return reply(
+      c,
+      chatId,
+      '🎧 پیام پشتیبانی خود را بنویسید و بفرستید (متن، عکس یا فایل). برای انصراف /cancel را بزنید.',
+      undefined,
+      callbackId
+    );
+  }
+  if (data === 'track') {
+    await setState(c, telegramUserId, { step: 'awaiting_track' });
+    return reply(
+      c,
+      chatId,
+      '🔎 کد سفارش را بفرستید (مثل ORD-1234-ABC). برای انصراف /cancel را بزنید.',
+      undefined,
+      callbackId
+    );
+  }
+
+  if (data === 'cats') return showCategories(c, chatId, callbackId);
+  if (data.startsWith('cat:')) {
+    const [, catId, pageRaw] = data.split(':');
+    const cats = await listCategories(c);
+    const cat = cats.find((x) => x.id === catId);
+    if (!cat) return showCategories(c, chatId, callbackId);
+    return showProducts(c, chatId, callbackId, Number(pageRaw) || 0,
+      { category: cat.name, categoryId: cat.id });
+  }
+  if (data === 'search') {
+    await setState(c, telegramUserId, { step: 'awaiting_search' });
+    return reply(c, chatId, '🔎 نام محصول یا برند را بنویسید و بفرستید. برای انصراف /cancel را بزنید.',
+      { inline_keyboard: [homeRow] }, callbackId);
+  }
+  if (data === 'cart') {
+    if (state.step === 'awaiting_discount') await setState(c, telegramUserId, {});
+    return showCart(c, chatId, telegramUserId, callbackId);
+  }
+  if (data === 'discount') {
+    const lines = await cartLines(c, telegramUserId);
+    if (!lines.length) return showCart(c, chatId, telegramUserId, callbackId);
+    await setState(c, telegramUserId, { step: 'awaiting_discount' });
+    return reply(c, chatId,
+      '🎟 کد تخفیف را بنویسید و بفرستید. برای انصراف /cancel را بزنید.',
+      { inline_keyboard: [[{ text: '🛒 سبد خرید', callback_data: 'cart' }], homeRow] },
+      callbackId);
+  }
+  if (data === 'discountdel') {
+    await clearCartDiscount(c, telegramUserId);
+    if (state.step === 'awaiting_discount') await setState(c, telegramUserId, {});
+    return showCart(c, chatId, telegramUserId, callbackId, '🗑 کد تخفیف حذف شد.');
+  }
+  if (data === 'favorites') return showFavorites(c, chatId, telegramUserId, callbackId);
+  if (data.startsWith('cartadd:') || data.startsWith('cartinc:') ||
+      data.startsWith('cartdec:') || data.startsWith('cartdel:')) {
+    const [op, productId] = data.split(':');
+    const nowIso = nowUtcIso();
+    if (op === 'cartdel') {
+      await c.env.DB.prepare(
+        `DELETE FROM telegram_cart_items WHERE telegram_user_id = ? AND product_id = ?`
+      ).bind(telegramUserId, productId).run();
+    } else if (op === 'cartdec') {
+      const line = await c.env.DB.prepare(
+        `SELECT quantity FROM telegram_cart_items WHERE telegram_user_id = ? AND product_id = ?`
+      ).bind(telegramUserId, productId).first<{ quantity: number }>();
+      if (line && line.quantity > 1) {
+        await c.env.DB.prepare(
+          `UPDATE telegram_cart_items SET quantity = quantity - 1, updated_at = ?
+            WHERE telegram_user_id = ? AND product_id = ? AND quantity > 1`
+        ).bind(nowIso, telegramUserId, productId).run();
+      } else if (line) {
+        await c.env.DB.prepare(
+          `DELETE FROM telegram_cart_items WHERE telegram_user_id = ? AND product_id = ?`
+        ).bind(telegramUserId, productId).run();
+      }
+    } else {
+      const prod = await c.env.DB.prepare(
+        `SELECT stock_qty, delivery_type FROM products
+          WHERE id = ? AND is_active = 1 AND deleted_at IS NULL`
+      ).bind(productId).first<{ stock_qty: number; delivery_type: string }>();
+      if (!prod) return reply(c, chatId, 'این محصول در دسترس نیست.', mainMenu(c), callbackId);
+      const cap = prod.delivery_type === 'physical' ? Math.min(50, prod.stock_qty) : 1;
+      if (cap < 1) return reply(c, chatId, 'این محصول ناموجود است.', mainMenu(c), callbackId);
+      const count = await c.env.DB.prepare(
+        `SELECT COUNT(*) AS n FROM telegram_cart_items WHERE telegram_user_id = ?`
+      ).bind(telegramUserId).first<{ n: number }>();
+      const existing = await c.env.DB.prepare(
+        `SELECT quantity FROM telegram_cart_items WHERE telegram_user_id = ? AND product_id = ?`
+      ).bind(telegramUserId, productId).first<{ quantity: number }>();
+      if (!existing && (count?.n ?? 0) >= 20) {
+        return reply(c, chatId, 'سبد خرید حداکثر ۲۰ محصول متفاوت دارد.', mainMenu(c), callbackId);
+      }
+      await c.env.DB.prepare(
+        `INSERT INTO telegram_cart_items (telegram_user_id, product_id, quantity, created_at, updated_at)
+         VALUES (?, ?, 1, ?, ?)
+         ON CONFLICT(telegram_user_id, product_id) DO UPDATE SET
+           quantity = MIN(?, quantity + 1), updated_at = excluded.updated_at`
+      ).bind(telegramUserId, productId, nowIso, nowIso, cap).run();
+    }
+    return showCart(c, chatId, telegramUserId, callbackId);
+  }
+  if (data === 'cartclear') {
+    await c.env.DB.batch([
+      c.env.DB.prepare(`DELETE FROM telegram_cart_items WHERE telegram_user_id = ?`)
+        .bind(telegramUserId),
+      c.env.DB.prepare(`DELETE FROM telegram_cart_discounts WHERE telegram_user_id = ?`)
+        .bind(telegramUserId),
+    ]);
+    return showCart(c, chatId, telegramUserId, callbackId);
+  }
+  if (data === 'checkout') {
+    const lines = await cartLines(c, telegramUserId);
+    if (!lines.length) return showCart(c, chatId, telegramUserId, callbackId);
+    const t = cartTotals(lines);
+    if (!t.valid) {
+      return reply(c, chatId, 'موجودی یکی از محصولات سبد کافی نیست؛ سبد را اصلاح کنید.',
+        { inline_keyboard: [[{ text: '🛒 سبد خرید', callback_data: 'cart' }], homeRow] }, callbackId);
+    }
+    const appliedDiscount = await evaluateCartDiscount(c, telegramUserId, lines);
+    if (appliedDiscount?.error) {
+      return reply(c, chatId,
+        `⚠️ ${appliedDiscount.error}\nبرای ادامه، کد تخفیف را حذف کنید یا سبد را اصلاح کنید.`,
+        { inline_keyboard: [
+          [{ text: '🗑 حذف کد تخفیف', callback_data: 'discountdel' },
+           { text: '🛒 سبد خرید', callback_data: 'cart' }],
+          homeRow,
+        ] }, callbackId);
+    }
+    return beginCheckoutFlow(c, chatId, telegramUserId, { mode: 'cart' },
+      lines.map((l) => ({
+        name: l.name,
+        quantity: l.delivery_type === 'physical' ? l.quantity : 1,
+        total: effectivePrice(l) * (l.delivery_type === 'physical' ? l.quantity : 1),
+        delivery_type: l.delivery_type,
+      })), callbackId);
+  }
+  if (data.startsWith('fav:')) {
+    const productId = data.slice(4);
+    const existing = await c.env.DB.prepare(
+      `SELECT product_id FROM telegram_favorites WHERE telegram_user_id = ? AND product_id = ?`
+    ).bind(telegramUserId, productId).first();
+    if (existing) {
+      await c.env.DB.prepare(
+        `DELETE FROM telegram_favorites WHERE telegram_user_id = ? AND product_id = ?`
+      ).bind(telegramUserId, productId).run();
+      return reply(c, chatId, 'از علاقه‌مندی‌ها حذف شد.',
+        { inline_keyboard: [[{ text: '❤️ علاقه‌مندی‌ها', callback_data: 'favorites' }], homeRow] }, callbackId);
+    }
+    await c.env.DB.prepare(
+      `INSERT OR IGNORE INTO telegram_favorites (telegram_user_id, product_id, created_at)
+       SELECT ?, id, ? FROM products WHERE id = ? AND is_active = 1 AND deleted_at IS NULL`
+    ).bind(telegramUserId, nowUtcIso(), productId).run();
+    return reply(c, chatId, '❤️ به علاقه‌مندی‌ها اضافه شد.',
+      { inline_keyboard: [[{ text: '❤️ علاقه‌مندی‌ها', callback_data: 'favorites' },
+                           { text: '🛒 سبد خرید', callback_data: 'cart' }], homeRow] }, callbackId);
+  }
+  if (data.startsWith('reorder:')) {
+    const groupId = data.slice('reorder:'.length);
+    const items = await c.env.DB.prepare(
+      `SELECT o.product_id, o.quantity FROM store_orders o
+        WHERE o.order_group_id = ? AND o.telegram_user_id = ? AND o.deleted_at IS NULL`
+    ).bind(groupId, telegramUserId).all<{ product_id: string; quantity: number }>();
+    if (!items.results.length) {
+      return reply(c, chatId, 'این سفارش یافت نشد.', mainMenu(c), callbackId);
+    }
+    const nowIso = nowUtcIso();
+    let added = 0;
+    for (const item of items.results) {
+      const prod = await c.env.DB.prepare(
+        `SELECT stock_qty, delivery_type FROM products
+          WHERE id = ? AND is_active = 1 AND deleted_at IS NULL`
+      ).bind(item.product_id).first<{ stock_qty: number; delivery_type: string }>();
+      if (!prod) continue;
+      const cap = prod.delivery_type === 'physical' ? Math.min(50, prod.stock_qty) : 1;
+      const qty = Math.min(item.quantity, cap);
+      if (qty < 1) continue;
+      await c.env.DB.prepare(
+        `INSERT INTO telegram_cart_items (telegram_user_id, product_id, quantity, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(telegram_user_id, product_id) DO UPDATE SET
+           quantity = MIN(?, excluded.quantity), updated_at = excluded.updated_at`
+      ).bind(telegramUserId, item.product_id, qty, nowIso, nowIso, cap).run();
+      added += 1;
+    }
+    if (!added) {
+      return reply(c, chatId, 'محصولات این سفارش در حال حاضر موجود نیستند.', mainMenu(c), callbackId);
+    }
+    return showCart(c, chatId, telegramUserId, callbackId);
+  }
+  if (data.startsWith('prov:')) {
+    const province = IRAN_PROVINCES[Number(data.slice(5))];
+    if (!province || state.step !== 'awaiting_province') {
+      return reply(c, chatId, 'این گزینه دیگر معتبر نیست.', mainMenu(c), callbackId);
+    }
+    await setState(c, telegramUserId, { ...state, step: 'awaiting_address', province });
+    return reply(c, chatId,
+      `استان ${province} انتخاب شد. ✅\nحالا نشانی کامل را بنویسید: شهر، محله، خیابان و کد پستی ۱۰ رقمی. برای انصراف /cancel را بزنید.`,
+      { inline_keyboard: [[{ text: '❌ انصراف', callback_data: 'menu' }]] }, callbackId);
+  }
+  if (data === 'profile') {
+    const me = await c.env.DB.prepare(
+      `SELECT phone, display_name, linked_user_id FROM telegram_users WHERE telegram_user_id = ?`
+    ).bind(telegramUserId).first<{ phone: string | null; display_name: string | null; linked_user_id: string | null }>();
+    return reply(c, chatId, [
+      '👤 حساب شما',
+      `نام: ${me?.display_name || customerName}`,
+      `شماره تماس: ${me?.phone ?? 'ثبت نشده'}`,
+      `اتصال به حساب سایت: ${me?.linked_user_id ? 'متصل ✅' : 'متصل نیست'}`,
+      me?.linked_user_id
+        ? 'سفارش‌های ربات در حساب سایت شما هم دیده می‌شوند.'
+        : 'برای اتصال، در سایت از «حساب من ← رمز و امنیت» کد بگیرید و اینجا وارد کنید.',
+    ].join('\n'), {
+      inline_keyboard: [
+        [{ text: '✏️ ویرایش نام', callback_data: 'rename' }],
+        ...(me?.linked_user_id
+          ? [[{ text: '🔌 قطع اتصال سایت', callback_data: 'unlink' }]]
+          : [[{ text: '🔗 واردکردن کد اتصال', callback_data: 'link' }]]),
+        homeRow,
+      ],
+    }, callbackId);
+  }
+  if (data === 'rename') {
+    await setState(c, telegramUserId, { step: 'awaiting_name' });
+    return reply(c, chatId, 'نام و نام خانوادگی خود را بنویسید و بفرستید. برای انصراف /cancel را بزنید.',
+      { inline_keyboard: [homeRow] }, callbackId);
+  }
+  if (data === 'link') {
+    await setState(c, telegramUserId, { step: 'awaiting_link' });
+    return reply(c, chatId,
+      '🔗 کد اتصال ۸ نویسه‌ای را که در سایت گرفته‌اید بفرستید. کد فقط ۱۰ دقیقه اعتبار دارد. برای انصراف /cancel را بزنید.',
+      { inline_keyboard: [homeRow] }, callbackId);
+  }
+  if (data === 'unlink') {
+    await c.env.DB.prepare(
+      `UPDATE telegram_users SET linked_user_id = NULL, updated_at = ? WHERE telegram_user_id = ?`
+    ).bind(nowUtcIso(), telegramUserId).run();
+    return reply(c, chatId, 'اتصال حساب سایت قطع شد.', mainMenu(c), callbackId);
+  }
+
+  if (data === 'appointments') return showAppointments(c, chatId, telegramUserId, callbackId);
+  if (data === 'notifications') return showNotifications(c, chatId, telegramUserId, callbackId);
+  if (data.startsWith('apptcancel:') || data.startsWith('apptcancelok:')) {
+    const confirm = data.startsWith('apptcancelok:');
+    const apptId = data.split(':')[1];
+    const userId = await linkedUserId(c, telegramUserId);
+    const appt = userId ? await c.env.DB.prepare(
+      `SELECT id, booking_code, slot_id, status, status_history_json, start_at
+         FROM appointments
+        WHERE id = ? AND customer_user_id = ? AND deleted_at IS NULL`
+    ).bind(apptId, userId).first<{ id: string; booking_code: string;
+      slot_id: string | null; status: string; status_history_json: string; start_at: string }>() : null;
+    if (!appt) return reply(c, chatId, 'این نوبت یافت نشد.', mainMenu(c), callbackId);
+    if (!['pending', 'approved', 'upcoming'].includes(appt.status)) {
+      return reply(c, chatId, 'این نوبت قابل لغو نیست.', mainMenu(c), callbackId);
+    }
+    if (!confirm) {
+      return reply(c, chatId,
+        `نوبت ${appt.booking_code} در ${faDateTime(appt.start_at)} لغو شود؟`,
+        { inline_keyboard: [[
+          { text: '✅ بله، لغو کن', callback_data: `apptcancelok:${appt.id}` },
+          { text: '🔙 نه', callback_data: 'appointments' },
+        ]] }, callbackId);
+    }
+    let history: unknown[] = [];
+    try { history = JSON.parse(appt.status_history_json || '[]') as unknown[]; } catch { history = []; }
+    history.push({ status: 'canceled', at: nowUtcIso(), via: 'telegram' });
+    const stmts = [
+      c.env.DB.prepare(
+        `UPDATE appointments SET status = 'canceled', status_history_json = ?, updated_at = ?
+          WHERE id = ? AND customer_user_id = ? AND status IN ('pending','approved','upcoming')`
+      ).bind(JSON.stringify(history), nowUtcIso(), appt.id, userId),
+    ];
+    if (appt.slot_id) {
+      stmts.push(c.env.DB.prepare(
+        `UPDATE time_slots SET status = 'available', updated_at = ?
+          WHERE id = ? AND status = 'booked'`
+      ).bind(nowUtcIso(), appt.slot_id));
+    }
+    const results = await c.env.DB.batch(stmts);
+    if (results[0].meta.changes !== 1) {
+      return reply(c, chatId, 'وضعیت نوبت تغییر کرده است؛ دوباره بررسی کنید.',
+        mainMenu(c), callbackId);
+    }
+    await writeAuditLog(c, {
+      actorUserId: userId, actorRole: 'customer', action: 'APPOINTMENT_CANCELED',
+      targetType: 'appointments', targetId: appt.id,
+      metadata: { bookingCode: appt.booking_code, via: 'telegram' },
+    });
+    return reply(c, chatId, `نوبت ${appt.booking_code} لغو شد.`,
+      { inline_keyboard: [[{ text: '📅 نوبت‌های من', callback_data: 'appointments' }], homeRow] },
+      callbackId);
+  }
+  if (data === 'newaddr') {
+    if (state.step !== 'awaiting_province') {
+      return reply(c, chatId, 'این گزینه دیگر معتبر نیست.', mainMenu(c), callbackId);
+    }
+    return reply(c, chatId, 'استان تحویل را انتخاب کنید:', provinceKeyboard(), callbackId);
+  }
+  if (data.startsWith('addr:')) {
+    if (state.step !== 'awaiting_province' || !(state.productId || state.mode === 'cart')) {
+      return reply(c, chatId, 'این گزینه دیگر معتبر نیست.', mainMenu(c), callbackId);
+    }
+    const saved = await savedAddresses(c, telegramUserId);
+    const addr = saved.find((a) => a.id === data.slice(5));
+    if (!addr) return reply(c, chatId, 'این نشانی یافت نشد.', mainMenu(c), callbackId);
+    const phoneRow = await c.env.DB.prepare(
+      `SELECT phone FROM telegram_users WHERE telegram_user_id = ?`
+    ).bind(telegramUserId).first<{ phone: string | null }>();
+    const phone = PHONE_RE.test(addr.phone) ? addr.phone : (phoneRow?.phone ?? '');
+    if (!PHONE_RE.test(phone)) {
+      return reply(c, chatId, 'شماره تماس معتبر ثبت نشده است.', mainMenu(c), callbackId);
+    }
+    const fullAddress = [addr.address, addr.postal_code ? `کد پستی ${addr.postal_code}` : '']
+      .filter(Boolean).join('، ');
+    return createBotOrder(c, chatId, telegramUserId,
+      addr.recipient_name || customerName, phone, fullAddress, state);
+  }
+  if (data === 'faq') {
+    return reply(c, chatId, [
+      '❓ پرسش‌های پرتکرار', '',
+      '• پرداخت چطور است؟ کارت‌به‌کارت؛ پس از ثبت سفارش شماره کارت و مبلغ دقیق نمایش داده می‌شود و عکس رسید را همین‌جا می‌فرستید.',
+      '• هزینه ارسال؟ ۶۵٬۰۰۰ تومان و برای خریدهای بالای ۱٬۵۰۰٬۰۰۰ تومان رایگان است. محصول دیجیتال و خدماتی هزینه ارسال ندارد.',
+      '• محصول دیجیتال کی می‌رسد؟ بلافاصله پس از تأیید رسید، در همین ربات.',
+      '• موجودی رزرو می‌شود؟ بله، تا پایان مهلت پرداخت؛ پس از آن سفارش پرداخت‌نشده لغو و موجودی آزاد می‌شود.',
+      '• سفارشم را چطور پیگیری کنم؟ از «سفارش‌های من» یا «پیگیری سفارش» با کد سفارش.',
+      '• نوبت‌های سایتم را اینجا می‌بینم؟ بله، بعد از اتصال حساب سایت از بخش «حساب و اتصال سایت».',
+      '',
+      'پاسخ سؤالتان را پیدا نکردید؟ از «پشتیبانی» پیام بفرستید.',
+    ].join('\n'), {
+      inline_keyboard: [
+        [{ text: '🎧 پشتیبانی', callback_data: 'support' },
+         { text: '📖 راهنمای خرید', callback_data: 'guide' }],
+        homeRow,
+      ],
+    }, callbackId);
+  }
+  if (data.startsWith('adm_ok:') || data.startsWith('adm_no:')) {
+    if (!(await isBotAdmin(c, telegramUserId))) {
+      return reply(c, chatId, 'این عملیات فقط برای مدیر فروشگاه است.', mainMenu(c), callbackId);
+    }
+    const result = await reviewReceipt(c, data.slice(7), data.startsWith('adm_ok:'), telegramUserId);
+    return reply(c, chatId, result, mainMenu(c), callbackId);
+  }
+
+  if (data.startsWith('adm_') && !data.startsWith('adm_ok:') && !data.startsWith('adm_no:')) {
+    if (!(await isBotAdmin(c, telegramUserId))) {
+      return reply(c, chatId, 'این عملیات فقط برای مدیر فروشگاه است.', mainMenu(c), callbackId);
+    }
+    if (data === 'adm_daily') {
+      const dayStart = new Date();
+      dayStart.setUTCHours(0, 0, 0, 0);
+      const [orders, paid, receipts, tickets, appts] = await Promise.all([
+        c.env.DB.prepare(
+          `SELECT COUNT(*) AS n FROM order_groups WHERE created_at >= ?`
+        ).bind(dayStart.toISOString()).first<{ n: number }>(),
+        c.env.DB.prepare(
+          `SELECT COUNT(*) AS n, COALESCE(SUM(total_amount), 0) AS total
+             FROM order_groups WHERE payment_status = 'paid' AND created_at >= ?`
+        ).bind(dayStart.toISOString()).first<{ n: number; total: number }>(),
+        c.env.DB.prepare(
+          `SELECT COUNT(*) AS n FROM payment_receipts WHERE status = 'pending'`
+        ).first<{ n: number }>(),
+        c.env.DB.prepare(
+          `SELECT COUNT(*) AS n FROM support_tickets WHERE status = 'open'`
+        ).first<{ n: number }>(),
+        c.env.DB.prepare(
+          `SELECT COUNT(*) AS n FROM appointments
+            WHERE deleted_at IS NULL AND status IN ('pending','approved','upcoming')
+              AND start_at >= ? AND start_at < ?`
+        ).bind(dayStart.toISOString(),
+          new Date(dayStart.getTime() + 86400_000).toISOString()).first<{ n: number }>(),
+      ]);
+      return reply(c, chatId, [
+        '📊 خلاصه امروز',
+        `سفارش‌های ثبت‌شده: ${faNum(orders?.n ?? 0)}`,
+        `سفارش‌های پرداخت‌شده: ${faNum(paid?.n ?? 0)} — ${faNum(paid?.total ?? 0)} تومان`,
+        `رسیدهای در انتظار بررسی: ${faNum(receipts?.n ?? 0)}`,
+        `تیکت‌های باز: ${faNum(tickets?.n ?? 0)}`,
+        `نوبت‌های امروز: ${faNum(appts?.n ?? 0)}`,
+      ].join('\n'), {
+        inline_keyboard: [
+          [{ text: '📦 سفارش‌های در انتظار', callback_data: 'adm_orders' },
+           { text: '🎧 تیکت‌های باز', callback_data: 'adm_tickets' }],
+          homeRow,
+        ],
+      }, callbackId);
+    }
+    if (data === 'adm_orders') {
+      const rows = await c.env.DB.prepare(
+        `SELECT id, order_code, product_name, quantity, status, telegram_user_id
+           FROM store_orders
+          WHERE deleted_at IS NULL AND payment_status = 'paid'
+            AND status IN ('pending', 'confirmed', 'shipped')
+          ORDER BY created_at DESC LIMIT 10`
+      ).all<{ id: string; order_code: string; product_name: string; quantity: number;
+              status: string; telegram_user_id: string | null }>();
+      if (!rows.results.length) {
+        return reply(c, chatId, 'سفارش پرداخت‌شده‌ای در انتظار ارسال نیست.',
+          { inline_keyboard: [homeRow] }, callbackId);
+      }
+      const buttons: InlineButton[][] = rows.results.map((o) => [
+        { text: `${o.order_code} — ${o.product_name.slice(0, 20)} (${STATUS_FA[o.status] ?? o.status})`,
+          callback_data: 'adm_orders' },
+        o.status === 'shipped'
+          ? { text: '✅ تحویل شد', callback_data: `adm_deliver:${o.id}` }
+          : { text: '🚚 ارسال شد', callback_data: `adm_ship:${o.id}` },
+      ]);
+      buttons.push(homeRow);
+      return reply(c, chatId, '📦 سفارش‌های پرداخت‌شده:', { inline_keyboard: buttons }, callbackId);
+    }
+    if (data.startsWith('adm_ship:') || data.startsWith('adm_deliver:')) {
+      const deliver = data.startsWith('adm_deliver:');
+      const orderId = data.split(':')[1];
+      const order = await c.env.DB.prepare(
+        `SELECT order_code, status, telegram_user_id, status_history_json
+           FROM store_orders WHERE id = ? AND deleted_at IS NULL`
+      ).bind(orderId).first<{ order_code: string; status: string;
+        telegram_user_id: string | null; status_history_json: string }>();
+      if (!order) return reply(c, chatId, 'سفارش یافت نشد.', mainMenu(c), callbackId);
+      const allowed = deliver ? ['shipped'] : ['pending', 'confirmed'];
+      if (!allowed.includes(order.status)) {
+        return reply(c, chatId, `وضعیت فعلی سفارش ${order.order_code} اجازه این تغییر را نمی‌دهد.`,
+          mainMenu(c), callbackId);
+      }
+      const next = deliver ? 'delivered' : 'shipped';
+      let history: unknown[] = [];
+      try { history = JSON.parse(order.status_history_json || '[]') as unknown[]; } catch { history = []; }
+      history.push({ from: order.status, to: next, at: nowUtcIso(), via: 'telegram_admin' });
+      const upd = await c.env.DB.prepare(
+        `UPDATE store_orders SET status = ?, fulfillment_stage = ?, status_history_json = ?,
+                updated_at = ?
+          WHERE id = ? AND status = ? AND deleted_at IS NULL`
+      ).bind(next, next, JSON.stringify(history), nowUtcIso(), orderId, order.status).run();
+      if (upd.meta.changes !== 1) {
+        return reply(c, chatId, 'وضعیت سفارش هم‌زمان تغییر کرده است؛ دوباره بررسی کنید.',
+          mainMenu(c), callbackId);
+      }
+      await writeAuditLog(c, {
+        actorRole: 'system', action: deliver ? 'ORDER_DELIVERED' : 'ORDER_SHIPPED',
+        targetType: 'store_orders', targetId: orderId,
+        metadata: { orderCode: order.order_code, via: 'telegram', adminTelegramId: telegramUserId },
+      });
+      if (order.telegram_user_id) {
+        await sendTelegramMessage(c.env, order.telegram_user_id, deliver
+          ? `✅ سفارش ${order.order_code} تحویل داده شد. از خرید شما سپاسگزاریم.`
+          : `🚚 سفارش ${order.order_code} ارسال شد و در راه است.`);
+      }
+      return reply(c, chatId,
+        deliver ? `سفارش ${order.order_code} تحویل‌شده ثبت شد. ✅`
+                : `سفارش ${order.order_code} ارسال‌شده ثبت شد. 🚚`,
+        { inline_keyboard: [[{ text: '📦 سفارش‌های در انتظار', callback_data: 'adm_orders' }], homeRow] },
+        callbackId);
+    }
+    if (data === 'adm_tickets') {
+      const rows = await c.env.DB.prepare(
+        `SELECT id, ticket_code, message_text FROM support_tickets
+          WHERE status = 'open' ORDER BY created_at DESC LIMIT 10`
+      ).all<{ id: string; ticket_code: string; message_text: string }>();
+      if (!rows.results.length) {
+        return reply(c, chatId, 'تیکت بازی وجود ندارد.', { inline_keyboard: [homeRow] }, callbackId);
+      }
+      const buttons: InlineButton[][] = rows.results.map((t) => [
+        { text: `${t.ticket_code} — ${(t.message_text || 'پیام رسانه‌ای').slice(0, 28)}`,
+          callback_data: `adm_ticket:${t.id}` },
+      ]);
+      buttons.push(homeRow);
+      return reply(c, chatId, '🎧 تیکت‌های باز پشتیبانی:', { inline_keyboard: buttons }, callbackId);
+    }
+    if (data.startsWith('adm_ticket:') || data.startsWith('adm_reply:') ||
+        data.startsWith('adm_close:')) {
+      const [op, ticketId] = data.split(':');
+      const ticket = await c.env.DB.prepare(
+        `SELECT id, ticket_code, telegram_user_id, message_text, status, reply_text
+           FROM support_tickets WHERE id = ?`
+      ).bind(ticketId).first<{ id: string; ticket_code: string; telegram_user_id: string;
+        message_text: string; status: string; reply_text: string | null }>();
+      if (!ticket) return reply(c, chatId, 'تیکت یافت نشد.', mainMenu(c), callbackId);
+      if (op === 'adm_reply') {
+        if (ticket.status !== 'open') {
+          return reply(c, chatId, 'این تیکت بسته شده است.', mainMenu(c), callbackId);
+        }
+        await setState(c, telegramUserId, { step: 'awaiting_ticket_reply', ticketId });
+        return reply(c, chatId, `پاسخ تیکت ${ticket.ticket_code} را بنویسید و بفرستید. /cancel برای انصراف.`,
+          { inline_keyboard: [homeRow] }, callbackId);
+      }
+      if (op === 'adm_close') {
+        const upd = await c.env.DB.prepare(
+          `UPDATE support_tickets SET status = 'closed', closed_at = ?, updated_at = ?
+            WHERE id = ? AND status = 'open'`
+        ).bind(nowUtcIso(), nowUtcIso(), ticketId).run();
+        if (upd.meta.changes === 1) {
+          await sendTelegramMessage(c.env, ticket.telegram_user_id,
+            `تیکت پشتیبانی ${ticket.ticket_code} بسته شد. اگر نیاز دیگری دارید، تیکت جدید ثبت کنید.`);
+        }
+        return reply(c, chatId, `تیکت ${ticket.ticket_code} بسته شد.`,
+          { inline_keyboard: [[{ text: '🎧 تیکت‌های باز', callback_data: 'adm_tickets' }], homeRow] },
+          callbackId);
+      }
+      return reply(c, chatId, [
+        `🎧 تیکت ${ticket.ticket_code}`,
+        `وضعیت: ${ticket.status === 'open' ? 'باز' : 'بسته'}`,
+        '',
+        ticket.message_text || '(پیام رسانه‌ای؛ در پنل سایت ببینید)',
+        ticket.reply_text ? `\nپاسخ قبلی: ${ticket.reply_text}` : '',
+      ].filter(Boolean).join('\n'), {
+        inline_keyboard: [
+          [{ text: '✏️ پاسخ', callback_data: `adm_reply:${ticket.id}` },
+           { text: '✅ بستن تیکت', callback_data: `adm_close:${ticket.id}` }],
+          [{ text: '🔙 تیکت‌ها', callback_data: 'adm_tickets' }],
+          homeRow,
+        ],
+      }, callbackId);
+    }
+    return reply(c, chatId, 'این گزینه دیگر معتبر نیست.', mainMenu(c), callbackId);
+  }
+  if (data.startsWith('broadcast_confirm')) {
+    if (!(await isBotAdmin(c, telegramUserId))) {
+      return reply(c, chatId, 'این عملیات فقط برای مدیر فروشگاه است.', mainMenu(c), callbackId);
+    }
+    const nonce = data.split(':')[1] ?? '';
+    const textToSend = state.broadcastText ?? '';
+    const expectedNonce = state.broadcastNonce ?? '';
+    await setState(c, telegramUserId, {});
+    // One-time nonce bound to the preview: an old confirm button from a
+    // previous broadcast must not resend (or send a different text).
+    if (!textToSend || !expectedNonce || !timingSafeEqualStr(nonce, expectedNonce)) {
+      return reply(c, chatId, 'این تأیید منقضی شده است؛ پیام همگانی را دوباره آماده کنید.', mainMenu(c), callbackId);
+    }
+    if (!c.env.TELEGRAM_BOT_TOKEN?.trim()) {
+      return reply(c, chatId, 'برای ارسال همگانی، توکن ربات باید روی سرور تنظیم شده باشد.', mainMenu(c), callbackId);
+    }
+    // Bounded rotating fan-out: least-recently-broadcast first, so
+    // repeated sends reach beyond the first 100 users. Larger lists
+    // still need a queue (documented).
+    const recipients = await c.env.DB.prepare(
+      `SELECT telegram_user_id FROM telegram_users
+        WHERE is_blocked = 0 AND broadcast_opt_out = 0
+        ORDER BY last_broadcast_at IS NOT NULL, last_broadcast_at ASC, created_at ASC LIMIT 100`
+    ).all<{ telegram_user_id: string }>();
+    let sent = 0;
+    let blockedNow = 0;
+    for (const r of recipients.results) {
+      const result = await sendTelegramMessageDetailed(c.env, r.telegram_user_id, textToSend);
+      if (result === 'sent') {
+        sent += 1;
+        await c.env.DB.prepare(
+          `UPDATE telegram_users SET last_broadcast_at = ? WHERE telegram_user_id = ?`
+        ).bind(nowUtcIso(), r.telegram_user_id).run().catch(() => undefined);
+      } else if (result === 'blocked') {
+        blockedNow += 1;
+        await c.env.DB.prepare(
+          `UPDATE telegram_users SET is_blocked = 1, updated_at = ? WHERE telegram_user_id = ?`
+        ).bind(nowUtcIso(), r.telegram_user_id).run().catch(() => undefined);
+      }
+    }
+    await writeAuditLog(c, {
+      actorUserId: null,
+      actorRole: 'system',
+      action: 'TELEGRAM_BROADCAST_SENT',
+      targetType: 'telegram_users',
+      metadata: { adminTelegramId: telegramUserId, recipients: recipients.results.length, sent, blockedNow },
+    });
+    return reply(
+      c,
+      chatId,
+      `پیام همگانی برای ${faNum(sent)} از ${faNum(recipients.results.length)} کاربر ارسال شد.${recipients.results.length >= 100 ? ' (سقف هر ارسال ۱۰۰ کاربر است؛ برای فهرست بزرگ‌تر صف ارسال لازم است.)' : ''}`,
+      mainMenu(c),
+      callbackId
+    );
+  }
+  if (data === 'myorders') return showMyOrders(c, chatId, telegramUserId, callbackId);
+  if (data === 'menu') {
+    await setState(c, telegramUserId, {});
+    return reply(c, chatId, 'به فروشگاه آرایشگاه‌یار خوش آمدید. چه کاری انجام دهم؟', mainMenu(c), callbackId);
+  }
+  if (data.startsWith('p:')) return showProduct(c, chatId, data.slice(2), callbackId);
+  if (data.startsWith('buy:')) {
+    const [, productId, qtyRaw] = data.split(':');
+    const quantity = Math.max(1, Math.min(50, Math.floor(Number(qtyRaw ?? 1)) || 1));
+    return startCheckout(c, chatId, telegramUserId, productId, quantity, callbackId);
+  }
+  if (data.startsWith('cardpay:')) {
+    const groupId = data.slice('cardpay:'.length);
+    const group = await c.env.DB.prepare(
+      `SELECT g.id, g.total_amount, g.payment_status,
+              (SELECT order_code FROM store_orders WHERE order_group_id = g.id LIMIT 1) AS order_code
+         FROM order_groups g
+        WHERE g.id = ?
+          AND EXISTS (SELECT 1 FROM store_orders o
+                       WHERE o.order_group_id = g.id AND o.telegram_user_id = ?
+                         AND o.deleted_at IS NULL)`
+    )
+      .bind(groupId, telegramUserId)
+      .first<{ id: string; total_amount: number; payment_status: string; order_code: string }>();
+    if (!group) return reply(c, chatId, 'این سفارش یافت نشد.', mainMenu(c), callbackId);
+    if (group.payment_status === 'paid') {
+      return reply(c, chatId, 'این سفارش قبلاً پرداخت شده است. ✅', mainMenu(c), callbackId);
+    }
+    const payable = await getPayableGroup(c.env.DB, groupId);
+    if (!payable?.payable) {
+      return reply(c, chatId, 'مهلت پرداخت این سفارش گذشته یا سفارش لغو شده است؛ سفارش جدید ثبت کنید.', mainMenu(c), callbackId);
+    }
+    const cardText = await cardPaymentInstructions(c, groupId, group.total_amount, group.order_code);
+    if (!cardText) return reply(c, chatId, 'پرداخت کارت‌به‌کارت در حال حاضر فعال نیست.', mainMenu(c), callbackId);
+    await setState(c, telegramUserId, { step: 'awaiting_receipt', groupId });
+    return reply(c, chatId, cardText.text, cardText.markup, callbackId);
+  }
+  if (data.startsWith('pay:')) {
+    const groupId = data.slice(4);
+    const owned = await c.env.DB.prepare(
+      `SELECT id FROM store_orders WHERE order_group_id = ? AND telegram_user_id = ? AND deleted_at IS NULL LIMIT 1`
+    )
+      .bind(groupId, telegramUserId)
+      .first();
+    if (!owned) return reply(c, chatId, 'این سفارش یافت نشد.', mainMenu(c), callbackId);
+    const payment = await createPaymentForOrderGroup(c.env.DB, c.env, groupId, 'telegram_bot');
+    if (payment.alreadyPaid) return reply(c, chatId, 'این سفارش قبلاً پرداخت شده است. ✅', mainMenu(c), callbackId);
+    if (payment.ok && payment.payUrl) {
+      return reply(c, chatId, 'برای پرداخت روی دکمه زیر بزنید:', {
+        inline_keyboard: [[{ text: '💳 پرداخت آنلاین', url: payment.payUrl }]],
+      }, callbackId);
+    }
+    return reply(c, chatId, 'پرداخت آنلاین در حال حاضر فعال نیست.', mainMenu(c), callbackId);
+  }
+  return reply(c, chatId, 'این گزینه دیگر معتبر نیست.', mainMenu(c), callbackId);
+}

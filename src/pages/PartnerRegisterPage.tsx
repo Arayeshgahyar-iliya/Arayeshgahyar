@@ -159,7 +159,7 @@ export default function PartnerRegisterPage() {
 
   return (
     <Layout>
-      <main className="flex-1 max-w-5xl w-full mx-auto px-gutter-md md:px-gutter-lg py-10 lg:py-14 flex flex-col gap-12">
+      <main id="main-content" className="flex-1 max-w-5xl w-full mx-auto px-gutter-md md:px-gutter-lg py-10 lg:py-14 flex flex-col gap-12">
         {/* Hero */}
         <section className="bg-surface-container-low border border-outline rounded-xl p-gutter-lg md:p-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div className="flex flex-col gap-4">
@@ -222,8 +222,8 @@ export default function PartnerRegisterPage() {
               </div>
               <div className="h-2 rounded-full bg-surface-container overflow-hidden">
                 <div
-                  style={{ width: `${(step / 3) * 100}%` }}
-                  className="h-full bg-gradient-to-l from-primary to-primary-deep rounded-full transition-all duration-300"
+                  style={{ transform: `scaleX(${step / 3})` }}
+                  className="h-full w-full origin-right bg-gradient-to-l from-primary to-primary-deep rounded-full transition-transform duration-300"
                 />
               </div>
             </div>

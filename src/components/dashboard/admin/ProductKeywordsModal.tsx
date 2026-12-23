@@ -124,7 +124,7 @@ export function ProductKeywordsModal({
             type="button"
             onClick={onClose}
             aria-label="بستن پنجره"
-            className="w-9 h-9 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-pearl hover:border-primary flex items-center justify-center shrink-0"
+            className="w-11 h-11 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-pearl hover:border-primary flex items-center justify-center shrink-0"
           >
             <span className="material-symbols-outlined text-title-md" aria-hidden="true">
               close

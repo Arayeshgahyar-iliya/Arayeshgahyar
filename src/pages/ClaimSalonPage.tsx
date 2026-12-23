@@ -139,7 +139,7 @@ export default function ClaimSalonPage() {
 
   return (
     <Layout>
-      <main className="flex-1 max-w-2xl w-full mx-auto px-gutter-md py-10 lg:py-16 flex flex-col gap-6">
+      <main id="main-content" className="flex-1 max-w-2xl w-full mx-auto px-gutter-md py-10 lg:py-16 flex flex-col gap-6">
         <header className="text-center flex flex-col items-center gap-2">
           <div className="w-12 h-12 rounded-2xl bg-primary/15 border border-primary/40 flex items-center justify-center text-primary">
             <span className="material-symbols-outlined text-headline-sm" aria-hidden="true">

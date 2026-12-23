@@ -12,6 +12,7 @@ import {
   timingSafeEqualStr,
   verifyPassword,
   verifyTotpCode,
+  verifyTotpCodeStep,
 } from '../auth';
 import { newUlid, nowUtcIso } from '../db/client';
 import { ensureGoogleSubColumn, verifyGoogleIdToken } from '../db/googleAuth';
@@ -20,6 +21,7 @@ import { isEmailOtpReady, sendOtpEmail } from '../email';
 import {
   CURRENT_POLICY_VERSION,
   checkRateLimit,
+  cleanupExpiredSecurityData,
   createUserSession,
   ensureOrReadGuestSession,
   getBotProtectionConfig,
@@ -36,6 +38,12 @@ import {
   verifyBotProtection,
   writeAuditLog,
 } from '../security';
+import { sendTelegramMessage } from '../payments';
+import {
+  TELEGRAM_BOT_USERNAME,
+  finalizeTelegramLink,
+  parseTelegramIdentifier,
+} from '../telegramLink';
 import type { AppContext, AppVariables, Env, UserRole } from '../types';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -49,6 +57,10 @@ async function mergeGuestDataToUser(
   if (!guestId) return;
   const now = nowUtcIso();
   try {
+    const guest = await c.env.DB.prepare(
+      `SELECT id FROM guest_sessions WHERE id = ? AND expires_at > ?`
+    ).bind(guestId, now).first<{ id: string }>();
+    if (!guest) return;
     await c.env.DB.prepare(
       `UPDATE appointments
        SET customer_user_id = ?, updated_at = ?
@@ -127,8 +139,15 @@ async function mergeGuestDataToUser(
         await c.env.DB.batch(cartBatch);
       }
     }
+    // Burn the guest session after merge so the same cookie cannot merge
+    // its data into a second account.
+    await c.env.DB.prepare(
+      `UPDATE guest_sessions SET cart_json = '[]', booking_draft_json = '{}',
+              customer_name = NULL, customer_phone = NULL, customer_email = NULL,
+              expires_at = ?, updated_at = ? WHERE id = ?`
+    ).bind(now, now, guestId).run();
   } catch (err) {
-    console.error('Guest merge warning:', err);
+    console.error('Guest merge warning:', err instanceof Error ? err.name : 'unknown');
   }
 }
 
@@ -156,6 +175,24 @@ async function verifySignedChallenge(
   }
   const expected = await hashWithPepper(`${userId}.${jti}.${expStr}`, pepper);
   return timingSafeEqualStr(sig, expected) ? { userId, jti, exp } : null;
+}
+
+// Unambiguous alphabet (no 0/O/1/I) so users can type the code into the bot.
+const TELEGRAM_LINK_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+function generateTelegramLinkCode(): string {
+  const maxValid =
+    Math.floor(0x1_0000_0000 / TELEGRAM_LINK_CODE_ALPHABET.length) *
+    TELEGRAM_LINK_CODE_ALPHABET.length;
+  let out = '';
+  const buf = new Uint32Array(1);
+  while (out.length < 8) {
+    crypto.getRandomValues(buf);
+    if (buf[0] < maxValid) {
+      out += TELEGRAM_LINK_CODE_ALPHABET[buf[0] % TELEGRAM_LINK_CODE_ALPHABET.length];
+    }
+  }
+  return out;
 }
 
 export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables }> {
@@ -464,18 +501,29 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         locked_until: string | null;
       }>();
 
+    // Per-account limit in addition to per-IP: distributed credential
+    // stuffing against one account must slow down even across many IPs.
+    const accountAllowed = await checkRateLimit(c, 'login_account', email, 20, 900);
+    if (!accountAllowed) {
+      return c.json({ error: 'rate_limited', message: 'تعداد تلاش‌های ورود بیش از حد مجاز است.' }, 429);
+    }
+
     const now = nowUtcIso();
-    if (user?.locked_until && user.locked_until > now) {
+    const passwordOk = await verifyPassword(password, user?.password_hash ?? DUMMY_HASH);
+    // Lock state is only revealed after the correct password is presented,
+    // so the endpoint cannot be used to enumerate accounts or lock status.
+    if (user && passwordOk && user.locked_until && user.locked_until > now) {
       return c.json(
         { error: 'account_locked', message: 'حساب شما به دلیل تلاش‌های ناموفق موقتاً قفل شده است.' },
         423
       );
     }
-
-    const passwordOk = await verifyPassword(password, user?.password_hash ?? DUMMY_HASH);
     if (!user || !passwordOk) {
       if (user) {
-        const nextFails = (user.failed_login_count || 0) + 1;
+        // Failure count decays once a lock has expired; otherwise a single
+        // typo after every lock would re-lock the account forever (DoS).
+        const lockExpired = Boolean(user.locked_until && user.locked_until <= now);
+        const nextFails = (lockExpired ? 0 : user.failed_login_count || 0) + 1;
         const lockUntil = nextFails >= 5 ? new Date(Date.now() + 15 * 60_000).toISOString() : null;
         await c.env.DB.prepare(
           `UPDATE users SET failed_login_count = ?, locked_until = ?, updated_at = ? WHERE id = ?`
@@ -585,9 +633,26 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       return c.json({ error: 'invalid_2fa', message: 'تأیید دو مرحله‌ای فعال نیست.' }, 400);
     }
 
+    const userAllowed = await checkRateLimit(c, '2fa_login_user', user.id, 8, 600);
+    if (!userAllowed) return c.json({ error: 'rate_limited', message: 'تلاش بیش از حد مجاز.' }, 429);
+
     const encKey = c.env.TOTP_ENCRYPTION_KEY || c.env.SESSION_PEPPER;
     const secretBase32 = await decryptSecret(user.totp_secret_enc, encKey);
-    let verified = await verifyTotpCode(secretBase32, code);
+    const totpStep = await verifyTotpCodeStep(secretBase32, code);
+    let verified = totpStep !== null;
+    if (verified && totpStep !== null) {
+      // Burn the matched time-step: the same 6-digit code must not be
+      // replayable within its ~90s validity window.
+      try {
+        await c.env.DB.prepare(
+          `INSERT INTO used_security_challenges (challenge_id, expires_at, consumed_at) VALUES (?, ?, ?)`
+        )
+          .bind(`totp:${user.id}:${totpStep}`, new Date((totpStep + 2) * 30_000).toISOString(), nowUtcIso())
+          .run();
+      } catch {
+        verified = false;
+      }
+    }
 
     if (!verified) {
       const codeHash = await hashWithPepper(code.trim().toUpperCase(), c.env.SESSION_PEPPER);
@@ -598,10 +663,12 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         .first<{ id: string }>();
 
       if (rec) {
-        await c.env.DB.prepare(`UPDATE totp_recovery_codes SET used_at = ? WHERE id = ?`)
+        const consumed = await c.env.DB.prepare(
+          `UPDATE totp_recovery_codes SET used_at = ? WHERE id = ? AND used_at IS NULL`
+        )
           .bind(nowUtcIso(), rec.id)
           .run();
-        verified = true;
+        verified = consumed.meta.changes === 1;
       }
     }
 
@@ -656,6 +723,16 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const user = c.get('authUser')!;
     const allowed = await checkRateLimit(c, '2fa_setup', user.id, 10, 900);
     if (!allowed) return c.json({ error: 'rate_limited', message: 'تلاش بیش از حد مجاز.' }, 429);
+
+    // Overwriting the secret of an already-enabled 2FA would let a stolen
+    // session silently replace the second factor. Rotation must go through
+    // disable (password + current code) first.
+    if (user.totp_enabled) {
+      return c.json(
+        { error: '2fa_already_enabled', message: 'ورود دو مرحله‌ای فعال است؛ برای تغییر آن ابتدا با رمز عبور و کد فعلی غیرفعالش کنید.' },
+        409
+      );
+    }
 
     const secret = generateTotpSecretBase32();
     const encKey = c.env.TOTP_ENCRYPTION_KEY || c.env.SESSION_PEPPER;
@@ -734,12 +811,48 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
     const body = await readJsonBody(c);
     const password = String(body?.password ?? '');
-    const row = await c.env.DB.prepare(`SELECT password_hash FROM users WHERE id = ?`)
+    const code = normalizeDigits(String(body?.code ?? '')).replace(/\s+/g, '').toUpperCase();
+    const row = await c.env.DB.prepare(
+      `SELECT password_hash, totp_secret_enc, totp_enabled FROM users WHERE id = ?`
+    )
       .bind(user.id)
-      .first<{ password_hash: string | null }>();
+      .first<{ password_hash: string | null; totp_secret_enc: string | null; totp_enabled: number }>();
 
     if (!row?.password_hash || !(await verifyPassword(password, row.password_hash))) {
       return c.json({ error: 'invalid_password', message: 'رمز عبور فعلی نادرست است.' }, 401);
+    }
+
+    // Disabling the second factor requires proving it: password alone is
+    // not enough (a phished password + stolen session must not strip 2FA).
+    if (row.totp_enabled === 1) {
+      let codeOk = false;
+      if (row.totp_secret_enc && /^\d{6}$/.test(code)) {
+        const encKey = c.env.TOTP_ENCRYPTION_KEY || c.env.SESSION_PEPPER;
+        const secret = await decryptSecret(row.totp_secret_enc, encKey);
+        codeOk = await verifyTotpCode(secret, code);
+      }
+      if (!codeOk && code) {
+        const codeHash = await hashWithPepper(code, c.env.SESSION_PEPPER);
+        const rec = await c.env.DB.prepare(
+          `SELECT id FROM totp_recovery_codes WHERE user_id = ? AND code_hash = ? AND used_at IS NULL`
+        )
+          .bind(user.id, codeHash)
+          .first<{ id: string }>();
+        if (rec) {
+          const consumed = await c.env.DB.prepare(
+            `UPDATE totp_recovery_codes SET used_at = ? WHERE id = ? AND used_at IS NULL`
+          )
+            .bind(nowUtcIso(), rec.id)
+            .run();
+          codeOk = consumed.meta.changes === 1;
+        }
+      }
+      if (!codeOk) {
+        return c.json(
+          { error: 'invalid_totp', message: 'برای غیرفعال‌کردن ورود دو مرحله‌ای، کد فعلی برنامه کدساز یا یکی از کدهای بازیابی را وارد کنید.' },
+          401
+        );
+      }
     }
 
     const now = nowUtcIso();
@@ -1772,6 +1885,123 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     return c.json({ ok: true, email: newEmail, email_verified_at: now });
   });
 
+  // Self-service account deletion + anonymization. Financial records are
+  // kept with identity stripped (accounting retention); credentials,
+  // sessions, addresses and contact identifiers are removed.
+  router.post('/account/delete', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const allowed = await checkRateLimit(c, 'account_delete', user.id, 3, 3600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تلاش بیش از حد مجاز.' }, 429);
+    const salonOwner = await c.env.DB.prepare(
+      `SELECT COUNT(*) AS n FROM salons WHERE owner_user_id = ? AND deleted_at IS NULL`
+    )
+      .bind(user.id)
+      .first<{ n: number }>()
+      .catch(() => null);
+    if (user.role === 'owner' || (salonOwner?.n ?? 0) > 0) {
+      return c.json(
+        { error: 'owner_cannot_delete', message: 'ابتدا مالکیت سایت/سالن را منتقل کنید، سپس حساب را حذف کنید.' },
+        409
+      );
+    }
+    const body = await readJsonBody(c);
+    const password = String(body?.password ?? '');
+    const confirm = String(body?.confirm ?? '').trim();
+    const row = await c.env.DB.prepare(`SELECT password_hash FROM users WHERE id = ?`)
+      .bind(user.id)
+      .first<{ password_hash: string | null }>();
+    if (row?.password_hash) {
+      if (!(await verifyPassword(password, row.password_hash))) {
+        return c.json({ error: 'invalid_password', message: 'رمز عبور فعلی نادرست است.' }, 401);
+      }
+    } else if (confirm !== 'حذف حساب') {
+      return c.json(
+        { error: 'confirm_required', message: 'برای حذف حساب عبارت «حذف حساب» را وارد کنید.' },
+        400
+      );
+    }
+
+    const now = nowUtcIso();
+    const anonEmail = `deleted-${user.id.toLowerCase()}@deleted.invalid`;
+    const stmts = [
+      c.env.DB.prepare(
+        `UPDATE users SET email = ?, phone = NULL, full_name = 'کاربر حذف‌شده',
+                password_hash = NULL, totp_secret_enc = NULL, totp_enabled = 0,
+                google_sub = NULL, avatar_url = '', salon_id = NULL, is_active = 0,
+                email_verified_at = NULL, deleted_at = ?, updated_at = ?
+          WHERE id = ?`
+      ).bind(anonEmail, now, now, user.id),
+      c.env.DB.prepare(`DELETE FROM sessions WHERE user_id = ?`).bind(user.id),
+      c.env.DB.prepare(`DELETE FROM auth_tokens WHERE user_id = ?`).bind(user.id),
+      c.env.DB.prepare(`DELETE FROM totp_recovery_codes WHERE user_id = ?`).bind(user.id),
+      c.env.DB.prepare(`DELETE FROM admin_permissions WHERE user_id = ?`).bind(user.id),
+      c.env.DB.prepare(`DELETE FROM user_addresses WHERE user_id = ?`).bind(user.id),
+      c.env.DB.prepare(`DELETE FROM saved_salons WHERE user_id = ?`).bind(user.id),
+      c.env.DB.prepare(`DELETE FROM notifications WHERE user_id = ?`).bind(user.id),
+      c.env.DB.prepare(
+        `UPDATE telegram_users SET linked_user_id = NULL, phone = NULL, state_json = '{}', updated_at = ?
+          WHERE linked_user_id = ?`
+      ).bind(now, user.id),
+      c.env.DB.prepare(
+        `UPDATE appointments SET customer_name = 'کاربر حذف‌شده', customer_phone = '', customer_telegram = NULL, customer_note = NULL
+          WHERE customer_user_id = ?`
+      ).bind(user.id),
+      c.env.DB.prepare(
+        `UPDATE order_groups SET customer_name = 'کاربر حذف‌شده', customer_phone = '',
+                delivery_address = '' WHERE customer_user_id = ?`
+      ).bind(user.id),
+      c.env.DB.prepare(
+        `UPDATE store_orders SET customer_name = 'کاربر حذف‌شده', customer_phone = '',
+                delivery_address = '' WHERE customer_user_id = ?`
+      ).bind(user.id),
+      c.env.DB.prepare(
+        `UPDATE complaints SET sender_name = 'کاربر حذف‌شده', sender_phone = ''
+          WHERE sender_user_id = ?`
+      ).bind(user.id),
+      c.env.DB.prepare(
+        `UPDATE user_consents SET ip_address = NULL, user_agent = NULL WHERE user_id = ?`
+      ).bind(user.id),
+      c.env.DB.prepare(
+        `UPDATE complaints SET sender_email = NULL WHERE sender_user_id = ?`
+      ).bind(user.id),
+      c.env.DB.prepare(`DELETE FROM cart_items WHERE cart_id IN (SELECT id FROM carts WHERE user_id = ?)`).bind(user.id),
+      c.env.DB.prepare(`DELETE FROM carts WHERE user_id = ?`).bind(user.id),
+      c.env.DB.prepare(`UPDATE salon_memberships SET is_active = 0, updated_at = ? WHERE user_id = ?`).bind(now, user.id),
+      c.env.DB.prepare(
+        `UPDATE salon_barbers SET user_id = NULL, name = 'کاربر حذف‌شده', initial = '؟', is_active = 0, updated_at = ?
+          WHERE user_id = ?`
+      ).bind(now, user.id),
+      c.env.DB.prepare(`UPDATE reviews SET author_name = 'کاربر حذف‌شده', updated_at = ? WHERE user_id = ?`).bind(now, user.id),
+      c.env.DB.prepare(
+        `UPDATE contact_messages SET name = 'کاربر حذف‌شده', phone = '' WHERE sender_user_id = ?`
+      ).bind(user.id),
+      c.env.DB.prepare(
+        `UPDATE partner_applications SET owner_name = 'کاربر حذف‌شده', phone = '', address = '',
+                telegram_id = '', instagram_id = '', applicant_user_id = NULL, updated_at = ?
+          WHERE applicant_user_id = ? AND status != 'approved'`
+      ).bind(now, user.id),
+      c.env.DB.prepare(
+        `UPDATE media_assets SET original_filename = 'deleted', deleted_at = COALESCE(deleted_at, ?)
+          WHERE entity_type = 'user_avatar' AND entity_id = ?`
+      ).bind(now, user.id),
+      c.env.DB.prepare(
+        `DELETE FROM media_chunks WHERE media_id IN
+           (SELECT id FROM media_assets WHERE entity_type = 'user_avatar' AND entity_id = ?)`
+      ).bind(user.id),
+    ];
+    // Atomic: partial deletion must not report success. All tables above are
+    // in the shipped migrations; sender_email exists via migration 0011.
+    await c.env.DB.batch(stmts);
+    await writeAuditLog(c, {
+      actorUserId: null,
+      actorRole: 'system',
+      action: 'ACCOUNT_DELETED',
+      targetType: 'users',
+      targetId: user.id,
+    });
+    return c.json({ ok: true, message: 'حساب شما حذف و اطلاعات شخصی ناشناس‌سازی شد.' });
+  });
+
   router.get('/me', async (c: AppContext) => {
     const user = c.get('authUser');
     const [flagsRes, ownerRow, salonRow] = await Promise.all([
@@ -1920,6 +2150,8 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
   router.put('/guest-session', async (c: AppContext) => {
     const body = await readJsonBody(c);
+    const guestAllowed = await checkRateLimit(c, 'guest_session_put', getClientIp(c), 30, 900);
+    if (!guestAllowed) return c.json({ error: 'rate_limited', message: 'تعداد درخواست بیش از حد مجاز است.' }, 429);
     if (body?.guestEntry === true) {
       const allowed = await checkRateLimit(c, 'guest_entry', getClientIp(c), 20, 900);
       if (!allowed) {
@@ -1940,12 +2172,22 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       }
     }
 
-    const guestId = await ensureOrReadGuestSession(c, true);
+    // Creating a guest row requires the captcha/policy guest-entry flow;
+    // plain updates only work for an existing guest cookie. Otherwise this
+    // endpoint is an unauthenticated D1-fill primitive.
+    const guestId = await ensureOrReadGuestSession(c, body?.guestEntry === true);
+    if (!guestId) {
+      return c.json({ error: 'guest_session_required', message: 'نشست مهمان یافت نشد.' }, 401);
+    }
     const now = nowUtcIso();
-    const bookingDraft =
-      body?.bookingDraft && typeof body.bookingDraft === 'object'
-        ? JSON.stringify(body.bookingDraft)
-        : undefined;
+    let bookingDraft: string | undefined;
+    if (body?.bookingDraft && typeof body.bookingDraft === 'object' && !Array.isArray(body.bookingDraft)) {
+      const raw = JSON.stringify(body.bookingDraft);
+      if (raw.length > 4096) {
+        return c.json({ error: 'draft_too_large', message: 'حجم پیش‌نویس رزرو بیش از حد مجاز است.' }, 413);
+      }
+      bookingDraft = raw;
+    }
 
     await c.env.DB.prepare(
       `UPDATE guest_sessions
@@ -2027,7 +2269,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
     let user = await c.env.DB.prepare(
       `SELECT id, email, phone, full_name, role, salon_id, email_verified_at,
-              totp_enabled, is_active, google_sub
+              totp_enabled, is_active, google_sub, password_hash
        FROM users
        WHERE deleted_at IS NULL AND (google_sub = ? OR LOWER(email) = ?)
        ORDER BY CASE WHEN google_sub = ? THEN 0 ELSE 1 END
@@ -2045,6 +2287,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         totp_enabled: number;
         is_active: number;
         google_sub: string | null;
+        password_hash: string | null;
       }>();
 
     let isNewAccount = false;
@@ -2068,16 +2311,29 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         );
       }
 
+      // Pre-hijack guard: an account matched only by an UNVERIFIED email may
+      // have been pre-registered by someone else with a password. Linking
+      // Google (which proves email ownership) must invalidate that password
+      // and revoke existing sessions.
+      const unverifiedEmailLink =
+        !user.google_sub && !user.email_verified_at && Boolean(user.password_hash);
       await c.env.DB.prepare(
         `UPDATE users
          SET google_sub = COALESCE(google_sub, ?),
              email_verified_at = COALESCE(email_verified_at, ?),
+             password_hash = CASE WHEN ? = 1 THEN NULL ELSE password_hash END,
              last_login_at = ?,
              updated_at = ?
          WHERE id = ?`
       )
-        .bind(googleIdentity.sub, now, now, now, user.id)
+        .bind(googleIdentity.sub, now, unverifiedEmailLink ? 1 : 0, now, now, user.id)
         .run();
+      if (unverifiedEmailLink) {
+        await c.env.DB.prepare(`DELETE FROM sessions WHERE user_id = ?`)
+          .bind(user.id)
+          .run()
+          .catch(() => undefined);
+      }
 
       // Still enforce 2FA if enabled on this account!
       if (user.totp_enabled === 1) {
@@ -2121,6 +2377,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         totp_enabled: 0,
         is_active: 1,
         google_sub: googleIdentity.sub,
+        password_hash: null,
       };
     }
 
@@ -2167,6 +2424,319 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         salon_memberships,
       },
     });
+  });
+
+  router.post('/telegram/link-code', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const allowed = await checkRateLimit(c, 'telegram_link_code', user.id, 5, 600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تعداد درخواست بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید.' }, 429);
+
+    const now = nowUtcIso();
+    const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+
+    // Retry on the (astronomically unlikely) code_hash UNIQUE collision.
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const code = generateTelegramLinkCode();
+      const codeHash = await hashWithPepper(`telegram-link:${code}`, c.env.SESSION_PEPPER);
+      try {
+        await c.env.DB.batch([
+          // Only the newest code stays valid.
+          c.env.DB.prepare(
+            `UPDATE telegram_link_codes SET used_at = ? WHERE user_id = ? AND used_at IS NULL`
+          ).bind(now, user.id),
+          c.env.DB.prepare(
+            `INSERT INTO telegram_link_codes (id, user_id, code_hash, expires_at, created_at)
+             VALUES (?, ?, ?, ?, ?)`
+          ).bind(newUlid(), user.id, codeHash, expiresAt, now),
+        ]);
+      } catch {
+        continue;
+      }
+
+      await writeAuditLog(c, {
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: 'TELEGRAM_LINK_CODE_CREATED',
+        targetType: 'users',
+        targetId: user.id,
+      });
+
+      return c.json({ code, expiresAt });
+    }
+
+    return c.json(
+      { error: 'link_code_failed', message: 'ساخت کد اتصال انجام نشد؛ لطفاً دوباره تلاش کنید.' },
+      500
+    );
+  });
+
+  /**
+   * Site-initiated linking: the user enters their Telegram numeric id or
+   * @username here. Numeric id + bot already started -> the bot messages
+   * that chat a welcome text, a one-time code and a confirm button; the
+   * link finalizes only when the code is typed back here or the confirm
+   * button is tapped in the bot. Username, or a chat the bot cannot reach
+   * (never started / blocked), -> a one-time t.me deep link; starting the
+   * bot through it finalizes the link automatically. A @username alone can
+   * never be messaged directly; that is a Telegram Bot API limitation.
+   */
+  router.post('/telegram/link-request', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const body = await readJsonBody(c);
+    const identifier = parseTelegramIdentifier(body?.identifier);
+    if (!identifier) {
+      return c.json(
+        {
+          error: 'invalid_telegram_id',
+          message: 'آی‌دی عددی تلگرام یا نام کاربری معتبر (مثل @username) وارد کنید.',
+        },
+        400
+      );
+    }
+    const targetKey =
+      identifier.kind === 'id' ? identifier.telegramUserId : `@${identifier.username}`;
+    const [userAllowed, targetAllowed] = await Promise.all([
+      checkRateLimit(c, 'telegram_link_request', user.id, 5, 600),
+      // Caps messages any single Telegram account can be sent, whoever asks.
+      checkRateLimit(c, 'telegram_link_target', targetKey, 3, 3600),
+    ]);
+    if (!userAllowed || !targetAllowed) {
+      return c.json(
+        { error: 'rate_limited', message: 'تعداد درخواست بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید.' },
+        429
+      );
+    }
+
+    if (identifier.kind === 'id') {
+      const existing = await c.env.DB.prepare(
+        `SELECT linked_user_id FROM telegram_users WHERE telegram_user_id = ?`
+      ).bind(identifier.telegramUserId).first<{ linked_user_id: string | null }>();
+      if (existing?.linked_user_id === user.id) {
+        return c.json({ status: 'already_linked', linked: true });
+      }
+      if (existing?.linked_user_id) {
+        // Never message or reassign a Telegram account linked to someone else.
+        return c.json(
+          {
+            error: 'telegram_already_linked',
+            message: 'این حساب تلگرام به حساب سایت دیگری متصل است؛ اول از آن حساب قطع اتصال کنید.',
+          },
+          409
+        );
+      }
+    }
+
+    const now = nowUtcIso();
+    const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const code = generateTelegramLinkCode();
+      const codeHash = await hashWithPepper(`telegram-link-req:${code}`, c.env.SESSION_PEPPER);
+      const requestId = newUlid();
+      try {
+        await c.env.DB.batch([
+          // Only the newest request stays valid.
+          c.env.DB.prepare(
+            `UPDATE telegram_link_requests SET used_at = ? WHERE user_id = ? AND used_at IS NULL`
+          ).bind(now, user.id),
+          c.env.DB.prepare(
+            `INSERT INTO telegram_link_requests
+               (id, user_id, telegram_user_id, username, code_hash, kind, expires_at, created_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+          ).bind(
+            requestId,
+            user.id,
+            identifier.kind === 'id' ? identifier.telegramUserId : null,
+            identifier.kind === 'username' ? identifier.username : null,
+            codeHash,
+            identifier.kind === 'id' ? 'id_code' : 'deep_link',
+            expiresAt,
+            now
+          ),
+        ]);
+      } catch {
+        continue;
+      }
+
+      await writeAuditLog(c, {
+        actorUserId: user.id,
+        actorRole: user.role,
+        action: 'TELEGRAM_LINK_REQUESTED',
+        targetType: 'users',
+        targetId: user.id,
+        metadata: { kind: identifier.kind },
+      });
+
+      if (identifier.kind === 'id') {
+        const sent = await sendTelegramMessage(
+          c.env,
+          identifier.telegramUserId,
+          [
+            'سلام! به ربات فروشگاه آرایشگاه‌یار خوش آمدید. 👋',
+            '',
+            'در سایت درخواست اتصال این حساب تلگرام به حساب کاربری‌تان ثبت شد.',
+            `کد تأیید: ${code}`,
+            '',
+            'اگر این درخواست از طرف شماست، دکمه «تأیید اتصال» را بزنید یا کد بالا را تا ۱۰ دقیقه در سایت وارد کنید.',
+            'اگر شما درخواست نداده‌اید، این پیام را نادیده بگیرید؛ هیچ اتصالی انجام نمی‌شود.',
+          ].join('\n'),
+          {
+            inline_keyboard: [
+              [{ text: '✅ تأیید اتصال', callback_data: `linkreq:${requestId}` }],
+              [{ text: '❌ این من نیستم', callback_data: `linkreq_no:${requestId}` }],
+            ],
+          }
+        );
+        if (sent) {
+          return c.json({ status: 'message_sent', expiresAt });
+        }
+        // Bot never started / blocked / token missing: the same one-time
+        // code becomes the deep-link start payload instead.
+        await c.env.DB.prepare(
+          `UPDATE telegram_link_requests SET kind = 'deep_link' WHERE id = ?`
+        ).bind(requestId).run().catch(() => undefined);
+        return c.json({
+          status: 'deep_link',
+          reason: 'bot_not_started',
+          deepLink: `https://t.me/${TELEGRAM_BOT_USERNAME}?start=link_${code}`,
+          expiresAt,
+        });
+      }
+
+      return c.json({
+        status: 'deep_link',
+        reason: 'username',
+        deepLink: `https://t.me/${TELEGRAM_BOT_USERNAME}?start=link_${code}`,
+        expiresAt,
+      });
+    }
+
+    return c.json(
+      { error: 'link_request_failed', message: 'ثبت درخواست اتصال انجام نشد؛ لطفاً دوباره تلاش کنید.' },
+      500
+    );
+  });
+
+  /** Confirm a numeric-id link request by typing the bot-sent code in the site. */
+  router.post('/telegram/link-confirm', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const allowed = await checkRateLimit(c, 'telegram_link_confirm', user.id, 5, 600);
+    if (!allowed) {
+      return c.json(
+        { error: 'rate_limited', message: 'تعداد تلاش بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید.' },
+        429
+      );
+    }
+    const body = await readJsonBody(c);
+    const code = typeof body?.code === 'string'
+      ? body.code.replace(/[^A-Za-z0-9]/g, '').toUpperCase()
+      : '';
+    const invalid = () =>
+      c.json(
+        { error: 'invalid_code', message: 'کد تأیید نامعتبر یا منقضی شده است؛ درخواست تازه ثبت کنید.' },
+        400
+      );
+    if (code.length !== 8) return invalid();
+
+    const codeHash = await hashWithPepper(`telegram-link-req:${code}`, c.env.SESSION_PEPPER);
+    const row = await c.env.DB.prepare(
+      `SELECT id, telegram_user_id, expires_at, used_at, attempts
+         FROM telegram_link_requests
+        WHERE code_hash = ? AND user_id = ? AND kind = 'id_code'`
+    ).bind(codeHash, user.id).first<{
+      id: string;
+      telegram_user_id: string | null;
+      expires_at: string;
+      used_at: string | null;
+      attempts: number;
+    }>();
+    if (
+      !row || !row.telegram_user_id || row.used_at || row.attempts >= 5 ||
+      new Date(row.expires_at).getTime() < Date.now()
+    ) {
+      if (row && !row.used_at) {
+        await c.env.DB.prepare(
+          `UPDATE telegram_link_requests SET attempts = attempts + 1 WHERE id = ?`
+        ).bind(row.id).run().catch(() => undefined);
+      }
+      return invalid();
+    }
+    const claim = await c.env.DB.prepare(
+      `UPDATE telegram_link_requests SET used_at = ? WHERE id = ? AND used_at IS NULL`
+    ).bind(nowUtcIso(), row.id).run();
+    if (claim.meta.changes !== 1) return invalid();
+
+    const linked = await finalizeTelegramLink(c.env.DB, user.id, row.telegram_user_id);
+    if (!linked) {
+      return c.json(
+        {
+          error: 'telegram_already_linked',
+          message: 'این حساب تلگرام به حساب سایت دیگری متصل است؛ اول از آن حساب قطع اتصال کنید.',
+        },
+        409
+      );
+    }
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'TELEGRAM_ACCOUNT_LINKED',
+      targetType: 'users',
+      targetId: user.id,
+      metadata: { via: 'site_id_code' },
+    });
+    // Welcome message; failure to send never undoes the completed link.
+    await sendTelegramMessage(
+      c.env,
+      row.telegram_user_id,
+      '✅ حساب تلگرام شما به حساب سایت آرایشگاه‌یار متصل شد. از این پس سفارش‌ها و نوبت‌های شما در هر دو یکسان است.',
+      {
+        inline_keyboard: [
+          [{ text: '🛍 محصولات', callback_data: 'products' }],
+          [{ text: '📦 سفارش‌های من', callback_data: 'myorders' }],
+          [{ text: '🏠 منوی اصلی', callback_data: 'menu' }],
+        ],
+      }
+    ).catch(() => false);
+    return c.json({ ok: true, linked: true });
+  });
+
+  router.get('/telegram/link-status', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const row = await c.env.DB.prepare(
+      `SELECT id FROM telegram_users WHERE linked_user_id = ? LIMIT 1`
+    )
+      .bind(user.id)
+      .first<{ id: string }>();
+
+    return c.json({ linked: Boolean(row) });
+  });
+
+  router.delete('/telegram/link', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const allowed = await checkRateLimit(c, 'telegram_unlink', user.id, 5, 600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تعداد درخواست بیش از حد مجاز است؛ کمی بعد دوباره تلاش کنید.' }, 429);
+
+    const now = nowUtcIso();
+    await c.env.DB.batch([
+      c.env.DB.prepare(
+        `UPDATE telegram_users SET linked_user_id = NULL, updated_at = ? WHERE linked_user_id = ?`
+      ).bind(now, user.id),
+      c.env.DB.prepare(
+        `UPDATE telegram_link_codes SET used_at = ? WHERE user_id = ? AND used_at IS NULL`
+      ).bind(now, user.id),
+      c.env.DB.prepare(
+        `UPDATE telegram_link_requests SET used_at = ? WHERE user_id = ? AND used_at IS NULL`
+      ).bind(now, user.id),
+    ]);
+
+    await writeAuditLog(c, {
+      actorUserId: user.id,
+      actorRole: user.role,
+      action: 'TELEGRAM_UNLINKED',
+      targetType: 'users',
+      targetId: user.id,
+    });
+
+    return c.json({ ok: true, linked: false });
   });
 
   return router;

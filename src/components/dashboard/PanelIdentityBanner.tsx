@@ -112,7 +112,7 @@ export function PanelSwitcherBar({ currentPanel, items }: PanelSwitcherProps) {
       {currentPanel !== 'owner' && ownerItem && (
         <Link
           to={ownerItem.to}
-          className="min-h-[36px] px-3 rounded-xl bg-[#e5c158]/16 border border-[#e5c158]/60 text-[#f0d680] font-label text-label-sm inline-flex items-center gap-1.5 hover:bg-[#e5c158] hover:text-black transition-colors whitespace-nowrap"
+          className="min-h-[44px] px-3 rounded-xl bg-[#e5c158]/16 border border-[#e5c158]/60 text-[#f0d680] font-label text-label-sm inline-flex items-center gap-1.5 hover:bg-[#e5c158] hover:text-black transition-colors whitespace-nowrap"
         >
           <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
             arrow_forward
@@ -126,7 +126,7 @@ export function PanelSwitcherBar({ currentPanel, items }: PanelSwitcherProps) {
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="min-h-[36px] px-3 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm inline-flex items-center gap-1.5 hover:border-primary/60 transition-colors whitespace-nowrap"
+        className="min-h-[44px] px-3 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm inline-flex items-center gap-1.5 hover:border-primary/60 transition-colors whitespace-nowrap"
       >
         <span className="material-symbols-outlined text-title-sm text-on-surface-variant" aria-hidden="true">
           visibility

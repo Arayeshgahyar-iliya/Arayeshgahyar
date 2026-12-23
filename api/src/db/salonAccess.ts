@@ -138,7 +138,13 @@ export async function resolveAuthorizedSalonContext(
   user: AuthUser,
   requestedSalonKey?: string | null
 ): Promise<ResolvedSalonContext | null> {
-  const isPlatformPriv = user.role === 'owner' || user.role === 'admin';
+  // Platform-wide salon access is owner-only, or an admin explicitly granted
+  // salons.manage. A low-permission admin must not become manager of every
+  // salon (customer PII, orders, team) by virtue of the admin role alone.
+  const isPlatformPriv =
+    user.role === 'owner' ||
+    (user.role === 'admin' &&
+      (user.permissions.includes('*') || user.permissions.includes('salons.manage')));
 
   if (isPlatformPriv) {
     const allSalonsRes = await db

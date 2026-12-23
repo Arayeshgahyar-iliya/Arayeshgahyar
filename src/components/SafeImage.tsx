@@ -18,8 +18,8 @@ export function SafeImage({
   fallbackIcon = 'content_cut',
   eager = false,
   fetchPriority,
-  width,
-  height,
+  width = 800,
+  height = 600,
 }: SafeImageProps) {
   const [failed, setFailed] = useState(false);
 
@@ -48,8 +48,10 @@ export function SafeImage({
     <img
       src={src}
       alt={alt}
-      width={width}
-      height={height}
+      // Explicit dimensions reserve the aspect ratio before load (CLS);
+      // callers' fixed-size classes still decide the rendered box.
+      width={width ?? 800}
+      height={height ?? 600}
       loading={eager ? 'eager' : 'lazy'}
       decoding="async"
       fetchPriority={fetchPriority}

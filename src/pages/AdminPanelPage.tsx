@@ -1,31 +1,46 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { AdminAddProductModal } from '../components/dashboard/admin-panel/AdminAddProductModal';
+import { AdminAddSalonModal } from '../components/dashboard/admin-panel/AdminAddSalonModal';
+import {
+  AdminNeighborhoodsModal,
+} from '../components/dashboard/admin-panel/AdminNeighborhoodsModal';
+import { AdminSalonsSection } from '../components/dashboard/admin-panel/AdminSalonsSection';
+import { AdminUsersSection } from '../components/dashboard/admin-panel/AdminUsersSection';
+import {
+  StoreManagementPanel,
+  SiteAppearanceManager,
+  AdminSalonDetailModal,
+  type AdminSectionId,
+  ADMIN_NAV,
+  ADMIN_NAV_GROUPS,
+  ADMIN_TOOL_KEYWORDS,
+  PUBLIC_SITE_PAGES,
+} from '../components/dashboard/admin-panel/shared';
+export type { AdminSectionId } from '../components/dashboard/admin-panel/shared';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   AdminSalonClaimInviteCard,
   type ClaimInviteData,
 } from '../components/dashboard/admin/AdminSalonClaimInviteCard';
 import { AdminBarbersDirectoryPanel } from '../components/dashboard/admin/AdminBarbersDirectoryPanel';
-import { AdminSalonDetailModal } from '../components/dashboard/admin/AdminSalonDetailModal';
 import { CustomerSupportPanel } from '../components/dashboard/admin/CustomerSupportPanel';
+import { DiscountCodesPanel } from '../components/dashboard/admin/DiscountCodesPanel';
 import { PartnerApplicationsPanel } from '../components/dashboard/admin/PartnerApplicationsPanel';
-import { StoreManagementPanel } from '../components/dashboard/admin/StoreManagementPanel';
+import { PanelToolSearch } from '../components/dashboard/PanelToolSearch';
 import {
   PANEL_IDENTITY_META,
-  PanelIdentityBanner,
   PanelSwitcherBar,
 } from '../components/dashboard/PanelIdentityBanner';
-import { MediaUploader } from '../components/MediaUploader';
 import { PageControlsManager } from '../components/PageControlsManager';
 import { StatusAlert } from '../components/StatusAlert';
+import { LoadingState } from '../components/ui';
 import { SafeImage } from '../components/SafeImage';
 import {
   DEFAULT_SHIRAZ_COORDS,
   SHIRAZ_NEIGHBORHOOD_COORDS,
-  SalonMapPicker,
   isValidIranCoords,
-} from '../components/SalonMapPicker';
-import { SiteAppearanceManager } from '../components/SiteAppearanceManager';
-import { VerifiedBadge } from '../components/VerifiedBadge';
+} from '../data/shirazCoords';
+
 import { useApp } from '../context/AppContext';
 import {
   formatToman,
@@ -42,72 +57,6 @@ import {
 } from '../lib/api';
 import { PORTAL_ROUTES } from '../lib/routes';
 import { resolveSiteLogo } from '../lib/telegram';
-
-export type AdminSectionId =
-  | 'overview'
-  | 'salons'
-  | 'barbers'
-  | 'partners'
-  | 'bookings'
-  | 'orders'
-  | 'store'
-  | 'complaints'
-  | 'messages'
-  | 'users'
-  | 'reports'
-  | 'content'
-  | 'pages'
-  | 'settings';
-
-const ADMIN_NAV: { id: AdminSectionId; label: string; icon: string; perm: string }[] = [
-  { id: 'overview', label: 'داشبورد کل', icon: 'dashboard', perm: 'reports.view' },
-  { id: 'salons', label: 'مدیریت آرایشگاه‌ها', icon: 'storefront', perm: 'salons.manage' },
-  { id: 'barbers', label: 'آرایشگران و کادر', icon: 'content_cut', perm: 'barbers.assign' },
-  { id: 'partners', label: 'درخواست‌های همکاری', icon: 'verified_user', perm: 'salons.manage' },
-  { id: 'bookings', label: 'مدیریت نوبت‌ها', icon: 'calendar_month', perm: 'appointments.manage' },
-  { id: 'orders', label: 'مدیریت سفارشات', icon: 'local_shipping', perm: 'orders.manage' },
-  { id: 'store', label: 'مدیریت فروشگاه', icon: 'shopping_bag', perm: 'products.edit' },
-  { id: 'reports', label: 'آمار و محله‌ها', icon: 'bar_chart', perm: 'reports.view' },
-  { id: 'users', label: 'کاربران و آرایشگران', icon: 'group', perm: 'users.manage' },
-  { id: 'complaints', label: 'شکایات و نظرات', icon: 'gavel', perm: 'complaints.manage' },
-  { id: 'messages', label: 'پیام‌های تماس', icon: 'mail', perm: 'complaints.manage' },
-  { id: 'content', label: 'محتوا و اطلاعیه‌ها', icon: 'campaign', perm: 'notifications.send' },
-  { id: 'pages', label: 'مدیریت صفحات و به‌روزرسانی', icon: 'web_asset', perm: 'settings.manage' },
-  { id: 'settings', label: 'ظاهر، لوگو و لینک‌های سایت', icon: 'palette', perm: 'settings.manage' },
-];
-
-const ADMIN_NAV_GROUPS: { title: string; ids: AdminSectionId[] }[] = [
-  {
-    title: 'مدیریت مجموعه و عملیات',
-    ids: ['overview', 'salons', 'barbers', 'partners', 'bookings'],
-  },
-  {
-    title: 'فروشگاه و گزارش‌ها',
-    ids: ['orders', 'store', 'reports'],
-  },
-  {
-    title: 'کاربران و پشتیبانی',
-    ids: ['users', 'complaints', 'messages'],
-  },
-  {
-    title: 'ظاهر، محتوا و کنترل صفحات',
-    ids: ['content', 'pages', 'settings'],
-  },
-];
-
-const PUBLIC_SITE_PAGES = [
-  { to: '/', label: 'صفحه اصلی', icon: 'home' },
-  { to: '/salons', label: 'فهرست و نقشه آرایشگاه‌ها', icon: 'map' },
-  { to: '/booking', label: 'رزرو آنلاین نوبت', icon: 'calendar_month' },
-  { to: '/store', label: 'فروشگاه تخصصی', icon: 'shopping_bag' },
-  { to: '/verified', label: 'فرآیند نشان تأییدشده', icon: 'verified' },
-  { to: '/about', label: 'درباره آرایشگاه‌یار', icon: 'info' },
-  { to: '/contact', label: 'تماس با ما و سؤالات', icon: 'support_agent' },
-  { to: '/complaints', label: 'ثبت و پیگیری شکایت', icon: 'report_problem' },
-  { to: '/partner-register', label: 'ثبت آرایشگاه جدید', icon: 'add_business' },
-  { to: '/account', label: 'حساب کاربری من', icon: 'person' },
-  { to: PORTAL_ROUTES.barber, label: 'پنل اختصاصی آرایشگر', icon: 'content_cut' },
-];
 
 export default function AdminPanelPage() {
   const { section } = useParams<{ section?: string }>();
@@ -907,7 +856,7 @@ export default function AdminPanelPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-surface text-on-surface pb-20 lg:pb-0">
+    <div className="min-h-screen flex flex-col bg-surface text-on-surface ay-page-bottom-pad">
       {/* Top Bar */}
       <header className="sticky top-0 z-40 w-full bg-surface/92 backdrop-blur-md border-b border-[#19e6e6]/35">
         <div className={`h-1 w-full ${PANEL_IDENTITY_META.admin.accentBarClass}`} aria-hidden="true" />
@@ -991,11 +940,8 @@ export default function AdminPanelPage() {
                           : `${PORTAL_ROUTES.admin}/${item.id}`
                       )
                     }
-                    className={`min-h-[42px] px-3.5 rounded-md font-label text-label-md flex items-center justify-between gap-2 text-right transition-colors ${
-                      active
-                        ? 'bg-primary/15 text-primary'
-                        : 'text-on-surface-variant hover:bg-surface-container hover:text-pearl'
-                    }`}
+                    aria-current={active ? 'page' : undefined}
+                    className={`ay-nav-item ${active ? 'ay-nav-item-active' : ''}`}
                   >
                     <span className="inline-flex items-center gap-2.5 truncate">
                       <span className="material-symbols-outlined text-title-md shrink-0" aria-hidden="true">
@@ -1004,7 +950,7 @@ export default function AdminPanelPage() {
                       <span className="truncate">{item.label}</span>
                     </span>
                     {badge > 0 && (
-                      <span className="px-2 py-0.5 rounded-full bg-primary text-on-primary font-label text-label-sm tabular-nums">
+                      <span className="ay-nav-badge ay-nav-badge-alert">
                         {toFaDigits(badge)}
                       </span>
                     )}
@@ -1016,17 +962,45 @@ export default function AdminPanelPage() {
         </aside>
 
         {/* Main Content */}
-        <main className="lg:col-span-9 min-w-0 flex flex-col gap-gutter-lg">
-          <PanelIdentityBanner kind="admin" actorName={authUser?.full_name} />
+        <main id="main-content" className="lg:col-span-9 min-w-0 flex flex-col gap-gutter-lg">
+          <PanelToolSearch
+            items={visibleNav.map((item) => ({
+              id: item.id,
+              label: item.label,
+              group: ADMIN_NAV_GROUPS.find((g) => g.ids.includes(item.id))?.title ?? '',
+              icon: item.icon,
+              keywords: ADMIN_TOOL_KEYWORDS[item.id],
+            }))}
+            onSelect={(id) =>
+              navigate(id === 'overview' ? PORTAL_ROUTES.admin : `${PORTAL_ROUTES.admin}/${id}`)
+            }
+          />
           {notice && (
             <StatusAlert variant="success" message={notice} onDismiss={() => setNotice(null)} />
           )}
           {errorMsg && (
-            <StatusAlert variant="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
+            <StatusAlert
+              variant="error"
+              message={
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span>{errorMsg}</span>
+                  {!data && (
+                    <button
+                      type="button"
+                      onClick={() => void loadDashboard()}
+                      className="min-h-[44px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary shrink-0"
+                    >
+                      تلاش مجدد
+                    </button>
+                  )}
+                </div>
+              }
+              onDismiss={() => setErrorMsg(null)}
+            />
           )}
 
           {loading && !data ? (
-            <div className="h-72 rounded-xl bg-surface-container border border-outline-variant animate-pulse" />
+            <LoadingState label="در حال بارگذاری پنل…" />
           ) : (
             <>
               {/* 1. OVERVIEW */}
@@ -1092,380 +1066,60 @@ export default function AdminPanelPage() {
 
               {/* 2. SALONS MANAGEMENT */}
               {activeSection === 'salons' && (
-                <section className="flex flex-col gap-gutter-md">
-                  <div className="flex items-center justify-between flex-wrap gap-3">
-                    <div>
-                      <h1 className="font-headline text-headline-md text-pearl">
-                        مدیریت آرایشگاه‌ها و ثبت موقعیت روی نقشه
-                      </h1>
-                      <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-                        افزودن آرایشگاه جدید با پین دقیق روی نقشه شیراز و پشتیبانی مستقیم از نشان، بلد و گوگل‌مپ.
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <Link
-                        to="/salons"
-                        className="min-h-[42px] px-4 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-sm inline-flex items-center gap-1.5 hover:border-primary"
-                      >
-                        <span className="material-symbols-outlined text-title-sm text-primary" aria-hidden="true">
-                          map
-                        </span>
-                        <span>مشاهده نقشه سایت</span>
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setNhModalError(null);
-                          setNeighborhoodsOpen(true);
-                        }}
-                        className="min-h-[42px] px-4 rounded-full bg-surface-container border border-primary/45 text-primary font-label text-label-sm inline-flex items-center gap-1.5 hover:bg-primary/15"
-                      >
-                        <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
-                          location_city
-                        </span>
-                        <span>مدیریت محله‌های شیراز ({toFaDigits(adminNeighborhoods.length)})</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const firstNh = adminNeighborhoodNames[0] || SHIRAZ_NEIGHBORHOODS[0];
-                          const activeNh = newSalonNh || firstNh;
-                          setNewSalonNh(activeNh);
-                          const defaultCoords =
-                            neighborhoodCoords[activeNh] ||
-                            SHIRAZ_NEIGHBORHOOD_COORDS[activeNh] ||
-                            DEFAULT_SHIRAZ_COORDS;
-                          setNewSalonLat(defaultCoords[0]);
-                          setNewSalonLng(defaultCoords[1]);
-                          setAddSalonOpen(true);
-                        }}
-                        className="min-h-[42px] px-5 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center gap-1.5"
-                      >
-                        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                          add_location_alt
-                        </span>
-                        <span>افزودن آرایشگاه روی نقشه</span>
-                      </button>
-                    </div>
-                  </div>
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-                    <input
-                      type="search"
-                      placeholder="جست‌وجوی نام، محله یا نشانی..."
-                      value={salonQuery}
-                      onChange={(e) => setSalonQuery(e.target.value)}
-                      className="flex-1 min-h-[44px] px-3.5 bg-surface-container border border-outline-variant rounded-xl text-on-surface"
-                    />
-                    <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
-                      {(
-                        [
-                          { id: 'all', label: `همه (${toFaDigits(salons.length)})` },
-                          {
-                            id: 'active',
-                            label: `فعال (${toFaDigits(salons.filter((s) => Number(s.is_archived ?? 0) !== 1).length)})`,
-                          },
-                          {
-                            id: 'archived',
-                            label: `بایگانی (${toFaDigits(salons.filter((s) => Number(s.is_archived ?? 0) === 1).length)})`,
-                          },
-                        ] as const
-                      ).map((f) => (
-                        <button
-                          key={f.id}
-                          type="button"
-                          onClick={() => setSalonStatusFilter(f.id)}
-                          className={`min-h-[42px] px-3.5 rounded-xl font-label text-label-sm border whitespace-nowrap shrink-0 transition-colors ${
-                            salonStatusFilter === f.id
-                              ? 'bg-primary text-on-primary border-primary'
-                              : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
-                          }`}
-                        >
-                          {f.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="flex flex-col gap-3">
-                    {filteredSalons.length === 0 ? (
-                      <div className="bg-surface-container border border-outline-variant rounded-xl p-8 text-center text-on-surface-variant font-body text-body-md">
-                        آرایشگاهی مطابق فیلتر فعلی یافت نشد.
-                      </div>
-                    ) : (
-                      filteredSalons.map((s) => {
-                      const sid = String(s.id);
-                      const isOpen = Number(s.is_open) === 1;
-                      const isVerified = Number(s.is_verified) === 1;
-                      const isArchived = Number(s.is_archived ?? 0) === 1;
-                      const editing = editingSalonId === sid;
-                      const isBusy = busySalonId === sid;
-                      const isConfirmingDelete = confirmDeleteSalonId === sid;
-                      const sLat = Number(s.lat);
-                      const sLng = Number(s.lng);
-                      const targetLabel =
-                        s.gender_target === 'women'
-                          ? 'زنانه'
-                          : s.gender_target === 'both'
-                            ? 'مردانه و زنانه'
-                            : 'مردانه';
-                      return (
-                        <article
-                          key={sid}
-                          className={`bg-surface-container border rounded-xl p-4 flex flex-col gap-3 ${
-                            isArchived ? 'border-[#F4B860]/45 opacity-85' : 'border-outline-variant'
-                          }`}
-                        >
-                          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
-                            <div className="flex items-center gap-2 flex-wrap min-w-0">
-                              <h2 className="font-title text-title-md text-pearl">{String(s.name)}</h2>
-                              {isVerified && <VerifiedBadge compact />}
-                              {isArchived && (
-                                <span className="font-label text-label-sm text-[#F4B860]">· بایگانی‌شده</span>
-                              )}
-                              <span className="text-label-sm text-on-surface-variant">
-                                ({String(s.neighborhood)} • {targetLabel})
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <button
-                                type="button"
-                                onClick={() => setDetailSalonId(sid)}
-                                className="min-h-[40px] px-3.5 rounded-xl bg-primary/15 border border-primary/45 text-primary font-label text-label-sm hover:bg-primary hover:text-on-primary transition-colors"
-                              >
-                                پرونده کامل و ویرایش
-                              </button>
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => void handleToggleSalonOpen(sid, isOpen)}
-                                className={`min-h-[40px] px-3 rounded-xl font-label text-label-sm disabled:opacity-50 ${
-                                  isOpen ? 'bg-primary/15 text-primary' : 'bg-error/15 text-error'
-                                }`}
-                              >
-                                {isOpen ? 'باز' : 'بسته'}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  if (editing) {
-                                    setEditingSalonId(null);
-                                  } else {
-                                    setEditingSalonId(sid);
-                                    setEditName(String(s.name || ''));
-                                    setEditShortLabel(String(s.short_label || ''));
-                                    setEditNh(String(s.neighborhood || SHIRAZ_NEIGHBORHOODS[0]));
-                                    setEditAddr(String(s.address || ''));
-                                    setEditPrice(String(s.base_price || 180000));
-                                    setEditHours(String(s.hours_label || ''));
-                                    setEditPhone(String(s.phone || ''));
-                                    setEditTg(String(s.telegram_handle || ''));
-                                    setEditGender(
-                                      s.gender_target === 'women' || s.gender_target === 'both'
-                                        ? s.gender_target
-                                        : 'men'
-                                    );
-                                    setEditVerified(isVerified);
-                                    setEditLat(
-                                      isValidIranCoords(sLat, sLng) ? sLat : DEFAULT_SHIRAZ_COORDS[0]
-                                    );
-                                    setEditLng(
-                                      isValidIranCoords(sLat, sLng) ? sLng : DEFAULT_SHIRAZ_COORDS[1]
-                                    );
-                                  }
-                                }}
-                                className="min-h-[40px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
-                              >
-                                {editing ? 'بستن' : 'ویرایش سریع'}
-                              </button>
-                              {canDeleteSalons && (
-                                <>
-                                  <button
-                                    type="button"
-                                    disabled={isBusy}
-                                    onClick={() => void handleToggleSalonArchive(sid, isArchived)}
-                                    className="min-h-[40px] px-3 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-pearl font-label text-label-sm disabled:opacity-50"
-                                  >
-                                    {isArchived ? 'بازگردانی' : 'بایگانی'}
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={isBusy}
-                                    onClick={() => setConfirmDeleteSalonId(isConfirmingDelete ? null : sid)}
-                                    className="min-h-[40px] px-3 rounded-xl bg-error/10 border border-error/40 text-error font-label text-label-sm hover:bg-error/20 disabled:opacity-50"
-                                  >
-                                    حذف
-                                  </button>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                          {isConfirmingDelete && (
-                            <div className="p-3 rounded-xl bg-error/10 border border-error/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                              <p className="font-body text-body-sm text-pearl">
-                                آرایشگاه «{String(s.name)}» از سایت حذف شود؟
-                                {isOwnerUser && ' اگر این سالن هیچ نوبت یا سفارشی نداشته باشد، می‌توانید آن را کاملاً پاک کنید.'}
-                              </p>
-                              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => void handleDeleteSalon(sid, 'soft')}
-                                  className="min-h-[38px] px-3.5 rounded-xl bg-error text-white font-label text-label-sm disabled:opacity-50"
-                                >
-                                  حذف از سایت
-                                </button>
-                                {isOwnerUser && (
-                                  <button
-                                    type="button"
-                                    disabled={isBusy}
-                                    onClick={() => void handleDeleteSalon(sid, 'permanent')}
-                                    className="min-h-[38px] px-3.5 rounded-xl bg-surface-container border border-error text-error font-label text-label-sm disabled:opacity-50"
-                                  >
-                                    پاک‌سازی دائمی
-                                  </button>
-                                )}
-                                <button
-                                  type="button"
-                                  disabled={isBusy}
-                                  onClick={() => setConfirmDeleteSalonId(null)}
-                                  className="min-h-[38px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
-                                >
-                                  انصراف
-                                </button>
-                              </div>
-                            </div>
-                          )}
-                          <p className="text-body-md text-on-surface-variant">
-                            پایه قیمت: {formatToman(Number(s.base_price))} • ساعت کاری: {String(s.hours_label)} •{' '}
-                            {String(s.address)}
-                            {isValidIranCoords(sLat, sLng) && (
-                              <span className="text-primary font-label text-label-sm mr-2 tabular-nums">
-                                ({toFaDigits(sLat.toFixed(4))}°, {toFaDigits(sLng.toFixed(4))}°)
-                              </span>
-                            )}
-                          </p>
-                          {editing && (
-                            <div className="flex flex-col gap-3 pt-3 border-t border-outline-variant">
-                              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                                <input
-                                  type="text"
-                                  value={editName}
-                                  onChange={(e) => setEditName(e.target.value)}
-                                  placeholder="نام سالن"
-                                  className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                                />
-                                <input
-                                  type="text"
-                                  maxLength={60}
-                                  value={editShortLabel}
-                                  onChange={(e) => setEditShortLabel(e.target.value)}
-                                  placeholder="نام نمایشی روی نقشه"
-                                  className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                                />
-                                <select
-                                  value={editNh}
-                                  onChange={(e) => setEditNh(e.target.value)}
-                                  className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                                >
-                                  {adminNeighborhoodNames.map((nh) => (
-                                    <option key={nh} value={nh}>
-                                      {nh}
-                                    </option>
-                                  ))}
-                                </select>
-                                <select
-                                  value={editGender}
-                                  onChange={(e) => setEditGender(e.target.value as 'men' | 'women' | 'both')}
-                                  className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                                >
-                                  <option value="men">مردانه</option>
-                                  <option value="women">زنانه</option>
-                                  <option value="both">مردانه و زنانه</option>
-                                </select>
-                                <input
-                                  type="number"
-                                  value={editPrice}
-                                  onChange={(e) => setEditPrice(e.target.value)}
-                                  placeholder="قیمت پایه"
-                                  className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
-                                />
-                                <input
-                                  type="text"
-                                  value={editHours}
-                                  onChange={(e) => setEditHours(e.target.value)}
-                                  placeholder="ساعت کاری"
-                                  className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                                />
-                                <input
-                                  type="text"
-                                  dir="ltr"
-                                  value={editPhone}
-                                  onChange={(e) => setEditPhone(e.target.value)}
-                                  placeholder="تلفن سالن (اختیاری)"
-                                  className="min-h-[40px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
-                                />
-                              </div>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                <input
-                                  type="text"
-                                  value={editAddr}
-                                  onChange={(e) => setEditAddr(e.target.value)}
-                                  placeholder="آدرس کامل"
-                                  className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                                />
-                                <div className="flex items-center gap-3">
-                                  <input
-                                    type="text"
-                                    dir="ltr"
-                                    value={editTg}
-                                    onChange={(e) => setEditTg(e.target.value)}
-                                    placeholder="@telegram_handle"
-                                    className="flex-1 min-h-[40px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                                  />
-                                  <label className="inline-flex items-center gap-1.5 cursor-pointer shrink-0 font-label text-label-sm text-pearl">
-                                    <input
-                                      type="checkbox"
-                                      checked={editVerified}
-                                      onChange={(e) => setEditVerified(e.target.checked)}
-                                      className="accent-[#19e6e6]"
-                                    />
-                                    <span>نشان تأییدشده</span>
-                                  </label>
-                                </div>
-                              </div>
-                              <SalonMapPicker
-                                lat={editLat}
-                                lng={editLng}
-                                neighborhood={editNh}
-                                heightClass="h-52"
-                                onChange={({ lat, lng }) => {
-                                  setEditLat(lat);
-                                  setEditLng(lng);
-                                }}
-                              />
-                              <div className="flex justify-end gap-2">
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingSalonId(null)}
-                                  className="min-h-[40px] px-4 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
-                                >
-                                  انصراف
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => void handleSaveSalonEdit(sid)}
-                                  className="min-h-[40px] px-5 rounded-full bg-primary text-on-primary font-label text-label-sm"
-                                >
-                                  ذخیره تغییرات و موقعیت نقشه
-                                </button>
-                              </div>
-                            </div>
-                          )}
-                        </article>
-                      );
-                    })
-                    )}
-                  </div>
-                </section>
+                <AdminSalonsSection
+                  neighborhoodCoords={neighborhoodCoords}
+                  salonQuery={salonQuery}
+                  setSalonQuery={setSalonQuery}
+                  salonStatusFilter={salonStatusFilter}
+                  setSalonStatusFilter={setSalonStatusFilter}
+                  setDetailSalonId={setDetailSalonId}
+                  confirmDeleteSalonId={confirmDeleteSalonId}
+                  setConfirmDeleteSalonId={setConfirmDeleteSalonId}
+                  busySalonId={busySalonId}
+                  editingSalonId={editingSalonId}
+                  setEditingSalonId={setEditingSalonId}
+                  editName={editName}
+                  setEditName={setEditName}
+                  editShortLabel={editShortLabel}
+                  setEditShortLabel={setEditShortLabel}
+                  editNh={editNh}
+                  setEditNh={setEditNh}
+                  editAddr={editAddr}
+                  setEditAddr={setEditAddr}
+                  editPrice={editPrice}
+                  setEditPrice={setEditPrice}
+                  editHours={editHours}
+                  setEditHours={setEditHours}
+                  editPhone={editPhone}
+                  setEditPhone={setEditPhone}
+                  editTg={editTg}
+                  setEditTg={setEditTg}
+                  editGender={editGender}
+                  setEditGender={setEditGender}
+                  editVerified={editVerified}
+                  setEditVerified={setEditVerified}
+                  editLat={editLat}
+                  setEditLat={setEditLat}
+                  editLng={editLng}
+                  setEditLng={setEditLng}
+                  setAddSalonOpen={setAddSalonOpen}
+                  newSalonNh={newSalonNh}
+                  setNewSalonNh={setNewSalonNh}
+                  setNewSalonLat={setNewSalonLat}
+                  setNewSalonLng={setNewSalonLng}
+                  setNeighborhoodsOpen={setNeighborhoodsOpen}
+                  setNhModalError={setNhModalError}
+                  salons={salons}
+                  adminNeighborhoods={adminNeighborhoods}
+                  adminNeighborhoodNames={adminNeighborhoodNames}
+                  canDeleteSalons={canDeleteSalons}
+                  isOwnerUser={isOwnerUser}
+                  filteredSalons={filteredSalons}
+                  handleToggleSalonOpen={handleToggleSalonOpen}
+                  handleToggleSalonArchive={handleToggleSalonArchive}
+                  handleDeleteSalon={handleDeleteSalon}
+                  handleSaveSalonEdit={handleSaveSalonEdit}
+                />
               )}
 
               {/* 2.5. GROUPED & CATEGORIZED BARBERS DIRECTORY */}
@@ -1616,6 +1270,8 @@ export default function AdminPanelPage() {
                 <StoreManagementPanel initialTab="products" onDataChanged={() => void loadDashboard()} />
               )}
 
+              {activeSection === 'discounts' && <DiscountCodesPanel />}
+
               {/* 7. COMPLAINTS & REVIEWS MODERATION */}
               {activeSection === 'complaints' && (
                 <CustomerSupportPanel
@@ -1636,172 +1292,17 @@ export default function AdminPanelPage() {
 
               {/* 9. USERS MANAGEMENT */}
               {activeSection === 'users' && (
-                <section className="flex flex-col gap-gutter-md">
-                  <div>
-                    <h1 className="font-headline text-headline-md text-pearl">مدیریت کاربران و اطلاعات حساب</h1>
-                    <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-                      دسته‌بندی کاربران بر اساس نقش و وضعیت تأیید ایمیل
-                    </p>
-                  </div>
-
-                  {/* Summary Stats */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-0.5">
-                      <span className="font-label text-label-sm text-on-surface-variant">کل کاربران</span>
-                      <span className="font-title text-title-lg text-pearl tabular-nums">
-                        {toFaDigits(userEmailStats.total)}
-                      </span>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-surface-container border border-[#32C48D]/30 flex flex-col gap-0.5">
-                      <span className="font-label text-label-sm text-[#32C48D]">ایمیل تأییدشده</span>
-                      <span className="font-title text-title-lg text-pearl tabular-nums">
-                        {toFaDigits(userEmailStats.verified)}
-                      </span>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-surface-container border border-[#F4B860]/30 flex flex-col gap-0.5">
-                      <span className="font-label text-label-sm text-[#F4B860]">در انتظار تأیید ایمیل</span>
-                      <span className="font-title text-title-lg text-pearl tabular-nums">
-                        {toFaDigits(userEmailStats.unverified)}
-                      </span>
-                    </div>
-                    <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-0.5">
-                      <span className="font-label text-label-sm text-on-surface-variant">بدون ایمیل</span>
-                      <span className="font-title text-title-lg text-pearl tabular-nums">
-                        {toFaDigits(userEmailStats.missing)}
-                      </span>
-                    </div>
-                  </div>
-
-                  <input
-                    type="search"
-                    value={userQuery}
-                    onChange={(e) => setUserQuery(e.target.value)}
-                    placeholder="جست‌وجو در نام، ایمیل یا شماره موبایل..."
-                    className="w-full min-h-[44px] px-3.5 bg-surface-container border border-outline-variant rounded-xl text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                  />
-
-                  <div className="flex flex-col gap-2">
-                    <div className="flex flex-wrap gap-2 items-center">
-                      <span className="font-label text-label-sm text-on-surface-variant ml-1">نقش:</span>
-                      {(['all', 'customer', 'barber', 'admin'] as const).map((r) => (
-                        <button
-                          key={r}
-                          type="button"
-                          onClick={() => setUserRoleFilter(r)}
-                          className={`min-h-[36px] px-4 rounded-xl border font-label text-label-sm ${
-                            userRoleFilter === r
-                              ? 'bg-primary text-on-primary border-primary'
-                              : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
-                          }`}
-                        >
-                          {r === 'all'
-                            ? 'همه'
-                            : r === 'customer'
-                              ? 'مشتریان'
-                              : r === 'barber'
-                                ? 'آرایشگران'
-                                : 'مدیران'}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="flex flex-wrap gap-2 items-center">
-                      <span className="font-label text-label-sm text-on-surface-variant ml-1">وضعیت ایمیل:</span>
-                      {(
-                        [
-                          { id: 'all', label: 'همه' },
-                          { id: 'verified', label: `تأییدشده (${toFaDigits(userEmailStats.verified)})` },
-                          { id: 'unverified', label: `تأییدنشده (${toFaDigits(userEmailStats.unverified)})` },
-                          { id: 'missing', label: `بدون ایمیل (${toFaDigits(userEmailStats.missing)})` },
-                        ] as const
-                      ).map((f) => (
-                        <button
-                          key={f.id}
-                          type="button"
-                          onClick={() => setUserEmailFilter(f.id)}
-                          className={`min-h-[34px] px-3.5 rounded-xl border font-label text-label-sm ${
-                            userEmailFilter === f.id
-                              ? 'bg-primary/20 text-primary border-primary'
-                              : 'bg-surface-container border-outline-variant text-on-surface-variant hover:border-primary'
-                          }`}
-                        >
-                          {f.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {filteredUsers.length === 0 ? (
-                    <div className="bg-surface-container border border-outline-variant rounded-xl p-8 text-center text-on-surface-variant">
-                      کاربری مطابق فیلترهای انتخاب‌شده یافت نشد.
-                    </div>
-                  ) : (
-                    <div className="flex flex-col gap-2.5">
-                      {filteredUsers.map((u) => (
-                        <article
-                          key={u.id}
-                          className="bg-surface-container border border-outline-variant rounded-xl p-4 flex items-center justify-between flex-wrap gap-3"
-                        >
-                          <div className="flex flex-col gap-1 min-w-0">
-                            <div className="flex items-center flex-wrap gap-2">
-                              <p className="font-title text-title-md text-pearl">{u.full_name}</p>
-                              <span
-                                className={`font-label text-label-sm px-2 py-0.5 rounded-md border ${
-                                  !u.email
-                                    ? 'bg-surface-container-low border-outline-variant text-on-surface-variant'
-                                    : u.email_verified_at
-                                      ? 'bg-[#32C48D]/15 border-[#32C48D]/40 text-[#32C48D]'
-                                      : 'bg-[#F4B860]/15 border-[#F4B860]/40 text-[#F4B860]'
-                                }`}
-                              >
-                                {!u.email
-                                  ? 'بدون ایمیل'
-                                  : u.email_verified_at
-                                    ? 'ایمیل تأییدشده'
-                                    : 'ایمیل تأییدنشده'}
-                              </span>
-                              {u.totp_enabled === 1 && (
-                                <span className="font-label text-label-sm px-2 py-0.5 rounded-md bg-primary/15 border border-primary/35 text-primary">
-                                  دومرحله‌ای فعال
-                                </span>
-                              )}
-                            </div>
-                            <p className="font-label text-label-sm text-on-surface-variant flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                              {u.email && <span dir="ltr">{u.email}</span>}
-                              {u.phone && (
-                                <span dir="ltr" className="tabular-nums">
-                                  {u.phone}
-                                </span>
-                              )}
-                              <span>
-                                · نقش:{' '}
-                                {u.role === 'owner'
-                                  ? 'مالک'
-                                  : u.role === 'admin'
-                                    ? 'مدیر'
-                                    : u.role === 'barber'
-                                      ? 'آرایشگر'
-                                      : 'مشتری'}
-                              </span>
-                            </p>
-                          </div>
-                          {u.role !== 'owner' && (
-                            <button
-                              type="button"
-                              onClick={() => void handleToggleUserActive(u.id)}
-                              className={`min-h-[36px] px-4 rounded-xl border font-label text-label-sm shrink-0 ${
-                                u.is_active === 1
-                                  ? 'bg-surface-container-low border-error/40 text-error'
-                                  : 'bg-primary/15 border-primary/40 text-primary'
-                              }`}
-                            >
-                              {u.is_active === 1 ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
-                            </button>
-                          )}
-                        </article>
-                      ))}
-                    </div>
-                  )}
-                </section>
+                <AdminUsersSection
+                  userRoleFilter={userRoleFilter}
+                  setUserRoleFilter={setUserRoleFilter}
+                  userEmailFilter={userEmailFilter}
+                  setUserEmailFilter={setUserEmailFilter}
+                  userQuery={userQuery}
+                  setUserQuery={setUserQuery}
+                  userEmailStats={userEmailStats}
+                  filteredUsers={filteredUsers}
+                  handleToggleUserActive={handleToggleUserActive}
+                />
               )}
 
               {/* 10. REPORTS & NEIGHBORHOODS */}
@@ -1914,182 +1415,40 @@ export default function AdminPanelPage() {
 
       {/* Add Salon Modal with Interactive Map Picker */}
       {addSalonOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-sm p-4 overflow-y-auto"
-          role="dialog"
-          aria-modal="true"
-          aria-label="افزودن آرایشگاه روی نقشه"
-        >
-          <form
-            onSubmit={handleCreateSalon}
-            className="w-full max-w-xl max-h-[92vh] overflow-y-auto bg-surface-container border border-outline rounded-xl p-gutter-lg flex flex-col gap-3 my-auto"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-title text-title-lg text-pearl">افزودن آرایشگاه جدید روی نقشه</h2>
-              <button
-                type="button"
-                onClick={() => setAddSalonOpen(false)}
-                aria-label="بستن پنجره"
-                className="w-9 h-9 rounded-full bg-surface-container-low border border-outline text-secondary hover:text-primary flex items-center justify-center"
-              >
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  close
-                </span>
-              </button>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input
-                type="text"
-                required
-                placeholder="نام سالن"
-                value={newSalonName}
-                onChange={(e) => setNewSalonName(e.target.value)}
-                className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-              />
-              <select
-                value={newSalonNh}
-                onChange={(e) => {
-                  const nh = e.target.value;
-                  setNewSalonNh(nh);
-                  const coords = neighborhoodCoords[nh] || SHIRAZ_NEIGHBORHOOD_COORDS[nh];
-                  if (coords) {
-                    setNewSalonLat(coords[0]);
-                    setNewSalonLng(coords[1]);
-                  }
-                }}
-                className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-              >
-                {adminNeighborhoodNames.map((nh) => (
-                  <option key={nh} value={nh}>
-                    {nh}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <input
-              type="text"
-              maxLength={60}
-              placeholder="نام نمایشی روی نقشه (اختیاری — مثال: امیرکبیر ۴٫۸)"
-              value={newSalonShortLabel}
-              onChange={(e) => setNewSalonShortLabel(e.target.value)}
-              className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-            />
-            <input
-              type="text"
-              required
-              placeholder="آدرس کامل (خیابان، کوچه، پلاک)"
-              value={newSalonAddr}
-              onChange={(e) => setNewSalonAddr(e.target.value)}
-              className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-            />
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input
-                type="number"
-                value={newSalonPrice}
-                onChange={(e) => setNewSalonPrice(e.target.value)}
-                placeholder="قیمت پایه (تومان)"
-                className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
-              />
-              <input
-                type="text"
-                value={newSalonHours}
-                onChange={(e) => setNewSalonHours(e.target.value)}
-                placeholder="ساعت کاری"
-                className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-              />
-              <select
-                value={newSalonGender}
-                onChange={(e) => setNewSalonGender(e.target.value as 'men' | 'women' | 'both')}
-                className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-              >
-                <option value="men">آرایشگاه مردانه</option>
-                <option value="women">آرایشگاه زنانه</option>
-                <option value="both">مردانه و زنانه</option>
-              </select>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input
-                type="tel"
-                dir="ltr"
-                value={newSalonPhone}
-                onChange={(e) => setNewSalonPhone(e.target.value)}
-                placeholder="شماره تماس سالن (اختیاری)"
-                className="min-h-[42px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
-              />
-              <input
-                type="text"
-                dir="ltr"
-                value={newSalonTg}
-                onChange={(e) => setNewSalonTg(e.target.value)}
-                placeholder="@telegram_handle"
-                className="min-h-[42px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-              />
-            </div>
-
-            <SalonMapPicker
-              lat={newSalonLat}
-              lng={newSalonLng}
-              neighborhood={newSalonNh}
-              heightClass="h-52"
-              onChange={({ lat, lng }) => {
-                setNewSalonLat(lat);
-                setNewSalonLng(lng);
-              }}
-            />
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-surface-container-low border border-outline-variant">
-              <div className="sm:col-span-2 flex flex-col gap-0.5">
-                <span className="font-label text-label-sm text-primary">
-                  کد اختصاصی تحویل به صاحب آرایشگاه (خودکار ساخته می‌شود)
-                </span>
-                <span className="font-body text-body-sm text-on-surface-variant">
-                  بلافاصله پس از ثبت، یک کد یک‌بارمصرف و لینک مستقیم دریافت می‌کنید تا به صاحب سالن بدهید.
-                </span>
-              </div>
-              <input
-                type="tel"
-                dir="ltr"
-                value={newSalonOwnerPhone}
-                onChange={(e) => setNewSalonOwnerPhone(e.target.value)}
-                placeholder="موبایل صاحب سالن برای قفل کد (اختیاری)"
-                className="min-h-[42px] px-3 text-right bg-surface-container border border-outline-variant rounded-md text-on-surface tabular-nums"
-              />
-              <input
-                type="text"
-                value={newSalonOwnerNote}
-                onChange={(e) => setNewSalonOwnerNote(e.target.value)}
-                placeholder="یادداشت گیرنده، مثلاً آقای رضایی (اختیاری)"
-                className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-md text-on-surface"
-              />
-            </div>
-
-            <label className="inline-flex items-center gap-2 cursor-pointer font-label text-label-sm text-pearl">
-              <input
-                type="checkbox"
-                checked={newSalonVerified}
-                onChange={(e) => setNewSalonVerified(e.target.checked)}
-                className="accent-[#19e6e6]"
-              />
-              <span>دریافت نشان تأییدشده آرایشگاه‌یار بلافاصله پس از ثبت</span>
-            </label>
-
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setAddSalonOpen(false)}
-                className="min-h-[40px] px-4 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
-              >
-                انصراف
-              </button>
-              <button
-                type="submit"
-                className="min-h-[40px] px-5 rounded-full bg-primary text-on-primary font-label text-label-sm"
-              >
-                ثبت سالن روی نقشه
-              </button>
-            </div>
-          </form>
-        </div>
+        <AdminAddSalonModal
+          neighborhoodCoords={neighborhoodCoords}
+          setAddSalonOpen={setAddSalonOpen}
+          newSalonName={newSalonName}
+          setNewSalonName={setNewSalonName}
+          newSalonShortLabel={newSalonShortLabel}
+          setNewSalonShortLabel={setNewSalonShortLabel}
+          newSalonNh={newSalonNh}
+          setNewSalonNh={setNewSalonNh}
+          newSalonAddr={newSalonAddr}
+          setNewSalonAddr={setNewSalonAddr}
+          newSalonPrice={newSalonPrice}
+          setNewSalonPrice={setNewSalonPrice}
+          newSalonHours={newSalonHours}
+          setNewSalonHours={setNewSalonHours}
+          newSalonPhone={newSalonPhone}
+          setNewSalonPhone={setNewSalonPhone}
+          newSalonTg={newSalonTg}
+          setNewSalonTg={setNewSalonTg}
+          newSalonGender={newSalonGender}
+          setNewSalonGender={setNewSalonGender}
+          newSalonVerified={newSalonVerified}
+          setNewSalonVerified={setNewSalonVerified}
+          newSalonLat={newSalonLat}
+          setNewSalonLat={setNewSalonLat}
+          newSalonLng={newSalonLng}
+          setNewSalonLng={setNewSalonLng}
+          newSalonOwnerPhone={newSalonOwnerPhone}
+          setNewSalonOwnerPhone={setNewSalonOwnerPhone}
+          newSalonOwnerNote={newSalonOwnerNote}
+          setNewSalonOwnerNote={setNewSalonOwnerNote}
+          adminNeighborhoodNames={adminNeighborhoodNames}
+          handleCreateSalon={handleCreateSalon}
+        />
       )}
 
       {/* Newly Created Salon Claim Code Modal */}
@@ -2100,7 +1459,7 @@ export default function AdminPanelPage() {
           aria-modal="true"
           aria-label="کد اختصاصی تحویل آرایشگاه"
         >
-          <div className="w-full max-w-xl">
+          <div className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-2xl">
             <AdminSalonClaimInviteCard
               salonName={createdClaimModal.salonName}
               invite={createdClaimModal.invite}
@@ -2112,354 +1471,64 @@ export default function AdminPanelPage() {
 
       {/* Shiraz Neighborhoods Manager Modal */}
       {neighborhoodsOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-sm p-4 overflow-y-auto"
-          role="dialog"
-          aria-modal="true"
-          aria-label="مدیریت محله‌های شیراز"
-        >
-          <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-surface-container border border-outline rounded-xl p-gutter-lg flex flex-col gap-4 my-auto">
-            <div className="flex items-center justify-between gap-2 pb-2 border-b border-outline-variant">
-              <div>
-                <h2 className="font-title text-title-lg text-pearl">مدیریت محله‌های شیراز</h2>
-                <p className="font-body text-body-sm text-on-surface-variant">
-                  محله‌های جدید را با مختصات روی نقشه اضافه کنید تا در صفحه اصلی، جست‌وجو، فرم ثبت سالن و پنل‌ها نمایش داده شوند.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setNeighborhoodsOpen(false)}
-                aria-label="بستن پنجره"
-                className="w-9 h-9 rounded-full bg-surface-container-low border border-outline text-secondary hover:text-primary flex items-center justify-center shrink-0"
-              >
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  close
-                </span>
-              </button>
-            </div>
-
-            {nhModalError && (
-              <div className="p-3 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-sm">
-                {nhModalError}
-              </div>
-            )}
-
-            {/* Add New Neighborhood Form */}
-            <form
-              onSubmit={handleCreateNeighborhood}
-              className="bg-surface-container-low border border-primary/35 rounded-xl p-4 flex flex-col gap-3"
-            >
-              <h3 className="font-title text-title-md text-pearl">افزودن محله جدید</h3>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <input
-                  type="text"
-                  required
-                  placeholder="نام محله (مثلاً قدوسی غربی، صدرا، عفیف‌آباد)"
-                  value={newNhName}
-                  onChange={(e) => setNewNhName(e.target.value)}
-                  className="sm:col-span-2 min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                />
-                <input
-                  type="number"
-                  min={0}
-                  max={9999}
-                  placeholder="ترتیب نمایش (مثلاً ۷۰)"
-                  value={newNhSortOrder}
-                  onChange={(e) => setNewNhSortOrder(e.target.value)}
-                  className="min-h-[42px] px-3 bg-surface-container border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
-                />
-              </div>
-
-              <SalonMapPicker
-                lat={newNhLat}
-                lng={newNhLng}
-                heightClass="h-48"
-                onChange={({ lat, lng }) => {
-                  setNewNhLat(lat);
-                  setNewNhLng(lng);
-                }}
-              />
-
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={nhSaving}
-                  className="min-h-[42px] px-5 rounded-full bg-primary text-on-primary font-label text-label-sm disabled:opacity-50"
-                >
-                  {nhSaving ? 'در حال ثبت...' : 'افزودن محله به شیراز'}
-                </button>
-              </div>
-            </form>
-
-            {/* Existing Neighborhoods List */}
-            <div className="flex flex-col gap-2.5">
-              <h3 className="font-title text-title-md text-pearl">
-                محله‌های ثبت‌شده ({toFaDigits(adminNeighborhoods.length)})
-              </h3>
-              {adminNeighborhoods.map((nh) => {
-                const isEditing = editingNhId === nh.id;
-                const isConfirmDelete = confirmDeleteNhId === nh.id;
-                const salonCount = salons.filter((s) => String(s.neighborhood) === nh.name).length;
-
-                return (
-                  <article
-                    key={nh.id}
-                    className="bg-surface-container-low border border-outline-variant rounded-lg p-3.5 flex flex-col gap-3"
-                  >
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <div className="flex flex-col gap-0.5">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-title text-title-md text-pearl">{nh.name}</span>
-                          <span className="font-label text-label-sm text-primary tabular-nums">
-                            · {toFaDigits(salonCount)} سالن
-                          </span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full font-label text-label-sm ${
-                              nh.isActive
-                                ? 'bg-primary/15 text-primary'
-                                : 'bg-surface-container text-on-surface-variant'
-                            }`}
-                          >
-                            {nh.isActive ? 'فعال' : 'غیرفعال'}
-                          </span>
-                        </div>
-                        <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                          مرکز محله: {toFaDigits(Number(nh.lat).toFixed(4))}°, {toFaDigits(Number(nh.lng).toFixed(4))}°
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <button
-                          type="button"
-                          disabled={nhSaving}
-                          onClick={() => void handleToggleNeighborhoodActive(nh)}
-                          className="min-h-[34px] px-3 rounded-full bg-surface-container border border-outline-variant text-pearl font-label text-label-sm hover:border-primary"
-                        >
-                          {nh.isActive ? 'غیرفعال کردن' : 'فعال کردن'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (isEditing) {
-                              setEditingNhId(null);
-                            } else {
-                              setEditingNhId(nh.id);
-                              setEditNhName(nh.name);
-                              setEditNhSortOrder(String(nh.sortOrder ?? 100));
-                              setEditNhLat(nh.lat);
-                              setEditNhLng(nh.lng);
-                            }
-                          }}
-                          className="min-h-[34px] px-3 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary"
-                        >
-                          {isEditing ? 'بستن' : 'ویرایش'}
-                        </button>
-
-                        {isConfirmDelete ? (
-                          <div className="inline-flex items-center gap-1">
-                            <button
-                              type="button"
-                              disabled={nhSaving}
-                              onClick={() => void handleDeleteNeighborhood(nh.id)}
-                              className="min-h-[34px] px-3 rounded-full bg-error text-on-primary font-label text-label-sm"
-                            >
-                              تأیید حذف
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteNhId(null)}
-                              className="min-h-[34px] px-3 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-sm"
-                            >
-                              لغو
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            disabled={nhSaving || salonCount > 0}
-                            title={
-                              salonCount > 0
-                                ? 'ابتدا محله آرایشگاه‌های متصل را تغییر دهید'
-                                : 'حذف محله'
-                            }
-                            onClick={() => setConfirmDeleteNhId(nh.id)}
-                            className="min-h-[34px] px-3 rounded-full bg-surface-container border border-error/40 text-error font-label text-label-sm disabled:opacity-40"
-                          >
-                            حذف
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {isEditing && (
-                      <div className="flex flex-col gap-2.5 pt-2.5 border-t border-outline-variant">
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                          <input
-                            type="text"
-                            value={editNhName}
-                            onChange={(e) => setEditNhName(e.target.value)}
-                            placeholder="نام محله"
-                            className="sm:col-span-2 min-h-[40px] px-3 bg-surface-container border border-outline-variant rounded-md text-on-surface"
-                          />
-                          <input
-                            type="number"
-                            value={editNhSortOrder}
-                            onChange={(e) => setEditNhSortOrder(e.target.value)}
-                            placeholder="ترتیب نمایش"
-                            className="min-h-[40px] px-3 bg-surface-container border border-outline-variant rounded-md text-on-surface tabular-nums"
-                          />
-                        </div>
-                        <SalonMapPicker
-                          lat={editNhLat}
-                          lng={editNhLng}
-                          heightClass="h-44"
-                          onChange={({ lat, lng }) => {
-                            setEditNhLat(lat);
-                            setEditNhLng(lng);
-                          }}
-                        />
-                        <div className="flex justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setEditingNhId(null)}
-                            className="min-h-[38px] px-4 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-sm"
-                          >
-                            انصراف
-                          </button>
-                          <button
-                            type="button"
-                            disabled={nhSaving}
-                            onClick={() => void handleSaveNeighborhoodEdit(nh.id)}
-                            className="min-h-[38px] px-4 rounded-full bg-primary text-on-primary font-label text-label-sm"
-                          >
-                            ذخیره تغییرات محله
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+        <AdminNeighborhoodsModal
+          setNeighborhoodsOpen={setNeighborhoodsOpen}
+          nhSaving={nhSaving}
+          nhModalError={nhModalError}
+          newNhName={newNhName}
+          setNewNhName={setNewNhName}
+          newNhSortOrder={newNhSortOrder}
+          setNewNhSortOrder={setNewNhSortOrder}
+          newNhLat={newNhLat}
+          setNewNhLat={setNewNhLat}
+          newNhLng={newNhLng}
+          setNewNhLng={setNewNhLng}
+          editingNhId={editingNhId}
+          setEditingNhId={setEditingNhId}
+          editNhName={editNhName}
+          setEditNhName={setEditNhName}
+          editNhSortOrder={editNhSortOrder}
+          setEditNhSortOrder={setEditNhSortOrder}
+          editNhLat={editNhLat}
+          setEditNhLat={setEditNhLat}
+          editNhLng={editNhLng}
+          setEditNhLng={setEditNhLng}
+          confirmDeleteNhId={confirmDeleteNhId}
+          setConfirmDeleteNhId={setConfirmDeleteNhId}
+          salons={salons}
+          adminNeighborhoods={adminNeighborhoods}
+          handleCreateNeighborhood={handleCreateNeighborhood}
+          handleSaveNeighborhoodEdit={handleSaveNeighborhoodEdit}
+          handleToggleNeighborhoodActive={handleToggleNeighborhoodActive}
+          handleDeleteNeighborhood={handleDeleteNeighborhood}
+        />
       )}
 
       {/* Add Product Modal */}
       {addProdOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-sm p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <form
-            onSubmit={handleCreateProduct}
-            className="w-full max-w-md bg-surface-container border border-outline rounded-xl p-4 sm:p-gutter-lg flex flex-col gap-3 max-h-[90vh] overflow-y-auto"
-          >
-            <h2 className="font-title text-title-lg text-pearl">افزودن کالای جدید</h2>
-            <input
-              type="text"
-              required
-              placeholder="نام کالا"
-              value={newProdName}
-              onChange={(e) => setNewProdName(e.target.value)}
-              className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-            />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <input
-                type="number"
-                required
-                min={10000}
-                placeholder="قیمت اصلی (تومان)"
-                value={newProdPrice}
-                onChange={(e) => setNewProdPrice(e.target.value)}
-                className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
-              />
-              <input
-                type="number"
-                min={0}
-                placeholder="قیمت با تخفیف (اختیاری)"
-                value={newProdDiscountPrice}
-                onChange={(e) => setNewProdDiscountPrice(e.target.value)}
-                className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
-              />
-              <input
-                type="number"
-                required
-                min={0}
-                placeholder="موجودی"
-                value={newProdStock}
-                onChange={(e) => setNewProdStock(e.target.value)}
-                className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
-              />
-              <input
-                type="text"
-                placeholder="کد اختصاصی کالا (اختیاری)"
-                value={newProdSku}
-                onChange={(e) => setNewProdSku(e.target.value)}
-                className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-              />
-            </div>
-            <select
-              value={newProdCat}
-              onChange={(e) => setNewProdCat(e.target.value)}
-              className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-            >
-              {STORE_CATEGORIES.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.shortLabel}
-                </option>
-              ))}
-            </select>
-            <select
-              value={newProdSupplyType}
-              onChange={(e) => setNewProdSupplyType(e.target.value as 'warehouse' | 'partner')}
-              className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-            >
-              <option value="warehouse">انبار مرکزی آرایشگاه‌یار (۰٪ کمیسیون)</option>
-              <option value="partner">فروشنده همکار (دارای کمیسیون)</option>
-            </select>
-            {newProdSupplyType === 'partner' && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <select
-                  value={newProdSeller}
-                  onChange={(e) => setNewProdSeller(e.target.value)}
-                  className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                >
-                  {salons.map((s) => (
-                    <option key={String(s.id)} value={String(s.id)}>
-                      {String(s.name)}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="number"
-                  min={0}
-                  max={50}
-                  value={newProdCommission}
-                  onChange={(e) => setNewProdCommission(e.target.value)}
-                  placeholder="کمیسیون ٪"
-                  className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
-                />
-              </div>
-            )}
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setAddProdOpen(false)}
-                className="min-h-[40px] px-4 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
-              >
-                انصراف
-              </button>
-              <button
-                type="submit"
-                className="min-h-[40px] px-5 rounded-full bg-primary text-on-primary font-label text-label-sm"
-              >
-                ثبت کالا
-              </button>
-            </div>
-          </form>
-        </div>
+        <AdminAddProductModal
+          setAddProdOpen={setAddProdOpen}
+          newProdName={newProdName}
+          setNewProdName={setNewProdName}
+          newProdSku={newProdSku}
+          setNewProdSku={setNewProdSku}
+          newProdPrice={newProdPrice}
+          setNewProdPrice={setNewProdPrice}
+          newProdDiscountPrice={newProdDiscountPrice}
+          setNewProdDiscountPrice={setNewProdDiscountPrice}
+          newProdStock={newProdStock}
+          setNewProdStock={setNewProdStock}
+          newProdCat={newProdCat}
+          setNewProdCat={setNewProdCat}
+          newProdSupplyType={newProdSupplyType}
+          setNewProdSupplyType={setNewProdSupplyType}
+          newProdSeller={newProdSeller}
+          setNewProdSeller={setNewProdSeller}
+          newProdCommission={newProdCommission}
+          setNewProdCommission={setNewProdCommission}
+          salons={salons}
+          handleCreateProduct={handleCreateProduct}
+        />
       )}
 
       {/* Comprehensive Salon Detail Modal (Images, Owner, Barber Assignment, Services, Working Hours, Archive) */}
@@ -2558,10 +1627,10 @@ export default function AdminPanelPage() {
       {/* Mobile Bottom Nav */}
       <nav
         aria-label="منوی پنل مدیریت موبایل"
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/95 backdrop-blur-md border-t border-outline"
+        className="ay-bottom-bar lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/95 backdrop-blur-md border-t border-outline"
       >
         <div className="grid grid-cols-5 h-16 px-1 gap-1 items-center">
-          {visibleNav.slice(0, 4).map((item) => {
+          {[...visibleNav].sort((a, b) => { const order = ['overview', 'bookings', 'orders', 'complaints']; const ai = order.indexOf(a.id); const bi = order.indexOf(b.id); return (ai === -1 ? 99 : ai) - (bi === -1 ? 99 : bi); }).slice(0, 4).map((item) => {
             const active = activeSection === item.id;
             return (
               <button
@@ -2589,7 +1658,7 @@ export default function AdminPanelPage() {
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             className={`min-h-[44px] px-1 rounded-xl font-label text-[11px] flex flex-col items-center justify-center gap-0.5 ${
-              visibleNav.slice(4).some((i) => i.id === activeSection)
+              visibleNav.length > 4 && !['overview', 'bookings', 'orders', 'complaints'].includes(activeSection)
                 ? 'text-primary bg-primary/15'
                 : 'text-on-surface-variant'
             }`}

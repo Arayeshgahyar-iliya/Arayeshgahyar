@@ -353,7 +353,7 @@ export function SiteAppearanceManager({ onSaved }: SiteAppearanceManagerProps) {
                 key={preset.id}
                 type="button"
                 onClick={() => updateAppearance('buttonThemePreset', preset.id)}
-                className={`p-4 rounded-xl border text-right flex flex-col gap-3 transition-all ${
+                className={`p-4 rounded-xl border text-right flex flex-col gap-3 transition-colors ${
                   active
                     ? 'bg-surface-container-high border-gold-verified shadow-lg'
                     : 'bg-surface-container-low border-outline-variant hover:border-outline'

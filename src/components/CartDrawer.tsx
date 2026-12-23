@@ -4,10 +4,11 @@ import { StatusAlert } from './StatusAlert';
 import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
 import { apiFetch, type BotProtectionPayload, type DeliveryMethod, type UserAddressItem } from '../lib/api';
-import { resolveTelegramBotUrl } from '../lib/telegram';
+import { buildTelegramStartUrl, resolveTelegramBotUrl } from '../lib/telegram';
 import { BotProtectionWidget } from './BotProtectionWidget';
 import { PlatformLogo } from './PlatformLogo';
 import { SafeImage } from './SafeImage';
+import { useDialogFocus } from './useDialogFocus';
 
 export function CartDrawer() {
   const {
@@ -29,6 +30,7 @@ export function CartDrawer() {
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('city_courier');
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [acceptedPaymentTerms, setAcceptedPaymentTerms] = useState(false);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [botPayload, setBotPayload] = useState<BotProtectionPayload>({});
@@ -37,8 +39,25 @@ export function CartDrawer() {
   const [successInfo, setSuccessInfo] = useState<{
     orderCodes: string[];
     groupCode: string;
+    groupId?: string;
+    telegramStartPayload?: string | null;
     totalAmount: number;
+    discountAmount?: number;
+    discountCode?: string | null;
   } | null>(null);
+  const [discountInput, setDiscountInput] = useState('');
+  // Amounts come only from the server response, never from client math.
+  const [appliedDiscount, setAppliedDiscount] = useState<{
+    code: string;
+    discountAmount: number;
+    subtotal: number;
+    shippingFee: number;
+    totalAmount: number;
+    occasion: string;
+    cartSignature: string;
+  } | null>(null);
+  const [discountBusy, setDiscountBusy] = useState(false);
+  const [discountError, setDiscountError] = useState<string | null>(null);
 
   useEffect(() => {
     if (authUser) {
@@ -68,6 +87,67 @@ export function CartDrawer() {
     };
   }, [cartDrawerOpen, authUser]);
 
+  const cartSignature = `${cart.items.map((i) => `${i.productId}:${i.quantity}`).join('|')}#${cart.subtotal}#${deliveryMethod}`;
+
+  const validateDiscountCode = async (rawCode: string, signature: string) => {
+    const code = rawCode.trim().toUpperCase();
+    if (!code) {
+      setDiscountError('کد تخفیف را وارد کنید.');
+      return;
+    }
+    setDiscountBusy(true);
+    setDiscountError(null);
+    try {
+      const res = await apiFetch<{
+        ok: boolean;
+        code: string;
+        discountAmount: number;
+        subtotal: number;
+        shippingFee: number;
+        totalAmount: number;
+        occasion: string;
+      }>('/api/v1/cart/discount-code', {
+        method: 'POST',
+        body: JSON.stringify({ code }),
+      });
+      setAppliedDiscount({
+        code: res.code || code,
+        discountAmount: res.discountAmount,
+        subtotal: res.subtotal,
+        shippingFee: res.shippingFee,
+        totalAmount: res.totalAmount,
+        occasion: res.occasion || '',
+        cartSignature: signature,
+      });
+      setDiscountInput(res.code || code);
+    } catch (err) {
+      // Exact server reason (expired, exhausted, minimum order, ...).
+      setAppliedDiscount(null);
+      setDiscountError(err instanceof Error ? err.message : 'اعمال کد تخفیف انجام نشد.');
+    } finally {
+      setDiscountBusy(false);
+    }
+  };
+
+  // Any cart change invalidates the quoted discount: re-check with the
+  // server so the shown total is never a stale client-side guess.
+  useEffect(() => {
+    if (!appliedDiscount || discountBusy) return;
+    if (cart.items.length === 0) {
+      setDiscountInput(appliedDiscount.code);
+      setAppliedDiscount(null);
+      return;
+    }
+    if (appliedDiscount.cartSignature !== cartSignature) {
+      void validateDiscountCode(appliedDiscount.code, cartSignature);
+    }
+    // validateDiscountCode is intentionally re-created per render; the
+    // signature comparison above is the real guard against loops.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appliedDiscount, cartSignature, cart.items.length, discountBusy]);
+
+  const dialogRef = useDialogFocus(cartDrawerOpen, closeCartDrawer);
+
   useEffect(() => {
     if (!cartDrawerOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -86,10 +166,16 @@ export function CartDrawer() {
     deliveryMethod === 'salon_pickup' || cart.subtotal === 0 || cart.subtotal >= 1_500_000
       ? 0
       : 65_000;
-  const totalPreview = cart.subtotal + shippingPreview;
+  const totalPreview = appliedDiscount
+    ? appliedDiscount.totalAmount
+    : cart.subtotal + shippingPreview;
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!acceptedPaymentTerms) {
+      setErrorMsg('برای ثبت سفارش، قوانین پرداخت و مرجوعی را مطالعه و تأیید کنید.');
+      return;
+    }
     setErrorMsg(null);
     setSubmitting(true);
     try {
@@ -101,13 +187,22 @@ export function CartDrawer() {
           deliveryMethod === 'salon_pickup'
             ? deliveryAddress.trim() || 'تحویل حضوری در سالن'
             : deliveryAddress.trim(),
+        ...(appliedDiscount ? { discountCode: appliedDiscount.code } : {}),
         ...botPayload,
       });
       setSuccessInfo(res);
+      setAppliedDiscount(null);
+      setDiscountInput('');
+      setDiscountError(null);
       setBotResetKey((k) => k + 1);
     } catch (err) {
       setBotResetKey((k) => k + 1);
       setErrorMsg(err instanceof Error ? err.message : 'ثبت سفارش با خطا مواجه شد.');
+      // The code may have expired or hit its cap meanwhile; refresh or
+      // drop it so the next attempt shows server-true amounts.
+      if (appliedDiscount) {
+        void validateDiscountCode(appliedDiscount.code, cartSignature);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -115,6 +210,7 @@ export function CartDrawer() {
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex justify-end"
       role="dialog"
       aria-modal="true"
@@ -141,7 +237,7 @@ export function CartDrawer() {
               closeCartDrawer();
             }}
             aria-label="بستن سبد خرید"
-            className="w-10 h-10 rounded-full bg-surface-container border border-outline-variant text-secondary hover:text-primary flex items-center justify-center"
+            className="w-11 h-11 rounded-full bg-surface-container border border-outline-variant text-secondary hover:text-primary flex items-center justify-center"
           >
             <span className="material-symbols-outlined" aria-hidden="true">
               close
@@ -164,15 +260,25 @@ export function CartDrawer() {
               <p className="font-body text-body-md text-on-surface-variant">
                 کدهای پیگیری: <span dir="ltr">{successInfo.orderCodes.join(' , ')}</span>
               </p>
+              {successInfo.discountCode && (successInfo.discountAmount ?? 0) > 0 && (
+                <p className="font-body text-body-md text-on-surface-variant tabular-nums">
+                  کد تخفیف <strong dir="ltr">{successInfo.discountCode}</strong> اعمال شد و{' '}
+                  {formatToman(successInfo.discountAmount ?? 0)} از مبلغ سفارش کم شد.
+                </p>
+              )}
               <p className="font-label text-label-md text-[#34d399] tabular-nums">
-                مبلغ کل: {formatToman(successInfo.totalAmount)} (قابل پرداخت در ربات تلگرام یا هنگام تحویل)
+                مبلغ کل: {formatToman(successInfo.totalAmount)} — برای پرداخت کارت‌به‌کارت و ارسال رسید، وارد ربات رسمی فروشگاه شوید. موجودی تا پایان مهلت پرداخت برای شما رزرو است.
               </p>
               <div className="flex flex-col gap-2 pt-2">
                 <a
-                  href={resolveTelegramBotUrl(
-                    siteSettings,
-                    `پرداخت سفارش ${successInfo.groupCode} (${successInfo.orderCodes.join('، ')}) - مبلغ ${formatToman(successInfo.totalAmount)}`
-                  )}
+                  href={
+                    successInfo.telegramStartPayload
+                      ? buildTelegramStartUrl(siteSettings, successInfo.telegramStartPayload)
+                      : resolveTelegramBotUrl(
+                          siteSettings,
+                          `پرداخت سفارش ${successInfo.groupCode} (${successInfo.orderCodes.join('، ')}) - مبلغ ${formatToman(successInfo.totalAmount)}`
+                        )
+                  }
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-cta-telegram min-h-[44px] py-2.5 px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center gap-2 text-center leading-snug"
@@ -215,14 +321,14 @@ export function CartDrawer() {
                 {cart.items.map((item) => (
                   <div
                     key={item.productId}
-                    className="bg-surface-container border border-outline-variant rounded-lg p-3 flex items-center gap-3"
+                    className="bg-surface-container border border-outline-variant rounded-lg p-3 flex flex-wrap items-center gap-3"
                   >
                     <SafeImage
                       src={item.image}
                       alt={item.name}
                       className="w-16 h-16 rounded-md object-cover border border-outline-variant shrink-0"
                     />
-                    <div className="flex-1 min-w-0">
+                    <div className="flex-1 min-w-[120px]">
                       <h3 className="font-title text-label-lg text-pearl truncate">{item.name}</h3>
                       <p className="font-label text-label-sm text-on-surface-variant truncate">
                         {item.sellerName}
@@ -231,7 +337,7 @@ export function CartDrawer() {
                         {formatToman(item.lineTotal)}
                       </span>
                     </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0 max-[380px]:w-full max-[380px]:justify-end">
                       <button
                         type="button"
                         disabled={busyItemId === item.productId}
@@ -244,7 +350,7 @@ export function CartDrawer() {
                             setBusyItemId(null);
                           }
                         }}
-                        className="w-9 h-9 rounded-full bg-surface-container-low border border-outline text-pearl text-label-md flex items-center justify-center disabled:opacity-40"
+                        className="w-11 h-11 rounded-full bg-surface-container-low border border-outline text-pearl text-label-md flex items-center justify-center disabled:opacity-40"
                         aria-label="کاهش تعداد"
                       >
                         -
@@ -264,7 +370,7 @@ export function CartDrawer() {
                             setBusyItemId(null);
                           }
                         }}
-                        className="w-9 h-9 rounded-full bg-surface-container-low border border-outline text-pearl text-label-md flex items-center justify-center disabled:opacity-40"
+                        className="w-11 h-11 rounded-full bg-surface-container-low border border-outline text-pearl text-label-md flex items-center justify-center disabled:opacity-40"
                         aria-label="افزایش تعداد"
                       >
                         +
@@ -281,7 +387,7 @@ export function CartDrawer() {
                             setBusyItemId(null);
                           }
                         }}
-                        className="w-9 h-9 rounded-full text-error hover:bg-error/10 flex items-center justify-center disabled:opacity-40"
+                        className="w-11 h-11 rounded-full text-error hover:bg-error/10 flex items-center justify-center disabled:opacity-40"
                         aria-label="حذف کالا"
                       >
                         <span className="material-symbols-outlined text-label-lg" aria-hidden="true">
@@ -293,21 +399,111 @@ export function CartDrawer() {
                 ))}
               </div>
 
+              <div className="bg-surface-container border border-outline-variant rounded-lg p-3 flex flex-col gap-3">
+                <div className="flex items-center gap-2">
+                  <span className="material-symbols-outlined text-primary" aria-hidden="true">
+                    redeem
+                  </span>
+                  <span className="font-title text-title-sm text-pearl">کد تخفیف</span>
+                </div>
+                {appliedDiscount ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#34d399]/45 bg-[#10b981]/10 px-3 py-2">
+                    <p className="font-label text-label-md text-[#86efac] tabular-nums">
+                      کد <strong dir="ltr">{appliedDiscount.code}</strong>
+                      {appliedDiscount.occasion ? ` (${appliedDiscount.occasion})` : ''} اعمال شد؛{' '}
+                      {formatToman(appliedDiscount.discountAmount)} تخفیف گرفتید.
+                    </p>
+                    <button
+                      type="button"
+                      disabled={discountBusy}
+                      onClick={() => {
+                        setAppliedDiscount(null);
+                        setDiscountInput('');
+                        setDiscountError(null);
+                      }}
+                      className="min-h-[44px] px-3 rounded-lg font-label text-label-md text-error hover:bg-error/10 disabled:opacity-50"
+                    >
+                      حذف کد
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex gap-2">
+                    <label htmlFor="cart-discount-code" className="sr-only">
+                      کد تخفیف
+                    </label>
+                    <input
+                      id="cart-discount-code"
+                      dir="ltr"
+                      autoComplete="off"
+                      maxLength={64}
+                      value={discountInput}
+                      onChange={(e) => setDiscountInput(e.target.value.replace(/\s/g, '').toUpperCase())}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          void validateDiscountCode(discountInput, cartSignature);
+                        }
+                      }}
+                      placeholder="YALDA1405"
+                      className="flex-1 min-w-0 min-h-[44px] px-3 text-left tracking-wider bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={discountBusy || !discountInput.trim()}
+                      onClick={() => void validateDiscountCode(discountInput, cartSignature)}
+                      className="ay-btn ay-btn-secondary min-h-[44px] shrink-0 disabled:opacity-50"
+                    >
+                      {discountBusy ? 'در حال بررسی…' : 'اعمال کد'}
+                    </button>
+                  </div>
+                )}
+                {discountBusy && appliedDiscount && (
+                  <p className="font-label text-label-sm text-on-surface-variant" role="status">
+                    سبد تغییر کرد؛ مبلغ تخفیف در حال به‌روزرسانی از سرور است…
+                  </p>
+                )}
+                {discountError && (
+                  <StatusAlert
+                    variant="error"
+                    message={discountError}
+                    onDismiss={() => setDiscountError(null)}
+                  />
+                )}
+              </div>
+
               <div className="bg-surface-container border border-outline-variant rounded-lg p-3 flex flex-col gap-2 text-body-md">
                 <div className="flex items-center justify-between text-on-surface-variant">
                   <span>جمع کالاها</span>
-                  <span className="tabular-nums">{formatToman(cart.subtotal)}</span>
+                  <span className="tabular-nums">
+                    {formatToman(appliedDiscount ? appliedDiscount.subtotal : cart.subtotal)}
+                  </span>
                 </div>
+                {appliedDiscount && (
+                  <div className="flex items-center justify-between text-[#34d399]">
+                    <span>
+                      تخفیف کد <span dir="ltr">{appliedDiscount.code}</span>
+                    </span>
+                    <span className="tabular-nums">−{formatToman(appliedDiscount.discountAmount)}</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between text-on-surface-variant">
                   <span>هزینه ارسال</span>
                   <span className="tabular-nums">
-                    {shippingPreview === 0 ? 'رایگان' : formatToman(shippingPreview)}
+                    {(appliedDiscount ? appliedDiscount.shippingFee : shippingPreview) === 0
+                      ? 'رایگان'
+                      : formatToman(appliedDiscount ? appliedDiscount.shippingFee : shippingPreview)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between pt-2 border-t border-outline-variant font-title text-pearl">
                   <span>مبلغ قابل ثبت</span>
                   <span className="text-primary tabular-nums">{formatToman(totalPreview)}</span>
                 </div>
+                {appliedDiscount && (
+                  <p className="font-label text-label-sm text-on-surface-variant">
+                    مبلغ نهایی بالا را سرور با کد تخفیف محاسبه کرده است و همان مبلغ در سفارش ثبت
+                    می‌شود.
+                  </p>
+                )}
               </div>
 
               {!authUser ? (
@@ -318,10 +514,10 @@ export function CartDrawer() {
                     </span>
                     <div className="flex flex-col gap-1">
                       <p className="font-title text-title-sm text-pearl">
-                        برای نهایی‌کردن سفارش ابتدا وارد حساب شوید
+                        برای نهایی‌کردن سفارش، وارد شوید یا حساب بسازید
                       </p>
                       <p className="font-body text-body-sm text-on-surface-variant">
-                        سفارش شما، کد رهگیری ارسال و نشانی‌ها فقط با حساب کاربری به‌صورت امن ذخیره می‌شوند.
+                        سبد شما حفظ می‌شود. سفارش، کد رهگیری و نشانی‌ها با حساب کاربری به‌صورت امن ذخیره می‌شوند؛ تا آن موقع می‌توانید به‌عنوان مهمان به گشت‌وگذار ادامه دهید.
                       </p>
                     </div>
                   </div>
@@ -329,18 +525,25 @@ export function CartDrawer() {
                     <Link
                       to="/register?next=%2Fstore"
                       onClick={closeCartDrawer}
-                      className="min-h-[42px] px-3 rounded-xl bg-primary text-on-primary font-label text-label-sm inline-flex items-center justify-center"
+                      className="ay-btn ay-btn-primary ay-btn-sm"
                     >
                       ساخت حساب جدید
                     </Link>
                     <Link
                       to="/login?next=%2Fstore"
                       onClick={closeCartDrawer}
-                      className="min-h-[42px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm inline-flex items-center justify-center hover:border-primary"
+                      className="ay-btn ay-btn-secondary ay-btn-sm"
                     >
                       ورود به حساب
                     </Link>
                   </div>
+                  <button
+                    type="button"
+                    onClick={closeCartDrawer}
+                    className="ay-btn ay-btn-ghost ay-btn-sm w-full"
+                  >
+                    ادامه به‌عنوان مهمان و دیدن محصولات
+                  </button>
                 </div>
               ) : (
                 <form onSubmit={handleCheckout} className="flex flex-col gap-3 pt-2 border-t border-outline-variant">
@@ -454,7 +657,7 @@ export function CartDrawer() {
                     <span>
                       {securityConfig.onlinePaymentEnabled
                         ? 'پرداخت آنلاین از درگاه رسمی'
-                        : 'تسویه هنگام تحویل یا پس از هماهنگی ارسال'}
+                        : 'پرداخت کارت‌به‌کارت در ربات رسمی تلگرام فروشگاه پس از ثبت سفارش'}
                     </span>
                     <button
                       type="button"
@@ -464,10 +667,30 @@ export function CartDrawer() {
                       قوانین پرداخت
                     </button>
                   </div>
+                  <label className="flex items-start gap-2.5 min-h-[44px] cursor-pointer">
+                    <input
+                      type="checkbox"
+                      required
+                      checked={acceptedPaymentTerms}
+                      onChange={(e) => setAcceptedPaymentTerms(e.target.checked)}
+                      className="w-5 h-5 mt-0.5 shrink-0 accent-[#19e6e6]"
+                    />
+                    <span className="font-label text-label-sm text-on-surface-variant leading-relaxed">
+                      مبلغ نهایی، هزینه ارسال و{' '}
+                      <button
+                        type="button"
+                        onClick={() => openLegalModal('payment')}
+                        className="text-primary hover:underline"
+                      >
+                        قوانین پرداخت و مرجوعی
+                      </button>{' '}
+                      را مطالعه کردم و می‌پذیرم.
+                    </span>
+                  </label>
                   <BotProtectionWidget compact onChange={setBotPayload} resetKey={botResetKey} />
                   <button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || discountBusy}
                     className="btn-cta-emerald min-h-[46px] rounded-xl font-label text-label-lg disabled:opacity-60"
                   >
                     {submitting ? 'در حال ثبت سفارش...' : 'ثبت نهایی سفارش'}

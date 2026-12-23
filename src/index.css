@@ -1,64 +1,19 @@
+@import "./styles/fonts/vazirmatn-regular.css";
+@import "./styles/fonts/vazirmatn-medium.css";
+@import "./styles/fonts/vazirmatn-semibold.css";
+@import "./styles/fonts/vazirmatn-bold.css";
+@import "./styles/fonts/vazirmatn-extrabold.css";
+@import "./styles/fonts/material-symbols.css";
 @import "tailwindcss";
 
 /* --------------------------------------------------------------------------
-   Typography: Peyda (Headlines) + Estedad (Uniform Bilingual Persian & Latin)
-   with Vazirmatn fallback for rock-solid legibility across all weights
+   Typography: Vazirmatn, embedded as data URIs in src/styles/fonts (OFL,
+   see public/fonts/Vazirmatn-OFL.txt) so the repository is self-contained
+   text. No Google Fonts / CDN dependency: main audience is in Iran, where
+   external font hosts can be slow or unreachable. Material Symbols is a
+   local subset containing only the icons used in the app (regenerate the
+   subset before adding a new icon name, or the new icon will render blank).
    -------------------------------------------------------------------------- */
-@font-face {
-  font-family: "Peyda";
-  src: url("https://cdn.jsdelivr.net/gh/AmirAbbasVafaee/persian-fonts-cdn@main/fonts/peyda/PeydaWeb-SemiBold.woff2") format("woff2");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Peyda";
-  src: url("https://cdn.jsdelivr.net/gh/AmirAbbasVafaee/persian-fonts-cdn@main/fonts/peyda/PeydaWeb-Bold.woff2") format("woff2");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Peyda";
-  src: url("https://cdn.jsdelivr.net/gh/AmirAbbasVafaee/persian-fonts-cdn@main/fonts/peyda/PeydaWeb-ExtraBold.woff2") format("woff2");
-  font-weight: 800;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Estedad";
-  src: url("https://cdn.jsdelivr.net/gh/aminabedi68/Estedad@master/fonts/webfonts/Estedad-Regular.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Estedad";
-  src: url("https://cdn.jsdelivr.net/gh/aminabedi68/Estedad@master/fonts/webfonts/Estedad-Medium.woff2") format("woff2");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Estedad";
-  src: url("https://cdn.jsdelivr.net/gh/aminabedi68/Estedad@master/fonts/webfonts/Estedad-SemiBold.woff2") format("woff2");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Estedad";
-  src: url("https://cdn.jsdelivr.net/gh/aminabedi68/Estedad@master/fonts/webfonts/Estedad-Bold.woff2") format("woff2");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
 
 @theme {
   --color-surface: #06090e;
@@ -109,12 +64,12 @@
   --spacing-section: 64px;
   --spacing-page-margin: 24px;
 
-  --font-display: "Peyda", "Estedad", "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-headline: "Peyda", "Estedad", "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-title: "Estedad", "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-body: "Estedad", "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-label: "Estedad", "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-sans: "Estedad", "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-headline: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-title: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-body: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-label: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
 
   --text-display-lg: 46px;
   --text-display-lg--line-height: 60px;
@@ -163,7 +118,19 @@
   --text-label-md--line-height: 18px;
   --text-label-md--font-weight: 500;
 
-  --text-label-sm: 11.5px;
+  --text-body-sm: 13px;
+  --text-body-sm--line-height: 22px;
+  --text-body-sm--font-weight: 400;
+
+  --text-title-sm: 15px;
+  --text-title-sm--line-height: 22px;
+  --text-title-sm--font-weight: 600;
+
+  --text-headline-sm: 20px;
+  --text-headline-sm--line-height: 28px;
+  --text-headline-sm--font-weight: 700;
+
+  --text-label-sm: 12px;
   --text-label-sm--line-height: 16px;
   --text-label-sm--font-weight: 500;
 
@@ -174,7 +141,7 @@
 }
 
 html, body, input, button, select, textarea {
-  font-family: "Estedad", "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
   font-synthesis-weight: none;
   -webkit-font-smoothing: antialiased;
 }
@@ -189,23 +156,29 @@ input, select, textarea {
   font-size: 14px;
   line-height: 24px;
   transition: border-color 200ms cubic-bezier(0.22, 1, 0.36, 1),
-              box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
               background-color 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* iOS Safari auto-zooms focused fields below 16px; keep form text at 16px
+   on small screens so booking/checkout forms do not jump while typing. */
+@media (max-width: 640px) {
+  /* !important: text-body-sm/label-sm utility classes on fields would
+     otherwise outrank this element rule and re-enable iOS focus zoom. */
+  input, select, textarea {
+    font-size: 16px !important;
+  }
 }
 
 /* --------------------------------------------------------------------------
    Unified Tactile Button & Action Link Transition System
    -------------------------------------------------------------------------- */
 :where(button, a[class*="min-h-"], a[class*="rounded-"]):not(.leaflet-control a):not(.leaflet-container a) {
-  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-property: transform, background-color, border-color, color, opacity;
   transition-duration: 220ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (hover: hover) and (pointer: fine) {
-  :where(button:not(:disabled), a[class*="min-h-"], a[class*="rounded-lg"], a[class*="rounded-xl"], a[class*="rounded-full"]):not(.leaflet-control a):not(.leaflet-container a):hover {
-    transform: translateY(-1.5px);
-  }
 
   :where(button:not(:disabled), a)[class*="bg-primary"]:not(.bg-primary\/10):not(.bg-primary\/15):hover {
     box-shadow: 0 10px 26px -6px rgba(25, 230, 230, 0.42), 0 0 0 1px rgba(25, 230, 230, 0.35);
@@ -221,7 +194,7 @@ input, select, textarea {
   transition-duration: 110ms;
 }
 
-  :where(button, a):focus-visible {
+:where(button, a):focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px #06090e, 0 0 0 4px rgba(229, 193, 88, 0.72);
 }
@@ -280,8 +253,8 @@ input, select, textarea {
 }
 
 [data-theme-preset="modern_cobalt"] {
-  --cta-booking-from: #60a5fa;
-  --cta-booking-to: #2563eb;
+  --cta-booking-from: #2563eb;
+  --cta-booking-to: #1e40af;
   --cta-booking-text: #ffffff;
   --cta-booking-shadow: rgba(59, 130, 246, 0.3);
 }
@@ -325,7 +298,7 @@ input, select, textarea {
   }
 
   .btn-cta-telegram {
-    background-image: linear-gradient(135deg, #38bdf8, #0284c7);
+    background-image: linear-gradient(135deg, #0369a1, #075985);
     color: #ffffff;
     box-shadow: 0 8px 22px rgba(14, 165, 233, 0.28);
     border: 1px solid rgba(125, 211, 252, 0.38);
@@ -345,7 +318,7 @@ input, select, textarea {
   }
 
   .btn-cta-indigo {
-    background-image: linear-gradient(135deg, #818cf8, #4f46e5);
+    background-image: linear-gradient(135deg, #4f46e5, #3730a3);
     color: #ffffff;
     box-shadow: 0 8px 22px rgba(99, 102, 241, 0.26);
     border: 1px solid rgba(165, 180, 252, 0.35);
@@ -473,6 +446,13 @@ input, select, textarea {
 }
 
 .material-symbols-outlined {
+  font-family: "Material Symbols Outlined";
+  font-weight: normal;
+  font-style: normal;
+  letter-spacing: normal;
+  text-transform: none;
+  font-feature-settings: "liga";
+  -webkit-font-smoothing: antialiased;
   display: inline-block;
   width: 1em;
   height: 1em;
@@ -486,7 +466,7 @@ input, select, textarea {
 
 .leaflet-container {
   background: #06090e !important;
-  font-family: "Estedad", "Vazirmatn", system-ui, sans-serif !important;
+  font-family: "Vazirmatn", system-ui, sans-serif !important;
 }
 
 .leaflet-tile-pane {
@@ -513,3 +493,122 @@ input, select, textarea {
   overflow: visible !important;
 }
 
+
+
+/* Press feedback used across auth/account buttons */
+.btn-press {
+  transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.btn-press:active:not(:disabled) {
+  transform: scale(0.972);
+}
+
+/* --------------------------------------------------------------------------
+   Unified UI system (buttons / cards / forms / badges / panel navigation)
+   Use these classes for new UI so panels stay consistent and calm.
+   Hierarchy: one primary action per view; secondary = bordered; ghost = quiet;
+   danger = destructive only, always separated + confirmed.
+   -------------------------------------------------------------------------- */
+@layer components {
+  .ay-btn {
+    @apply inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-xl font-label text-label-lg border border-transparent select-none whitespace-nowrap;
+    transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, opacity 180ms ease;
+  }
+  .ay-btn:disabled, .ay-btn[aria-disabled="true"] {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+  .ay-btn-primary { @apply bg-primary text-on-primary; }
+  .ay-btn-primary:hover:not(:disabled) { filter: brightness(1.07); }
+  .ay-btn-secondary { @apply bg-surface-container border-outline text-pearl; }
+  .ay-btn-secondary:hover:not(:disabled) { @apply border-primary/60 text-primary; }
+  .ay-btn-ghost { @apply text-on-surface-variant; }
+  .ay-btn-ghost:hover:not(:disabled) { @apply bg-surface-container text-pearl; }
+  .ay-btn-danger { @apply bg-error/10 border-error/40 text-error; }
+  .ay-btn-danger:hover:not(:disabled) { @apply bg-error/20; }
+  .ay-btn-success { @apply bg-success/15 border-success/40 text-success; }
+  .ay-btn-sm { @apply min-h-[40px] px-3.5 text-label-md rounded-lg; }
+  .ay-btn-lg { @apply min-h-[52px] px-7 text-title-sm rounded-2xl; }
+  .ay-btn-block { @apply w-full; }
+
+  .ay-card {
+    @apply bg-surface-container border border-outline-variant rounded-2xl p-4 sm:p-5;
+  }
+  .ay-card-title { @apply font-title text-title-md text-pearl; }
+  .ay-card-subtitle { @apply font-label text-label-md text-on-surface-variant leading-relaxed; }
+
+  .ay-input {
+    @apply w-full min-h-[48px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl placeholder:text-on-surface-variant/70;
+  }
+  .ay-input:focus { @apply outline-none border-primary/70; box-shadow: 0 0 0 3px rgba(25, 230, 230, 0.16); }
+  .ay-input:disabled { opacity: 0.5; }
+  .ay-label { @apply block font-label text-label-md text-on-surface-variant mb-1.5; }
+  .ay-field-error { @apply font-label text-label-sm text-error mt-1.5; }
+  .ay-field-hint { @apply font-label text-label-sm text-on-surface-variant mt-1.5; }
+
+  .ay-badge {
+    @apply inline-flex items-center gap-1 px-2.5 py-1 rounded-full border font-label text-label-sm whitespace-nowrap;
+  }
+  .ay-badge-neutral { @apply bg-surface-container border-outline text-on-surface-variant; }
+  .ay-badge-primary { @apply bg-primary/10 border-primary/35 text-primary; }
+  .ay-badge-gold { @apply bg-gold-verified/10 border-gold-verified/40 text-gold-bright; }
+
+  .ay-chip {
+    @apply inline-flex items-center gap-1.5 min-h-[40px] px-4 rounded-full border border-outline bg-surface-container font-label text-label-md text-on-surface-variant whitespace-nowrap;
+  }
+  .ay-chip[aria-pressed="true"], .ay-chip-active {
+    @apply bg-primary/12 border-primary/50 text-primary;
+  }
+
+  /* Panel navigation: grouped, one visual language for owner/admin/barber/account */
+  .ay-nav-group-title {
+    @apply px-3 pt-3 pb-1 font-label text-[11px] font-bold tracking-wide text-on-surface-variant/80;
+  }
+  .ay-nav-item {
+    @apply w-full min-h-[44px] px-3 rounded-xl font-label text-label-md flex items-center justify-between gap-2 text-right border border-transparent text-on-surface-variant;
+    transition: background-color 160ms ease, color 160ms ease, border-color 160ms ease;
+  }
+  .ay-nav-item:hover { @apply bg-surface-container text-pearl; }
+  .ay-nav-item-active { @apply bg-primary/12 border-primary/45 text-primary; }
+  .ay-nav-badge {
+    @apply px-2 py-0.5 rounded-lg font-label text-[11px] tabular-nums shrink-0 bg-surface-container-high text-on-surface-variant;
+  }
+  .ay-nav-badge-alert { @apply bg-error/15 text-error; }
+
+  .ay-empty {
+    @apply flex flex-col items-center justify-center text-center gap-2 py-10 px-4 rounded-2xl border border-dashed border-outline bg-surface-container-low;
+  }
+  .ay-skeleton { @apply rounded-2xl bg-surface-container border border-outline-variant animate-pulse; }
+  .ay-section-title { @apply font-headline text-headline-sm text-pearl; }
+  .ay-page-title { @apply font-headline text-headline-md text-pearl; }
+  .ay-muted { @apply font-label text-label-md text-on-surface-variant leading-relaxed; }
+  .ay-table-wrap { @apply bg-surface-container border border-outline-variant rounded-2xl overflow-x-auto; }
+}
+
+/* Touch targets inside panels/account: never below 44px tall on any device,
+   even where older markup still carries min-h-[34px..42px] utilities. */
+#main-content button,
+#main-content input,
+#main-content select,
+#main-content a[class*="min-h-"] {
+  min-height: 44px;
+}
+
+/* Fixed mobile bottom bars must clear the iPhone home indicator
+   (viewport-fit=cover), and page roots reserve the same extra space so
+   the last content row is never hidden behind the bar. */
+.ay-bottom-bar {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+.ay-page-bottom-pad {
+  padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+}
+.ay-page-bottom-pad-lg {
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
+}
+@media (min-width: 1024px) {
+  .ay-page-bottom-pad,
+  .ay-page-bottom-pad-lg {
+    padding-bottom: 0;
+  }
+}

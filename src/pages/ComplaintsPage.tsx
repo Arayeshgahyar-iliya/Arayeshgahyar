@@ -14,7 +14,7 @@ import {
   type BotProtectionPayload,
   type ComplaintTrackResult,
 } from '../lib/api';
-import { resolveSiteLogo, resolveTelegramBotUrl } from '../lib/telegram';
+import { resolveSiteLogo, resolveTelegramBotUrl , resolveSocialUrl } from '../lib/telegram';
 
 type MsgType = 'complaint' | 'review' | 'feedback';
 type PageMode = 'submit' | 'track';
@@ -281,7 +281,7 @@ export default function ComplaintsPage() {
 
   return (
     <Layout>
-      <main className="flex-1 max-w-6xl w-full mx-auto px-gutter-md md:px-gutter-lg py-10 lg:py-14 flex flex-col gap-12">
+      <main id="main-content" className="flex-1 max-w-6xl w-full mx-auto px-gutter-md md:px-gutter-lg py-10 lg:py-14 flex flex-col gap-12">
         {/* Hero + Glass Trust Note */}
         <section className="flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-lg">
           <div className="flex flex-col gap-3 max-w-2xl">
@@ -719,7 +719,7 @@ export default function ComplaintsPage() {
                         type="button"
                         onClick={() => setRevStars(star)}
                         aria-label={`امتیاز ${toFaDigits(star)} ستاره`}
-                        className={`min-w-[40px] min-h-[40px] flex items-center justify-center rounded-md transition-colors ${
+                        className={`min-w-[44px] min-h-[44px] flex items-center justify-center rounded-md transition-colors ${
                           star <= revStars ? 'text-primary' : 'text-on-surface-variant/30'
                         }`}
                       >
@@ -1080,9 +1080,9 @@ export default function ComplaintsPage() {
             </p>
             <div className="flex flex-wrap gap-2 pt-2">
               {siteSettings.appearance.showSupportTelegram !== false &&
-                Boolean(siteSettings.supportTelegram?.trim()) && (
+                Boolean(resolveSocialUrl('telegram', siteSettings.supportTelegram)) && (
                   <a
-                    href={siteSettings.supportTelegram}
+                    href={resolveSocialUrl('telegram', siteSettings.supportTelegram)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="px-3 py-1.5 rounded-full bg-surface-container border border-outline text-label-sm text-primary inline-flex items-center gap-1.5 hover:border-primary"

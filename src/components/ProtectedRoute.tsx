@@ -1,5 +1,5 @@
 import React from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import type { UserRole } from '../lib/api';
 
@@ -11,6 +11,7 @@ interface ProtectedRouteProps {
 
 export function ProtectedRoute({ children, roles, permission }: ProtectedRouteProps) {
   const { authUser, authLoading, hasPermission } = useApp();
+  const location = useLocation();
 
   // Wait for server-side session verification before deciding access
   if (authLoading) {
@@ -22,9 +23,10 @@ export function ProtectedRoute({ children, roles, permission }: ProtectedRoutePr
     );
   }
 
-  // Strictly reject direct unauthenticated navigation back to the homepage
+  // Send guests to login and back to the page they asked for afterwards.
   if (!authUser) {
-    return <Navigate to="/" replace />;
+    const next = encodeURIComponent(`${location.pathname}${location.search}`);
+    return <Navigate to={`/login?next=${next}`} replace />;
   }
 
   const hasSalonMembership =

@@ -1,0 +1,297 @@
+import { Hono } from 'hono';
+import { nowUtcIso } from '../../db/client';
+import {
+  formatCardNumber,
+  getCardPaymentSettings,
+} from '../../payments';
+import type {
+  AppContext,
+  AppVariables,
+  Env,
+} from '../../types';
+
+export const PHONE_RE = /^09\d{9}$/;
+export const SHIPPING_FEE_TOMAN = 65_000;
+export const FREE_SHIPPING_FROM_TOMAN = 1_500_000;
+
+/** All 31 Iranian provinces for the structured address flow. */
+export const IRAN_PROVINCES = [
+  'آذربایجان شرقی', 'آذربایجان غربی', 'اردبیل', 'اصفهان', 'البرز', 'ایلام',
+  'بوشهر', 'تهران', 'چهارمحال و بختیاری', 'خراسان جنوبی', 'خراسان رضوی',
+  'خراسان شمالی', 'خوزستان', 'زنجان', 'سمنان', 'سیستان و بلوچستان', 'فارس',
+  'قزوین', 'قم', 'کردستان', 'کرمان', 'کرمانشاه', 'کهگیلویه و بویراحمد',
+  'گلستان', 'گیلان', 'لرستان', 'مازندران', 'مرکزی', 'هرمزگان', 'همدان', 'یزد',
+] as const;
+
+// Short-TTL in-isolate caches. Card settings are owner-editable, so the TTL is
+// deliberately small (30s): a card change propagates within half a minute
+// while repeat bot taps skip the settings query. Categories change rarely.
+let cardCache: { at: number; db: unknown; value: Awaited<ReturnType<typeof getCardPaymentSettings>> } | null = null;
+let categoryCache: { at: number; db: unknown; value: Array<{ id: string; name: string }> } | null = null;
+
+/** Per-request edit target: callback message to edit in place (speed + UX). */
+export const editTargets = new WeakMap<object, { messageId: number; consumed: boolean }>();
+
+export type InlineButton = {
+  text: string;
+  callback_data?: string;
+  url?: string;
+  copy_text?: { text: string };
+};
+export type ReplyMarkup =
+  | { inline_keyboard: InlineButton[][] }
+  | {
+      keyboard: Array<Array<{ text: string; request_contact?: boolean }>>;
+      resize_keyboard?: boolean;
+      one_time_keyboard?: boolean;
+    }
+  | { remove_keyboard: true };
+
+export interface BotState {
+  step?:
+    | 'awaiting_contact'
+    | 'awaiting_address'
+    | 'awaiting_details'
+    | 'awaiting_receipt'
+    | 'awaiting_support'
+    | 'awaiting_track'
+    | 'awaiting_broadcast'
+    | 'awaiting_search'
+    | 'awaiting_link'
+    | 'awaiting_name'
+    | 'awaiting_ticket_reply'
+    | 'awaiting_discount'
+    | 'awaiting_province';
+  productId?: string;
+  quantity?: number;
+  groupId?: string;
+  /** 'cart' checks out telegram_cart_items; default is the single product. */
+  mode?: 'cart' | 'single';
+  province?: string;
+  ticketId?: string;
+  broadcastText?: string;
+  broadcastNonce?: string;
+  /** Epoch ms when the state was set; stale states are discarded. */
+  at?: number;
+}
+
+export interface ProductRow {
+  id: string;
+  name: string;
+  category: string;
+  price: number;
+  discount_price: number | null;
+  supply_type: 'warehouse' | 'partner';
+  commission_rate: number;
+  seller_salon_id: string | null;
+  seller_name: string;
+  description: string;
+  stock_qty: number;
+  delivery_type: 'physical' | 'digital' | 'service';
+  brand: string;
+  telegram_photo_file_id: string | null;
+  digital_file_id: string | null;
+  digital_file_type: string | null;
+}
+
+export function faNum(value: number): string {
+  return Math.round(value).toLocaleString('fa-IR');
+}
+
+export function effectivePrice(p: { price: number; discount_price: number | null }): number {
+  return p.discount_price && p.discount_price > 0 && p.discount_price < p.price
+    ? p.discount_price
+    : p.price;
+}
+
+export function normalizePhone(raw: string): string {
+  const digits = raw.replace(/[^\d+]/g, '');
+  if (digits.startsWith('+98')) return `0${digits.slice(3)}`;
+  if (digits.startsWith('98') && digits.length === 12) return `0${digits.slice(2)}`;
+  return digits;
+}
+
+export const STATUS_FA: Record<string, string> = {
+  pending: 'در انتظار تأیید',
+  confirmed: 'تأییدشده',
+  shipped: 'ارسال‌شده',
+  delivered: 'تحویل‌شده',
+  canceled: 'لغوشده',
+};
+export const PAYMENT_FA: Record<string, string> = {
+  unpaid: 'پرداخت‌نشده',
+  pending: 'در انتظار پرداخت',
+  paid: 'پرداخت‌شده',
+  failed: 'پرداخت ناموفق',
+  refunded: 'مستردشده',
+};
+
+export async function cachedCardSettings(db: AppContext['env']['DB']) {
+  if (cardCache && cardCache.db === db && Date.now() - cardCache.at < 30_000) return cardCache.value;
+  const value = await getCardPaymentSettings(db);
+  cardCache = { at: Date.now(), db, value };
+  return value;
+}
+
+export interface CartLine {
+  product_id: string; name: string; category: string; price: number; discount_price: number | null;
+  stock_qty: number; delivery_type: 'physical' | 'digital' | 'service';
+  quantity: number; is_active: number; deleted_at: string | null;
+}
+
+export async function reply(
+  c: AppContext,
+  chatId: string,
+  text: string,
+  replyMarkup?: ReplyMarkup,
+  callbackQueryId?: string
+) {
+  const token = c.env.TELEGRAM_BOT_TOKEN?.trim();
+  if (token) {
+    const api = `https://api.telegram.org/bot${token}`;
+    const post = (method: string, payload: Record<string, unknown>) =>
+      fetch(`${api}/${method}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).catch(() => undefined);
+    // Answer the tap immediately and in parallel with the content call:
+    // the button spinner stops without waiting for the message round-trip.
+    const jobs: Array<Promise<unknown>> = [];
+    if (callbackQueryId) {
+      jobs.push(post('answerCallbackQuery', { callback_query_id: callbackQueryId }));
+    }
+    const target = editTargets.get(c);
+    const canEdit =
+      callbackQueryId && target && !target.consumed &&
+      !(replyMarkup && 'keyboard' in replyMarkup);
+    if (canEdit) {
+      target.consumed = true;
+      jobs.push(
+        post('editMessageText', {
+          chat_id: chatId,
+          message_id: target.messageId,
+          text,
+          reply_markup: replyMarkup,
+        }).then(async (res) => {
+          // Photo messages / unchanged text reject edits; fall back once.
+          if (!res || !res.ok) {
+            await post('sendMessage', { chat_id: chatId, text, reply_markup: replyMarkup });
+          }
+        })
+      );
+    } else {
+      jobs.push(post('sendMessage', { chat_id: chatId, text, reply_markup: replyMarkup }));
+    }
+    await Promise.all(jobs);
+    return c.json({ ok: true });
+  }
+  return c.json({
+    method: 'sendMessage',
+    chat_id: chatId,
+    text,
+    ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
+  });
+}
+
+export function mainMenu(c: AppContext): ReplyMarkup {
+  return {
+    inline_keyboard: [
+      [{ text: '🛍 محصولات', callback_data: 'products' }],
+      [
+        { text: '🗂 دسته‌بندی‌ها', callback_data: 'cats' },
+        { text: '🔎 جستجو', callback_data: 'search' },
+      ],
+      [
+        { text: '🛒 سبد خرید', callback_data: 'cart' },
+        { text: '❤️ علاقه‌مندی‌ها', callback_data: 'favorites' },
+      ],
+      [
+        { text: '📦 سفارش‌های من', callback_data: 'myorders' },
+        { text: '🔎 پیگیری سفارش', callback_data: 'track' },
+      ],
+      [
+        { text: '👤 حساب و اتصال سایت', callback_data: 'profile' },
+        { text: '🎧 پشتیبانی', callback_data: 'support' },
+      ],
+      [
+        { text: '📅 نوبت‌های من', callback_data: 'appointments' },
+        { text: '🔔 اعلان‌ها', callback_data: 'notifications' },
+      ],
+      [
+        { text: '📖 راهنمای خرید', callback_data: 'guide' },
+        { text: '❓ پرسش‌های پرتکرار', callback_data: 'faq' },
+      ],
+      [
+        { text: '📣 کانال رسمی', url: 'https://t.me/arayeshgahyar' },
+        { text: '🌐 وب‌سایت', url: c.env.APP_ORIGIN },
+      ],
+    ],
+  };
+}
+
+export const homeRow: InlineButton[] = [{ text: '🏠 خانه', callback_data: 'menu' }];
+
+export async function setState(c: AppContext, telegramUserId: string, state: BotState) {
+  if (state.step) state = { ...state, at: Date.now() };
+  await c.env.DB.prepare(
+    `UPDATE telegram_users SET state_json = ?, updated_at = ? WHERE telegram_user_id = ?`
+  )
+    .bind(JSON.stringify(state), nowUtcIso(), telegramUserId)
+    .run();
+}
+
+export async function cardPaymentInstructions(
+  c: AppContext,
+  groupId: string,
+  totalToman: number,
+  orderCode: string
+): Promise<{ text: string; markup: ReplyMarkup } | null> {
+  const card = await cachedCardSettings(c.env.DB);
+  if (!card.enabled) return null;
+  const text = [
+    `💳 پرداخت کارت‌به‌کارت سفارش ${orderCode}`,
+    `مبلغ دقیق: ${faNum(totalToman)} تومان`,
+    `شماره کارت: ${formatCardNumber(card.cardNumber)}`,
+    card.cardHolderName ? `به نام: ${card.cardHolderName}` : '',
+    card.cardBankName ? `بانک: ${card.cardBankName}` : '',
+    '',
+    `پس از واریز، عکس رسید را همین‌جا بفرستید تا پرداخت بررسی و سفارش تأیید شود. موجودی تا ${faNum(card.expiryMinutes)} دقیقه برای شما رزرو است؛ پس از آن سفارش پرداخت‌نشده لغو می‌شود.`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  return {
+    text,
+    markup: {
+      inline_keyboard: [
+        [{ text: '📋 کپی شماره کارت', copy_text: { text: card.cardNumber } }],
+        [{ text: '📋 کپی مبلغ (تومان)', copy_text: { text: String(Math.round(totalToman)) } }],
+        [{ text: '❌ انصراف از پرداخت', callback_data: 'menu' }],
+      ],
+    },
+  };
+}
+
+export async function listCategories(c: AppContext) {
+  if (categoryCache && categoryCache.db === c.env.DB && Date.now() - categoryCache.at < 60_000) return categoryCache.value;
+  const rows = await c.env.DB.prepare(
+    `SELECT id, name FROM product_categories WHERE is_active = 1 ORDER BY sort_order, name`
+  ).all<{ id: string; name: string }>().catch(() => ({ results: [] as Array<{ id: string; name: string }> }));
+  categoryCache = { at: Date.now(), db: c.env.DB, value: rows.results };
+  return rows.results;
+}
+
+export type TelegramRouter = Hono<{ Bindings: Env; Variables: AppVariables }>;
+
+/** Per-update values the webhook preamble resolves once for the handlers. */
+export interface WebhookContext {
+  c: AppContext;
+  callback: Record<string, unknown> | undefined;
+  msg: Record<string, unknown> | undefined;
+  from: Record<string, unknown>;
+  telegramUserId: string;
+  chatId: string;
+  tgUser: { phone: string | null; state_json: string; is_blocked: number } | null;
+  state: BotState;
+  customerName: string;
+}

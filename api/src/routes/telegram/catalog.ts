@@ -1,0 +1,190 @@
+import type { AppContext } from '../../types';
+import { mainMenu, listCategories, homeRow, effectivePrice, reply, faNum } from './shared';
+import type { InlineButton, ProductRow } from './shared';
+
+interface ProductFilter { category?: string; categoryId?: string; query?: string }
+
+function likePattern(raw: string): string {
+  // Persian/Arabic letter variants must match each other (ی/ي, ک/ك).
+  const norm = raw.replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/‌/g, ' ').trim();
+  return `%${norm.replace(/[%_\\]/g, '\\$&')}%`;
+}
+
+export async function showProducts(
+  c: AppContext,
+  chatId: string,
+  callbackQueryId?: string,
+  page = 0,
+  filter: ProductFilter = {}
+) {
+  const pageSize = 8;
+  const safePage = Math.min(1000, Math.max(0, Math.floor(Number.isFinite(page) ? page : 0) || 0));
+  const where = ['is_active = 1', 'deleted_at IS NULL', "(delivery_type != 'physical' OR stock_qty > 0)"];
+  const binds: Array<string | number> = [];
+  if (filter.category) { where.push('category = ?'); binds.push(filter.category); }
+  if (filter.query) {
+    const pat = likePattern(filter.query);
+    where.push(`(name LIKE ? ESCAPE '\\' OR brand LIKE ? ESCAPE '\\'
+      OR category LIKE ? ESCAPE '\\' OR search_keywords LIKE ? ESCAPE '\\')`);
+    binds.push(pat, pat, pat, pat);
+  }
+  const rows = await c.env.DB.prepare(
+    `SELECT id, name, price, discount_price, stock_qty, delivery_type
+       FROM products WHERE ${where.join(' AND ')}
+      ORDER BY popularity DESC, created_at DESC
+      LIMIT ? OFFSET ?`
+  )
+    .bind(...binds, pageSize + 1, safePage * pageSize)
+    .all<{
+      id: string; name: string; price: number; discount_price: number | null;
+      stock_qty: number; delivery_type: string;
+    }>();
+  const hasNext = rows.results.length > pageSize;
+  const items = rows.results.slice(0, pageSize);
+  const title = filter.query
+    ? `نتیجه جستجوی «${filter.query}»`
+    : filter.category
+      ? `دسته «${filter.category}»`
+      : 'محصولات فروشگاه آرایشگاه‌یار';
+  if (items.length === 0) {
+    return reply(c, chatId, `${title}: محصولی پیدا نشد.`, {
+      inline_keyboard: [
+        [{ text: '🗂 دسته‌بندی‌ها', callback_data: 'cats' }, { text: '🔎 جستجوی دیگر', callback_data: 'search' }],
+        homeRow,
+      ],
+    }, callbackQueryId);
+  }
+  const buttons: InlineButton[][] = items.map((p) => [
+    { text: `${p.name} — ${faNum(effectivePrice(p))} تومان`, callback_data: `p:${p.id}` },
+  ]);
+  const nav: InlineButton[] = [];
+  const pageCb = (pg: number) =>
+    filter.categoryId
+      ? `cat:${filter.categoryId}:${pg}`
+      : filter.query
+        ? `searchpage:${pg}`
+        : `products:${pg}`;
+  if (safePage > 0) nav.push({ text: '⬅️ قبلی', callback_data: pageCb(safePage - 1) });
+  if (hasNext) nav.push({ text: 'بعدی ➡️', callback_data: pageCb(safePage + 1) });
+  if (nav.length) buttons.push(nav);
+  buttons.push([
+    { text: '🛒 سبد خرید', callback_data: 'cart' },
+    { text: '🌐 همه در سایت', url: `${c.env.APP_ORIGIN.replace(/\/$/, '')}/store` },
+  ]);
+  buttons.push(homeRow);
+  return reply(
+    c, chatId,
+    `${title} — صفحه ${faNum(safePage + 1)}\nقیمت و موجودی لحظه‌ای از سایت است:`,
+    { inline_keyboard: buttons }, callbackQueryId
+  );
+}
+
+export async function showCategories(c: AppContext, chatId: string, callbackQueryId?: string) {
+  const cats = await listCategories(c);
+  if (!cats.length) return showProducts(c, chatId, callbackQueryId);
+  const buttons: InlineButton[][] = [];
+  for (let i = 0; i < cats.length; i += 2) {
+    buttons.push(cats.slice(i, i + 2).map((cat) => ({
+      text: cat.name, callback_data: `cat:${cat.id}:0`,
+    })));
+  }
+  buttons.push([{ text: '🛍 همه محصولات', callback_data: 'products' }, { text: '🔎 جستجو', callback_data: 'search' }]);
+  buttons.push(homeRow);
+  return reply(c, chatId, '🗂 یک دسته را انتخاب کنید:', { inline_keyboard: buttons }, callbackQueryId);
+}
+
+export async function showFavorites(c: AppContext, chatId: string, telegramUserId: string, callbackQueryId?: string) {
+  const rows = await c.env.DB.prepare(
+    `SELECT p.id, p.name, p.price, p.discount_price
+       FROM telegram_favorites f JOIN products p ON p.id = f.product_id
+      WHERE f.telegram_user_id = ? AND p.is_active = 1 AND p.deleted_at IS NULL
+      ORDER BY f.created_at DESC LIMIT 20`
+  ).bind(telegramUserId).all<{ id: string; name: string; price: number; discount_price: number | null }>();
+  if (!rows.results.length) {
+    return reply(c, chatId, '❤️ هنوز محصولی به علاقه‌مندی‌ها اضافه نکرده‌اید. روی صفحه هر محصول دکمه قلب را بزنید.', {
+      inline_keyboard: [[{ text: '🛍 محصولات', callback_data: 'products' }], homeRow],
+    }, callbackQueryId);
+  }
+  const buttons: InlineButton[][] = rows.results.map((p) => [
+    { text: `${p.name} — ${faNum(effectivePrice(p))} تومان`, callback_data: `p:${p.id}` },
+    { text: '🛒➕', callback_data: `cartadd:${p.id}` },
+  ]);
+  buttons.push([{ text: '🛒 سبد خرید', callback_data: 'cart' }], homeRow);
+  return reply(c, chatId, '❤️ علاقه‌مندی‌های شما:', { inline_keyboard: buttons }, callbackQueryId);
+}
+
+export async function showProduct(c: AppContext, chatId: string, productId: string, callbackQueryId?: string) {
+  const p = await c.env.DB.prepare(
+    `SELECT id, name, category, price, discount_price, supply_type, commission_rate,
+            seller_salon_id, seller_name, description, stock_qty,
+            delivery_type, brand, telegram_photo_file_id, digital_file_id, digital_file_type
+       FROM products WHERE id = ? AND is_active = 1 AND deleted_at IS NULL`
+  )
+    .bind(productId)
+    .first<ProductRow>();
+  if (!p) return reply(c, chatId, 'این محصول یافت نشد یا غیرفعال شده است.', mainMenu(c), callbackQueryId);
+
+  const price = effectivePrice(p);
+  const typeFa = { physical: 'فیزیکی', digital: 'دیجیتال', service: 'خدماتی' }[p.delivery_type];
+  const lines = [
+    p.name,
+    p.brand ? `برند: ${p.brand}` : '',
+    '',
+    p.description?.slice(0, 500) ?? '',
+    '',
+    `قیمت: ${faNum(price)} تومان`,
+    `نوع تحویل: ${typeFa}`,
+    `فروشنده: ${p.seller_name}`,
+    p.delivery_type === 'physical'
+      ? p.stock_qty > 0
+        ? `موجودی: ${faNum(p.stock_qty)} عدد`
+        : 'موجودی: ناموجود'
+      : '',
+  ].filter((line, i, arr) => line !== '' || (i > 0 && arr[i - 1] !== ''));
+  const buttons: InlineButton[][] = [];
+  if (p.delivery_type !== 'physical') {
+    buttons.push([{ text: '🛒 خرید', callback_data: `buy:${p.id}:1` }]);
+  } else if (p.stock_qty > 0) {
+    buttons.push([1, 2, 3].map((q) => ({ text: `خرید ${faNum(q)} عدد`, callback_data: `buy:${p.id}:${q}` })));
+  }
+  buttons.push([
+    { text: '🛒 افزودن به سبد', callback_data: `cartadd:${p.id}` },
+    { text: '❤️ علاقه‌مندی', callback_data: `fav:${p.id}` },
+  ]);
+  buttons.push([
+    { text: '🔙 بازگشت به محصولات', callback_data: 'products' },
+    { text: '🌐 مشاهده در سایت', url: `${c.env.APP_ORIGIN.replace(/\/$/, '')}/product/${encodeURIComponent(p.id)}` },
+  ]);
+  const caption = lines.join('\n').slice(0, 1024);
+  if (p.telegram_photo_file_id) {
+    const token = c.env.TELEGRAM_BOT_TOKEN?.trim();
+    if (token) {
+      if (callbackQueryId) {
+        await fetch(`https://api.telegram.org/bot${token}/answerCallbackQuery`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ callback_query_id: callbackQueryId }),
+        }).catch(() => undefined);
+      }
+      await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          photo: p.telegram_photo_file_id,
+          caption,
+          reply_markup: { inline_keyboard: buttons },
+        }),
+      }).catch(() => undefined);
+      return c.json({ ok: true });
+    }
+    return c.json({
+      method: 'sendPhoto',
+      chat_id: chatId,
+      photo: p.telegram_photo_file_id,
+      caption,
+      reply_markup: { inline_keyboard: buttons },
+    });
+  }
+  return reply(c, chatId, lines.join('\n'), { inline_keyboard: buttons }, callbackQueryId);
+}

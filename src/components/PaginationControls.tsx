@@ -59,7 +59,7 @@ export function PaginationControls({
             type="button"
             disabled={safePage <= 1}
             onClick={() => onPageChange(safePage - 1)}
-            className="min-h-[42px] px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-md inline-flex items-center gap-1 hover:border-primary disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap transition-colors"
+            className="min-h-[44px] px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-md inline-flex items-center gap-1 hover:border-primary disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap transition-colors"
           >
             <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
               chevron_right
@@ -81,7 +81,7 @@ export function PaginationControls({
                 type="button"
                 onClick={() => onPageChange(item)}
                 aria-current={item === safePage ? 'page' : undefined}
-                className={`min-w-[42px] min-h-[42px] px-3 rounded-xl font-label text-label-md tabular-nums transition-colors whitespace-nowrap ${
+                className={`min-w-[44px] min-h-[44px] px-3 rounded-xl font-label text-label-md tabular-nums transition-colors whitespace-nowrap ${
                   item === safePage
                     ? 'bg-primary text-on-primary shadow-[0_4px_14px_rgba(25,230,230,0.22)]'
                     : 'bg-surface-container border border-outline-variant text-pearl hover:border-primary'
@@ -96,7 +96,7 @@ export function PaginationControls({
             type="button"
             disabled={safePage >= totalPages}
             onClick={() => onPageChange(safePage + 1)}
-            className="min-h-[42px] px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-md inline-flex items-center gap-1 hover:border-primary disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap transition-colors"
+            className="min-h-[44px] px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-md inline-flex items-center gap-1 hover:border-primary disabled:opacity-40 disabled:cursor-not-allowed whitespace-nowrap transition-colors"
           >
             <span>صفحه بعد</span>
             <span className="material-symbols-outlined text-title-sm" aria-hidden="true">

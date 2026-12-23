@@ -82,7 +82,7 @@ const DEFAULT_SITE_SETTINGS: SiteSettings = {
   siteLogoUrl: '',
   supportTelegram: 'https://t.me/arayeshgahyar',
   storeBotHandle: 'https://t.me/ArayeshgahyarStoreBot',
-  supportEmail: '',
+  supportEmail: 'arayeshgahyar@atomicmail.io',
   instagramHandle: 'https://instagram.com/arayeshgahyar',
   baleHandle: 'https://ble.ir/arayeshgahyar',
   eitaaHandle: 'https://eitaa.com/arayeshgahyar',
@@ -207,12 +207,16 @@ interface AppContextValue {
       deliveryAddress: string;
       productId?: string;
       quantity?: number;
+      discountCode?: string;
     } & BotProtectionPayload
   ) => Promise<{
     orderCode: string;
     orderCodes: string[];
     groupCode: string;
+    groupId?: string;
     totalAmount: number;
+    discountAmount?: number;
+    discountCode?: string | null;
     paymentMode: string;
   }>;
 
@@ -423,13 +427,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         deliveryAddress: string;
         productId?: string;
         quantity?: number;
+        discountCode?: string;
       } & BotProtectionPayload
     ) => {
       const result = await apiFetch<{
         orderCode: string;
         orderCodes: string[];
         groupCode: string;
+        groupId?: string;
         totalAmount: number;
+        discountAmount?: number;
+        discountCode?: string | null;
         paymentMode: string;
       }>('/api/v1/orders/checkout', {
         method: 'POST',

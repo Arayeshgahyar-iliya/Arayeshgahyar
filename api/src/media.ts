@@ -38,6 +38,89 @@ function base64ToUint8(b64: string): Uint8Array {
   return out;
 }
 
+/**
+ * Remove privacy-bearing metadata (EXIF/GPS, XMP, PNG text chunks, JPEG
+ * comments) without re-encoding. Uploaded salon/product/avatar photos must
+ * not publish the photographer's location/device data.
+ */
+export function stripImageMetadata(bytes: Uint8Array, mimeType: string): Uint8Array {
+  try {
+    if (mimeType === 'image/jpeg' && bytes.length > 4 && bytes[0] === 0xff && bytes[1] === 0xd8) {
+      const parts: Uint8Array[] = [bytes.subarray(0, 2)];
+      let offset = 2;
+      while (offset + 4 <= bytes.length) {
+        if (bytes[offset] !== 0xff) break;
+        const marker = bytes[offset + 1];
+        if (marker === 0xda) { parts.push(bytes.subarray(offset)); offset = bytes.length; break; }
+        const segLen = (bytes[offset + 2] << 8) | bytes[offset + 3];
+        if (segLen < 2 || offset + 2 + segLen > bytes.length) break;
+        // Drop APP1 (EXIF/XMP), APP13 (Photoshop IRB), COM (comment).
+        if (![0xe1, 0xed, 0xfe].includes(marker)) parts.push(bytes.subarray(offset, offset + 2 + segLen));
+        offset += 2 + segLen;
+      }
+      if (offset < bytes.length && parts.length === 1) return bytes;
+      const total = parts.reduce((n, x) => n + x.length, 0);
+      const out = new Uint8Array(total); let pos = 0;
+      for (const part of parts) { out.set(part, pos); pos += part.length; }
+      return out;
+    }
+    if (mimeType === 'image/png' && bytes.length > 8) {
+      const parts: Uint8Array[] = [bytes.subarray(0, 8)];
+      let offset = 8;
+      while (offset + 12 <= bytes.length) {
+        const len = new DataView(bytes.buffer, bytes.byteOffset + offset, 4).getUint32(0, false);
+        const type = String.fromCharCode(bytes[offset+4], bytes[offset+5], bytes[offset+6], bytes[offset+7]);
+        const end = offset + 12 + len;
+        if (end > bytes.length) break;
+        if (!['eXIf','tEXt','iTXt','zTXt','tIME'].includes(type)) parts.push(bytes.subarray(offset, end));
+        offset = end;
+        if (type === 'IEND') break;
+      }
+      const total = parts.reduce((n, x) => n + x.length, 0);
+      const out = new Uint8Array(total); let pos = 0;
+      for (const part of parts) { out.set(part, pos); pos += part.length; }
+      return out;
+    }
+    if (mimeType === 'image/webp' && bytes.length > 12) {
+      const parts: Uint8Array[] = [];
+      let offset = 12;
+      while (offset + 8 <= bytes.length) {
+        const type = String.fromCharCode(bytes[offset], bytes[offset+1], bytes[offset+2], bytes[offset+3]);
+        const len = bytes[offset+4] | (bytes[offset+5] << 8) | (bytes[offset+6] << 16) | (bytes[offset+7] << 24);
+        const end = offset + 8 + len + (len % 2);
+        if (len < 0 || end > bytes.length) break;
+        if (!['EXIF','XMP '].includes(type)) {
+          const chunk = new Uint8Array(bytes.subarray(offset, end));
+          if (type === 'VP8X' && chunk.length > 8) chunk[8] &= ~0x0c; // clear EXIF/XMP flags
+          parts.push(chunk);
+        }
+        offset = end;
+      }
+      const bodyLen = parts.reduce((n, x) => n + x.length, 0);
+      const out = new Uint8Array(12 + bodyLen);
+      out.set(bytes.subarray(0, 12), 0);
+      const riffSize = 4 + bodyLen;
+      out[4] = riffSize & 0xff; out[5] = (riffSize >> 8) & 0xff;
+      out[6] = (riffSize >> 16) & 0xff; out[7] = (riffSize >> 24) & 0xff;
+      let pos = 12;
+      for (const part of parts) { out.set(part, pos); pos += part.length; }
+      return out;
+    }
+  } catch { return bytes; }
+  return bytes;
+}
+
+// Decompression-bomb guard: a small file may declare enormous dimensions
+// (e.g. VP8X allows 16M x 16M) and exhaust viewer memory. 50 MP still
+// covers high-end phone cameras.
+export const MAX_IMAGE_PIXELS = 50_000_000;
+
+function saneDimensions(width: number, height: number): { width: number; height: number } | null {
+  if (width < 1 || height < 1 || width > 12000 || height > 12000) return null;
+  if (width * height > MAX_IMAGE_PIXELS) return null;
+  return { width, height };
+}
+
 export function extractImageDimensions(
   bytes: Uint8Array,
   mimeType: string
@@ -56,8 +139,7 @@ export function extractImageDimensions(
       const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
       const width = view.getUint32(16, false);
       const height = view.getUint32(20, false);
-      if (width < 1 || height < 1 || width > 12000 || height > 12000) return null;
-      return { width, height };
+      return saneDimensions(width, height);
     }
 
     if (mimeType === 'image/jpeg') {
@@ -89,8 +171,7 @@ export function extractImageDimensions(
         if (isSof && offset + 8 < bytes.length) {
           const height = (bytes[offset + 5] << 8) | bytes[offset + 6];
           const width = (bytes[offset + 7] << 8) | bytes[offset + 8];
-          if (width < 1 || height < 1 || width > 12000 || height > 12000) return null;
-          return { width, height };
+          return saneDimensions(width, height);
         }
         offset += 2 + segLen;
       }
@@ -104,8 +185,7 @@ export function extractImageDimensions(
         if (bytes[23] !== 0x9d || bytes[24] !== 0x01 || bytes[25] !== 0x2a) return null;
         const width = (bytes[26] | (bytes[27] << 8)) & 0x3fff;
         const height = (bytes[28] | (bytes[29] << 8)) & 0x3fff;
-        if (width < 1 || height < 1) return null;
-        return { width, height };
+        return saneDimensions(width, height);
       }
       if (chunk === 'VP8L') {
         if (bytes[20] !== 0x2f) return null;
@@ -115,14 +195,12 @@ export function extractImageDimensions(
         const b4 = bytes[24];
         const width = 1 + (((b2 & 0x3f) << 8) | b1);
         const height = 1 + (((b4 & 0x0f) << 10) | (b3 << 2) | ((b2 & 0xc0) >> 6));
-        if (width < 1 || height < 1) return null;
-        return { width, height };
+        return saneDimensions(width, height);
       }
       if (chunk === 'VP8X') {
         const width = 1 + (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16));
         const height = 1 + (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16));
-        if (width < 1 || height < 1) return null;
-        return { width, height };
+        return saneDimensions(width, height);
       }
       return null;
     }

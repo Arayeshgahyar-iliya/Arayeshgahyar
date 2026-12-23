@@ -1,0 +1,822 @@
+import type { Dispatch, FormEvent, SetStateAction } from 'react';
+import { PasswordInput } from '../PasswordInput';
+import { toFaDigits } from '../../data/mockData';
+import { formatJalaliDateTime, type AuthUser, type UserSessionItem } from '../../lib/api';
+import { formatCountdownFa, normalizeOtpDigits, type AccountTab } from './shared';
+
+export interface AccountSecuritySectionProps {
+  authUser: AuthUser;
+  setActiveTab: (tab: AccountTab) => void;
+  setErrorMsg: Dispatch<SetStateAction<string | null>>;
+  sessions: UserSessionItem[];
+  savingAction: boolean;
+  emailActionBusy: boolean;
+  twoFaBusy: boolean;
+  busySessionId: string | null;
+  minPasswordLen: number;
+  pwChangeMode: 'password' | 'email_otp';
+  setPwChangeMode: Dispatch<SetStateAction<'password' | 'email_otp'>>;
+  currentPassword: string;
+  setCurrentPassword: Dispatch<SetStateAction<string>>;
+  pwChangeOtpSent: boolean;
+  pwChangeOtpCode: string;
+  setPwChangeOtpCode: Dispatch<SetStateAction<string>>;
+  pwChangeOtpBusy: boolean;
+  devPwChangeHint: string | null;
+  newPassword: string;
+  setNewPassword: Dispatch<SetStateAction<string>>;
+  confirmNewPassword: string;
+  setConfirmNewPassword: Dispatch<SetStateAction<string>>;
+  emailCode: string;
+  setEmailCode: Dispatch<SetStateAction<string>>;
+  devEmailHint: string | null;
+  nowTick: number;
+  emailOtpCooldownUntil: number;
+  emailOtpExpiresAt: number;
+  pwChangeOtpCooldownUntil: number;
+  pwChangeOtpExpiresAt: number;
+  totpSetupData: { secret: string; otpauthUrl: string } | null;
+  setTotpSetupData: Dispatch<SetStateAction<{ secret: string; otpauthUrl: string } | null>>;
+  totpQrDataUrl: string | null;
+  setTotpQrDataUrl: Dispatch<SetStateAction<string | null>>;
+  totpCopied: boolean;
+  setTotpCopied: Dispatch<SetStateAction<boolean>>;
+  totpConfirmCode: string;
+  setTotpConfirmCode: Dispatch<SetStateAction<string>>;
+  recoveryCodes: string[] | null;
+  disablePassword: string;
+  setDisablePassword: Dispatch<SetStateAction<string>>;
+  disableCode: string;
+  setDisableCode: Dispatch<SetStateAction<string>>;
+  deletePassword: string;
+  setDeletePassword: Dispatch<SetStateAction<string>>;
+  deleteBusy: boolean;
+  telegramLinked: boolean | null;
+  telegramStatusError: boolean;
+  telegramLinkCode: string | null;
+  telegramBusy: boolean;
+  telegramCopied: boolean;
+  telegramIdentifier: string;
+  setTelegramIdentifier: Dispatch<SetStateAction<string>>;
+  telegramRequestState: { status: 'message_sent' } | { status: 'deep_link'; deepLink: string; reason?: string } | null;
+  telegramConfirmCode: string;
+  setTelegramConfirmCode: Dispatch<SetStateAction<string>>;
+  handleRequestPwChangeOtp: () => Promise<void>;
+  handleChangePassword: (e: FormEvent) => Promise<void>;
+  handleSendEmailOtp: () => Promise<void>;
+  handleVerifyEmail: (e: FormEvent) => Promise<void>;
+  handleStart2FA: () => Promise<void>;
+  handleEnable2FA: (e: FormEvent) => Promise<void>;
+  handleDisable2FA: (e: FormEvent) => Promise<void>;
+  loadTelegramLinkStatus: () => Promise<void>;
+  handleCreateTelegramLinkCode: () => Promise<void>;
+  handleCopyTelegramLinkCode: () => Promise<void>;
+  handleTelegramLinkRequest: (e: FormEvent) => Promise<void>;
+  handleTelegramLinkConfirm: (e: FormEvent) => Promise<void>;
+  handleUnlinkTelegram: () => Promise<void>;
+  handleDeleteAccount: (e: FormEvent) => Promise<void>;
+  handleRevokeSession: (id: string) => Promise<void>;
+  handleLogoutAll: () => Promise<void>;
+}
+
+export function AccountSecuritySection({
+  authUser,
+  setActiveTab,
+  setErrorMsg,
+  sessions,
+  savingAction,
+  emailActionBusy,
+  twoFaBusy,
+  busySessionId,
+  minPasswordLen,
+  pwChangeMode,
+  setPwChangeMode,
+  currentPassword,
+  setCurrentPassword,
+  pwChangeOtpSent,
+  pwChangeOtpCode,
+  setPwChangeOtpCode,
+  pwChangeOtpBusy,
+  devPwChangeHint,
+  newPassword,
+  setNewPassword,
+  confirmNewPassword,
+  setConfirmNewPassword,
+  emailCode,
+  setEmailCode,
+  devEmailHint,
+  nowTick,
+  emailOtpCooldownUntil,
+  emailOtpExpiresAt,
+  pwChangeOtpCooldownUntil,
+  pwChangeOtpExpiresAt,
+  totpSetupData,
+  setTotpSetupData,
+  totpQrDataUrl,
+  setTotpQrDataUrl,
+  totpCopied,
+  setTotpCopied,
+  totpConfirmCode,
+  setTotpConfirmCode,
+  recoveryCodes,
+  disablePassword,
+  setDisablePassword,
+  disableCode,
+  setDisableCode,
+  deletePassword,
+  setDeletePassword,
+  deleteBusy,
+  telegramLinked,
+  telegramStatusError,
+  telegramLinkCode,
+  telegramBusy,
+  telegramCopied,
+  telegramIdentifier,
+  setTelegramIdentifier,
+  telegramRequestState,
+  telegramConfirmCode,
+  setTelegramConfirmCode,
+  handleRequestPwChangeOtp,
+  handleChangePassword,
+  handleSendEmailOtp,
+  handleVerifyEmail,
+  handleStart2FA,
+  handleEnable2FA,
+  handleDisable2FA,
+  loadTelegramLinkStatus,
+  handleCreateTelegramLinkCode,
+  handleCopyTelegramLinkCode,
+  handleTelegramLinkRequest,
+  handleTelegramLinkConfirm,
+  handleUnlinkTelegram,
+  handleDeleteAccount,
+  handleRevokeSession,
+  handleLogoutAll,
+}: AccountSecuritySectionProps) {
+  return (
+          <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Security Snapshot */}
+            <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-1">
+                <span className="font-label text-label-sm text-on-surface-variant">وضعیت ایمیل</span>
+                <span
+                  className={`font-label text-label-md ${
+                    !authUser.email
+                      ? 'text-on-surface-variant'
+                      : authUser.email_verified_at
+                        ? 'text-[#32C48D]'
+                        : 'text-[#F4B860]'
+                  }`}
+                >
+                  {!authUser.email
+                    ? 'ثبت‌نشده'
+                    : authUser.email_verified_at
+                      ? 'تأییدشده'
+                      : 'نیاز به تأیید'}
+                </span>
+              </div>
+              <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-1">
+                <span className="font-label text-label-sm text-on-surface-variant">آخرین ورود</span>
+                <span className="font-body text-body-md text-pearl tabular-nums">
+                  {formatJalaliDateTime(authUser.last_login_at)}
+                </span>
+              </div>
+              <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-1">
+                <span className="font-label text-label-sm text-on-surface-variant">آخرین تغییر رمز عبور</span>
+                <span className="font-body text-body-md text-pearl tabular-nums">
+                  {formatJalaliDateTime(authUser.password_changed_at)}
+                </span>
+              </div>
+            </div>
+
+            {/* Change Password (Password OR Email OTP) */}
+            <form
+              onSubmit={handleChangePassword}
+              className="md:col-span-2 bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-4"
+            >
+              <div className="flex items-start justify-between flex-wrap gap-3">
+                <div>
+                  <h2 className="font-title text-title-md text-pearl">تغییر رمز عبور حساب</h2>
+                  <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
+                    حداقل {toFaDigits(minPasswordLen)} کاراکتر انتخاب کنید. پس از تغییر رمز، سایر دستگاه‌های متصل به‌طور خودکار خارج می‌شوند.
+                  </p>
+                </div>
+                <div className="inline-flex p-1 rounded-xl bg-surface-container-low border border-outline-variant gap-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPwChangeMode('password');
+                      setErrorMsg(null);
+                    }}
+                    className={`min-h-[34px] px-3 rounded-lg font-label text-label-sm transition-colors ${
+                      pwChangeMode === 'password'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-on-surface-variant hover:text-pearl'
+                    }`}
+                  >
+                    با رمز فعلی
+                  </button>
+                  <button
+                    type="button"
+                    disabled={!authUser.email}
+                    onClick={() => {
+                      setPwChangeMode('email_otp');
+                      setErrorMsg(null);
+                    }}
+                    className={`min-h-[34px] px-3 rounded-lg font-label text-label-sm transition-colors disabled:opacity-50 ${
+                      pwChangeMode === 'email_otp'
+                        ? 'bg-primary text-on-primary'
+                        : 'text-on-surface-variant hover:text-pearl'
+                    }`}
+                  >
+                    با کد ایمیل
+                  </button>
+                </div>
+              </div>
+
+              {pwChangeMode === 'email_otp' && (
+                <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <span className="font-body text-body-sm text-on-surface-variant">
+                      ارسال کد ۶ رقمی یک‌بارمصرف به <strong dir="ltr" className="text-pearl">{authUser.email}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={pwChangeOtpBusy || pwChangeOtpCooldownUntil > nowTick}
+                      onClick={() => void handleRequestPwChangeOtp()}
+                      className="btn-press min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm tabular-nums disabled:opacity-60"
+                    >
+                      {pwChangeOtpBusy
+                        ? 'در حال ارسال...'
+                        : pwChangeOtpCooldownUntil > nowTick
+                          ? `ارسال مجدد تا ${formatCountdownFa(pwChangeOtpCooldownUntil - nowTick)}`
+                          : pwChangeOtpSent
+                            ? 'ارسال مجدد کد'
+                            : 'ارسال کد به ایمیل'}
+                    </button>
+                  </div>
+                  {pwChangeOtpExpiresAt > 0 && (
+                    <p
+                      className={`font-label text-label-sm tabular-nums ${
+                        pwChangeOtpExpiresAt > nowTick ? 'text-on-surface-variant' : 'text-error'
+                      }`}
+                    >
+                      {pwChangeOtpExpiresAt > nowTick
+                        ? `مهلت اعتبار کد: ${formatCountdownFa(pwChangeOtpExpiresAt - nowTick)}`
+                        : 'مهلت کد به پایان رسید؛ لطفاً دوباره کد ارسال کنید.'}
+                    </p>
+                  )}
+                  {devPwChangeHint && (
+                    <p className="text-label-sm text-primary tabular-nums">
+                      کد آزمایشی تغییر رمز: <strong dir="ltr">{devPwChangeHint}</strong>
+                    </p>
+                  )}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {pwChangeMode === 'password' ? (
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="sec-cur-pass" className="font-label text-label-sm text-on-surface">
+                      رمز عبور فعلی
+                    </label>
+                    <PasswordInput
+                      id="sec-cur-pass"
+                      required
+                      autoComplete="current-password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder="رمز عبور فعلی"
+                      inputClassName="rounded-xl"
+                    />
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="sec-otp-code" className="font-label text-label-sm text-on-surface">
+                      کد ۶ رقمی ایمیل
+                    </label>
+                    <input
+                      id="sec-otp-code"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      required
+                      dir="ltr"
+                      value={pwChangeOtpCode}
+                      onChange={(e) => setPwChangeOtpCode(normalizeOtpDigits(e.target.value))}
+                      placeholder="123456"
+                      className="min-h-[46px] px-3.5 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-title-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
+                    />
+                  </div>
+                )}
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="sec-new-pass" className="font-label text-label-sm text-on-surface">
+                    رمز عبور جدید
+                  </label>
+                  <PasswordInput
+                    id="sec-new-pass"
+                    required
+                    minLength={minPasswordLen}
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder={`حداقل ${toFaDigits(minPasswordLen)} کاراکتر`}
+                    inputClassName="rounded-xl"
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <label htmlFor="sec-confirm-pass" className="font-label text-label-sm text-on-surface">
+                    تکرار رمز عبور جدید
+                  </label>
+                  <PasswordInput
+                    id="sec-confirm-pass"
+                    required
+                    minLength={minPasswordLen}
+                    autoComplete="new-password"
+                    value={confirmNewPassword}
+                    onChange={(e) => setConfirmNewPassword(e.target.value)}
+                    placeholder="تکرار رمز جدید"
+                    inputClassName="rounded-xl"
+                  />
+                </div>
+              </div>
+              <button
+                type="submit"
+                disabled={savingAction || (pwChangeMode === 'email_otp' && pwChangeOtpCode.length !== 6)}
+                className="btn-press self-start min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
+              >
+                {savingAction ? 'در حال ثبت...' : 'به‌روزرسانی رمز عبور'}
+              </button>
+            </form>
+
+            {/* Current Email Verification */}
+            <div className="bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h2 className="font-title text-title-md text-pearl">تأیید و مدیریت ایمیل</h2>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('profile')}
+                  className="font-label text-label-sm text-primary hover:underline"
+                >
+                  تغییر نشانی ایمیل
+                </button>
+              </div>
+              {authUser.email_verified_at ? (
+                <p className="font-label text-label-md text-[#32C48D]">
+                  ایمیل <span dir="ltr">({authUser.email})</span> تأیید شده است و برای ورود یک‌بارمصرف و تغییر رمز آماده است.
+                </p>
+              ) : !authUser.email ? (
+                <p className="font-body text-body-md text-on-surface-variant">
+                  هنوز ایمیلی برای این حساب ثبت نشده است. از بخش مشخصات حساب می‌توانید ایمیل خود را اضافه کنید.
+                </p>
+              ) : (
+                <>
+                  <p className="font-body text-body-md text-on-surface-variant">
+                    ایمیل <span dir="ltr" className="text-pearl">{authUser.email}</span> هنوز تأیید نشده است.
+                  </p>
+                  <div className="flex items-center flex-wrap gap-2.5">
+                    <button
+                      type="button"
+                      disabled={emailActionBusy || emailOtpCooldownUntil > nowTick}
+                      onClick={() => void handleSendEmailOtp()}
+                      className="btn-press self-start min-h-[42px] px-4 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm tabular-nums disabled:opacity-60"
+                    >
+                      {emailActionBusy
+                        ? 'در حال ارسال...'
+                        : emailOtpCooldownUntil > nowTick
+                          ? `ارسال مجدد تا ${formatCountdownFa(emailOtpCooldownUntil - nowTick)}`
+                          : emailOtpExpiresAt > 0
+                            ? 'ارسال مجدد کد تأیید'
+                            : 'ارسال کد تأیید ایمیل'}
+                    </button>
+                    {emailOtpExpiresAt > 0 && (
+                      <span
+                        className={`font-label text-label-sm tabular-nums ${
+                          emailOtpExpiresAt > nowTick ? 'text-on-surface-variant' : 'text-error'
+                        }`}
+                      >
+                        {emailOtpExpiresAt > nowTick
+                          ? `مهلت اعتبار کد: ${formatCountdownFa(emailOtpExpiresAt - nowTick)}`
+                          : 'کد منقضی شده است؛ دوباره ارسال کنید.'}
+                      </span>
+                    )}
+                  </div>
+                  {devEmailHint && (
+                    <p className="text-label-md text-primary tabular-nums">
+                      کد آزمایشی: <strong dir="ltr">{devEmailHint}</strong>
+                    </p>
+                  )}
+                  <form onSubmit={handleVerifyEmail} className="flex flex-col gap-1.5">
+                    <label htmlFor="verify-email-code" className="font-label text-label-sm text-on-surface">
+                      کد ۶ رقمی تأیید ایمیل
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="verify-email-code"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        required
+                        dir="ltr"
+                        value={emailCode}
+                        onChange={(e) => setEmailCode(normalizeOtpDigits(e.target.value))}
+                        placeholder="123456"
+                        className="flex-1 min-h-[42px] px-3 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={emailActionBusy || emailCode.length !== 6}
+                        className="btn-press min-h-[42px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
+                      >
+                        تأیید
+                      </button>
+                    </div>
+                  </form>
+                </>
+              )}
+            </div>
+
+            {/* Two-Factor Authentication */}
+            <div className="bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-3">
+              <h2 className="font-title text-title-md text-pearl">ورود دو مرحله‌ای</h2>
+              {authUser.totp_enabled ? (
+                <>
+                  <p className="font-label text-label-md text-[#32C48D]">
+                    ورود دو مرحله‌ای برای حساب شما فعال است.
+                  </p>
+                  <form onSubmit={handleDisable2FA} className="flex flex-col gap-2.5">
+                    <PasswordInput
+                      required
+                      autoComplete="current-password"
+                      value={disablePassword}
+                      onChange={(e) => setDisablePassword(e.target.value)}
+                      placeholder="رمز عبور فعلی خود را وارد کنید"
+                      inputClassName="min-h-[44px] rounded-xl"
+                    />
+                    <input
+                      required
+                      type="text"
+                      autoComplete="one-time-code"
+                      dir="ltr"
+                      value={disableCode}
+                      onChange={(e) => setDisableCode(e.target.value)}
+                      placeholder="کد برنامه کدساز یا کد بازیابی"
+                      aria-label="کد ورود دو مرحله‌ای یا کد بازیابی"
+                      className="min-h-[44px] px-3 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md tracking-widest focus:border-primary focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      disabled={twoFaBusy}
+                      className="btn-press self-start min-h-[42px] px-4 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm disabled:opacity-60"
+                    >
+                      {twoFaBusy ? 'در حال انجام...' : 'غیرفعال کردن ورود دو مرحله‌ای'}
+                    </button>
+                  </form>
+                </>
+              ) : totpSetupData ? (
+                <form onSubmit={handleEnable2FA} className="flex flex-col gap-3.5">
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    این کد تصویری را با برنامه کدساز دوعاملی روی گوشی (مانند گوگل آتنتیکیتر) اسکن کنید تا حساب شما خودکار اضافه شود:
+                  </p>
+
+                  {totpQrDataUrl && (
+                    <div className="flex flex-col items-center gap-2.5 p-3.5 rounded-2xl bg-surface-container-low border border-outline-variant">
+                      <div className="p-2.5 rounded-xl bg-white shadow-sm">
+                        <img
+                          src={totpQrDataUrl}
+                          alt="کد تصویری فعال‌سازی ورود دو مرحله‌ای"
+                          width={200}
+                          height={200}
+                          className="w-[184px] h-[184px] sm:w-[200px] sm:h-[200px] block"
+                        />
+                      </div>
+                      {totpSetupData.otpauthUrl.startsWith('otpauth://totp/') && (
+                        <a
+                          href={totpSetupData.otpauthUrl}
+                          className="font-label text-label-sm text-primary hover:underline"
+                        >
+                          باز کردن مستقیم در برنامه کدساز روی همین گوشی
+                        </a>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-label text-label-sm text-on-surface-variant">
+                        یا کلید متنی را دستی وارد کنید:
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          void navigator.clipboard?.writeText(totpSetupData.secret);
+                          setTotpCopied(true);
+                          window.setTimeout(() => setTotpCopied(false), 2000);
+                        }}
+                        className="font-label text-label-sm text-primary hover:underline"
+                      >
+                        {totpCopied ? 'کپی شد' : 'کپی کلید'}
+                      </button>
+                    </div>
+                    <code
+                      dir="ltr"
+                      className="p-2.5 rounded-xl bg-surface-container-low border border-outline text-primary text-label-md break-all select-all text-center"
+                    >
+                      {totpSetupData.secret}
+                    </code>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="totp-confirm-code" className="font-label text-label-sm text-on-surface">
+                      کد ۶ رقمی نمایش‌داده‌شده در برنامه
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="totp-confirm-code"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={6}
+                        required
+                        dir="ltr"
+                        value={totpConfirmCode}
+                        onChange={(e) => setTotpConfirmCode(normalizeOtpDigits(e.target.value))}
+                        placeholder="123456"
+                        className="flex-1 min-h-[42px] px-3 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={twoFaBusy || totpConfirmCode.length !== 6}
+                        className="btn-press min-h-[42px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
+                      >
+                        {twoFaBusy ? '...' : 'فعال‌سازی'}
+                      </button>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTotpSetupData(null);
+                      setTotpQrDataUrl(null);
+                      setTotpCopied(false);
+                      setTotpConfirmCode('');
+                    }}
+                    className="self-start font-label text-label-sm text-on-surface-variant hover:text-pearl"
+                  >
+                    انصراف از راه‌اندازی
+                  </button>
+                </form>
+              ) : (
+                <>
+                  <p className="font-body text-body-md text-on-surface-variant">
+                    برای امنیت بیشتر حساب کاربری، به‌ویژه در پنل‌های مدیریتی، ورود دو مرحله‌ای را فعال کنید.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={twoFaBusy}
+                    onClick={() => void handleStart2FA()}
+                    className="btn-press self-start min-h-[42px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
+                  >
+                    {twoFaBusy ? 'در حال آماده‌سازی...' : 'فعال‌سازی ورود دو مرحله‌ای'}
+                  </button>
+                </>
+              )}
+              {recoveryCodes && (
+                <div className="p-3 rounded-xl bg-primary/10 border border-primary/40 flex flex-col gap-2">
+                  <p className="font-label text-label-md text-primary">
+                    کدهای بازیابی یک‌بارمصرف (در جای امن نگه دارید):
+                  </p>
+                  <div className="grid grid-cols-2 gap-1 font-mono text-label-sm text-pearl" dir="ltr">
+                    {recoveryCodes.map((rc) => (
+                      <span key={rc}>{rc}</span>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Telegram Bot Link */}
+            <div className="ay-card md:col-span-2 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h2 className="ay-card-title">اتصال به ربات تلگرام</h2>
+                <span
+                  className={`ay-badge ${
+                    telegramLinked ? 'ay-badge-primary' : 'ay-badge-neutral'
+                  }`}
+                >
+                  {telegramStatusError
+                    ? 'وضعیت نامشخص'
+                    : telegramLinked === null
+                      ? 'در حال بررسی…'
+                      : telegramLinked
+                        ? 'متصل است'
+                        : 'متصل نیست'}
+                </span>
+              </div>
+              <p className="ay-card-subtitle">
+                با اتصال حساب سایت به ربات، سفارش‌ها و علاقه‌مندی‌های شما در هر دو یکسان می‌شود.
+              </p>
+
+              {!telegramLinked && (
+                <form onSubmit={handleTelegramLinkRequest} className="flex flex-col gap-2.5">
+                  <label htmlFor="telegram-identifier" className="font-label text-label-md text-pearl">
+                    آی‌دی یا نام کاربری تلگرام
+                  </label>
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <input
+                      id="telegram-identifier"
+                      dir="ltr"
+                      value={telegramIdentifier}
+                      onChange={(e) => setTelegramIdentifier(e.target.value)}
+                      placeholder="123456789 یا @username"
+                      autoComplete="off"
+                      className="ay-input min-h-[44px] flex-1 text-left"
+                    />
+                    <button
+                      type="submit"
+                      disabled={telegramBusy || !telegramIdentifier.trim()}
+                      className="ay-btn ay-btn-primary ay-btn-sm min-h-[44px]"
+                    >
+                      {telegramBusy ? 'در حال ارسال…' : 'ارسال پیام ربات و اتصال'}
+                    </button>
+                  </div>
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    اگر آی‌دی عددی‌تان را وارد کنید و قبلاً ربات را استارت کرده باشید، ربات همین حالا
+                    در تلگرام برایتان پیام می‌فرستد. تلگرام اجازه نمی‌دهد ربات به کسی که هنوز آن را
+                    استارت نکرده یا فقط نام کاربری‌اش را داریم پیام بدهد؛ در آن حالت یک لینک مستقیم
+                    می‌دهیم که با یک کلیک ربات را باز و اتصال را خودکار کامل می‌کند.
+                  </p>
+                </form>
+              )}
+
+              {telegramRequestState?.status === 'message_sent' && (
+                <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-2.5">
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    پیام ربات در تلگرام برایتان ارسال شد. یا دکمه «تأیید اتصال» داخل همان پیام را
+                    بزنید، یا کد تأیید داخل پیام را تا ۱۰ دقیقه اینجا وارد کنید:
+                  </p>
+                  <form onSubmit={handleTelegramLinkConfirm} className="flex flex-col sm:flex-row gap-2.5">
+                    <input
+                      dir="ltr"
+                      value={telegramConfirmCode}
+                      onChange={(e) => setTelegramConfirmCode(e.target.value)}
+                      placeholder="ABCD2345"
+                      autoComplete="one-time-code"
+                      className="ay-input min-h-[44px] flex-1 text-left uppercase"
+                    />
+                    <button
+                      type="submit"
+                      disabled={telegramBusy || !telegramConfirmCode.trim()}
+                      className="ay-btn ay-btn-primary ay-btn-sm min-h-[44px]"
+                    >
+                      تأیید کد و اتصال
+                    </button>
+                  </form>
+                </div>
+              )}
+
+              {telegramRequestState?.status === 'deep_link' && (
+                <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-2.5">
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    {telegramRequestState.reason === 'bot_not_started'
+                      ? 'ربات نتوانست مستقیم برایتان پیام بفرستد، چون هنوز آن را استارت نکرده‌اید. روی دکمه زیر بزنید؛ ربات باز می‌شود، پیام خوش‌آمد می‌فرستد و اتصال خودکار کامل می‌شود.'
+                      : 'با نام کاربری نمی‌شود مستقیم پیام فرستاد. روی دکمه زیر بزنید؛ ربات باز می‌شود، پیام خوش‌آمد می‌فرستد و اتصال خودکار کامل می‌شود.'}{' '}
+                    لینک فقط ۱۰ دقیقه و یک بار اعتبار دارد.
+                  </p>
+                  <a
+                    href={telegramRequestState.deepLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ay-btn ay-btn-primary ay-btn-sm min-h-[44px] self-start"
+                  >
+                    بازکردن ربات و اتصال خودکار
+                  </a>
+                </div>
+              )}
+
+              {telegramLinkCode && (
+                <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-2.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <code
+                      dir="ltr"
+                      className="font-mono text-title-md tracking-[0.3em] text-primary select-all"
+                    >
+                      {telegramLinkCode}
+                    </code>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyTelegramLinkCode()}
+                      className="ay-btn ay-btn-secondary ay-btn-sm"
+                    >
+                      {telegramCopied ? 'کپی شد' : 'کپی کد'}
+                    </button>
+                  </div>
+                  <p className="font-body text-body-sm text-on-surface-variant">
+                    این کد را تا ۱۰ دقیقه در ربات{' '}
+                    <span dir="ltr" className="text-pearl">@arayeshgahyarstorebot</span> با دستور{' '}
+                    <code dir="ltr" className="text-pearl">/link</code> بفرستید.
+                  </p>
+                </div>
+              )}
+
+              <div className="flex items-center flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={telegramBusy}
+                  onClick={() => void handleCreateTelegramLinkCode()}
+                  className="ay-btn ay-btn-primary ay-btn-sm"
+                >
+                  {telegramBusy
+                    ? 'در حال ساخت…'
+                    : telegramLinked
+                      ? 'ساخت کد اتصال مجدد'
+                      : 'ساخت کد اتصال'}
+                </button>
+                <button
+                  type="button"
+                  disabled={telegramBusy}
+                  onClick={() => void loadTelegramLinkStatus()}
+                  className="ay-btn ay-btn-ghost ay-btn-sm"
+                >
+                  به‌روزرسانی وضعیت
+                </button>
+                {telegramLinked && (
+                  <button
+                    type="button"
+                    disabled={telegramBusy}
+                    onClick={() => void handleUnlinkTelegram()}
+                    className="ay-btn ay-btn-danger ay-btn-sm"
+                  >
+                    قطع اتصال
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Active Sessions */}
+            <div className="md:col-span-2 bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <h2 className="font-title text-title-md text-pearl">نشست‌های فعال</h2>
+                <button
+                  type="button"
+                  disabled={Boolean(busySessionId)}
+                  onClick={() => void handleLogoutAll()}
+                  className="btn-press min-h-[42px] px-4 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm disabled:opacity-60"
+                >
+                  {busySessionId === 'all' ? 'در حال خروج...' : 'خروج از همه دستگاه‌ها'}
+                </button>
+              </div>
+              <div className="divide-y divide-outline-variant">
+                {sessions.map((s) => (
+                  <div key={s.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                      <p className="font-label text-label-md text-pearl">
+                        {s.isCurrent ? 'دستگاه فعلی' : 'نشست دیگر'} · نشانی شبکه:{' '}
+                        <span dir="ltr">{s.ip_address || '—'}</span>
+                      </p>
+                      <p className="font-body text-body-sm text-on-surface-variant truncate max-w-xl">
+                        {s.user_agent || 'مرورگر وب'}
+                      </p>
+                    </div>
+                    {!s.isCurrent && (
+                      <button
+                        type="button"
+                        disabled={Boolean(busySessionId)}
+                        onClick={() => void handleRevokeSession(s.id)}
+                        className="btn-press min-h-[40px] px-3.5 rounded-xl bg-surface-container-low border border-outline text-error font-label text-label-sm self-start disabled:opacity-60"
+                      >
+                        {busySessionId === s.id ? 'در حال لغو...' : 'لغو نشست'}
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Delete Account */}
+            <div className="md:col-span-2 bg-surface-container border border-error/40 rounded-2xl p-gutter-lg flex flex-col gap-3">
+              <h2 className="font-title text-title-md text-error">حذف حساب کاربری</h2>
+              <p className="font-body text-body-sm text-on-surface-variant">
+                با حذف حساب، اطلاعات شخصی شما (نام، ایمیل، موبایل، نشانی‌ها و نشست‌ها) حذف یا
+                ناشناس‌سازی می‌شود. سوابق مالی سفارش‌ها بدون اطلاعات هویتی برای حسابداری نگه داشته می‌شود.
+                این کار برگشت‌پذیر نیست.
+              </p>
+              <form onSubmit={handleDeleteAccount} className="flex flex-col sm:flex-row gap-2.5">
+                <PasswordInput
+                  autoComplete="current-password"
+                  value={deletePassword}
+                  onChange={(e) => setDeletePassword(e.target.value)}
+                  placeholder="رمز عبور فعلی (اگر رمز ندارید خالی بگذارید)"
+                  inputClassName="min-h-[44px] rounded-xl"
+                />
+                <button
+                  type="submit"
+                  disabled={deleteBusy}
+                  className="btn-press min-h-[44px] px-5 rounded-xl bg-error text-white font-label text-label-md disabled:opacity-60"
+                >
+                  {deleteBusy ? 'در حال حذف...' : 'حذف همیشگی حساب'}
+                </button>
+              </form>
+            </div>
+          </section>
+  );
+}

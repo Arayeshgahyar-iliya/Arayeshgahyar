@@ -2,10 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { buildLegalDocuments, type LegalTabId } from '../data/legalPolicies';
+import { useDialogFocus } from './useDialogFocus';
 
 export function LegalPolicyModal() {
   const { legalModalTab, closeLegalModal, openLegalModal, securityConfig, siteSettings } = useApp();
   const [activeTab, setActiveTab] = useState<LegalTabId>('terms');
+  const dialogRef = useDialogFocus(Boolean(legalModalTab), closeLegalModal);
 
   useEffect(() => {
     if (legalModalTab) {
@@ -31,6 +33,7 @@ export function LegalPolicyModal() {
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-[75] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
@@ -53,7 +56,7 @@ export function LegalPolicyModal() {
             type="button"
             onClick={closeLegalModal}
             aria-label="بستن پنجره قوانین"
-            className="w-10 h-10 rounded-full bg-surface-container border border-outline-variant text-pearl hover:border-primary flex items-center justify-center"
+            className="w-11 h-11 rounded-full bg-surface-container border border-outline-variant text-pearl hover:border-primary flex items-center justify-center"
           >
             <span className="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
@@ -71,7 +74,7 @@ export function LegalPolicyModal() {
                   setActiveTab(doc.id);
                   openLegalModal(doc.id);
                 }}
-                className={`min-h-[40px] px-3.5 py-2 rounded-t-lg font-label text-label-md border-b-2 transition-colors inline-flex items-center ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-t-lg font-label text-label-md border-b-2 transition-colors inline-flex items-center ${
                   active
                     ? 'border-primary text-primary bg-primary/10'
                     : 'border-transparent text-on-surface-variant hover:text-pearl'

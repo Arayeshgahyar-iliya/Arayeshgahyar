@@ -36,3 +36,5 @@ ZARINPAL_SANDBOX=true
 # Telegram Bot Integration - kept disabled until Phase 12 migration
 TELEGRAM_ENABLED=false
 TELEGRAM_WEBHOOK_SECRET=sample_telegram_webhook_secret_change_me
+# Optional: enables direct Bot API calls; set via `wrangler secret put`, never commit a real token
+TELEGRAM_BOT_TOKEN=

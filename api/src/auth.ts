@@ -144,11 +144,16 @@ function decodeBase32(base32: string): Uint8Array<ArrayBuffer> {
   return buf;
 }
 
-export async function verifyTotpCode(secretBase32: string, code: string, windowSteps = 1): Promise<boolean> {
+/** Returns the matched 30s time-step so callers can burn it (replay guard). */
+export async function verifyTotpCodeStep(
+  secretBase32: string,
+  code: string,
+  windowSteps = 1
+): Promise<number | null> {
   const cleanCode = code.trim();
-  if (!/^\d{6}$/.test(cleanCode)) return false;
+  if (!/^\d{6}$/.test(cleanCode)) return null;
   const keyBytes = decodeBase32(secretBase32);
-  if (keyBytes.length === 0) return false;
+  if (keyBytes.length === 0) return null;
   const hmacKey = await crypto.subtle.importKey('raw', keyBytes, { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']);
   const counter = Math.floor(Date.now() / 1000 / 30);
 
@@ -169,10 +174,14 @@ export async function verifyTotpCode(secretBase32: string, code: string, windowS
       (sig[dynOffset + 3] & 0xff);
     const otp = String(binary % 1_000_000).padStart(6, '0');
     if (timingSafeEqualStr(otp, cleanCode)) {
-      return true;
+      return step;
     }
   }
-  return false;
+  return null;
+}
+
+export async function verifyTotpCode(secretBase32: string, code: string, windowSteps = 1): Promise<boolean> {
+  return (await verifyTotpCodeStep(secretBase32, code, windowSteps)) !== null;
 }
 
 async function deriveAesKey(rawSecret: string): Promise<CryptoKey> {

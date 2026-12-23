@@ -29,6 +29,7 @@ export const ADMIN_PERMISSIONS = [
   'reports.view',
   'audit.view',
   'commissions.manage',
+  'discounts.manage',
   'flags.manage',
   'pages.manage',
   'integrations.manage',
@@ -74,6 +75,9 @@ export type Env = {
   ZARINPAL_SANDBOX?: string;
   TELEGRAM_ENABLED?: string;
   TELEGRAM_WEBHOOK_SECRET?: string;
+  // Optional Worker secret; enables direct Bot API calls (answering callback
+  // queries, proactive messages). Webhook replies work without it.
+  TELEGRAM_BOT_TOKEN?: string;
 };
 
 export interface AuthUser {
