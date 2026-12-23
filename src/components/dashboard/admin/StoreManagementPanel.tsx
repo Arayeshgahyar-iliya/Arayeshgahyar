@@ -116,6 +116,8 @@ export function StoreManagementPanel({
   // Add new product form (single-step with upfront images)
   const [newName, setNewName] = useState('');
   const [newCat, setNewCat] = useState(STORE_CATEGORIES[1]?.id || STORE_CATEGORIES[0].id);
+  const [newBrand, setNewBrand] = useState('');
+  const [newDeliveryType, setNewDeliveryType] = useState<'physical' | 'digital' | 'service'>('physical');
   const [newSupply, setNewSupply] = useState<'warehouse' | 'partner'>('warehouse');
   const [newSellerId, setNewSellerId] = useState('');
   const [newSku, setNewSku] = useState('');
@@ -524,6 +526,8 @@ export function StoreManagementPanel({
                   ? Number(newCommission)
                   : configuredCommissionRate,
             description: newDescription.trim() || undefined,
+            brand: newBrand.trim() || undefined,
+            deliveryType: newDeliveryType,
             searchKeywords: newKeywords,
           }),
         }
@@ -575,6 +579,8 @@ export function StoreManagementPanel({
       setNewPrice('');
       setNewDiscountPrice('');
       setNewDescription('');
+      setNewBrand('');
+      setNewDeliveryType('physical');
       setNewKeywords([]);
       setNewStock('10');
       setNewCommission(String(configuredCommissionRate));
@@ -764,7 +770,7 @@ export function StoreManagementPanel({
           {
             id: 'categories' as StoreTab,
             label: 'مدیریت دسته‌بندی‌ها',
-            icon: 'category',
+            icon: 'grid_view',
             badge: managedCategories.length,
           },
         ]
@@ -943,6 +949,10 @@ export function StoreManagementPanel({
               setNewName={setNewName}
               newCat={newCat}
               setNewCat={setNewCat}
+              newBrand={newBrand}
+              setNewBrand={setNewBrand}
+              newDeliveryType={newDeliveryType}
+              setNewDeliveryType={setNewDeliveryType}
               newSupply={newSupply}
               setNewSupply={setNewSupply}
               newSellerId={newSellerId}
