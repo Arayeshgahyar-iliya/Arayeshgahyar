@@ -1,7 +1,7 @@
+/* Critical fonts only: body (400), display headings (800) and icons.
+   Medium/SemiBold/Bold load lazily after first paint (src/main.tsx) so
+   they do not block mobile rendering. */
 @import "./styles/fonts/vazirmatn-regular.css";
-@import "./styles/fonts/vazirmatn-medium.css";
-@import "./styles/fonts/vazirmatn-semibold.css";
-@import "./styles/fonts/vazirmatn-bold.css";
 @import "./styles/fonts/vazirmatn-extrabold.css";
 @import "./styles/fonts/material-symbols.css";
 @import "tailwindcss";
