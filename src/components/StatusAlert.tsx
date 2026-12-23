@@ -63,7 +63,7 @@ export function StatusAlert({
           type="button"
           onClick={onDismiss}
           aria-label="بستن پیام"
-          className="w-7 h-7 rounded-lg inline-flex items-center justify-center opacity-75 hover:opacity-100 hover:bg-white/10 transition-colors shrink-0"
+          className="w-11 h-11 -m-2 rounded-lg inline-flex items-center justify-center opacity-75 hover:opacity-100 hover:bg-white/10 transition-colors shrink-0"
         >
           <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
             close
