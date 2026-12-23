@@ -3,6 +3,7 @@ import { MediaUploader } from '../../../MediaUploader';
 import { SafeImage } from '../../../SafeImage';
 import { formatToman, IMAGES, toFaDigits } from '../../../../data/mockData';
 import type { ProductFilter, StoreMetrics } from './shared';
+import { ProductKeywordsPanel } from '../ProductKeywordsPanel';
 
 export interface StoreProductsSectionProps {
   busyId: string | null;
@@ -32,7 +33,7 @@ export interface StoreProductsSectionProps {
   editCommission: string;
   setEditCommission: Dispatch<SetStateAction<string>>;
   editKeywords: string[];
-  setKeywordsModalTarget: Dispatch<SetStateAction<'add' | 'edit' | null>>;
+  setEditKeywords: Dispatch<SetStateAction<string[]>>;
   canEdit: boolean;
   canDelete: boolean;
   loadStoreData: () => Promise<void>;
@@ -75,7 +76,7 @@ export function StoreProductsSection({
   editCommission,
   setEditCommission,
   editKeywords,
-  setKeywordsModalTarget,
+  setEditKeywords,
   canEdit,
   canDelete,
   loadStoreData,
@@ -410,29 +411,12 @@ export function StoreProductsSection({
                               />
                             </div>
 
-                            {/* Search keywords trigger for edit */}
-                            <div className="rounded-xl bg-surface-container-low border border-outline-variant p-3 flex items-center justify-between flex-wrap gap-2">
-                              <div className="flex flex-col gap-0.5 min-w-0">
-                                <span className="font-label text-label-sm text-pearl">
-                                  کلمات کلیدی و حالت‌های جستجو ({toFaDigits(editKeywords.length)})
-                                </span>
-                                <span className="font-body text-[12px] text-on-surface-variant truncate">
-                                  {editKeywords.length > 0
-                                    ? editKeywords.slice(0, 6).join('، ')
-                                    : 'هنوز واژه جایگزینی برای راحت‌تر پیدا شدن محصول ثبت نشده است.'}
-                                </span>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => setKeywordsModalTarget('edit')}
-                                className="min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center gap-1.5 shrink-0"
-                              >
-                                <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
-                                  manage_search
-                                </span>
-                                <span>تنظیم حالت‌های جستجو</span>
-                              </button>
-                            </div>
+                            <ProductKeywordsPanel
+                              productName={editName}
+                              productCategory={editCategory}
+                              value={editKeywords}
+                              onChange={setEditKeywords}
+                            />
 
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                               <MediaUploader
