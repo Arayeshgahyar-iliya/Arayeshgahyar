@@ -18,6 +18,7 @@ import {
 } from '../../security';
 import { maybeReleaseDiscountForCanceledGroup } from '../../discounts';
 import type { AppContext } from '../../types';
+import { invalidateBotCaches } from '../telegram/shared';
 import type { AdminRouter } from './shared';
 
 const VALID_ORDER_STAGES = ['pending', 'confirmed', 'preparing', 'shipped', 'delivered', 'canceled'] as const;
@@ -302,6 +303,7 @@ export function registerAdminStoreRoutes(router: AdminRouter): void {
     )
       .bind(id, name, shortLabel, sortOrder, now, now)
       .run();
+    invalidateBotCaches();
 
     await writeAuditLog(c, {
       actorUserId: user.id,
@@ -374,6 +376,7 @@ export function registerAdminStoreRoutes(router: AdminRouter): void {
     }
 
     await c.env.DB.batch(stmts);
+    invalidateBotCaches();
 
     await writeAuditLog(c, {
       actorUserId: user.id,
@@ -434,6 +437,7 @@ export function registerAdminStoreRoutes(router: AdminRouter): void {
     }
     stmts.push(c.env.DB.prepare(`DELETE FROM product_categories WHERE id = ?`).bind(existing.id));
     await c.env.DB.batch(stmts);
+    invalidateBotCaches();
 
     await writeAuditLog(c, {
       actorUserId: user.id,
