@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="900" viewBox="0 0 900 900">
+  <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#111b26"/><stop offset="1" stop-color="#06090e"/>
+  </linearGradient></defs>
+  <rect width="900" height="900" fill="url(#g)"/>
+  <circle cx="450" cy="380" r="110" fill="none" stroke="#19e6e6" stroke-width="6" opacity="0.85"/>
+  <text x="450" y="425" font-size="110" text-anchor="middle" fill="#19e6e6">✂</text>
+  <text x="450" y="600" font-size="40" font-family="sans-serif" text-anchor="middle" fill="#eef3f8">فروشگاه آرایشگاه‌یار</text>
+  <text x="450" y="665" font-size="28" font-family="sans-serif" text-anchor="middle" fill="#98a9bb">عکس محصول به‌زودی</text>
+</svg>
