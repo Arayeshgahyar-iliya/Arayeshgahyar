@@ -1,7 +1,9 @@
+import { SITE_LOGO_128 } from '../assets/platformLogos';
+
 export const IMAGES = {
   // 128px variant for header/footer/panels (displayed <=44px); the 512px
   // original stays for og:image/favicon and the About page.
-  logo: `${import.meta.env.BASE_URL}assets/aistudio/logo_128.webp`,
+  logo: SITE_LOGO_128,
   logoLarge: `${import.meta.env.BASE_URL}assets/aistudio/logo_283464ab.webp`,
   salonAbstract:
     `${import.meta.env.BASE_URL}assets/fallback/salon.svg`,
