@@ -53,6 +53,7 @@ const SalonDetailPage = lazyWithRetry(() =>
 );
 const BookingPage = lazyWithRetry(() => import('./pages/BookingPage'));
 const StorePage = lazyWithRetry(() => import('./pages/StorePage'));
+const MiniAppPage = lazyWithRetry(() => import('./pages/MiniAppPage'));
 const ProductDetailPage = lazyWithRetry(() => import('./pages/ProductDetailPage'));
 const VerifiedPage = lazyWithRetry(() => import('./pages/VerifiedPage'));
 const ComplaintsPage = lazyWithRetry(() => import('./pages/ComplaintsPage'));
@@ -110,6 +111,7 @@ const ROUTE_META: Array<{ prefix: string; title: string; description: string; no
   { prefix: '/legal', title: 'قوانین و سیاست‌ها | آرایشگاه‌یار', description: 'شرایط استفاده، حریم خصوصی، کوکی‌ها و قوانین پرداخت و مرجوعی آرایشگاه‌یار.' },
   { prefix: '/terms', title: 'شرایط استفاده | آرایشگاه‌یار', description: 'شرایط و قوانین استفاده از پلتفرم آرایشگاه‌یار.' },
   { prefix: '/privacy', title: 'حریم خصوصی | آرایشگاه‌یار', description: 'سیاست حریم خصوصی و حفاظت از داده‌های کاربران آرایشگاه‌یار.' },
+  { prefix: '/miniapp', title: 'مینی‌اپ آرایشگاه‌یار', description: DEFAULT_DESCRIPTION, noindex: true },
   { prefix: '/login', title: 'ورود | آرایشگاه‌یار', description: DEFAULT_DESCRIPTION, noindex: true },
   { prefix: '/signin', title: 'ورود | آرایشگاه‌یار', description: DEFAULT_DESCRIPTION, noindex: true },
   { prefix: '/auth', title: 'ورود | آرایشگاه‌یار', description: DEFAULT_DESCRIPTION, noindex: true },
@@ -150,6 +152,7 @@ const KNOWN_ROUTE_PATTERNS: string[] = [
   ROUTES.booking,
   ROUTES.bookingWithSalon,
   ROUTES.store,
+  ROUTES.miniapp,
   ROUTES.productDetail,
   ROUTES.verified,
   ROUTES.articles,
@@ -449,6 +452,7 @@ export function App() {
                   </PageGate>
                 }
               />
+              <Route path={ROUTES.miniapp} element={<MiniAppPage />} />
               <Route
                 path={ROUTES.productDetail}
                 element={
