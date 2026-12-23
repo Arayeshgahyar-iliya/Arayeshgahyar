@@ -8,18 +8,35 @@ export async function cropCardImage(src: string, focal: ImageFocal): Promise<Blo
     img.crossOrigin = 'anonymous';
     await new Promise<void>((resolve, reject) => { img.onload = () => resolve(); img.onerror = () => reject(new Error('image')); img.src = src; });
     const aspect = 4 / 3;
-    let cropW = Math.min(img.naturalWidth, img.naturalHeight * aspect) / Math.max(1, focal.zoom);
+    // Zoom-out goes further (0.5) so the whole product fits the card;
+    // zoom-in is capped lower (2.2) so the top is never cut off.
+    const zoom = Math.max(0.5, Math.min(2.2, focal.zoom || 1));
+    let cropW = Math.min(img.naturalWidth, img.naturalHeight * aspect) / zoom;
     let cropH = cropW / aspect;
-    if (cropH > img.naturalHeight) { cropH = img.naturalHeight / Math.max(1, focal.zoom); cropW = cropH * aspect; }
+    if (cropH > img.naturalHeight) { cropH = img.naturalHeight / zoom; cropW = cropH * aspect; }
     const cx = (focal.x / 100) * img.naturalWidth;
     const cy = (focal.y / 100) * img.naturalHeight;
-    const sx = Math.max(0, Math.min(img.naturalWidth - cropW, cx - cropW / 2));
-    const sy = Math.max(0, Math.min(img.naturalHeight - cropH, cy - cropH / 2));
     const canvas = document.createElement('canvas');
     canvas.width = 800; canvas.height = 600;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
-    ctx.drawImage(img, sx, sy, cropW, cropH, 0, 0, 800, 600);
+    // Soft backdrop fills the margin when zoomed out, so no empty
+    // border is baked into the card and the product top stays visible.
+    const grad = ctx.createRadialGradient(400, 228, 60, 400, 300, 560);
+    grad.addColorStop(0, '#16283d'); grad.addColorStop(1, '#0a1420');
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, 800, 600);
+    if (cropW <= img.naturalWidth && cropH <= img.naturalHeight) {
+      const sx = Math.max(0, Math.min(img.naturalWidth - cropW, cx - cropW / 2));
+      const sy = Math.max(0, Math.min(img.naturalHeight - cropH, cy - cropH / 2));
+      ctx.drawImage(img, sx, sy, cropW, cropH, 0, 0, 800, 600);
+    } else {
+      // Zoomed out beyond the frame: fit the whole photo inside.
+      const scale = Math.min(800 / img.naturalWidth, 600 / img.naturalHeight) * zoom / 0.5 * 0.5;
+      const w = img.naturalWidth * Math.min(scale, 800 / img.naturalWidth);
+      const h = img.naturalHeight * Math.min(scale, 600 / img.naturalHeight);
+      const dw = Math.min(800, w), dh = Math.min(600, h);
+      ctx.drawImage(img, (800 - dw) / 2, (600 - dh) / 2, dw, dh);
+    }
     return await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.88));
   } catch { return null; }
 }
@@ -60,7 +77,7 @@ export function ProductImageEditor({ src, alt, value, onChange, label }: {
         <button type="button" onClick={() => onChange({ ...DEFAULT_FOCAL })}
           className="min-h-[40px] px-3 rounded-full border border-outline text-sm">برگشت به پیش‌فرض</button>
       </div>
-      <p className="text-xs text-on-surface-variant">روی بخش مهم محصول بزنید یا عکس را بکشید؛ پیش‌نمایش دقیقاً مثل کارت فروشگاه است.</p>
+      <p className="text-xs text-on-surface-variant">هدف حذف حاشیه‌های اضافه است: کادر را روی بخش مهم محصول بگذارید و با کوچکنمایی بیشتر، بالای محصول را داخل کادر نگه دارید تا در کارت کوچک فروشگاه بریده نشود. پیش‌نمایش دقیقاً همان کارت کوچک است.</p>
       <div ref={ref} role="slider" aria-label={`نقطه تمرکز ${label}`} tabIndex={0}
         className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-surface cursor-move touch-none select-none"
         onPointerDown={(e) => { dragging.current = true; e.currentTarget.setPointerCapture(e.pointerId); setFromPointer(e); }}
@@ -77,9 +94,18 @@ export function ProductImageEditor({ src, alt, value, onChange, label }: {
           style={{ objectPosition: `${value.x}% ${value.y}%`, transform: `scale(${value.zoom})`, transformOrigin: `${value.x}% ${value.y}%` }} />
         <span aria-hidden="true" className="absolute w-8 h-8 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_2px_rgba(0,0,0,.45)]"
           style={{ left: `${value.x}%`, top: `${value.y}%` }} />
+        <span aria-hidden="true" className="absolute inset-[6%] rounded-xl border border-dashed border-white/70 pointer-events-none" />
+        <span aria-hidden="true" className="absolute top-[6%] inset-x-[6%] text-center text-[10px] text-white drop-shadow pointer-events-none">بالای محصول داخل این کادر بماند</span>
+      </div>
+      <div className="flex items-center gap-3">
+        <div className="relative w-28 aspect-[4/3] overflow-hidden rounded-xl bg-surface shrink-0">
+          <img src={src} alt="" draggable={false} className="absolute inset-0 w-full h-full object-cover pointer-events-none"
+            style={{ objectPosition: `${value.x}% ${value.y}%`, transform: `scale(${value.zoom})`, transformOrigin: `${value.x}% ${value.y}%` }} />
+        </div>
+        <p className="text-xs text-on-surface-variant">این دقیقاً نمای کارت کوچک فروشگاه است؛ اگر بالای محصول این‌جا دیده می‌شود، در فهرست هم بریده نمی‌شود. در صفحه جزئیات، عکس کامل نمایش داده می‌شود.</p>
       </div>
       <label className="flex items-center gap-3 text-sm">کوچک‌نمایی
-        <input type="range" min={1} max={3} step={0.05} value={value.zoom}
+        <input type="range" min={0.5} max={2.2} step={0.05} value={value.zoom}
           onChange={(e) => onChange({ ...value, zoom: Number(e.target.value) })}
           className="flex-1 min-h-[44px] accent-[#19e6e6]" aria-label={`بزرگنمایی ${label}`} />
         بزرگنمایی

@@ -80,7 +80,7 @@ export function ProductImage({
           onError={() => setFailed(true)}
           style={full ? undefined : {
             objectPosition: `${focal?.x ?? 50}% ${focal?.y ?? 50}%`,
-            transform: `scale(${Math.max(1, Math.min(3, focal?.zoom ?? 1))})`,
+            transform: `scale(${Math.max(0.5, Math.min(2.2, focal?.zoom ?? 1))})`,
             transformOrigin: `${focal?.x ?? 50}% ${focal?.y ?? 50}%`,
           }}
           className={`absolute inset-0 h-full w-full ${full ? 'object-contain p-2 sm:p-4' : 'object-cover'}`}

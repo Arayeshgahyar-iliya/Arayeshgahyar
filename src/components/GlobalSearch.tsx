@@ -6,20 +6,26 @@ import { normalizeSearchText } from '../lib/search';
 
 interface Item { group: string; label: string; hint: string; to: string; keywords: string }
 
+// Customer search only: salons, barbers, services, products and the
+// customer's own tools. Articles and unrelated pages never appear here.
 const PAGES: Item[] = [
-  ['خانه', '/', 'صفحه اصلی'], ['آرایشگاه‌ها', '/salons', 'سالن شیراز محله'], ['رزرو نوبت', '/booking', 'نوبت آرایشگاه تقویم'],
-  ['فروشگاه', '/store', 'محصول خرید کالا'], ['مقاله‌ها', '/articles', 'راهنما آموزش'], ['درباره ما', '/about', 'درباره آرایشگاه‌یار'],
-  ['تماس با ما', '/contact', 'پشتیبانی پیام ایمیل تلگرام'], ['همکاری با ما', '/partner', 'ثبت سالن همکاری آرایشگر'],
-  ['قوانین و حریم خصوصی', '/legal', 'قوانین حریم خصوصی بازگشت کالا'], ['ورود یا ثبت‌نام', '/login', 'حساب ورود ثبت نام'],
-  ['سبد خرید', '/cart', 'سبد پرداخت خرید'], ['پیگیری سفارش', '/account?tab=orders', 'سفارش رسید ارسال'],
-].map(([label, to, keywords]) => ({ group: 'صفحه‌ها و ابزارهای سایت', label, hint: to, to, keywords }));
+  ['💈 آرایشگاه‌ها', '/salons', 'سالن شیراز محله نقشه', 'آرایشگاه‌های شیراز روی نقشه'],
+  ['📅 رزرو نوبت', '/booking', 'نوبت آرایشگاه تقویم', 'رزرو آنلاین نوبت'],
+  ['🛍️ فروشگاه', '/store', 'محصول خرید کالا', 'محصولات مراقبت و اصلاح'],
+  ['🧺 سبد خرید', '/cart', 'سبد پرداخت خرید', 'ادامه خرید و پرداخت'],
+  ['📦 پیگیری سفارش', '/account?tab=orders', 'سفارش رسید ارسال', 'وضعیت سفارش‌های من'],
+  ['💬 پشتیبانی', '/contact', 'پشتیبانی پیام تماس', 'ارتباط با پشتیبانی'],
+  ['👤 ورود یا ثبت‌نام', '/login', 'حساب ورود ثبت نام', 'حساب کاربری من'],
+].map(([label, to, keywords, hint]) => ({ group: 'دسترسی سریع', label, hint, to, keywords }));
+
+const POPULAR = ['اصلاح مو', 'اصلاح ریش', 'رنگ مو', 'ماشین اصلاح', 'رزرو نوبت', 'آرایشگاه نزدیک'];
 
 const ACCOUNT: Item[] = [
   ['نوبت‌های من', 'bookings', 'نوبت رزرو لغو'], ['سفارش‌های من', 'orders', 'سفارش رسید پرداخت ارسال'],
   ['اعلان‌ها', 'notifications', 'اعلان پیام'], ['ذخیره‌شده‌ها', 'saved', 'علاقه مندی ذخیره'],
   ['نشانی‌ها', 'addresses', 'آدرس کد پستی'], ['رمز و امنیت', 'security', 'رمز تلگرام ربات ورود دو مرحله ای'],
   ['مشخصات من', 'profile', 'نام موبایل ایمیل پروفایل'],
-].map(([label, tab, keywords]) => ({ group: 'حساب من', label, hint: 'ابزار حساب کاربری', to: `/account?tab=${tab}`, keywords }));
+].map(([label, tab, keywords]) => ({ group: '👤 حساب من', label, hint: 'ابزار حساب کاربری', to: `/account?tab=${tab}`, keywords }));
 
 const OWNER: [string, string, string][] = [
   ['نمای کلی مالک', 'overview', 'داشبورد آمار'], ['سالن‌ها در پنل مالک', 'supervision', 'سالن تایید تعلیق'],
@@ -63,11 +69,11 @@ export function GlobalSearch({ variant = 'icon' }: { variant?: 'icon' | 'bar' } 
   const items = useMemo<Item[]>(() => {
     const list: Item[] = [...PAGES];
     for (const s of salons) {
-      list.push({ group: 'آرایشگاه‌ها', label: s.name, hint: s.neighborhood || s.address || 'آرایشگاه', to: `/salon/${s.id}`, keywords: `${s.neighborhood} ${s.address} ${(s.services||[]).map(x=>x.name).join(' ')}` });
-      for (const b of s.barbers || []) list.push({ group: 'آرایشگرها', label: b.name, hint: s.name, to: `/booking/${s.id}`, keywords: `${b.specialty || ''} ${s.name}` });
-      for (const sv of s.services || []) list.push({ group: 'خدمت‌ها', label: sv.name, hint: s.name, to: `/booking/${s.id}`, keywords: `${s.name} ${s.neighborhood}` });
+      list.push({ group: '💈 آرایشگاه‌ها', label: s.name, hint: s.neighborhood || s.address || 'آرایشگاه', to: `/salon/${s.id}`, keywords: `${s.neighborhood} ${s.address} ${(s.services||[]).map(x=>x.name).join(' ')}` });
+      for (const b of s.barbers || []) list.push({ group: '✂️ آرایشگرها', label: b.name, hint: s.name, to: `/booking/${s.id}`, keywords: `${b.specialty || ''} ${s.name}` });
+      for (const sv of s.services || []) list.push({ group: '💇 خدمت‌ها', label: sv.name, hint: s.name, to: `/booking/${s.id}`, keywords: `${s.name} ${s.neighborhood}` });
     }
-    for (const p of products) list.push({ group: 'محصولات فروشگاه', label: p.name, hint: p.category || 'محصول', to: `/product/${p.id}`, keywords: `${p.category || ''} ${p.searchKeywords || ''} ${p.description || ''}` });
+    for (const p of products) list.push({ group: '🛍️ محصولات فروشگاه', label: p.name, hint: p.category || 'محصول', to: `/product/${p.id}`, keywords: `${p.category || ''} ${p.searchKeywords || ''} ${p.description || ''}` });
     if (authUser) {
       list.push(...ACCOUNT);
       if (authUser.role === 'owner') list.push(...OWNER.map(([label, id, keywords]) => ({ group: 'پنل مالک', label, hint: 'ابزار مالک', to: id === 'overview' ? PORTAL_ROUTES.owner : `${PORTAL_ROUTES.owner}/${id}`, keywords })));
@@ -103,7 +109,6 @@ export function GlobalSearch({ variant = 'icon' }: { variant?: 'icon' | 'bar' } 
           className="flex w-full min-w-0 items-center gap-2 h-11 px-3.5 rounded-xl bg-surface-container border border-outline text-right hover:border-primary transition-colors">
           <span className="material-symbols-outlined text-title-md text-primary shrink-0" aria-hidden="true">search</span>
           <span className="truncate font-label text-label-md text-on-surface-variant">جستجوی سالن، خدمت یا محصول…</span>
-          <kbd className="hidden xl:inline ms-auto font-label text-[10px] text-on-surface-variant border border-outline rounded px-1 shrink-0" dir="ltr">Ctrl K</kbd>
         </button>
       ) : (
       <button type="button" onClick={() => setOpen(true)} aria-label="جستجوی سراسری سایت"
@@ -128,7 +133,30 @@ export function GlobalSearch({ variant = 'icon' }: { variant?: 'icon' | 'bar' } 
               <button type="button" onClick={() => setOpen(false)} aria-label="بستن" className="w-11 h-11 shrink-0 rounded-xl hover:bg-surface-container text-pearl">×</button>
             </div>
             <div className="overflow-y-auto p-2" role="listbox" aria-label="نتیجه‌های جستجو">
-              {results.length === 0 && <p className="p-4 text-body-md text-on-surface-variant">چیزی پیدا نشد؛ کلمه دیگری امتحان کنید.</p>}
+              {!query.trim() && (
+                <div className="px-3 pt-3 pb-1">
+                  <p className="font-label text-label-sm text-primary pb-2">🔥 جستجوهای محبوب</p>
+                  <div className="flex flex-wrap gap-2">
+                    {POPULAR.map((word) => (
+                      <button key={word} type="button" onClick={() => setQuery(word)}
+                        className="min-h-[40px] px-3 rounded-full border border-outline font-label text-label-sm text-pearl hover:border-primary">
+                        {word}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {results.length === 0 && (
+                <div className="p-6 text-center">
+                  <p className="text-3xl" aria-hidden="true">🔍</p>
+                  <p className="mt-2 font-label text-label-md text-pearl">چیزی با «{query.trim()}» پیدا نشد</p>
+                  <p className="mt-1 text-body-sm text-on-surface-variant">نام سالن یا محصول را کوتاه‌تر بنویسید، یا از جستجوهای محبوب انتخاب کنید.</p>
+                  <button type="button" onClick={() => setQuery('')}
+                    className="mt-3 min-h-[44px] px-4 rounded-full border border-outline font-label text-label-sm text-pearl hover:border-primary">
+                    پاک‌کردن جستجو
+                  </button>
+                </div>
+              )}
               {results.map((item, i) => {
                 const group = item.group !== lastGroup ? item.group : '';
                 lastGroup = item.group;
@@ -145,7 +173,7 @@ export function GlobalSearch({ variant = 'icon' }: { variant?: 'icon' | 'bar' } 
                 );
               })}
             </div>
-            <p className="hidden sm:block px-4 py-2 border-t border-outline-variant text-body-sm text-on-surface-variant">با جهت‌نما انتخاب و با Enter باز کنید؛ Esc می‌بندد.</p>
+            <p className="hidden sm:block px-4 py-2 border-t border-outline-variant text-body-sm text-on-surface-variant">🔍 نام سالن، آرایشگر، خدمت یا محصول را بنویسید.</p>
           </div>
         </div>
       )}
