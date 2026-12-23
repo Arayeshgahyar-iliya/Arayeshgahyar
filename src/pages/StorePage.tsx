@@ -648,7 +648,8 @@ export default function StorePage() {
                               </div>
                               <Link
                                 to={`/product/${product.id}`}
-                                className="font-title text-title-sm sm:text-title-md text-pearl hover:text-primary transition-colors line-clamp-2"
+                                title={product.name}
+                                className="font-title text-title-sm sm:text-title-md text-pearl hover:text-primary transition-colors line-clamp-3 break-words"
                               >
                                 {product.name}
                               </Link>
