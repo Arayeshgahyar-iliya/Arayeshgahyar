@@ -283,53 +283,36 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               </button>
             )}
 
-            {authUser ? (
-              <>
-                <Link
-                  to="/account"
-                  aria-label="حساب کاربری"
-                  className="hidden min-[480px]:inline-flex sm:hidden relative items-center justify-center w-11 h-11 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary transition-colors"
-                >
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    person
-                  </span>
-                  {unreadNotificationCount > 0 && (
-                    <span className="absolute -top-1.5 -left-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-on-primary text-label-sm flex items-center justify-center tabular-nums">
-                      {toFaDigits(unreadNotificationCount)}
-                    </span>
-                  )}
-                </Link>
-                <div className="hidden sm:flex items-center gap-2">
-                  {panelShortcut && (
-                    <Link
-                      to={panelShortcut.to}
-                      className="inline-flex items-center justify-center min-h-[44px] px-3.5 py-2 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm xl:text-label-md hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap shrink-0"
-                    >
-                      {panelShortcut.label}
-                    </Link>
-                  )}
-                  <Link
-                    to="/account"
-                    className="relative inline-flex items-center justify-center gap-2 min-h-[44px] px-3.5 py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md hover:border-primary hover:bg-surface-container-high transition-colors whitespace-nowrap shrink-0"
-                  >
-                    <span className="max-w-[110px] truncate">{authUser.full_name}</span>
-                    {unreadNotificationCount > 0 && (
-                      <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-primary text-on-primary text-label-sm flex items-center justify-center tabular-nums">
-                        {toFaDigits(unreadNotificationCount)}
-                      </span>
-                    )}
-                  </Link>
-                </div>
-              </>
-            ) : (
+            {authUser && panelShortcut && (
               <Link
-                to="/login"
-                className="hidden sm:inline-flex items-center justify-center min-h-[44px] px-3.5 py-2 rounded-xl bg-surface-container border border-outline text-on-surface font-label text-label-sm xl:text-label-md transition-colors duration-state-change hover:border-primary hover:bg-surface-container-high whitespace-nowrap shrink-0"
+                to={panelShortcut.to}
+                className="hidden sm:inline-flex items-center justify-center min-h-[44px] px-3.5 py-2 rounded-full bg-primary/15 border border-primary/40 text-primary font-label text-label-sm xl:text-label-md hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap shrink-0"
               >
-                <span className="sm:hidden">ورود</span>
-                <span className="hidden sm:inline">ورود یا ثبت‌نام</span>
+                {panelShortcut.label}
               </Link>
             )}
+            <Link
+              to={authUser ? '/account' : '/login'}
+              aria-label={authUser ? 'حساب کاربری' : 'ورود یا ثبت‌نام'}
+              className="btn-auth-header relative inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-[44px] ps-2.5 pe-3 sm:px-4 py-1.5 rounded-full font-label text-[13px] sm:text-label-md font-semibold whitespace-nowrap shrink-0"
+            >
+              <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-black/15 shrink-0" aria-hidden="true">
+                <span className="material-symbols-outlined text-[17px] leading-none">person</span>
+              </span>
+              {authUser ? (
+                <span className="max-w-[64px] min-[480px]:max-w-[110px] truncate">{authUser.full_name}</span>
+              ) : (
+                <>
+                  <span className="min-[420px]:hidden">ورود</span>
+                  <span className="hidden min-[420px]:inline">ورود / ثبت‌نام</span>
+                </>
+              )}
+              {authUser && unreadNotificationCount > 0 && (
+                <span className="absolute -top-1.5 -left-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-gold-verified text-[#161003] text-label-sm flex items-center justify-center tabular-nums">
+                  {toFaDigits(unreadNotificationCount)}
+                </span>
+              )}
+            </Link>
 
             <Link
               to="/booking"
