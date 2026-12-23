@@ -32,7 +32,7 @@ export function SafeImage({
       <div
         role="img"
         aria-label={alt}
-        className={`flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-surface-container-low via-surface-container to-surface-container-high text-primary/70 ${className}`}
+        className={`flex flex-col items-center justify-center gap-2 bg-gradient-to-br from-surface-container-low via-surface-container to-surface-container-high text-primary ${className}`}
       >
         <span className="material-symbols-outlined text-headline-md" aria-hidden="true">
           {fallbackIcon}
