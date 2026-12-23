@@ -470,7 +470,7 @@ export function PartnerApplicationsPanel({
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleApprove(appId)}
-                        className="min-h-[40px] px-5 rounded-xl ay-btn-success font-label text-label-sm font-semibold inline-flex items-center gap-1.5 transition-all disabled:opacity-50"
+                        className="min-h-[40px] px-5 rounded-xl ay-btn-success font-label text-label-sm font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
                       >
                         <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                           check_circle
