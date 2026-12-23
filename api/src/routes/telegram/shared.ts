@@ -50,6 +50,8 @@ export const editTargets = new WeakMap<object, { messageId: number; consumed: bo
 
 export type InlineButton = {
   text: string;
+  /** Official Telegram button background colour (Bot API style field). */
+  style?: 'primary' | 'success' | 'danger';
   callback_data?: string;
   url?: string;
   copy_text?: { text: string };
@@ -161,6 +163,39 @@ export interface CartLine {
   quantity: number; is_active: number; deleted_at: string | null;
 }
 
+const PRIMARY_CALLBACKS = new Set([
+  'products', 'cats', 'search', 'cart', 'favorites', 'myorders',
+  'appointments', 'profile', 'notifications', 'support', 'guide',
+]);
+
+/**
+ * Colour every inline button with Telegram's official style field:
+ * menus and main actions blue (primary), confirm/pay green (success),
+ * back/cancel/delete red (danger). Neutral choices stay unstyled so the
+ * keyboard stays chic and minimal instead of a rainbow.
+ */
+export function styleButtons(markup?: ReplyMarkup): ReplyMarkup | undefined {
+  if (!markup || !('inline_keyboard' in markup)) return markup;
+  return {
+    inline_keyboard: markup.inline_keyboard.map((row) =>
+      row.map((button) => {
+        if (button.style) return button;
+        const text = button.text.replace(/[🔵🔴🟢]\s*/g, '');
+        const cb = button.callback_data ?? '';
+        let style: InlineButton['style'];
+        if (/بازگشت|انصراف|لغو|حذف|رد رسید|خانه/.test(text) || /cancel|delete|reject/.test(cb)) {
+          style = 'danger';
+        } else if (/تأیید|پرداخت|ثبت سفارش|ارسال شد|تحویل شد|^خرید/.test(text) || cb === 'checkout') {
+          style = 'success';
+        } else if (PRIMARY_CALLBACKS.has(cb) || button.url) {
+          style = 'primary';
+        }
+        return { ...button, text, ...(style ? { style } : {}) };
+      })
+    ),
+  };
+}
+
 export async function reply(
   c: AppContext,
   chatId: string,
@@ -168,6 +203,7 @@ export async function reply(
   replyMarkup?: ReplyMarkup,
   callbackQueryId?: string
 ) {
+  replyMarkup = styleButtons(replyMarkup);
   const token = c.env.TELEGRAM_BOT_TOKEN?.trim();
   if (token) {
     const api = `https://api.telegram.org/bot${token}`;
@@ -221,36 +257,36 @@ export function mainMenu(c: AppContext): ReplyMarkup {
   // mirrors this; there is no second reply keyboard under the chat box.
   return {
     inline_keyboard: [
-      [{ text: '🔵 محصولات فروشگاه', callback_data: 'products' }],
+      [{ text: 'محصولات فروشگاه', callback_data: 'products' }],
       [
-        { text: '🔵 دسته‌بندی‌ها', callback_data: 'cats' },
-        { text: '🔵 جستجو', callback_data: 'search' },
+        { text: 'دسته‌بندی‌ها', callback_data: 'cats' },
+        { text: 'جستجو', callback_data: 'search' },
       ],
       [
-        { text: '🔵 سبد خرید', callback_data: 'cart' },
-        { text: '🔵 علاقه‌مندی‌ها', callback_data: 'favorites' },
+        { text: 'سبد خرید', callback_data: 'cart' },
+        { text: 'علاقه‌مندی‌ها', callback_data: 'favorites' },
       ],
       [
-        { text: '🔵 سفارش‌های من', callback_data: 'myorders' },
-        { text: '🔵 نوبت‌های من', callback_data: 'appointments' },
+        { text: 'سفارش‌های من', callback_data: 'myorders' },
+        { text: 'نوبت‌های من', callback_data: 'appointments' },
       ],
       [
-        { text: '🔵 حساب و اتصال سایت', callback_data: 'profile' },
-        { text: '🔵 اعلان‌ها', callback_data: 'notifications' },
+        { text: 'حساب و اتصال سایت', callback_data: 'profile' },
+        { text: 'اعلان‌ها', callback_data: 'notifications' },
       ],
       [
-        { text: '🔵 پشتیبانی', callback_data: 'support' },
-        { text: '🔵 راهنمای خرید', callback_data: 'guide' },
+        { text: 'پشتیبانی', callback_data: 'support' },
+        { text: 'راهنمای خرید', callback_data: 'guide' },
       ],
       [
-        { text: '🔵 کانال رسمی', url: 'https://t.me/arayeshgahyar' },
-        { text: '🔵 وب‌سایت', url: c.env.APP_ORIGIN },
+        { text: 'کانال رسمی', url: 'https://t.me/arayeshgahyar' },
+        { text: 'وب‌سایت', url: c.env.APP_ORIGIN },
       ],
     ],
   };
 }
 
-export const homeRow: InlineButton[] = [{ text: '🔴 خانه', callback_data: 'menu' }];
+export const homeRow: InlineButton[] = [{ text: 'خانه', callback_data: 'menu' }];
 
 export async function setState(c: AppContext, telegramUserId: string, state: BotState) {
   if (state.step) state = { ...state, at: Date.now() };
@@ -286,7 +322,7 @@ export async function cardPaymentInstructions(
       inline_keyboard: [
         [{ text: 'کپی شماره کارت', copy_text: { text: card.cardNumber } }],
         [{ text: 'کپی مبلغ (تومان)', copy_text: { text: String(Math.round(totalToman)) } }],
-        [{ text: '🔴 انصراف از پرداخت', callback_data: 'menu' }],
+        [{ text: 'انصراف از پرداخت', callback_data: 'menu' }],
       ],
     },
   };
