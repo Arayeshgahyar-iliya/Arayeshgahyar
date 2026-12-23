@@ -75,14 +75,14 @@ export async function showMyOrders(
   if (card.enabled) {
     for (const o of rows.results) {
       if (o.payment_status !== 'paid' && o.status !== 'canceled' && o.order_group_id) {
-        buttons.push([{ text: `💳 پرداخت کارت‌به‌کارت ${o.order_code}`, callback_data: `cardpay:${o.order_group_id}` }]);
+        buttons.push([{ text: `پرداخت کارت‌به‌کارت ${o.order_code}`, callback_data: `cardpay:${o.order_group_id}` }]);
       }
     }
   }
   if (isPaymentConfigured(c.env)) {
     for (const o of rows.results) {
       if (o.payment_status !== 'paid' && o.order_group_id) {
-        buttons.push([{ text: `💳 پرداخت ${o.order_code}`, callback_data: `pay:${o.order_group_id}` }]);
+        buttons.push([{ text: `پرداخت ${o.order_code}`, callback_data: `pay:${o.order_group_id}` }]);
       }
     }
   }
@@ -90,10 +90,10 @@ export async function showMyOrders(
   for (const o of rows.results) {
     if (o.order_group_id && !seenGroups.has(o.order_group_id) && seenGroups.size < 4) {
       seenGroups.add(o.order_group_id);
-      buttons.push([{ text: `🔁 سفارش مجدد ${o.order_code}`, callback_data: `reorder:${o.order_group_id}` }]);
+      buttons.push([{ text: `سفارش مجدد ${o.order_code}`, callback_data: `reorder:${o.order_group_id}` }]);
     }
   }
-  buttons.push([{ text: '🛍 محصولات', callback_data: 'products' }], homeRow);
+  buttons.push([{ text: 'محصولات', callback_data: 'products' }], homeRow);
   return reply(c, chatId, `آخرین سفارش‌های شما:\n\n${lines.join('\n\n')}`, { inline_keyboard: buttons }, callbackQueryId);
 }
 
@@ -105,7 +105,7 @@ export function provinceKeyboard(): ReplyMarkup {
       text: name, callback_data: `prov:${i + j}`,
     })));
   }
-  rows.push([{ text: '❌ انصراف', callback_data: 'menu' }]);
+  rows.push([{ text: '🔴 انصراف', callback_data: 'menu' }]);
   return { inline_keyboard: rows };
 }
 
@@ -154,9 +154,9 @@ export async function beginCheckoutFlow(
     ...items.map((i) => `• ${i.name} × ${faNum(i.quantity)} — ${faNum(i.total)} تومان`),
     `هزینه ارسال: ${shipping === 0 ? 'رایگان' : `${faNum(shipping)} تومان`}`,
     ...(discount && !discount.error
-      ? [`🎟 کد تخفیف ${discount.code}${discount.occasion ? ` (${discount.occasion})` : ''}: −${faNum(discountAmount)} تومان`]
+      ? [`کد تخفیف ${discount.code}${discount.occasion ? ` (${discount.occasion})` : ''}: −${faNum(discountAmount)} تومان`]
       : []),
-    ...(discount?.error ? [`⚠️ کد تخفیف ${discount.code}: ${discount.error}`] : []),
+    ...(discount?.error ? [`️ کد تخفیف ${discount.code}: ${discount.error}`] : []),
     `قابل پرداخت: ${faNum(subtotal + shipping - discountAmount)} تومان`,
   ].join('\n');
   const user = await c.env.DB.prepare(
@@ -166,7 +166,7 @@ export async function beginCheckoutFlow(
     await setState(c, telegramUserId, { ...state, step: 'awaiting_contact' });
     return reply(c, chatId,
       `${summary}\n\nبرای ثبت سفارش، شماره تماس خود را با دکمه زیر به اشتراک بگذارید.`,
-      { keyboard: [[{ text: '📱 ارسال شماره تماس', request_contact: true }]],
+      { keyboard: [[{ text: 'ارسال شماره تماس', request_contact: true }]],
         resize_keyboard: true, one_time_keyboard: true },
       callbackQueryId);
   }
@@ -181,10 +181,10 @@ export async function beginCheckoutFlow(
       return reply(c, chatId,
         `${summary}\n\nنشانی ذخیره‌شده را انتخاب کنید یا نشانی جدید وارد کنید:`,
         { inline_keyboard: [
-          ...saved.map((a) => [{ text: `📍 ${a.title} — ${a.address.slice(0, 40)}`,
+          ...saved.map((a) => [{ text: `${a.title} — ${a.address.slice(0, 40)}`,
             callback_data: `addr:${a.id}` }]),
-          [{ text: '➕ نشانی جدید', callback_data: 'newaddr' }],
-          [{ text: '❌ انصراف', callback_data: 'menu' }],
+          [{ text: 'نشانی جدید', callback_data: 'newaddr' }],
+          [{ text: '🔴 انصراف', callback_data: 'menu' }],
         ] }, callbackQueryId);
     }
     return reply(c, chatId, `${summary}\n\nاستان تحویل را انتخاب کنید:`,
@@ -264,8 +264,8 @@ export async function createBotOrder(
         return reply(c, chatId,
           'تلاش‌های ناموفق زیادی برای کد تخفیف ثبت شده است؛ کمی بعد دوباره تلاش کنید.',
           { inline_keyboard: [
-            [{ text: '🗑 حذف کد تخفیف', callback_data: 'discountdel' },
-             { text: '🛒 سبد خرید', callback_data: 'cart' }],
+            [{ text: '🔴 حذف کد تخفیف', callback_data: 'discountdel' },
+             { text: 'سبد خرید', callback_data: 'cart' }],
             homeRow,
           ] });
       }
@@ -288,10 +288,10 @@ export async function createBotOrder(
           await recordFailedDiscountAttempt(c, attemptIds);
           await setState(c, telegramUserId, {});
           return reply(c, chatId,
-            `⚠️ ${err.message}\nسفارش ثبت نشد. کد تخفیف را حذف کنید یا سبد را اصلاح کنید و دوباره تلاش کنید.`,
+            `️ ${err.message}\nسفارش ثبت نشد. کد تخفیف را حذف کنید یا سبد را اصلاح کنید و دوباره تلاش کنید.`,
             { inline_keyboard: [
-              [{ text: '🗑 حذف کد تخفیف', callback_data: 'discountdel' },
-               { text: '🛒 سبد خرید', callback_data: 'cart' }],
+              [{ text: '🔴 حذف کد تخفیف', callback_data: 'discountdel' },
+               { text: 'سبد خرید', callback_data: 'cart' }],
               homeRow,
             ] });
         }
@@ -448,17 +448,17 @@ export async function createBotOrder(
   const adminChat = cardSettings.telegramAdminChatId;
   if (adminChat && adminChat !== telegramUserId) {
     await sendTelegramMessage(c.env, adminChat,
-      `🛎 سفارش جدید ${lines[0].orderCode} — ${faNum(total)} تومان (${faNum(lines.length)} قلم)`,
-      { inline_keyboard: [[{ text: '📦 سفارش‌های در انتظار', callback_data: 'adm_orders' }]] }
+      `سفارش جدید ${lines[0].orderCode} — ${faNum(total)} تومان (${faNum(lines.length)} قلم)`,
+      { inline_keyboard: [[{ text: 'سفارش‌های در انتظار', callback_data: 'adm_orders' }]] }
     ).catch(() => undefined);
   }
   const summary = [
-    '✅ سفارش شما ثبت شد.',
+    'سفارش شما ثبت شد.',
     `کد سفارش: ${lines[0].orderCode}`,
     ...lines.map((l) => `• ${l.p.name} × ${faNum(l.quantity)} — ${faNum(l.lineTotal)} تومان`),
     `هزینه ارسال: ${shippingFee === 0 ? 'رایگان' : `${faNum(shippingFee)} تومان`}`,
     ...(discountReservation
-      ? [`🎟 کد تخفیف ${discountReservation.code}${discountReservation.occasion ? ` (${discountReservation.occasion})` : ''}: −${faNum(discountAmount)} تومان`]
+      ? [`کد تخفیف ${discountReservation.code}${discountReservation.occasion ? ` (${discountReservation.occasion})` : ''}: −${faNum(discountAmount)} تومان`]
       : []),
     `مبلغ قابل پرداخت: ${faNum(total)} تومان`,
   ].join('\n');
@@ -469,8 +469,8 @@ export async function createBotOrder(
       await setState(c, telegramUserId, {});
       return reply(c, chatId, `${summary}\n\nبرای پرداخت روی دکمه زیر بزنید:`, {
         inline_keyboard: [
-          [{ text: '💳 پرداخت آنلاین', url: payment.payUrl }],
-          [{ text: '📦 سفارش‌های من', callback_data: 'myorders' }],
+          [{ text: '🟢 پرداخت آنلاین', url: payment.payUrl }],
+          [{ text: 'سفارش‌های من', callback_data: 'myorders' }],
         ],
       });
     }
