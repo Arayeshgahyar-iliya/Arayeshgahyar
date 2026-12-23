@@ -1,54 +1,19 @@
+@import "./styles/fonts/vazirmatn-regular.css";
+@import "./styles/fonts/vazirmatn-medium.css";
+@import "./styles/fonts/vazirmatn-semibold.css";
+@import "./styles/fonts/vazirmatn-bold.css";
+@import "./styles/fonts/vazirmatn-extrabold.css";
+@import "./styles/fonts/material-symbols.css";
 @import "tailwindcss";
 
 /* --------------------------------------------------------------------------
-   Typography: Vazirmatn, self-hosted in public/fonts (OFL, see Vazirmatn-OFL.txt).
-   No Google Fonts / CDN dependency: main audience is in Iran, where external
-   font hosts can be slow or unreachable. Material Symbols is a local subset
-   containing only the icons used in the app (regenerate the subset before
-   adding a new icon name, or the new icon will render blank).
+   Typography: Vazirmatn, embedded as data URIs in src/styles/fonts (OFL,
+   see public/fonts/Vazirmatn-OFL.txt) so the repository is self-contained
+   text. No Google Fonts / CDN dependency: main audience is in Iran, where
+   external font hosts can be slow or unreachable. Material Symbols is a
+   local subset containing only the icons used in the app (regenerate the
+   subset before adding a new icon name, or the new icon will render blank).
    -------------------------------------------------------------------------- */
-@font-face {
-  font-family: "Vazirmatn";
-  src: url("/fonts/Vazirmatn-Regular.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Vazirmatn";
-  src: url("/fonts/Vazirmatn-Medium.woff2") format("woff2");
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Vazirmatn";
-  src: url("/fonts/Vazirmatn-SemiBold.woff2") format("woff2");
-  font-weight: 600;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Vazirmatn";
-  src: url("/fonts/Vazirmatn-Bold.woff2") format("woff2");
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Vazirmatn";
-  src: url("/fonts/Vazirmatn-ExtraBold.woff2") format("woff2");
-  font-weight: 800;
-  font-style: normal;
-  font-display: swap;
-}
-@font-face {
-  font-family: "Material Symbols Outlined";
-  src: url("/fonts/material-symbols-outlined-subset.woff2") format("woff2");
-  font-weight: 300;
-  font-style: normal;
-  font-display: block;
-}
 
 @theme {
   --color-surface: #06090e;
