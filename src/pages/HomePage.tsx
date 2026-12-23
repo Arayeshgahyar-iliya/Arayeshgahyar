@@ -249,7 +249,7 @@ export function HomePage() {
                 </Link>
                 <Link
                   to="/partner-register"
-                  className="inline-flex items-center justify-center sm:justify-start px-3 py-2 text-primary/90 hover:text-pearl transition-colors whitespace-nowrap"
+                  className="inline-flex items-center justify-center sm:justify-start px-3 py-2 text-primary hover:text-pearl transition-colors whitespace-nowrap"
                 >
                   <span className="font-body text-body-md underline decoration-primary/45 underline-offset-4">
                     ثبت رایگان آرایشگاه من
@@ -428,6 +428,7 @@ export function HomePage() {
           id="showcase"
           className="max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg scroll-mt-24 flex flex-col gap-5"
         >
+          <h2 className="sr-only">آرایشگاه‌ها و محصولات منتخب</h2>
           {/* Switchable Section Header */}
           <div className="border-b border-outline-variant/75 pb-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-2">
@@ -577,8 +578,8 @@ export function HomePage() {
                           <SafeImage
                             src={salon.image}
                             alt={`فضای ${salon.name}`}
-                            width={800}
-                            height={450}
+                            width={760}
+                            height={320}
                             className="w-full h-full object-cover opacity-90"
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-surface-container via-surface-container/30 to-transparent" />
@@ -641,7 +642,10 @@ export function HomePage() {
                 </div>
               )}
 
-              {/* Salon Pagination Bar */}
+              {/* Salon Pagination Bar (height reserved while loading: no CLS) */}
+              {bootstrapLoading && salons.length === 0 ? (
+                <div aria-hidden="true" className="min-h-[100px] sm:min-h-[68px] rounded-xl border border-outline-variant bg-surface-container-low" />
+              ) : (
               <PaginationControls
                 currentPage={currentSalonPage}
                 totalPages={totalSalonPages}
@@ -649,6 +653,7 @@ export function HomePage() {
                 itemLabel="آرایشگاه"
                 onPageChange={(page) => setSalonPage(page)}
               />
+              )}
             </div>
           )}
 
