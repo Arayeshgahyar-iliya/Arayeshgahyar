@@ -214,7 +214,7 @@ export async function reportToOwner(
   await sendTelegramMessage(
     c.env,
     owner,
-    `🛡 گزارش پشتیبان ربات\nشناسه: ${actorTelegramId}\n${message}`
+    `گزارش پشتیبان ربات\nشناسه: ${actorTelegramId}\n${message}`
   ).catch(() => undefined);
 }
 
@@ -244,6 +244,6 @@ export async function auditSupportAction(
     metadata: { detail, sensitive: Boolean(opts.sensitive), failed: Boolean(opts.failed) },
   });
   if (opts.sensitive || opts.failed) {
-    await reportToOwner(c, actorTelegramId, `${opts.failed ? '⚠️ اقدام ناموفق' : 'اقدام حساس'}: ${detail}`);
+    await reportToOwner(c, actorTelegramId, `${opts.failed ? '️ اقدام ناموفق' : 'اقدام حساس'}: ${detail}`);
   }
 }
