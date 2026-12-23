@@ -54,6 +54,7 @@ export type InlineButton = {
   style?: 'primary' | 'success' | 'danger';
   callback_data?: string;
   url?: string;
+  web_app?: { url: string };
   copy_text?: { text: string };
 };
 export type ReplyMarkup =
@@ -62,6 +63,8 @@ export type ReplyMarkup =
       keyboard: Array<Array<{ text: string; request_contact?: boolean }>>;
       resize_keyboard?: boolean;
       one_time_keyboard?: boolean;
+      is_persistent?: boolean;
+      input_field_placeholder?: string;
     }
   | { remove_keyboard: true };
 
@@ -187,7 +190,7 @@ export function styleButtons(markup?: ReplyMarkup): ReplyMarkup | undefined {
           style = 'danger';
         } else if (/تأیید|پرداخت|ثبت سفارش|ارسال شد|تحویل شد|^خرید/.test(text) || cb === 'checkout') {
           style = 'success';
-        } else if (PRIMARY_CALLBACKS.has(cb) || button.url) {
+        } else if (PRIMARY_CALLBACKS.has(cb) || button.url || button.web_app) {
           style = 'primary';
         }
         return { ...button, text, ...(style ? { style } : {}) };
@@ -252,12 +255,39 @@ export async function reply(
   });
 }
 
+export const REPLY_KEYBOARD_LABELS = [
+  'محصولات فروشگاه', 'رزرو نوبت', 'سبد خرید', 'سفارش‌های من',
+  'نوبت‌های من', 'جستجو', 'پشتیبانی', 'منوی اصلی',
+] as const;
+
+/** Persistent keyboard under the chat box; it is added, never removed. */
+export function replyKeyboard(): ReplyMarkup {
+  return {
+    keyboard: [
+      [{ text: 'محصولات فروشگاه' }, { text: 'رزرو نوبت' }],
+      [{ text: 'سبد خرید' }, { text: 'سفارش‌های من' }],
+      [{ text: 'نوبت‌های من' }, { text: 'جستجو' }],
+      [{ text: 'پشتیبانی' }, { text: 'منوی اصلی' }],
+    ],
+    resize_keyboard: true,
+    is_persistent: true,
+    input_field_placeholder: 'از منو انتخاب کنید یا / بزنید',
+  };
+}
+
+export function miniAppUrl(c: AppContext, tab?: string): string {
+  const origin = (c.env.APP_ORIGIN || 'https://arayeshgahyar.ir').replace(/\/$/, '');
+  return `${origin}/miniapp${tab ? `?tab=${encodeURIComponent(tab)}` : ''}`;
+}
+
 export function mainMenu(c: AppContext): ReplyMarkup {
-  // One clean grouped menu: shop, my account, help. The / command list
-  // mirrors this; there is no second reply keyboard under the chat box.
   return {
     inline_keyboard: [
-      [{ text: 'محصولات فروشگاه', callback_data: 'products' }],
+      [{ text: 'باز کردن مینی‌اپ فروشگاه و رزرو', web_app: { url: miniAppUrl(c) } }],
+      [
+        { text: 'محصولات فروشگاه', callback_data: 'products' },
+        { text: 'رزرو نوبت', web_app: { url: miniAppUrl(c, 'booking') } },
+      ],
       [
         { text: 'دسته‌بندی‌ها', callback_data: 'cats' },
         { text: 'جستجو', callback_data: 'search' },
@@ -280,7 +310,7 @@ export function mainMenu(c: AppContext): ReplyMarkup {
       ],
       [
         { text: 'کانال رسمی', url: 'https://t.me/arayeshgahyar' },
-        { text: 'وب‌سایت', url: c.env.APP_ORIGIN },
+        { text: 'وب‌سایت', url: c.env.APP_ORIGIN || 'https://arayeshgahyar.ir' },
       ],
     ],
   };
