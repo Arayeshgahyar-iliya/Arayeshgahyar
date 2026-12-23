@@ -26,6 +26,8 @@ export function SalonDetailPage() {
     salons,
     products,
     bootstrapLoading,
+    bootstrapError,
+    refreshBootstrap,
     featureFlags,
     authUser,
     addToCart,
@@ -96,8 +98,26 @@ export function SalonDetailPage() {
   if (bootstrapLoading && !salon) {
     return (
       <Layout>
-        <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md py-12 text-center text-on-surface-variant">
+        <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md py-12 text-center text-on-surface-variant">
           در حال دریافت اطلاعات آرایشگاه...
+        </main>
+      </Layout>
+    );
+  }
+
+  if (!salon && bootstrapError && salons.length === 0) {
+    return (
+      <Layout>
+        <main id="main-content" className="flex-1 max-w-2xl w-full mx-auto px-gutter-md py-16 text-center flex flex-col items-center gap-4">
+          <h1 className="font-headline text-headline-md text-pearl">دریافت اطلاعات آرایشگاه ناموفق بود</h1>
+          <p className="font-body text-body-md text-on-surface-variant">{bootstrapError}</p>
+          <button
+            type="button"
+            onClick={() => void refreshBootstrap()}
+            className="min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-md"
+          >
+            تلاش مجدد
+          </button>
         </main>
       </Layout>
     );
@@ -106,7 +126,7 @@ export function SalonDetailPage() {
   if (!salon) {
     return (
       <Layout>
-        <main className="flex-1 max-w-2xl w-full mx-auto px-gutter-md py-16 text-center flex flex-col items-center gap-4">
+        <main id="main-content" className="flex-1 max-w-2xl w-full mx-auto px-gutter-md py-16 text-center flex flex-col items-center gap-4">
           <h1 className="font-headline text-headline-md text-pearl">آرایشگاه موردنظر یافت نشد</h1>
           <Link to="/salons" className="min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label inline-flex items-center">
             بازگشت به فهرست آرایشگاه‌ها
@@ -139,7 +159,7 @@ export function SalonDetailPage() {
 
   return (
     <Layout hideMobileBar>
-      <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-6 lg:py-10 pb-24 lg:pb-10">
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-6 lg:py-10 pb-28 lg:pb-10">
         {/* Breadcrumb */}
         <nav aria-label="مسیر صفحه" className="flex items-center gap-2 text-on-surface-variant font-label text-label-md mb-6">
           <Link to="/" className="hover:text-primary">
@@ -180,7 +200,7 @@ export function SalonDetailPage() {
               <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
                 {salon.name}
               </h1>
-              <VerifiedBadge />
+              {salon.isVerified && <VerifiedBadge />}
               {authUser && (
                 <button
                   type="button"
@@ -282,7 +302,7 @@ export function SalonDetailPage() {
             {activeTab === 'services' && (
               <section id="services" className="flex flex-col gap-gutter-md">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <h2 className="font-headline text-headline-md text-pearl">خدمات و تعرفه مصوب سالن</h2>
+                  <h2 className="font-headline text-headline-md text-pearl">خدمات و تعرفه اعلام‌شده سالن</h2>
                   <span className="font-label text-label-sm text-primary">
                     راهنما: روی «رزرو این خدمت» کلیک کنید تا مستقیم وارد مرحله انتخاب ساعت شوید.
                   </span>
@@ -626,7 +646,7 @@ export function SalonDetailPage() {
         </div>
       </main>
 
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/92 backdrop-blur-md border-t border-outline p-3 flex items-center gap-2">
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/92 backdrop-blur-md border-t border-outline px-3 pt-3 pb-[calc(0.75rem_+_env(safe-area-inset-bottom,0px))] flex items-center gap-2">
         <Link
           to={buildBookingUrl(salon.id)}
           className="btn-cta-gold flex-1 min-h-[48px] px-3 rounded-xl font-label flex items-center justify-center text-center leading-snug"
@@ -670,9 +690,11 @@ export function SalonDetailPage() {
           <img
             src={lightboxSrc}
             alt="پیش‌نمایش بزرگ"
+            width={1200}
+            height={900}
             referrerPolicy="no-referrer"
             onClick={(e) => e.stopPropagation()}
-            className="max-w-4xl max-h-[85vh] rounded-lg border border-outline object-contain"
+            className="max-w-full max-h-[85vh] w-auto h-auto rounded-lg border border-outline object-contain"
           />
         </div>
       )}
