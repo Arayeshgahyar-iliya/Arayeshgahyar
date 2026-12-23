@@ -44,26 +44,17 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#39;');
 }
 
-function buildPinHtml(shortLabel: string, isActive: boolean): string {
-  const rawLabel = (shortLabel || 'آرایشگاه').trim() || 'آرایشگاه';
-  const scoreMatch = rawLabel.match(/^(.*?)\s+([۰-۹0-9]+(?:[٫.,][۰-۹0-9]+)?)$/);
-  const labelText = scoreMatch && scoreMatch[1].trim() ? scoreMatch[1].trim() : rawLabel;
-  const scoreText = scoreMatch && scoreMatch[1].trim() ? scoreMatch[2].trim() : '';
+function buildPinHtml(name: string, ratingFa: string, isActive: boolean): string {
+  const safeName = escapeHtml((name || 'آرایشگاه').trim() || 'آرایشگاه');
+  const safeRating = escapeHtml((ratingFa || '').trim());
+  return `<div class="ay-pin-wrap${isActive ? ' is-active' : ''}" title="${safeName}">`
+    + `<span class="ay-pin-pill"><span class="ay-pin-name">${safeName}</span>`
+    + (safeRating ? `<span class="ay-pin-rating">⭐ ${safeRating}</span>` : '')
+    + `</span><span class="ay-pin-drop"><span>✂️</span></span></div>`;
+}
 
-  const safeLabel = escapeHtml(labelText);
-  const safeScore = scoreText ? escapeHtml(scoreText) : '';
-
-  const containerStyle = isActive
-    ? 'position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:inline-flex;align-items:center;justify-content:center;gap:6px;width:max-content;max-width:220px;box-sizing:border-box;direction:rtl;background:#e5c158;color:#140f04;border:2px solid #f4f6f8;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:700;line-height:1.25;white-space:nowrap;box-shadow:0 4px 14px rgba(229,193,88,0.45);font-family:Estedad,Vazirmatn,sans-serif;cursor:pointer;'
-    : 'position:absolute;left:0;top:0;transform:translate(-50%,-50%);display:inline-flex;align-items:center;justify-content:center;gap:6px;width:max-content;max-width:220px;box-sizing:border-box;direction:rtl;background:#0c131c;color:#eaf2f7;border:1px solid #253647;padding:4px 10px;border-radius:9999px;font-size:11px;font-weight:600;line-height:1.25;white-space:nowrap;box-shadow:0 4px 10px rgba(0,0,0,0.45);font-family:Estedad,Vazirmatn,sans-serif;cursor:pointer;';
-
-  const dividerColor = isActive ? 'rgba(20,15,4,0.25)' : 'rgba(234,242,247,0.2)';
-  const scoreColor = isActive ? '#140f04' : '#e5c158';
-  const scoreHtml = safeScore
-    ? `<span style="flex-shrink:0;padding-right:6px;border-right:1px solid ${dividerColor};color:${scoreColor};font-variant-numeric:tabular-nums;font-weight:700;">${safeScore}</span>`
-    : '';
-
-  return `<div style="${containerStyle}" title="${escapeHtml(rawLabel)}"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;">${safeLabel}</span>${scoreHtml}</div>`;
+function buildClusterHtml(count: number): string {
+  return `<div class="ay-cluster" title="${count} آرایشگاه">${count.toLocaleString('fa-IR')}</div>`;
 }
 
 export function SalonsPage() {
@@ -295,23 +286,50 @@ export function SalonsPage() {
         }).addTo(map);
       }
 
-      validSalons.forEach((s) => {
-        const isActive = s.id === initialTarget?.id;
-        const icon = L.divIcon({
-          className: 'custom-salon-pin',
-          html: buildPinHtml(s.shortLabel || s.name, isActive),
-          iconSize: [0, 0],
-          iconAnchor: [0, 0],
-        });
-        const marker = L.marker([s.lat, s.lng], {
-          icon,
-          zIndexOffset: isActive ? 1000 : 0,
-        }).addTo(map!);
-        marker.on('click', () => {
-          setSelectedPinId(s.id);
-        });
-        markersRef.current[s.id] = marker;
-      });
+      // Cluster nearby salons into one bubble when zoomed out / crowded;
+      // clicking a cluster zooms in until individual pins appear.
+      const clusterLayer = L.layerGroup().addTo(map);
+      const renderMarkers = () => {
+        clusterLayer.clearLayers();
+        markersRef.current = {};
+        const zoom = map!.getZoom();
+        const cell = zoom >= 15 ? 0 : zoom >= 14 ? 70 : 110;
+        const groups = new Map<string, typeof validSalons>();
+        for (const s of validSalons) {
+          let key = s.id;
+          if (cell > 0) {
+            const pt = map!.latLngToContainerPoint([s.lat, s.lng]);
+            key = `${Math.round(pt.x / cell)}:${Math.round(pt.y / cell)}`;
+          }
+          groups.set(key, [...(groups.get(key) ?? []), s]);
+        }
+        for (const group of groups.values()) {
+          if (group.length > 1) {
+            const lat = group.reduce((n, s) => n + s.lat, 0) / group.length;
+            const lng = group.reduce((n, s) => n + s.lng, 0) / group.length;
+            const cluster = L.marker([lat, lng], {
+              icon: L.divIcon({ className: 'ay-salon-pin', html: buildClusterHtml(group.length), iconSize: [0, 0], iconAnchor: [0, 0] }),
+            }).addTo(clusterLayer);
+            cluster.on('click', () => map!.flyTo([lat, lng], Math.min(16, zoom + 2), { duration: 0.5 }));
+            continue;
+          }
+          const s = group[0];
+          const isActive = s.id === initialTarget?.id;
+          const marker = L.marker([s.lat, s.lng], {
+            icon: L.divIcon({
+              className: 'ay-salon-pin',
+              html: buildPinHtml(s.name, s.ratingFa, isActive),
+              iconSize: [0, 0],
+              iconAnchor: [0, 0],
+            }),
+            zIndexOffset: isActive ? 1000 : 0,
+          }).addTo(clusterLayer);
+          marker.on('click', () => setSelectedPinId(s.id));
+          markersRef.current[s.id] = marker;
+        }
+      };
+      renderMarkers();
+      map.on('zoomend moveend', renderMarkers);
 
       mapInstanceRef.current = map;
       const timer = setTimeout(() => {
@@ -390,8 +408,8 @@ export function SalonsPage() {
           marker.setZIndexOffset(isActive ? 1000 : 0);
           marker.setIcon(
             L.divIcon({
-              className: 'custom-salon-pin',
-              html: buildPinHtml(s.shortLabel || s.name, isActive),
+              className: 'ay-salon-pin',
+              html: buildPinHtml(s.name, s.ratingFa, isActive),
               iconSize: [0, 0],
               iconAnchor: [0, 0],
             })
@@ -950,13 +968,17 @@ export function SalonsPage() {
                       </button>
                     </div>
 
-                    <div className="absolute bottom-3 inset-x-3 z-[400] bg-surface-container/95 backdrop-blur-md border border-primary/40 rounded-md p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xl">
-                      <div className="min-w-0">
-                        <p className="font-title text-title-md text-pearl">{selectedSalon.name}</p>
-                        <p className="font-body text-body-md text-on-surface-variant">
-                          {selectedSalon.neighborhood} • از {formatToman(selectedSalon.basePrice)}
-                        </p>
-                      </div>
+                    <div className="absolute bottom-3 inset-x-3 z-[400] bg-surface-container/95 backdrop-blur-md border border-primary/40 rounded-3xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xl">
+                      <Link to={buildSalonDetailUrl(selectedSalon.id)} className="flex items-center gap-3 min-w-0">
+                        <SafeImage src={selectedSalon.image} alt={selectedSalon.name} width={64} height={64}
+                          className="w-16 h-16 rounded-2xl object-cover shrink-0 border border-outline" />
+                        <span className="min-w-0">
+                          <span className="block font-title text-title-md text-pearl truncate">💈 {selectedSalon.name}</span>
+                          <span className="block font-body text-body-md text-on-surface-variant">
+                            ⭐ {selectedSalon.ratingFa} · 📍 {selectedSalon.neighborhood} • از {formatToman(selectedSalon.basePrice)}
+                          </span>
+                        </span>
+                      </Link>
                       <div className="flex items-center gap-2 shrink-0 flex-wrap">
                         <button
                           type="button"
@@ -973,13 +995,13 @@ export function SalonsPage() {
                           <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                             near_me
                           </span>
-                          <span>مسیریابی (نشان / بلد)</span>
+                          <span>🧭 مسیریابی</span>
                         </button>
                         <Link
                           to={buildSalonDetailUrl(selectedSalon.id)}
                           className="min-h-[40px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center whitespace-nowrap"
                         >
-                          صفحه سالن و نوبت
+                          📅 رزرو نوبت
                         </Link>
                       </div>
                     </div>
