@@ -14,7 +14,7 @@ export default function VerifiedPage() {
 
   return (
     <Layout withAmbientGlow>
-      <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-10 lg:py-14 flex flex-col gap-10">
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-10 lg:py-14 flex flex-col gap-10">
         {/* Compact Hero */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-center">
           <div className="lg:col-span-7 flex flex-col gap-gutter-md">
@@ -49,14 +49,14 @@ export default function VerifiedPage() {
                 <div className="w-24 h-24 rounded-full bg-gold-verified/10 border-2 border-gold-verified/60 p-1.5 flex items-center justify-center shadow-[0_0_40px_rgba(229,193,88,0.2)]">
                   <SafeImage
                     src={resolveSiteLogo(siteSettings)}
-                    alt="لوگوی رسمی آرایشگاه‌یار"
+                    alt="لوگوی آرایشگاه‌یار"
                     className="w-full h-full rounded-full object-cover"
                   />
                 </div>
               )}
               <VerifiedBadge className="px-4 py-1.5 text-label-lg" />
               <p className="font-body text-body-md text-on-surface-variant">
-                نشان رسمی اعتبارسنجی آرایشگاه‌یار در شیراز
+                نشان تأیید داخلی پلتفرم آرایشگاه‌یار در شیراز
               </p>
             </div>
           </div>
