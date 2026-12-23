@@ -16,6 +16,9 @@
    -------------------------------------------------------------------------- */
 
 @theme {
+  --ay-button: #19e6e6;
+  --ay-on-button: #0a1622;
+  --ay-button-deep: #0e8f9d;
   --color-surface: #06090e;
   --color-surface-container-low: #0c131c;
   --color-surface-container: #111b26;
@@ -268,8 +271,8 @@ input, select, textarea {
 
 @layer components {
   .btn-cta-primary {
-    background-image: linear-gradient(135deg, var(--color-primary), var(--color-primary-deep));
-    color: var(--color-on-primary);
+    background-image: linear-gradient(135deg, var(--ay-button), var(--ay-button-deep));
+    color: var(--ay-on-button);
     box-shadow: 0 8px 22px rgba(25, 230, 230, 0.24);
     border: 1px solid rgba(125, 249, 249, 0.32);
   }
@@ -524,7 +527,7 @@ html.icons-loaded .material-symbols-outlined {
     opacity: 0.45;
     pointer-events: none;
   }
-  .ay-btn-primary { @apply bg-primary text-on-primary; }
+  .ay-btn-primary { background-color: var(--ay-button); color: var(--ay-on-button); }
   .ay-btn-primary:hover:not(:disabled) { filter: brightness(1.07); }
   .ay-btn-secondary { @apply bg-surface-container border-outline text-pearl; }
   .ay-btn-secondary:hover:not(:disabled) { @apply border-primary/60 text-primary; }
@@ -625,41 +628,96 @@ html.icons-loaded .material-symbols-outlined {
    first paint in index.html and by src/lib/theme.ts afterwards.
    -------------------------------------------------------------------------- */
 html[data-theme="light"] {
-  --color-surface: #e9e5dc;
-  --color-surface-container-low: #f6f3ec;
-  --color-surface-container: #efeade;
-  --color-surface-container-high: #e2dccf;
-  --color-on-surface: #1e2622;
-  --color-on-surface-variant: #55645c;
-  --color-primary: #00707c;
+  --ay-button: #0067a3;
+  --ay-on-button: #ffffff;
+  --ay-button-deep: #004e7a;
+  --color-surface: #dfe9f3;
+  --color-surface-container-low: #eef4fa;
+  --color-surface-container: #ffffff;
+  --color-surface-container-high: #d3e2f0;
+  --color-on-surface: #12263a;
+  --color-on-surface-variant: #42586e;
+  --color-primary: #0067a3;
   --color-on-primary: #ffffff;
-  --color-primary-deep: #005b66;
+  --color-primary-deep: #007a8a;
   --color-on-primary-deep: #ffffff;
-  --color-secondary: #55645c;
+  --color-secondary: #8a6408;
   --color-on-secondary: #ffffff;
-  --color-pearl: #1e2622;
+  --color-pearl: #102a43;
   --color-on-pearl: #ffffff;
-  --color-outline: #c4bba6;
-  --color-outline-variant: #d8d1c0;
+  --color-outline: #9db8cf;
+  --color-outline-variant: #bfd2e4;
   --color-success: #067647;
   --color-on-success: #ffffff;
   --color-warning: #9a5b00;
   --color-error: #c81e3a;
   --color-on-error: #ffffff;
+  --color-accent-indigo: #3f51c9;
+  --color-accent-violet: #6d4fc2;
+  --color-info-sky: #0b6cb8;
   --color-gold-verified: #8a6408;
   --color-gold-bright: #7a5606;
-  --color-gold-deep: #8a6408;
+  --color-gold-deep: #755307;
   --color-emerald-cta: #067647;
+  --color-emerald-deep: #05603a;
   --color-telegram-sky: #0369a1;
+  --color-telegram-deep: #075985;
   --color-indigo-cta: #4338ca;
+  --color-indigo-deep: #3730a3;
 }
 html[data-theme="light"] body {
   background-color: var(--color-surface);
   color: var(--color-on-surface);
 }
 html[data-theme="light"] :where(button, a):focus-visible {
-  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px rgba(0, 112, 124, 0.65);
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px rgba(0, 103, 163, 0.65);
 }
+/* Header and cards sit clearly above the blue-grey page in light theme */
+html[data-theme="light"] header[class*="sticky"] {
+  background-color: color-mix(in srgb, var(--color-surface-container) 92%, transparent);
+  border-bottom: 2px solid var(--color-primary);
+  box-shadow: 0 6px 24px -12px rgba(18, 38, 58, 0.35);
+}
+html[data-theme="light"] .ay-card,
+html[data-theme="light"] .ay-table-wrap {
+  box-shadow: 0 10px 28px -18px rgba(18, 38, 58, 0.45);
+}
+html[data-theme="light"] .btn-cta-gold {
+  box-shadow: 0 8px 22px rgba(138, 100, 8, 0.3);
+}
+/* Hardcoded pale-on-dark accent text/borders from the dark design get
+   readable dark equivalents on light surfaces (panels, badges, alerts). */
+html[data-theme="light"] :is(
+  [class*="text-[#F4B860]"], [class*="text-[#f4b860]"], [class*="text-[#fbbf24]"],
+  [class*="text-[#fcd34d]"], [class*="text-[#fde68a]"]
+) { color: #8a5200 !important; }
+html[data-theme="light"] :is(
+  [class*="text-[#e5c158]"], [class*="text-[#E5C158]"], [class*="text-[#f0d680]"],
+  [class*="text-[#D4AF37]"]
+) { color: #7a5606 !important; }
+html[data-theme="light"] :is(
+  [class*="text-[#32C48D]"], [class*="text-[#32c48d]"], [class*="text-[#34d399]"],
+  [class*="text-[#6ee7b7]"], [class*="text-[#86efac]"], [class*="text-[#a7f3d0]"]
+) { color: #05603a !important; }
+html[data-theme="light"] :is(
+  [class*="text-[#19D6D2]"], [class*="text-[#6cf5f5]"], [class*="text-[#38bdf8]"]
+) { color: #00607a !important; }
+html[data-theme="light"] :is(
+  [class*="text-[#fb7185]"], [class*="text-[#fda4af]"], [class*="text-[#f59ea8]"],
+  [class*="text-[#EF6A75]"], [class*="text-[#fecdd3]"]
+) { color: #be123c !important; }
+html[data-theme="light"] [class*="text-[#9EB0B8]"] { color: #42586e !important; }
+html[data-theme="light"] [class*="text-[#F2F7F8]"] { color: #12263a !important; }
+html[data-theme="light"] :is(
+  [class*="bg-[#0D1B22]"], [class*="bg-[#0d181e]"], [class*="bg-[#142832]"],
+  [class*="bg-[#071116]"], [class*="bg-[#062a20]"]
+) { background-color: var(--color-surface-container-low) !important; }
+html[data-theme="light"] :is(
+  [class*="border-[#e5c158]"], [class*="border-[#E5C158]"]
+) { border-color: #b98a1e !important; }
+html[data-theme="light"] :is(
+  [class*="border-[#19e6e6]"], [class*="border-[#19D6D2]"]
+) { border-color: #00838f !important; }
 html[data-theme="light"] .leaflet-container {
   background: #e8eef4 !important;
 }
@@ -680,7 +738,18 @@ html[data-theme="light"] .ay-badge-success { color: #065f46; }
 html[data-theme="light"] .ay-badge-error { color: #9f1239; }
 html[data-theme="light"] .ay-badge-warning { color: #92400e; }
 html[data-theme="light"] .btn-cta-primary {
-  box-shadow: 0 8px 22px rgba(0, 112, 124, 0.22);
+  box-shadow: 0 8px 22px rgba(0, 103, 163, 0.28);
+}
+
+/* Solid primary buttons use the owner's button color; tints, links and
+   active states keep the primary brand color. */
+:where(button, a)[class~="bg-primary"] {
+  background-color: var(--ay-button);
+  color: var(--ay-on-button);
+}
+:where(button, a)[class~="from-primary"] {
+  background-image: linear-gradient(to left, var(--ay-button), var(--ay-button-deep));
+  color: var(--ay-on-button);
 }
 
 /* Cookie banner: clearly separated from the page in both themes, with a
