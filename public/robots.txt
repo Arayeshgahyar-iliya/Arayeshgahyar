@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /
+# Private/auth pages (also noindex via meta + X-Robots-Tag where supported).
+# Never list the owner/admin/barber portal paths here: robots.txt is public.
+Disallow: /account
+Disallow: /login
+Disallow: /signin
+Disallow: /auth
+Disallow: /register
+Disallow: /signup
+Disallow: /forgot-password
+Disallow: /reset-password
+Disallow: /claim
+Disallow: /claim-salon
+Disallow: /salon-panel
+Disallow: /api/
+
+Sitemap: https://arayeshgahyar.ir/sitemap.xml
