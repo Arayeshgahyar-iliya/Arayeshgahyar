@@ -16,6 +16,7 @@ import {
   handleLinkRequestButton,
 } from './account';
 import { isBotAdmin, reviewReceipt } from './botAdmin';
+import { auditSupportAction, hasSupportPermission } from './support';
 import {
   cartLines,
   cartTotals,
@@ -425,15 +426,23 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
     }, callbackId);
   }
   if (data.startsWith('adm_ok:') || data.startsWith('adm_no:')) {
-    if (!(await isBotAdmin(c, telegramUserId))) {
+    if (!(await hasSupportPermission(c, telegramUserId, 'receipts'))) {
+      await auditSupportAction(c, telegramUserId, 'RECEIPT_REVIEW_DENIED',
+        'تلاش برای بررسی رسید بدون دسترسی رسیدها', { failed: true });
       return reply(c, chatId, 'این عملیات فقط برای مدیر فروشگاه است.', mainMenu(c), callbackId);
     }
     const result = await reviewReceipt(c, data.slice(7), data.startsWith('adm_ok:'), telegramUserId);
+    await auditSupportAction(c, telegramUserId, 'RECEIPT_REVIEW',
+      `${data.startsWith('adm_ok:') ? 'تأیید' : 'رد'} رسید: ${result}`, { sensitive: true });
     return reply(c, chatId, result, mainMenu(c), callbackId);
   }
 
   if (data.startsWith('adm_') && !data.startsWith('adm_ok:') && !data.startsWith('adm_no:')) {
-    if (!(await isBotAdmin(c, telegramUserId))) {
+    const needed = data.startsWith('adm_ticket') || data.startsWith('adm_reply') ||
+      data.startsWith('adm_close') ? 'tickets' as const : 'orders' as const;
+    if (!(await hasSupportPermission(c, telegramUserId, needed))) {
+      await auditSupportAction(c, telegramUserId, 'ADMIN_ACTION_DENIED',
+        `تلاش برای عملیات ${data.split(':')[0]} بدون دسترسی`, { failed: true });
       return reply(c, chatId, 'این عملیات فقط برای مدیر فروشگاه است.', mainMenu(c), callbackId);
     }
     if (data === 'adm_daily') {
@@ -530,6 +539,8 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
         targetType: 'store_orders', targetId: orderId,
         metadata: { orderCode: order.order_code, via: 'telegram', adminTelegramId: telegramUserId },
       });
+      await auditSupportAction(c, telegramUserId, deliver ? 'ORDER_DELIVERED' : 'ORDER_SHIPPED',
+        `سفارش ${order.order_code} ${deliver ? 'تحویل‌شده' : 'ارسال‌شده'} ثبت شد`, { sensitive: true });
       if (order.telegram_user_id) {
         await sendTelegramMessage(c.env, order.telegram_user_id, deliver
           ? `✅ سفارش ${order.order_code} تحویل داده شد. از خرید شما سپاسگزاریم.`
@@ -579,6 +590,8 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
             WHERE id = ? AND status = 'open'`
         ).bind(nowUtcIso(), nowUtcIso(), ticketId).run();
         if (upd.meta.changes === 1) {
+          await auditSupportAction(c, telegramUserId, 'TICKET_CLOSED',
+            `تیکت ${ticket.ticket_code} بسته شد`);
           await sendTelegramMessage(c.env, ticket.telegram_user_id,
             `تیکت پشتیبانی ${ticket.ticket_code} بسته شد. اگر نیاز دیگری دارید، تیکت جدید ثبت کنید.`);
         }
