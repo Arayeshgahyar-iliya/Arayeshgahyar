@@ -5,6 +5,7 @@ import { Layout } from '../components/Layout';
 import { PaginationControls } from '../components/PaginationControls';
 import { PlatformLogo } from '../components/PlatformLogo';
 import { StatusAlert } from '../components/StatusAlert';
+import { ProductImage } from '../components/ProductImage';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
 import { formatToman, Product, toFaDigits } from '../data/mockData';
@@ -602,7 +603,7 @@ export default function StorePage() {
                 </section>
               ) : filteredProducts.length > 0 ? (
                 <>
-                  <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
+                  <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-gutter-lg items-stretch">
                     {pagedProducts.map((product) => {
                       const isWarehouse = product.supplyType === 'warehouse';
                       const outOfStock = (product.stockQty ?? 0) <= 0;
@@ -614,11 +615,11 @@ export default function StorePage() {
                           }`}
                         >
                           <div>
-                            <Link to={`/product/${product.id}`} className="block relative">
-                              <SafeImage
+                            <Link to={`/product/${product.id}`} className="group block relative">
+                              <ProductImage
                                 src={product.image}
                                 alt={product.name}
-                                className="w-full h-44 object-cover bg-surface"
+                                className="aspect-[4/3] w-full border-b border-outline-variant"
                               />
                               <span
                                 className={`absolute top-2.5 right-2.5 px-2.5 py-1 rounded-lg font-label text-label-sm backdrop-blur-md border ${
@@ -635,7 +636,7 @@ export default function StorePage() {
                                 </span>
                               )}
                             </Link>
-                            <div className="p-gutter-md flex flex-col gap-2">
+                            <div className="p-3 sm:p-gutter-md flex flex-col gap-2">
                               <div className="flex items-center justify-between gap-2 text-label-sm text-on-surface-variant font-label">
                                 <span>{product.category}</span>
                                 {product.sku && (
@@ -646,7 +647,7 @@ export default function StorePage() {
                               </div>
                               <Link
                                 to={`/product/${product.id}`}
-                                className="font-title text-title-md text-pearl hover:text-primary transition-colors"
+                                className="font-title text-title-sm sm:text-title-md text-pearl hover:text-primary transition-colors line-clamp-2"
                               >
                                 {product.name}
                               </Link>
@@ -688,12 +689,12 @@ export default function StorePage() {
                               </div>
                             </div>
                           </div>
-                          <div className="p-gutter-md pt-0 flex flex-col gap-2">
+                          <div className="p-3 pt-0 sm:p-gutter-md sm:pt-0 flex flex-col gap-2">
                             <button
                               type="button"
                               disabled={outOfStock || addingId === product.id}
                               onClick={() => void handleAddToCart(product)}
-                              className="btn-cta-emerald min-h-[44px] rounded-xl font-label text-label-md flex items-center justify-center disabled:opacity-50 whitespace-nowrap"
+                              className="btn-cta-emerald min-h-[44px] px-2 rounded-xl font-label text-label-sm sm:text-label-md flex items-center justify-center text-center disabled:opacity-50"
                             >
                               <span>
                                 {outOfStock
@@ -715,7 +716,7 @@ export default function StorePage() {
                               <PlatformLogo platform="telegram" size="xs" />
                               <span>{telegramLabel}</span>
                             </a>
-                            <div className="grid grid-cols-2 gap-2">
+                            <div className="grid grid-cols-1 min-[480px]:grid-cols-2 gap-2">
                               <Link
                                 to={`/product/${product.id}`}
                                 aria-label={`مشخصات و بررسی ${product.name}`}
