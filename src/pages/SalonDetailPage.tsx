@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Layout } from '../components/Layout';
+import { ProductImage } from '../components/ProductImage';
 import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
@@ -507,12 +508,11 @@ export function SalonDetailPage() {
                         key={prod.id}
                         className="bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-col justify-between"
                       >
-                        <Link to={buildProductDetailUrl(prod.id)} className="block">
-                          <SafeImage
+                        <Link to={buildProductDetailUrl(prod.id)} className="group block">
+                          <ProductImage
                             src={prod.image}
                             alt={prod.name}
-                            className="w-full h-36 object-cover"
-                            fallbackIcon="shopping_bag"
+                            className="aspect-[4/3] w-full border-b border-outline-variant"
                           />
                           <div className="p-gutter-md">
                             <h3 className="font-title text-title-md text-pearl mb-1">{prod.name}</h3>
