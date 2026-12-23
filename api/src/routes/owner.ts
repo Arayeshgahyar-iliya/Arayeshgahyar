@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { hashPassword } from '../auth';
+import { hashPassword, sha256Hex, timingSafeEqualStr } from '../auth';
 import { newUlid, nowUtcIso } from '../db/client';
 import { deleteSalonSafely } from '../db/salonDeletion';
 import {
@@ -27,8 +27,102 @@ function generateReadableTempPassword(length = 12): string {
   return out;
 }
 
+// One-time bootstrap hash for the first webhook activation (2026-12-23).
+// Only the SHA-256 hash lives in code; removed right after activation.
+const TELEGRAM_ACTIVATION_TOKEN_SHA256 =
+  '18fde244b89b2d46ee25d644cb2c19c136122dbf207325385fd4aaa838136c0d';
+
+async function telegramBotApi(
+  env: Env,
+  method: string,
+  payload?: Record<string, unknown>
+): Promise<{ ok: boolean; description?: string; result?: Record<string, unknown> }> {
+  const token = env.TELEGRAM_BOT_TOKEN?.trim();
+  if (!token) return { ok: false, description: 'bot_token_not_configured' };
+  const res = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(payload ?? {}),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    ok?: boolean;
+    description?: string;
+    result?: Record<string, unknown>;
+  };
+  return { ok: data.ok === true, description: data.description, result: data.result };
+}
+
+async function canManageTelegramWebhook(c: AppContext): Promise<boolean> {
+  if (c.get('authUser')?.role === 'owner') return true;
+  const presented = c.req.header('x-activation-token') ?? '';
+  if (presented.length < 32) return false;
+  const hash = await sha256Hex(new TextEncoder().encode(presented));
+  return timingSafeEqualStr(hash, TELEGRAM_ACTIVATION_TOKEN_SHA256);
+}
+
 export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariables }> {
   const router = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+
+  // Registered before requireOwner so the one-time activation token works;
+  // both routes still reject everyone except the owner / token holder and
+  // never return the bot token or webhook secret.
+  router.post('/telegram/webhook/activate', async (c: AppContext) => {
+    if (!(await canManageTelegramWebhook(c))) {
+      return c.json({ error: 'unauthorized' }, 401);
+    }
+    const secret = c.env.TELEGRAM_WEBHOOK_SECRET ?? '';
+    if (!c.env.TELEGRAM_BOT_TOKEN?.trim() || secret.length < 32) {
+      return c.json({ error: 'telegram_secrets_not_configured' }, 503);
+    }
+    const set = await telegramBotApi(c.env, 'setWebhook', {
+      url: 'https://arayeshgahyar.ir/api/v1/telegram/webhook',
+      secret_token: secret,
+      max_connections: 40,
+      allowed_updates: ['message', 'callback_query'],
+    });
+    if (!set.ok) {
+      return c.json({ error: 'set_webhook_failed', description: set.description ?? null }, 502);
+    }
+    const info = await telegramBotApi(c.env, 'getWebhookInfo');
+    await writeAuditLog(c, {
+      actorUserId: c.get('authUser')?.id ?? null,
+      actorRole: c.get('authUser')?.role ?? 'system',
+      action: 'TELEGRAM_WEBHOOK_ACTIVATED',
+      targetType: 'integrations',
+      targetId: 'telegram_bot',
+      metadata: { url: info.result?.url ?? null },
+    }).catch(() => undefined);
+    return c.json({
+      ok: true,
+      webhook: {
+        url: info.result?.url ?? null,
+        pendingUpdateCount: info.result?.pending_update_count ?? null,
+        lastErrorMessage: info.result?.last_error_message ?? null,
+        maxConnections: info.result?.max_connections ?? null,
+      },
+    });
+  });
+
+  router.get('/telegram/webhook/status', async (c: AppContext) => {
+    if (!(await canManageTelegramWebhook(c))) {
+      return c.json({ error: 'unauthorized' }, 401);
+    }
+    const info = await telegramBotApi(c.env, 'getWebhookInfo');
+    if (!info.ok) {
+      return c.json({ error: 'webhook_info_failed', description: info.description ?? null }, 502);
+    }
+    return c.json({
+      ok: true,
+      webhook: {
+        url: info.result?.url ?? null,
+        pendingUpdateCount: info.result?.pending_update_count ?? null,
+        lastErrorDate: info.result?.last_error_date ?? null,
+        lastErrorMessage: info.result?.last_error_message ?? null,
+        maxConnections: info.result?.max_connections ?? null,
+      },
+    });
+  });
+
   router.use('*', requireOwner());
 
   router.get('/dashboard', async (c: AppContext) => {
