@@ -13,6 +13,8 @@ Disallow: /reset-password
 Disallow: /claim
 Disallow: /claim-salon
 Disallow: /salon-panel
+Allow: /api/v1/seo/sitemap.xml
 Disallow: /api/
 
 Sitemap: https://arayeshgahyar.ir/sitemap.xml
+Sitemap: https://arayeshgahyar.ir/api/v1/seo/sitemap.xml
