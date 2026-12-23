@@ -6,10 +6,20 @@ import {
   type ResolvedSalonContext,
 } from '../db/salonAccess';
 import { readJsonBody, requireSalonPortalAccess, writeAuditLog } from '../security';
+import { maybeReleaseDiscountForCanceledGroup } from '../discounts';
 import type { AppContext, AppVariables, Env } from '../types';
 
 type OrderStage = 'pending' | 'confirmed' | 'preparing' | 'shipped' | 'delivered' | 'canceled';
 const VALID_ORDER_STAGES: OrderStage[] = ['pending', 'confirmed', 'preparing', 'shipped', 'delivered', 'canceled'];
+const ORDER_TRANSITIONS: Record<OrderStage, OrderStage[]> = {
+  pending: ['pending', 'confirmed', 'canceled'],
+  confirmed: ['confirmed', 'preparing', 'shipped', 'canceled'],
+  preparing: ['preparing', 'shipped', 'canceled'],
+  shipped: ['shipped', 'delivered'],
+  delivered: ['delivered'],
+  canceled: ['canceled'],
+};
+
 const ORDER_STAGE_LABELS_FA: Record<OrderStage, string> = {
   pending: 'در انتظار تأیید',
   confirmed: 'تأییدشده',
@@ -185,11 +195,13 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       barbers: barbers.results,
       workingHours: workingHours.results,
       slots: slots.results,
-      appointments: appointments.results,
+      appointments: ctx.isSalonManager
+        ? appointments.results
+        : appointments.results.filter((a: Record<string, unknown>) => a.barber_id === ctx.barberProfileId),
       products: products.results,
-      orders: orders.results,
+      orders: ctx.isSalonManager ? orders.results : [],
       reviews: reviews.results,
-      complaints: complaints.results,
+      complaints: ctx.isSalonManager ? complaints.results : [],
     });
   });
 
@@ -224,8 +236,17 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     if (!appt) return c.json({ error: 'not_found', message: 'نوبت یافت نشد.' }, 404);
 
-    if (!ctx.isSalonManager && ctx.barberProfileId && appt.barber_id !== ctx.barberProfileId) {
+    if (!ctx.isSalonManager && (!ctx.barberProfileId || appt.barber_id !== ctx.barberProfileId)) {
       return c.json({ error: 'forbidden', message: 'شما فقط مجاز به مدیریت نوبت‌های خود هستید.' }, 403);
+    }
+    const transitions: Record<string, string[]> = {
+      pending: ['approved', 'upcoming', 'canceled', 'rejected'],
+      approved: ['upcoming', 'completed', 'canceled'],
+      upcoming: ['completed', 'canceled'],
+      completed: [], canceled: [], rejected: [],
+    };
+    if (!(transitions[appt.status] ?? []).includes(nextStatus)) {
+      return c.json({ error: 'invalid_transition', message: 'این تغییر وضعیت نوبت مجاز نیست.' }, 409);
     }
 
     const now = nowUtcIso();
@@ -239,13 +260,13 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     const stmts = [
       c.env.DB.prepare(
-        `UPDATE appointments SET status = ?, status_history_json = ?, updated_at = ? WHERE id = ? AND salon_id = ?`
-      ).bind(nextStatus, JSON.stringify(history), now, appt.id, salonId),
+        `UPDATE appointments SET status = ?, status_history_json = ?, updated_at = ? WHERE id = ? AND salon_id = ? AND status = ?`
+      ).bind(nextStatus, JSON.stringify(history), now, appt.id, salonId, appt.status),
     ];
 
     if ((nextStatus === 'canceled' || nextStatus === 'rejected') && appt.slot_id) {
       stmts.push(
-        c.env.DB.prepare(`UPDATE time_slots SET status = 'available', updated_at = ? WHERE id = ? AND salon_id = ?`)
+        c.env.DB.prepare(`UPDATE time_slots SET status = 'available', updated_at = ? WHERE id = ? AND salon_id = ? AND status = 'booked'`)
           .bind(now, appt.slot_id, salonId)
       );
     }
@@ -294,7 +315,7 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const startAt = String(body?.startAt ?? '').trim();
     const durationMins = Math.max(15, Math.min(240, Number(body?.durationMins ?? 45)));
 
-    if (!ctx.isSalonManager && ctx.barberProfileId && barberId !== ctx.barberProfileId) {
+    if (!ctx.isSalonManager && (!ctx.barberProfileId || barberId !== ctx.barberProfileId)) {
       return c.json({ error: 'forbidden', message: 'فقط مجاز به ثبت بازه زمانی برای خودتان هستید.' }, 403);
     }
 
@@ -347,7 +368,7 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     if (!existing) return c.json({ error: 'not_found', message: 'بازه زمانی یافت نشد.' }, 404);
 
-    if (!ctx.isSalonManager && ctx.barberProfileId && existing.barber_id !== ctx.barberProfileId) {
+    if (!ctx.isSalonManager && (!ctx.barberProfileId || existing.barber_id !== ctx.barberProfileId)) {
       return c.json({ error: 'forbidden', message: 'فقط مجاز به مدیریت بازه‌های زمانی خود هستید.' }, 403);
     }
 
@@ -623,6 +644,19 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     if (!barberRow) {
       return c.json({ error: 'not_found', message: 'آرایشگر یافت نشد.' }, 404);
     }
+    if (barberRow.user_id) {
+      const salonRow = await c.env.DB.prepare(
+        `SELECT owner_user_id FROM salons WHERE id = ?`
+      )
+        .bind(ctx.salonId)
+        .first<{ owner_user_id: string | null }>();
+      if (salonRow?.owner_user_id === barberRow.user_id && actor.id !== barberRow.user_id) {
+        return c.json(
+          { error: 'cannot_remove_owner', message: 'مالک سالن قابل حذف توسط مدیر سالن نیست.' },
+          403
+        );
+      }
+    }
 
     const now = nowUtcIso();
     const stmts = [
@@ -630,6 +664,13 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         `UPDATE salon_barbers SET is_active = 0, deleted_at = ?, updated_at = ? WHERE id = ?`
       ).bind(now, now, barberRow.id),
     ];
+    if (barberRow.user_id) {
+      stmts.push(
+        c.env.DB.prepare(
+          `UPDATE users SET salon_id = NULL, updated_at = ? WHERE id = ? AND salon_id = ?`
+        ).bind(now, barberRow.user_id, ctx.salonId)
+      );
+    }
 
     if (barberRow.user_id) {
       stmts.push(
@@ -871,7 +912,7 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     }
 
     const order = await c.env.DB.prepare(
-      `SELECT id, order_code, product_id, quantity, customer_user_id,
+      `SELECT id, order_code, order_group_id, product_id, quantity, customer_user_id,
               COALESCE(NULLIF(fulfillment_stage, ''), status) AS current_stage,
               status_history_json
        FROM store_orders
@@ -881,6 +922,7 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       .first<{
         id: string;
         order_code: string;
+        order_group_id: string | null;
         product_id: string;
         quantity: number;
         customer_user_id: string | null;
@@ -890,13 +932,11 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     if (!order) return c.json({ error: 'not_found', message: 'سفارش برای این سالن یافت نشد.' }, 404);
 
-    if (order.current_stage === 'canceled' || order.current_stage === 'delivered') {
-      if (order.current_stage !== nextStage) {
-        return c.json(
-          { error: 'invalid_transition', message: 'سفارش تحویل‌شده یا لغوشده قابل تغییر وضعیت نیست.' },
-          400
-        );
-      }
+    if (!ORDER_TRANSITIONS[order.current_stage]?.includes(nextStage)) {
+      return c.json(
+        { error: 'invalid_transition', message: 'این تغییر وضعیت برای سفارش مجاز نیست.' },
+        400
+      );
     }
 
     const trackingNote = body?.trackingNote !== undefined ? String(body.trackingNote).trim() : null;
@@ -938,7 +978,7 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
              rejection_reason = COALESCE(?, rejection_reason),
              status_history_json = ?,
              updated_at = ?
-         WHERE id = ? AND seller_salon_id = ?`
+         WHERE id = ? AND seller_salon_id = ? AND COALESCE(NULLIF(fulfillment_stage, ''), status) = ?`
       ).bind(
         dbStatus,
         nextStage,
@@ -948,7 +988,8 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         JSON.stringify(history),
         now,
         order.id,
-        ctx.salonId
+        ctx.salonId,
+        order.current_stage
       ),
     ];
 
@@ -980,7 +1021,21 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       );
     }
 
-    await c.env.DB.batch(stmts);
+    const [gateStmt, ...restStmts] = stmts;
+    const gate = await gateStmt.run();
+    if (gate.meta.changes !== 1) {
+      return c.json(
+        { error: 'invalid_transition', message: 'وضعیت سفارش هم‌زمان تغییر کرده است؛ صفحه را تازه‌سازی کنید.' },
+        409
+      );
+    }
+    if (restStmts.length) await c.env.DB.batch(restStmts);
+    if (nextStage === 'canceled' && order.current_stage !== 'canceled') {
+      await maybeReleaseDiscountForCanceledGroup(c.env.DB, order.order_group_id, {
+        actorUserId: user.id,
+        actorRole: user.role,
+      });
+    }
     await recordOrderStatusEvent(c.env.DB, {
       orderId: order.id,
       fromStatus: order.current_stage,
