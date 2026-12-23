@@ -91,7 +91,7 @@ export function ThemeToggle() {
         <div
           role="menu"
           aria-label="انتخاب تم سایت"
-          className="absolute left-0 top-[calc(100%+8px)] z-50 w-52 rounded-2xl border border-outline bg-surface-container-low shadow-2xl p-1.5"
+          className="absolute left-0 top-[calc(100%+8px)] z-50 w-52 max-w-[calc(100vw-24px)] rounded-2xl border border-outline bg-surface-container-low shadow-2xl p-1.5"
         >
           {OPTIONS.map((option) => {
             const selected = option.value === preference;
