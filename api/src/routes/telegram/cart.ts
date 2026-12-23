@@ -98,8 +98,8 @@ export async function showCart(c: AppContext, chatId: string, telegramUserId: st
   if (!lines.length) {
     // An emptied cart drops its applied code with it.
     await clearCartDiscount(c, telegramUserId);
-    return reply(c, chatId, '🛒 سبد خرید شما خالی است.', {
-      inline_keyboard: [[{ text: '🛍 مشاهده محصولات', callback_data: 'products' }], homeRow],
+    return reply(c, chatId, 'سبد خرید شما خالی است.', {
+      inline_keyboard: [[{ text: 'مشاهده محصولات', callback_data: 'products' }], homeRow],
     }, callbackQueryId);
   }
   const t = cartTotals(lines);
@@ -107,7 +107,7 @@ export async function showCart(c: AppContext, chatId: string, telegramUserId: st
   const discountAmount = discount && !discount.error ? discount.discountAmount : 0;
   const text = [
     ...(notice ? [notice, ''] : []),
-    '🛒 سبد خرید شما', '',
+    'سبد خرید شما', '',
     ...lines.map((l) => {
       const qty = l.delivery_type === 'physical' ? l.quantity : 1;
       const warn = !l.is_active || l.deleted_at
@@ -121,10 +121,10 @@ export async function showCart(c: AppContext, chatId: string, telegramUserId: st
     `جمع کالا: ${faNum(t.subtotal)} تومان`,
     `هزینه ارسال: ${t.shipping === 0 ? 'رایگان' : `${faNum(t.shipping)} تومان`}`,
     ...(discount && !discount.error
-      ? [`🎟 کد تخفیف ${discount.code}${discount.occasion ? ` (${discount.occasion})` : ''}: −${faNum(discountAmount)} تومان`]
+      ? [`کد تخفیف ${discount.code}${discount.occasion ? ` (${discount.occasion})` : ''}: −${faNum(discountAmount)} تومان`]
       : []),
     ...(discount?.error
-      ? [`⚠️ کد تخفیف ${discount.code}: ${discount.error} برای ادامه، کد را حذف یا سبد را اصلاح کنید.`]
+      ? [`️ کد تخفیف ${discount.code}: ${discount.error} برای ادامه، کد را حذف یا سبد را اصلاح کنید.`]
       : []),
     `قابل پرداخت: ${faNum(t.total - discountAmount)} تومان`,
   ].join('\n');
@@ -141,16 +141,16 @@ export async function showCart(c: AppContext, chatId: string, telegramUserId: st
   }
   if (discount) {
     buttons.push([
-      { text: '🎟 تغییر کد تخفیف', callback_data: 'discount' },
-      { text: '🗑 حذف کد تخفیف', callback_data: 'discountdel' },
+      { text: 'تغییر کد تخفیف', callback_data: 'discount' },
+      { text: '🔴 حذف کد تخفیف', callback_data: 'discountdel' },
     ]);
   } else {
-    buttons.push([{ text: '🎟 کد تخفیف', callback_data: 'discount' }]);
+    buttons.push([{ text: 'کد تخفیف', callback_data: 'discount' }]);
   }
-  if (t.valid) buttons.push([{ text: '✅ ثبت سفارش و پرداخت', callback_data: 'checkout' }]);
+  if (t.valid) buttons.push([{ text: '🟢 ثبت سفارش و پرداخت', callback_data: 'checkout' }]);
   buttons.push([
-    { text: '🛍 ادامه خرید', callback_data: 'products' },
-    { text: '🗑 خالی‌کردن سبد', callback_data: 'cartclear' },
+    { text: 'ادامه خرید', callback_data: 'products' },
+    { text: 'خالی‌کردن سبد', callback_data: 'cartclear' },
   ]);
   buttons.push(homeRow);
   return reply(c, chatId, text, { inline_keyboard: buttons }, callbackQueryId);
