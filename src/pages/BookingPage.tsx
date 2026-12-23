@@ -17,19 +17,24 @@ import {
   type BotProtectionPayload,
   type TimeSlotItem,
 } from '../lib/api';
-import { resolveSiteLogo } from '../lib/telegram';
+import { resolveSiteLogo, resolveTelegramHandleUrl } from '../lib/telegram';
 
 export default function BookingPage() {
   const { salonId } = useParams<{ salonId?: string }>();
   const [searchParams] = useSearchParams();
-  const { salons, bootstrapLoading, authUser, openNavigation, openLegalModal, siteSettings } = useApp();
+  const { salons, bootstrapLoading, bootstrapError, refreshBootstrap, authUser, openNavigation, openLegalModal, siteSettings } = useApp();
 
+  // Never silently book the first salon: without an explicit salon the
+  // user picks one below. Legacy ?salon= links are honoured too.
+  const requestedSalonKey = salonId || searchParams.get('salon') || '';
   const salon = useMemo(
     () =>
-      salonId
-        ? salons.find((s) => s.id === salonId || s.dbId === salonId || s.slug === salonId) || null
-        : salons[0] || null,
-    [salons, salonId]
+      requestedSalonKey
+        ? salons.find(
+            (s) => s.id === requestedSalonKey || s.dbId === requestedSalonKey || s.slug === requestedSalonKey
+          ) || null
+        : null,
+    [salons, requestedSalonKey]
   );
 
   const initialServiceParam = searchParams.get('service');
@@ -40,6 +45,7 @@ export default function BookingPage() {
 
   const [slots, setSlots] = useState<TimeSlotItem[]>([]);
   const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsError, setSlotsError] = useState<string | null>(null);
   const [selectedDayKey, setSelectedDayKey] = useState<string>('');
   const [selectedSlotId, setSelectedSlotId] = useState<string>('');
 
@@ -99,6 +105,7 @@ export default function BookingPage() {
   const loadSlots = useCallback(async () => {
     if (!salon) return;
     setSlotsLoading(true);
+    setSlotsError(null);
     try {
       const data = await apiFetch<{ slots: TimeSlotItem[] }>(
         `/api/v1/salons/${encodeURIComponent(salon.id)}/slots`
@@ -106,6 +113,7 @@ export default function BookingPage() {
       setSlots(data.slots || []);
     } catch {
       setSlots([]);
+      setSlotsError('دریافت بازه‌های زمانی ناموفق بود؛ اتصال را بررسی و دوباره تلاش کنید.');
     } finally {
       setSlotsLoading(false);
     }
@@ -176,8 +184,26 @@ export default function BookingPage() {
   if (bootstrapLoading && !salon) {
     return (
       <Layout hideMobileBar>
-        <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md py-12 text-center text-on-surface-variant">
+        <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md py-12 text-center text-on-surface-variant">
           در حال بارگذاری اطلاعات رزرو...
+        </main>
+      </Layout>
+    );
+  }
+
+  if (!salon && bootstrapError && salons.length === 0) {
+    return (
+      <Layout hideMobileBar>
+        <main id="main-content" className="flex-1 max-w-3xl w-full mx-auto px-gutter-md py-12 flex flex-col items-center gap-4 text-center">
+          <h1 className="font-headline text-headline-md text-pearl">دریافت اطلاعات رزرو ناموفق بود</h1>
+          <p className="font-body text-body-md text-on-surface-variant">{bootstrapError}</p>
+          <button
+            type="button"
+            onClick={() => void refreshBootstrap()}
+            className="min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-md"
+          >
+            تلاش مجدد
+          </button>
         </main>
       </Layout>
     );
@@ -186,10 +212,40 @@ export default function BookingPage() {
   if (!salon) {
     return (
       <Layout hideMobileBar>
-        <main className="flex-1 max-w-2xl w-full mx-auto px-gutter-md py-16 text-center flex flex-col items-center gap-4">
-          <h1 className="font-headline text-headline-md text-pearl">سالن یافت نشد</h1>
-          <Link to="/salons" className="min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label inline-flex items-center">
-            انتخاب آرایشگاه
+        <main id="main-content" className="flex-1 max-w-3xl w-full mx-auto px-gutter-md py-12 flex flex-col gap-6">
+          <div className="text-center flex flex-col gap-2">
+            <h1 className="font-headline text-headline-md text-pearl">
+              {requestedSalonKey ? 'سالن یافت نشد' : 'برای رزرو نوبت، آرایشگاه را انتخاب کنید'}
+            </h1>
+            <p className="font-body text-body-md text-on-surface-variant">
+              {requestedSalonKey
+                ? 'آرایشگاه انتخاب‌شده پیدا نشد؛ از فهرست زیر یکی را انتخاب کنید.'
+                : 'نوبت در همان سالنی ثبت می‌شود که انتخاب می‌کنید.'}
+            </p>
+          </div>
+          {salons.length === 0 ? (
+            <p className="text-center font-body text-body-md text-on-surface-variant">
+              در حال حاضر سالنی برای رزرو ثبت نشده است.
+            </p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {salons.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    to={`/booking/${encodeURIComponent(item.id)}`}
+                    className="flex items-center justify-between gap-3 min-h-[56px] px-5 py-3 rounded-xl bg-surface-container border border-outline-variant hover:border-primary transition-colors"
+                  >
+                    <span className="font-title text-title-md text-pearl">{item.name}</span>
+                    <span className="font-label text-label-md text-on-surface-variant shrink-0">
+                      {item.neighborhood}، شیراز
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <Link to="/salons" className="self-center min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label inline-flex items-center">
+            مشاهده و مقایسه همه آرایشگاه‌ها
           </Link>
         </main>
       </Layout>
@@ -256,19 +312,22 @@ export default function BookingPage() {
     }
   };
 
-  const telegramMessage = confirmedBooking
-    ? `https://t.me/${salon.telegramHandle}?text=${encodeURIComponent(
-        `سلام، نوبت ${confirmedBooking.booking_code} از آرایشگاه‌یار ثبت شد:\n` +
-          `نام: ${custName}\n` +
-          `خدمت: ${confirmedBooking.services_text}\n` +
-          `آرایشگر: ${confirmedBooking.barber_name}\n` +
-          `زمان: ${formatJalaliDateTime(confirmedBooking.start_at)}`
-      )}`
-    : `https://t.me/${salon.telegramHandle}`;
+  const salonTelegramUrl = resolveTelegramHandleUrl(salon.telegramHandle);
+  const telegramMessage = salonTelegramUrl
+    ? confirmedBooking
+      ? `${salonTelegramUrl}?text=${encodeURIComponent(
+          `سلام، نوبت ${confirmedBooking.booking_code} از آرایشگاه‌یار ثبت شد:\n` +
+            `نام: ${custName}\n` +
+            `خدمت: ${confirmedBooking.services_text}\n` +
+            `آرایشگر: ${confirmedBooking.barber_name}\n` +
+            `زمان: ${formatJalaliDateTime(confirmedBooking.start_at)}`
+        )}`
+      : salonTelegramUrl
+    : '';
 
   return (
     <Layout hideMobileBar>
-      <main className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-12">
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-8 lg:py-12">
         {!authUser ? (
           <div className="py-6">
             <AuthRequiredGate
@@ -313,7 +372,7 @@ export default function BookingPage() {
                     </div>
                   </div>
                 </div>
-                <VerifiedBadge />
+                {salon.isVerified && <VerifiedBadge />}
               </div>
 
               <div className="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-md">
@@ -333,8 +392,8 @@ export default function BookingPage() {
                 </div>
                 <div className="h-2 w-full rounded-full bg-surface-container overflow-hidden">
                   <div
-                    style={{ width: `${step * 25}%` }}
-                    className="h-full bg-gradient-to-l from-primary to-primary-deep rounded-full transition-all duration-300"
+                    style={{ transform: `scaleX(${step / 4})` }}
+                    className="h-full w-full origin-right bg-gradient-to-l from-primary to-primary-deep rounded-full transition-transform duration-300"
                   />
                 </div>
               </div>
@@ -496,7 +555,7 @@ export default function BookingPage() {
                         onClick={() => void loadSlots()}
                         className="min-h-[40px] px-3.5 rounded-xl bg-surface-container-low border border-outline text-primary font-label text-label-sm whitespace-nowrap"
                       >
-                        بروزرسانی ساعت‌های آزاد
+                        به‌روزرسانی ساعت‌های آزاد
                       </button>
                     </div>
 
@@ -504,6 +563,17 @@ export default function BookingPage() {
                       <p className="font-body text-body-md text-on-surface-variant py-6 text-center">
                         در حال دریافت بازه‌های زمانی آزاد از سرور...
                       </p>
+                    ) : slotsError ? (
+                      <div className="flex flex-col gap-3">
+                        <StatusAlert variant="error" message={slotsError} />
+                        <button
+                          type="button"
+                          onClick={() => void loadSlots()}
+                          className="self-center min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md"
+                        >
+                          تلاش مجدد
+                        </button>
+                      </div>
                     ) : dayGroups.length === 0 ? (
                       <div className="p-6 rounded-lg bg-surface-container-low border border-outline text-center flex flex-col gap-2">
                         <p className="font-title text-title-md text-pearl">
@@ -787,6 +857,7 @@ export default function BookingPage() {
                 >
                   مشاهده و پیگیری در حساب کاربری
                 </Link>
+                {telegramMessage && (
                 <a
                   href={telegramMessage}
                   target="_blank"
@@ -796,6 +867,7 @@ export default function BookingPage() {
                   <PlatformLogo platform="telegram" size="sm" />
                   <span>ارسال پیام به تلگرام آرایشگر</span>
                 </a>
+                )}
                 <button
                   type="button"
                   onClick={() =>
