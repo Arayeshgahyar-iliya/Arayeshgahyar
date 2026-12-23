@@ -62,7 +62,7 @@ export function buildProductDetailUrl(productId: string): string {
   return `/product/${encodeURIComponent(productId)}`;
 }
 
-export function buildLegalUrl(tab?: 'terms' | 'privacy' | 'payment' | 'complaints'): string {
+export function buildLegalUrl(tab?: 'terms' | 'privacy' | 'cookies' | 'payment'): string {
   return tab ? `${ROUTES.legal}/${encodeURIComponent(tab)}` : ROUTES.legal;
 }
 
