@@ -12,6 +12,8 @@ export const ROUTES = {
   store: '/store',
   productDetail: '/product/:id',
   verified: '/verified',
+  articles: '/articles',
+  articleDetail: '/articles/:slug',
   complaints: '/complaints',
   partnerRegister: '/partner-register',
   about: '/about',
