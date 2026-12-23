@@ -252,14 +252,14 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     const cover = (body?.cover ?? {}) as Record<string, unknown>;
     const stmts = [c.env.DB.prepare(
       `UPDATE products SET cover_focal_x = ?, cover_focal_y = ?, cover_zoom = ?, updated_at = ? WHERE id = ?`
-    ).bind(focal(cover.x, 50, 0, 100), focal(cover.y, 50, 0, 100), focal(cover.zoom, 1, 1, 3), nowUtcIso(), String(prod.id))];
+    ).bind(focal(cover.x, 50, 0, 100), focal(cover.y, 50, 0, 100), focal(cover.zoom, 1, 0.5, 2.2), nowUtcIso(), String(prod.id))];
     if (Array.isArray(body?.gallery)) {
       for (const item of body.gallery.slice(0, 12)) {
         if (!item || typeof item !== 'object') continue;
         const g = item as Record<string, unknown>;
         stmts.push(c.env.DB.prepare(
           `UPDATE product_gallery SET focal_x = ?, focal_y = ?, zoom = ? WHERE id = ? AND product_id = ? AND deleted_at IS NULL`
-        ).bind(focal(g.x, 50, 0, 100), focal(g.y, 50, 0, 100), focal(g.zoom, 1, 1, 3), String(g.id ?? ''), String(prod.id)));
+        ).bind(focal(g.x, 50, 0, 100), focal(g.y, 50, 0, 100), focal(g.zoom, 1, 0.5, 2.2), String(g.id ?? ''), String(prod.id)));
       }
     }
     await c.env.DB.batch(stmts);
