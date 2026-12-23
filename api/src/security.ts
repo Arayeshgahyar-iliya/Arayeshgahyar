@@ -109,8 +109,164 @@ export interface SiteTestimonialItem {
   text: string;
 }
 
+export interface ThemeColorSet {
+  primary: string;
+  secondary: string;
+  background: string;
+  card: string;
+  text: string;
+  button: string;
+}
+
+export interface SiteThemeColors {
+  dark: ThemeColorSet;
+  light: ThemeColorSet;
+}
+
+export const THEME_COLOR_FIELDS = [
+  'primary',
+  'secondary',
+  'background',
+  'card',
+  'text',
+  'button',
+] as const;
+
+export type ThemeColorField = (typeof THEME_COLOR_FIELDS)[number];
+
+/** Must stay in sync with DEFAULT_THEME_COLORS in src/lib/themeColors.ts. */
+export const DEFAULT_THEME_COLORS: SiteThemeColors = {
+  dark: {
+    primary: '#19e6e6',
+    secondary: '#e5c158',
+    background: '#06090e',
+    card: '#111b26',
+    text: '#eef3f8',
+    button: '#19e6e6',
+  },
+  light: {
+    primary: '#0067a3',
+    secondary: '#8a6408',
+    background: '#dfe9f3',
+    card: '#ffffff',
+    text: '#12263a',
+    button: '#0067a3',
+  },
+};
+
+const HEX_COLOR_RE = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+export function normalizeHexColor(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const value = raw.trim();
+  if (!HEX_COLOR_RE.test(value)) return null;
+  const hex = value.slice(1).toLowerCase();
+  return hex.length === 3 ? `#${hex.split('').map((ch) => ch + ch).join('')}` : `#${hex}`;
+}
+
+function colorLuminance(hex: string): number {
+  const channels = [1, 3, 5].map((i) => {
+    const s = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+}
+
+export function colorContrastRatio(a: string, b: string): number {
+  const la = colorLuminance(a);
+  const lb = colorLuminance(b);
+  const [hi, lo] = la >= lb ? [la, lb] : [lb, la];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+export type ThemeColorsValidation =
+  | { ok: true; value: SiteThemeColors }
+  | { ok: false; field: string; message: string };
+
+/**
+ * Strict server-side validation for owner-supplied theme colors. Missing
+ * themes/fields fall back to defaults (older clients), but anything present
+ * must be a plain hex color, unknown keys are rejected, and text/brand
+ * colors must keep readable contrast against background and card.
+ */
+export function validateThemeColorsInput(raw: unknown): ThemeColorsValidation {
+  const value: SiteThemeColors = {
+    dark: { ...DEFAULT_THEME_COLORS.dark },
+    light: { ...DEFAULT_THEME_COLORS.light },
+  };
+  if (raw === undefined || raw === null) return { ok: true, value };
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, field: 'themeColors', message: 'ساختار رنگ‌های تم نامعتبر است.' };
+  }
+  const obj = raw as Record<string, unknown>;
+  for (const key of Object.keys(obj)) {
+    if (key !== 'dark' && key !== 'light') {
+      return { ok: false, field: `themeColors.${key}`, message: 'تم نامعتبر در تنظیمات رنگ است.' };
+    }
+  }
+  for (const theme of ['dark', 'light'] as const) {
+    const set = obj[theme];
+    if (set === undefined) continue;
+    if (!set || typeof set !== 'object' || Array.isArray(set)) {
+      return {
+        ok: false,
+        field: `themeColors.${theme}`,
+        message: 'ساختار رنگ‌های تم نامعتبر است.',
+      };
+    }
+    const rec = set as Record<string, unknown>;
+    for (const key of Object.keys(rec)) {
+      if (!(THEME_COLOR_FIELDS as readonly string[]).includes(key)) {
+        return {
+          ok: false,
+          field: `themeColors.${theme}.${key}`,
+          message: 'فیلد رنگ نامعتبر در تنظیمات تم است.',
+        };
+      }
+    }
+    for (const field of THEME_COLOR_FIELDS) {
+      if (rec[field] === undefined) continue;
+      const color = normalizeHexColor(rec[field]);
+      if (!color) {
+        return {
+          ok: false,
+          field: `themeColors.${theme}.${field}`,
+          message: 'رنگ باید به صورت کد شش‌رقمی مانند #0067a3 باشد.',
+        };
+      }
+      value[theme][field] = color;
+    }
+    const colors = value[theme];
+    const themeLabel = theme === 'dark' ? 'تیره' : 'روشن';
+    if (
+      colorContrastRatio(colors.text, colors.background) < 4.5 ||
+      colorContrastRatio(colors.text, colors.card) < 4.5
+    ) {
+      return {
+        ok: false,
+        field: `themeColors.${theme}.text`,
+        message: `کنتراست رنگ متن تم ${themeLabel} با پس‌زمینه و کارت کافی نیست؛ متن خوانا نمی‌شود.`,
+      };
+    }
+    for (const field of ['primary', 'secondary'] as const) {
+      if (
+        colorContrastRatio(colors[field], colors.background) < 3 ||
+        colorContrastRatio(colors[field], colors.card) < 3
+      ) {
+        return {
+          ok: false,
+          field: `themeColors.${theme}.${field}`,
+          message: `کنتراست رنگ ${field === 'primary' ? 'اصلی' : 'فرعی'} تم ${themeLabel} با پس‌زمینه و کارت کافی نیست.`,
+        };
+      }
+    }
+  }
+  return { ok: true, value };
+}
+
 export interface SiteAppearanceConfig {
   buttonThemePreset: ButtonThemePreset;
+  themeColors: SiteThemeColors;
   showAmbientGlow: boolean;
   hideSiteLogo: boolean;
   brandTagline: string;
@@ -140,6 +296,10 @@ export interface SiteAppearanceConfig {
 
 export const DEFAULT_SITE_APPEARANCE: SiteAppearanceConfig = {
   buttonThemePreset: 'luxury_gold',
+  themeColors: {
+    dark: { ...DEFAULT_THEME_COLORS.dark },
+    light: { ...DEFAULT_THEME_COLORS.light },
+  },
   showAmbientGlow: true,
   hideSiteLogo: false,
   brandTagline: 'نوبت‌دهی تخصصی شیراز',
@@ -197,7 +357,14 @@ function cleanStr(val: unknown, fallback: string, maxLen = 220): string {
 export function normalizeAppearanceInput(raw: unknown): SiteAppearanceConfig {
   const base = DEFAULT_SITE_APPEARANCE;
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
-    return { ...base, testimonials: base.testimonials.map((t) => ({ ...t })) };
+    return {
+      ...base,
+      themeColors: {
+        dark: { ...base.themeColors.dark },
+        light: { ...base.themeColors.light },
+      },
+      testimonials: base.testimonials.map((t) => ({ ...t })),
+    };
   }
   const obj = raw as Record<string, unknown>;
   const presetRaw = obj.buttonThemePreset;
@@ -223,8 +390,15 @@ export function normalizeAppearanceInput(raw: unknown): SiteAppearanceConfig {
       .filter((x): x is SiteTestimonialItem => x !== null);
   }
 
+  const themeColorsResult = validateThemeColorsInput(obj.themeColors);
   return {
     buttonThemePreset,
+    themeColors: themeColorsResult.ok
+      ? themeColorsResult.value
+      : {
+          dark: { ...DEFAULT_THEME_COLORS.dark },
+          light: { ...DEFAULT_THEME_COLORS.light },
+        },
     showAmbientGlow: typeof obj.showAmbientGlow === 'boolean' ? obj.showAmbientGlow : base.showAmbientGlow,
     hideSiteLogo: typeof obj.hideSiteLogo === 'boolean' ? obj.hideSiteLogo : base.hideSiteLogo,
     brandTagline: cleanStr(obj.brandTagline, base.brandTagline, 80),
