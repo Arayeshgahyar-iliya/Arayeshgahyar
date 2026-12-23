@@ -45,7 +45,15 @@
           "@type": "Organization",
           "name": "آرایشگاه‌یار",
           "url": "https://arayeshgahyar.ir/",
-          "logo": "https://arayeshgahyar.ir/assets/aistudio/logo_283464ab.png"
+          "logo": "https://arayeshgahyar.ir/assets/aistudio/logo_283464ab.png",
+          "email": "arayeshgahyar@atomicmail.io",
+          "sameAs": ["https://t.me/arayeshgahyarstorebot"],
+          "contactPoint": {
+            "@type": "ContactPoint",
+            "contactType": "customer support",
+            "email": "arayeshgahyar@atomicmail.io",
+            "availableLanguage": ["fa"]
+          }
         }
       }
     </script>
@@ -60,9 +68,16 @@
   <body class="bg-surface text-on-surface font-body antialiased selection:bg-primary/25 selection:text-primary overflow-x-hidden">
     <div id="root"></div>
     <noscript>
-      <p style="padding: 2rem; text-align: center; font-family: sans-serif">
-        آرایشگاه‌یار برای نمایش نیازمند فعال بودن جاوااسکریپت است. لطفاً آن را در مرورگر خود فعال کنید.
-      </p>
+      <div style="padding: 2rem; text-align: center; font-family: sans-serif">
+        <p>آرایشگاه‌یار برای نمایش نیازمند فعال بودن جاوااسکریپت است. لطفاً آن را در مرورگر خود فعال کنید.</p>
+        <nav aria-label="پیوندهای اصلی">
+          <a href="/salons">آرایشگاه‌ها</a> |
+          <a href="/store">فروشگاه</a> |
+          <a href="/booking">رزرو نوبت</a> |
+          <a href="/about">درباره ما</a> |
+          <a href="/contact">تماس با ما</a>
+        </nav>
+      </div>
     </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
