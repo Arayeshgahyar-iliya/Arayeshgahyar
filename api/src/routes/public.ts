@@ -52,6 +52,9 @@ import {
   type DiscountReservation,
 } from '../discounts';
 import type { AppContext, AppVariables, DeliveryMethod, Env } from '../types';
+import {
+  appointmentChatRole, listAppointmentMessages, loadAppointmentChat, sendAppointmentMessage,
+} from '../appointmentMessages';
 
 const PHONE_RE = /^09\d{9}$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -1004,6 +1007,41 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     await c.env.DB.batch(stmts);
 
     return c.json({ ok: true, startAt: newSlot.start_at, barberName: newSlot.barber_name });
+  });
+
+
+  // Secure coordination chat with the appointment's barber (no phone exchange).
+  router.get('/my/bookings/:id/messages', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const appt = await loadAppointmentChat(c, c.req.param('id') ?? '');
+    if (!appt) return c.json({ error: 'not_found' }, 404);
+    const role = await appointmentChatRole(c, appt, user.id, user.role);
+    if (!role) return c.json({ error: 'forbidden' }, 403);
+    await c.env.DB.prepare(
+      `UPDATE appointment_messages SET read_at = ?
+        WHERE appointment_id = ? AND sender_role != ? AND read_at IS NULL`
+    ).bind(nowUtcIso(), appt.id, role).run().catch(() => undefined);
+    return c.json({
+      role,
+      appointment: {
+        id: appt.id, bookingCode: appt.booking_code, salonName: appt.salon_name,
+        barberName: appt.barber_name, services: appt.services_text,
+        startAt: appt.start_at, status: appt.status,
+      },
+      messages: await listAppointmentMessages(c, appt.id),
+    });
+  });
+
+  router.post('/my/bookings/:id/messages', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const appt = await loadAppointmentChat(c, c.req.param('id') ?? '');
+    if (!appt) return c.json({ error: 'not_found' }, 404);
+    const role = await appointmentChatRole(c, appt, user.id, user.role);
+    if (!role) return c.json({ error: 'forbidden' }, 403);
+    const body = await readJsonBody(c);
+    const result = await sendAppointmentMessage(c, appt, user.id, role, String(body?.body ?? ''));
+    if (!result.ok) return c.json({ error: result.error, message: result.message }, 400);
+    return c.json({ ok: true, messages: await listAppointmentMessages(c, appt.id) }, 201);
   });
 
   router.post('/my/bookings/:id/review', requireAuth(), async (c: AppContext) => {
