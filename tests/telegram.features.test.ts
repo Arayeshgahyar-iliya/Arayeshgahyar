@@ -669,6 +669,33 @@ test('bot buttons use official Telegram colours, no coloured circles', async () 
   ]] });
   assert.ok(mixed && 'inline_keyboard' in mixed);
   assert.deepEqual(mixed.inline_keyboard[0].map((b) => b.style), ['danger', 'success', 'danger']);
+  // Plain labels gain a meaningful emoji and a background colour.
+  assert.match(mixed.inline_keyboard[0][0].text, /↩️/);
+  assert.match(mixed.inline_keyboard[0][1].text, /💳/);
+  assert.match(mixed.inline_keyboard[0][2].text, /🏠/);
+});
+
+test('in-chat panel on /start and /menu, no keyboard under the text box', async () => {
+  const { env } = setup(false);
+  const panelUser = { id: 777001, first_name: 'پنل', username: 'panel_tester' };
+  for (const command of ['/start', '/menu', '/help']) {
+    const res = await msg(env, command, panelUser);
+    const markup = (res.data as { reply_markup?: Record<string, unknown> }).reply_markup;
+    assert.ok(markup && 'inline_keyboard' in markup, command);
+    assert.ok(!('keyboard' in (markup ?? {})), command);
+    const flat = JSON.stringify(markup);
+    assert.match(flat, /Open/);
+    assert.match(flat, /محصولات فروشگاه/);
+    assert.match(flat, /رزرو نوبت/);
+    assert.match(flat, /سفارش‌های من/);
+    assert.match(flat, /نوبت‌های من/);
+    assert.match(flat, /پشتیبانی/);
+    assert.match(flat, /"style":"primary"/);
+    assert.doesNotMatch(flat, /[🔵🔴🟢]/);
+  }
+  const home = await cb(env, 'menu', panelUser);
+  assert.match(JSON.stringify(home.data), /inline_keyboard/);
+  assert.match(JSON.stringify(home.data), /محصولات فروشگاه/);
 });
 
 test('reply keyboard removed, /app mini app and initData verification', async () => {
