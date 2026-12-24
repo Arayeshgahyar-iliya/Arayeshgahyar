@@ -207,7 +207,7 @@ export function styleButtons(markup?: ReplyMarkup): ReplyMarkup | undefined {
   return {
     inline_keyboard: markup.inline_keyboard.map((row) =>
       row.map((button) => {
-        const plain = button.text.replace(/[🔵🔴🟢]\s*/g, '').trim();
+        const plain = button.text.replace(/(?:🔵|🔴|🟢)\s*/gu, '').trim();
         const emoji = BUTTON_EMOJI[plain];
         const text = emoji ? `${emoji} ${plain}` : plain;
         if (button.style) return { ...button, text };
