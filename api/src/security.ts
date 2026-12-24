@@ -1044,7 +1044,8 @@ export async function getUserPermissions(c: AppContext, userId: string, role: Us
   )
     .bind(userId, now)
     .all<{ permission: string }>();
-  return rows.results.map((r) => r.permission);
+  // '*' is owner-only and never a grantable admin permission.
+  return rows.results.map((r) => r.permission).filter((p) => p !== '*');
 }
 
 export async function resolveAuthSession(c: AppContext): Promise<AuthUser | null> {
@@ -1391,7 +1392,7 @@ const LEGACY_PERM_IMPLICATIONS: Record<string, string[]> = {
 };
 
 export function hasEffectivePermission(user: AuthUser, permission: string): boolean {
-  if (user.role === 'owner' || user.permissions.includes('*')) return true;
+  if (user.role === 'owner') return true;
   if (user.role !== 'admin') return false;
   if (user.permissions.includes(permission)) return true;
   const aliases = LEGACY_PERM_IMPLICATIONS[permission] ?? [];
@@ -1462,8 +1463,7 @@ export function requireSalonPortalAccess(): MiddlewareHandler<{ Bindings: Env; V
     }
     const hasMembership = (user.salon_memberships?.length ?? 0) > 0;
     const adminWithSalonManage =
-      user.role === 'admin' &&
-      (user.permissions.includes('*') || user.permissions.includes('salons.manage'));
+      user.role === 'admin' && user.permissions.includes('salons.manage');
     if (
       user.role === 'barber' ||
       user.role === 'owner' ||

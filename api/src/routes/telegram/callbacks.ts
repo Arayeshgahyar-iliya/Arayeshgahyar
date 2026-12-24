@@ -15,8 +15,8 @@ import {
   showNotifications,
   handleLinkRequestButton,
 } from './account';
-import { isBotAdmin, reviewReceipt } from './botAdmin';
-import { auditSupportAction, hasSupportPermission } from './support';
+import { isBotAdmin, ownerPanelMarkup, ownerPanelText, reviewReceipt } from './botAdmin';
+import { auditSupportAction, botRole, hasSupportPermission, isBotOwner, mainMenuFor, supportPermissions } from './support';
 import {
   cartLines,
   cartTotals,
@@ -444,11 +444,45 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
       ],
     }, callbackId);
   }
+  if (data === 'owner_panel' || data.startsWith('owner_')) {
+    if (!(await isBotOwner(c, telegramUserId))) {
+      await auditSupportAction(c, telegramUserId, 'OWNER_PANEL_DENIED', 'تلاش برای دکمه پنل مالک', { failed: true });
+      return reply(c, chatId, '👑 این بخش فقط برای مالک ربات است.', await mainMenuFor(c, telegramUserId), callbackId);
+    }
+    if (data === 'owner_broadcast') {
+      await setState(c, telegramUserId, { step: 'awaiting_broadcast' });
+      return reply(c, chatId, '📣 متن پیام همگانی را بفرستید؛ پیش‌نمایش و تأیید قبل از ارسال نمایش داده می‌شود. /cancel برای انصراف.', undefined, callbackId);
+    }
+    if (data === 'owner_support') {
+      return reply(c, chatId, '🛡️ مدیریت پشتیبان‌ها فقط دست مالک است:\n/support_code ساخت کد پشتیبان\n/support_code receipts ساخت کد با دسترسی رسید\n/support_list فهرست پشتیبان‌ها\n/support_revoke شناسه لغو فوری دسترسی', ownerPanelMarkup(), callbackId);
+    }
+    if (data === 'owner_card') {
+      const origin = (c.env.APP_ORIGIN || 'https://arayeshgahyar.ir').replace(/\/$/, '');
+      return reply(c, chatId, '💳 تنظیمات کارت و پرداخت فقط در پنل مالک سایت تغییر می‌کند؛ مدیر و پشتیبان به آن دسترسی ندارند.', {
+        inline_keyboard: [[{ text: '👑 باز کردن پنل مالک سایت', url: `${origin}/owner/store` }], homeRow],
+      }, callbackId);
+    }
+    await auditSupportAction(c, telegramUserId, 'OWNER_PANEL_OPENED', 'پنل مالک ربات باز شد', { sensitive: true });
+    return reply(c, chatId, await ownerPanelText(c), ownerPanelMarkup(), callbackId);
+  }
+  if (data === 'support_panel') {
+    const role = await botRole(c, telegramUserId);
+    if (role === 'owner') return reply(c, chatId, await ownerPanelText(c), ownerPanelMarkup(), callbackId);
+    const perms = await supportPermissions(c, telegramUserId);
+    if (role !== 'support' || !perms.length) {
+      return reply(c, chatId, '🛡️ این بخش فقط برای پشتیبان مجاز ربات است.', mainMenu(c), callbackId);
+    }
+    const buttons = [];
+    if (perms.includes('orders')) buttons.push([{ text: '🚚 سفارش‌های در انتظار ارسال', callback_data: 'adm_orders' }]);
+    if (perms.includes('tickets')) buttons.push([{ text: '💬 تیکت‌های باز', callback_data: 'adm_tickets' }]);
+    buttons.push(homeRow);
+    return reply(c, chatId, `🛡️ پنل پشتیبانی ربات\nدسترسی محدود شما: ${perms.join('، ')}`, { inline_keyboard: buttons }, callbackId);
+  }
   if (data.startsWith('adm_ok:') || data.startsWith('adm_no:')) {
     if (!(await hasSupportPermission(c, telegramUserId, 'receipts'))) {
       await auditSupportAction(c, telegramUserId, 'RECEIPT_REVIEW_DENIED',
         'تلاش برای بررسی رسید بدون دسترسی رسیدها', { failed: true });
-      return reply(c, chatId, 'این عملیات فقط برای مدیر فروشگاه است.', mainMenu(c), callbackId);
+      return reply(c, chatId, 'این عملیات برای نقش شما مجاز نیست.', await mainMenuFor(c, telegramUserId), callbackId);
     }
     const result = await reviewReceipt(c, data.slice(7), data.startsWith('adm_ok:'), telegramUserId);
     await auditSupportAction(c, telegramUserId, 'RECEIPT_REVIEW',
@@ -462,9 +496,13 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
     if (!(await hasSupportPermission(c, telegramUserId, needed))) {
       await auditSupportAction(c, telegramUserId, 'ADMIN_ACTION_DENIED',
         `تلاش برای عملیات ${data.split(':')[0]} بدون دسترسی`, { failed: true });
-      return reply(c, chatId, 'این عملیات فقط برای مدیر فروشگاه است.', mainMenu(c), callbackId);
+      return reply(c, chatId, 'این عملیات برای نقش شما مجاز نیست.', await mainMenuFor(c, telegramUserId), callbackId);
     }
     if (data === 'adm_daily') {
+      if (!(await isBotOwner(c, telegramUserId))) {
+        await auditSupportAction(c, telegramUserId, 'OWNER_STATS_DENIED', 'تلاش برای آمار مالک', { failed: true });
+        return reply(c, chatId, '📊 آمار و گزارش فقط دست مالک ربات است.', await mainMenuFor(c, telegramUserId), callbackId);
+      }
       const dayStart = new Date();
       dayStart.setUTCHours(0, 0, 0, 0);
       const [orders, paid, receipts, tickets, appts] = await Promise.all([
@@ -636,8 +674,9 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
     return reply(c, chatId, 'این گزینه دیگر معتبر نیست.', mainMenu(c), callbackId);
   }
   if (data.startsWith('broadcast_confirm')) {
-    if (!(await isBotAdmin(c, telegramUserId))) {
-      return reply(c, chatId, 'این عملیات فقط برای مدیر فروشگاه است.', mainMenu(c), callbackId);
+    if (!(await isBotOwner(c, telegramUserId))) {
+      await auditSupportAction(c, telegramUserId, 'BROADCAST_DENIED', 'تلاش برای تأیید پیام همگانی بدون نقش مالک', { failed: true });
+      return reply(c, chatId, '📣 پیام همگانی فقط دست مالک ربات است.', await mainMenuFor(c, telegramUserId), callbackId);
     }
     const nonce = data.split(':')[1] ?? '';
     const textToSend = state.broadcastText ?? '';
@@ -693,7 +732,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
   if (data === 'myorders') return showMyOrders(c, chatId, telegramUserId, callbackId);
   if (data === 'menu') {
     await setState(c, telegramUserId, {});
-    return reply(c, chatId, MAIN_MENU_TEXT, mainMenu(c), callbackId);
+    return reply(c, chatId, MAIN_MENU_TEXT, await mainMenuFor(c, telegramUserId), callbackId);
   }
   if (data.startsWith('p:')) return showProduct(c, chatId, data.slice(2), callbackId);
   if (data.startsWith('buy:')) {

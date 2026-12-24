@@ -34,11 +34,13 @@ const PUBLIC_COMMANDS = [
 ];
 const SUPPORT_COMMANDS = [
   ...PUBLIC_COMMANDS,
-  { command: 'admin', description: 'ابزارهای پشتیبانی ربات' },
+  { command: 'admin', description: 'ابزارهای محدود پشتیبانی ربات' },
 ];
 const OWNER_COMMANDS = [
-  ...SUPPORT_COMMANDS,
-  { command: 'stats', description: 'آمار و خلاصه فروشگاه' },
+  ...PUBLIC_COMMANDS,
+  { command: 'owner', description: 'پنل مالک ربات' },
+  { command: 'admin', description: 'پنل مالک ربات' },
+  { command: 'stats', description: 'آمار و گزارش مالک' },
   { command: 'broadcast', description: 'ارسال پیام همگانی' },
   { command: 'support_code', description: 'ساخت کد دعوت پشتیبان' },
   { command: 'support_list', description: 'فهرست پشتیبان‌های ربات' },
@@ -119,6 +121,12 @@ export async function syncBotCommands(c: AppContext, telegramUserId?: string): P
     } else if ((await supportPermissions(c, telegramUserId)).length) {
       await telegramCall(c, 'setMyCommands', {
         commands: SUPPORT_COMMANDS,
+        scope: { type: 'chat', chat_id: Number(telegramUserId) },
+      });
+    } else {
+      // Remove any stale owner/support command list from this chat.
+      await telegramCall(c, 'setMyCommands', {
+        commands: PUBLIC_COMMANDS,
         scope: { type: 'chat', chat_id: Number(telegramUserId) },
       });
     }

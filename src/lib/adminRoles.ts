@@ -183,7 +183,7 @@ export const ADMIN_ROLE_PRESETS: AdminRolePreset[] = [
     id: 'executive_manager',
     label: 'مدیر اجرایی کامل',
     shortLabel: 'مدیر کل اجرایی',
-    description: 'دسترسی کامل به بخش‌های مدیریتی و عملیاتی سایت، به‌جز ظاهر سایت که فقط دست مالک است',
+    description: 'مدیر کل اجرایی: دسترسی گسترده به بخش‌های مدیریتی مجاز، اما نه پنل مالک و نه ظاهر سایت و تنظیمات حساس که فقط دست مالک است',
     icon: 'admin_panel_settings',
     permissions: Object.keys(PERM_LABELS),
   },

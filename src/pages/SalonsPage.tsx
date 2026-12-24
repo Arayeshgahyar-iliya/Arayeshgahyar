@@ -16,6 +16,7 @@ import { createFastTileLayer, FAST_MAP_OPTIONS, type MapStyleMode } from '../lib
 import { formatToman, toFaDigits } from '../data/mockData';
 import { buildSalonDetailUrl } from '../lib/routes';
 import { resolveSiteLogo } from '../lib/telegram';
+import { matchesSearch } from '../lib/search';
 
 const SALONS_PER_PAGE = 6;
 const USER_COORDS: [number, number] = [29.631, 52.505];
@@ -147,11 +148,9 @@ export function SalonsPage() {
           : target === 'men' || target === 'both';
       const matchesQ =
         !q ||
-        (salon.name || '').includes(q) ||
-        (salon.neighborhood || '').includes(q) ||
-        (salon.address || '').includes(q) ||
+        matchesSearch(q, [salon.name, salon.neighborhood, salon.address]) ||
         (salon.barbers || []).some(
-          (b) => (b.name || '').includes(q) || (b.specialty || '').includes(q)
+          (b) => matchesSearch(q, [b.name, b.specialty])
         );
       const matchesBarberCat =
         barberCategory === 'all' ||

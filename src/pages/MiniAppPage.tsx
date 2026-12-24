@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext';
 import { formatToman } from '../data/mockData';
 import { apiFetch, type MyAppointmentRow, type TimeSlotItem } from '../lib/api';
 import { buildTelegramStartUrl, resolveTelegramBotUrl } from '../lib/telegram';
+import { matchesSearch } from '../lib/search';
 
 /**
  * Dedicated graphical environment for the Telegram bot's own work:
@@ -12,7 +13,7 @@ import { buildTelegramStartUrl, resolveTelegramBotUrl } from '../lib/telegram';
  * support and account — all inside the mini app, never opening site pages.
  * Same database and secure Telegram initData auth as the bot.
  */
-type Tab = 'shop' | 'booking' | 'appointments' | 'orders' | 'support' | 'account';
+type Tab = 'shop' | 'booking' | 'appointments' | 'orders' | 'support' | 'account' | 'owner';
 type TgWebApp = {
   initData?: string; ready?: () => void; expand?: () => void;
   HapticFeedback?: { impactOccurred?: (s: string) => void };
@@ -67,6 +68,8 @@ export default function MiniAppPage() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatText, setChatText] = useState('');
   const [supportText, setSupportText] = useState('');
+  const [botRole, setBotRole] = useState<'owner'|'support'|'customer'>('customer');
+  const [ownerStats, setOwnerStats] = useState<Record<string, number|string|boolean>|null>(null);
   // Booking flow inside the mini app
   const [salonId, setSalonId] = useState('');
   const [serviceIds, setServiceIds] = useState<string[]>([]);
@@ -79,9 +82,16 @@ export default function MiniAppPage() {
     tg?.ready?.(); tg?.expand?.();
     if (!tg?.initData) { setTgState('outside'); return; }
     try {
-      const r = await apiFetch<{ linked: boolean; sessionCreated: boolean }>('/api/v1/telegram/miniapp/auth', {
+      const r = await apiFetch<{ linked: boolean; sessionCreated: boolean; botRole?: 'owner'|'support'|'customer' }>('/api/v1/telegram/miniapp/auth', {
         method: 'POST', body: JSON.stringify({ initData: tg.initData }),
       });
+      setBotRole(r.botRole ?? 'customer');
+      if (r.botRole === 'owner') {
+        const owner = await apiFetch<{ stats: Record<string, number|string|boolean> }>('/api/v1/telegram/miniapp/owner', {
+          method: 'POST', body: JSON.stringify({ initData: tg.initData }),
+        }).catch(() => null);
+        if (owner) setOwnerStats(owner.stats);
+      }
       setTgState(r.linked ? 'linked' : 'unlinked');
       if (r.sessionCreated) { await refreshAuth(); await refreshCart(); }
     } catch { setTgState('inside'); }
@@ -110,7 +120,7 @@ export default function MiniAppPage() {
 
   const visible = useMemo(() => products.filter((p) =>
     (category === 'all' || p.category === category) &&
-    (!query.trim() || `${p.name} ${p.category} ${p.searchKeywords || ''}`.includes(query.trim()))
+    (!query.trim() || matchesSearch(query, [p.name, p.category, p.searchKeywords, p.description]))
   ), [products, category, query]);
   const cartCount = cart.items.reduce((n, i) => n + i.quantity, 0);
 
@@ -178,6 +188,7 @@ export default function MiniAppPage() {
   const tabs: Array<[Tab, string]> = [
     ['shop', '🛍️ فروشگاه'], ['booking', '📅 رزرو'], ['appointments', '🗓️ نوبت‌ها'],
     ['orders', '📦 سفارش‌ها'], ['support', '💬 پشتیبانی'], ['account', '👤 حساب'],
+    ...(botRole === 'owner' ? [['owner', '👑 مالک'] as [Tab, string]] : []),
   ];
   const upcoming = appointments.filter((a) => ['pending', 'approved', 'upcoming'].includes(a.status));
 
@@ -320,6 +331,20 @@ export default function MiniAppPage() {
           <a href={resolveTelegramBotUrl(siteSettings)} className={ghostBtn}>🤖 باز کردن ربات</a>
         </div>}
 
+        {tab === 'owner' && botRole === 'owner' && <div className={`${card} grid gap-3`}>
+          <h2 className="font-bold text-lg">👑 پنل مالک ربات</h2>
+          <p className="text-sm text-on-surface-variant">این بخش فقط برای مالک است؛ مدیر و پشتیبان آن را نمی‌بینند.</p>
+          {ownerStats ? <div className="grid grid-cols-2 gap-2 text-sm">
+            <p>👥 کاربران ربات: <b>{Number(ownerStats.users).toLocaleString('fa-IR')}</b></p>
+            <p>🧾 رسید در انتظار: <b>{Number(ownerStats.pendingReceipts).toLocaleString('fa-IR')}</b></p>
+            <p>💬 تیکت باز: <b>{Number(ownerStats.openTickets).toLocaleString('fa-IR')}</b></p>
+            <p>🛡️ پشتیبان فعال: <b>{Number(ownerStats.activeSupport).toLocaleString('fa-IR')}</b></p>
+            <p>📦 سفارش پرداخت‌شده: <b>{Number(ownerStats.paidOrders).toLocaleString('fa-IR')}</b></p>
+            <p>💳 کارت‌به‌کارت: <b>{ownerStats.cardEnabled ? `فعال، پایان ${ownerStats.cardLast4}` : 'غیرفعال یا ناقص'}</b></p>
+          </div> : <p className="text-sm">⏳ در حال دریافت آمار مالک…</p>}
+          <p className="text-sm">💳 تنظیمات کارت، ساخت و لغو پشتیبان و پیام همگانی از پنل مالک در ربات و سایت انجام می‌شود.</p>
+        </div>}
+
         {tab === 'account' && <div className={`${card} grid gap-3`}>
           <h2 className="font-bold text-lg">👤 حساب من</h2>
           {authUser ? <><p>✅ {authUser.full_name}</p>
@@ -331,7 +356,7 @@ export default function MiniAppPage() {
         </div>}
       </section>
       <nav className="fixed bottom-0 inset-x-0 z-20 bg-surface/95 backdrop-blur border-t border-outline/40 px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <div className="max-w-3xl mx-auto grid grid-cols-6 gap-1">
+        <div className="max-w-3xl mx-auto grid gap-1 ${tabs.length > 6 ? 'grid-cols-7' : 'grid-cols-6'}">
           {tabs.map(([id,label]) => <button key={id} onClick={() => setTab(id)}
             className={`min-h-[52px] rounded-2xl text-[11px] sm:text-sm font-bold px-0.5 ${tab===id?'bg-primary text-on-primary':'text-on-surface-variant'}`}>{label}</button>)}
         </div>

@@ -268,9 +268,9 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
   });
 
   // --- Card-to-card payment settings & receipt review (Telegram bot) ---
-  router.get('/card-payment-settings', requirePermission('settings.manage', 'orders.manage'), async (c: AppContext) => {
+  router.get('/card-payment-settings', requireOwner(), async (c: AppContext) => {
     const settings = await getCardPaymentSettings(c.env.DB);
-    const isOwner = c.get('authUser')?.role === 'owner';
+    const isOwner = true;
     return c.json({
       enabled: settings.enabled,
       // Full card number only for the owner; other admins see it masked.

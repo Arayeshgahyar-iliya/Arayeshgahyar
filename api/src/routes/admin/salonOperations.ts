@@ -178,7 +178,7 @@ export function registerAdminSalonOperationRoutes(router: AdminRouter): void {
         salon.owner_user_id &&
         salon.owner_user_id === targetUserId &&
         actor.role !== 'owner' &&
-        !(actor.permissions ?? []).some((perm) => perm === '*' || perm === 'salons.manage')
+        !(actor.permissions ?? []).includes('salons.manage')
       ) {
         return c.json(
           { error: 'cannot_remove_owner', message: 'مالک سالن را فقط مدیر ارشد می‌تواند حذف کند.' },

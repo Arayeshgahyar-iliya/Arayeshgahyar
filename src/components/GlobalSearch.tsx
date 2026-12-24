@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { PORTAL_ROUTES } from '../lib/routes';
-import { normalizeSearchText } from '../lib/search';
+import { matchesSearch, normalizeSearchText } from '../lib/search';
 
 interface Item { group: string; label: string; hint: string; to: string; keywords: string }
 
@@ -12,8 +12,8 @@ const PAGES: Item[] = [
   ['💈 آرایشگاه‌ها', '/salons', 'سالن شیراز محله نقشه', 'آرایشگاه‌های شیراز روی نقشه'],
   ['📅 رزرو نوبت', '/booking', 'نوبت آرایشگاه تقویم', 'رزرو آنلاین نوبت'],
   ['🛍️ فروشگاه', '/store', 'محصول خرید کالا', 'محصولات مراقبت و اصلاح'],
-  ['🧺 سبد خرید', '/cart', 'سبد پرداخت خرید', 'ادامه خرید و پرداخت'],
-  ['📦 پیگیری سفارش', '/account?tab=orders', 'سفارش رسید ارسال', 'وضعیت سفارش‌های من'],
+  ['🧺 سبد خرید', '/cart', 'سبد پرداخت خرید کارت به کارت رسید واریز شماره کارت', 'ادامه خرید و پرداخت کارت‌به‌کارت'],
+  ['📦 پیگیری سفارش و رسید پرداخت', '/account?tab=orders', 'سفارش رسید ارسال کارت به کارت پرداخت واریز فیش', 'وضعیت سفارش‌ها و رسید کارت‌به‌کارت'],
   ['💬 پشتیبانی', '/contact', 'پشتیبانی پیام تماس', 'ارتباط با پشتیبانی'],
   ['👤 ورود یا ثبت‌نام', '/login', 'حساب ورود ثبت نام', 'حساب کاربری من'],
 ].map(([label, to, keywords, hint]) => ({ group: 'دسترسی سریع', label, hint, to, keywords }));
@@ -21,7 +21,7 @@ const PAGES: Item[] = [
 const POPULAR = ['اصلاح مو', 'اصلاح ریش', 'رنگ مو', 'ماشین اصلاح', 'رزرو نوبت', 'آرایشگاه نزدیک'];
 
 const ACCOUNT: Item[] = [
-  ['نوبت‌های من', 'bookings', 'نوبت رزرو لغو'], ['سفارش‌های من', 'orders', 'سفارش رسید پرداخت ارسال'],
+  ['نوبت‌های من', 'bookings', 'نوبت رزرو لغو'], ['سفارش‌های من و رسید کارت‌به‌کارت', 'orders', 'سفارش رسید پرداخت ارسال کارت به کارت واریز فیش شماره کارت'],
   ['اعلان‌ها', 'notifications', 'اعلان پیام'], ['ذخیره‌شده‌ها', 'saved', 'علاقه مندی ذخیره'],
   ['نشانی‌ها', 'addresses', 'آدرس کد پستی'], ['رمز و امنیت', 'security', 'رمز تلگرام ربات ورود دو مرحله ای'],
   ['مشخصات من', 'profile', 'نام موبایل ایمیل پروفایل'],
@@ -30,14 +30,16 @@ const ACCOUNT: Item[] = [
 const OWNER: [string, string, string][] = [
   ['نمای کلی مالک', 'overview', 'داشبورد آمار'], ['سالن‌ها در پنل مالک', 'supervision', 'سالن تایید تعلیق'],
   ['محصولات فروشگاه در پنل مالک', 'store', 'محصول موجودی قیمت عکس'], ['کدهای تخفیف', 'discounts', 'تخفیف کوپن جشنواره'],
-  ['سفارش‌ها و رسیدها', 'orders', 'سفارش رسید ارسال پرداخت'], ['مالی و کمیسیون', 'ledger', 'مالی کمیسیون تسویه'],
-  ['کاربران و بازیابی حساب', 'users', 'کاربر رمز حساب'], ['مدیران و دسترسی‌ها', 'admins', 'مدیر دسترسی نقش'],
+  ['💳 کارت‌به‌کارت و رسیدها', 'orders?tab=receipts', 'کارت به کارت رسید پرداخت واریز شماره کارت صاحب کارت فیش تراکنش'],
+  ['سفارش‌ها و ارسال', 'orders', 'سفارش رسید ارسال پرداخت پیگیری'], ['مالی و کمیسیون', 'ledger', 'مالی کمیسیون تسویه'],
+  ['کاربران و بازیابی حساب', 'users', 'کاربر رمز حساب'], ['مدیران و دسترسی‌ها', 'admins', 'مدیر مدیر کل دسترسی نقش پشتیبان مالک'],
   ['ظاهر سایت و نور بالای صفحه', 'appearance', 'ظاهر رنگ تم نور زرد لوگو'], ['مدیریت سئو', 'seo', 'سئو متا مقاله گوگل هوش مصنوعی'],
-  ['درگاه پرداخت و سرویس‌ها', 'integrations', 'پرداخت تلگرام ربات ایمیل'], ['گزارش فعالیت و امنیت', 'audit', 'امنیت گزارش لاگ'],
+  ['درگاه پرداخت و سرویس‌ها', 'integrations', 'پرداخت کارت به کارت درگاه تلگرام ربات ایمیل'], ['گزارش فعالیت و امنیت', 'audit', 'امنیت گزارش لاگ'],
 ];
 const ADMIN: [string, string, string, string][] = [
   ['نمای کلی مدیر', 'overview', 'داشبورد آمار', 'reports.view'], ['سالن‌ها در پنل مدیر', 'salons', 'سالن تایید', 'salons.manage'],
-  ['نوبت‌ها در پنل مدیر', 'bookings', 'نوبت رزرو', 'appointments.manage'], ['سفارش‌ها و رسیدها', 'orders', 'سفارش رسید ارسال', 'orders.manage'],
+  ['نوبت‌ها در پنل مدیر', 'bookings', 'نوبت رزرو', 'appointments.manage'], ['💳 کارت‌به‌کارت و رسیدها', 'orders?tab=receipts', 'کارت به کارت رسید پرداخت واریز فیش شماره کارت', 'orders.manage'],
+  ['سفارش‌ها و ارسال', 'orders', 'سفارش رسید ارسال پرداخت', 'orders.manage'],
   ['محصولات فروشگاه', 'store', 'محصول موجودی قیمت عکس', 'products.edit'], ['کدهای تخفیف', 'discounts', 'تخفیف کوپن', 'discounts.manage'],
   ['مدیریت سئو', 'seo', 'سئو متا مقاله گوگل هوش مصنوعی', 'seo.manage'], ['کاربران', 'users', 'کاربر حساب رمز', 'users.manage'],
   ['شکایات و نظرات', 'complaints', 'شکایت نظر پشتیبانی', 'complaints.manage'],
@@ -89,8 +91,9 @@ export function GlobalSearch({ variant = 'icon' }: { variant?: 'icon' | 'bar' } 
     const words = q.split(' ').filter(Boolean);
     return items
       .map((item) => {
-        const hay = normalizeSearchText(`${item.label} ${item.hint} ${item.keywords}`);
-        const score = words.every((w) => hay.includes(w)) ? (normalizeSearchText(item.label).startsWith(q) ? 0 : 1) : 99;
+        const score = matchesSearch(query, [item.label, item.hint, item.keywords])
+          ? (normalizeSearchText(item.label).startsWith(q) || normalizeSearchText(item.label).includes(q) ? 0 : 1)
+          : 99;
         return { item, score };
       })
       .filter((r) => r.score < 99)

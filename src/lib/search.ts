@@ -33,6 +33,65 @@ export function compactSearchText(raw: string): string {
   return normalizeSearchText(raw).replace(/\s+/g, '');
 }
 
+/** Synonym groups shared by every search surface on the site. */
+export const SEARCH_SYNONYMS: string[][] = [
+  ['کارت به کارت', 'کارت‌به‌کارت', 'كارت به كارت', 'رسید', 'رسيد', 'پرداخت', 'واریز', 'شماره کارت', 'صاحب کارت', 'فیش', 'تراکنش'],
+  ['سفارش', 'خرید', 'پیگیری سفارش', 'ارسال', 'تحویل'],
+  ['نوبت', 'رزرو', 'قرار', 'تقویم'],
+  ['آرایشگاه', 'سالن', 'آرایشگر', 'استادکار'],
+  ['محصول', 'کالا', 'فروشگاه', 'خرید محصول'],
+  ['تخفیف', 'کد تخفیف', 'کوپن', 'جشنواره', 'یلدا', 'نوروز'],
+  ['ظاهر سایت', 'تم', 'رنگ سایت', 'نور زرد', 'لوگو'],
+  ['مدیر', 'مدیر کل', 'دسترسی', 'نقش', 'پشتیبان', 'پشتیبانی'],
+  ['مالک', 'پنل مالک', 'تنظیمات حساس'],
+  ['سئو', 'متا', 'گوگل', 'مقاله', 'نقشه سایت'],
+  ['ریش تراش', 'ریشتراش', 'ماشین اصلاح', 'تریمر', 'خط زن', 'کلیپر', 'موزر'],
+  ['قیچی', 'پیتاژ', 'قیچی اصلاح'],
+  ['حساب', 'پروفایل', 'رمز', 'امنیت', 'ورود'],
+  ['نشانی', 'آدرس', 'کد پستی', 'محله'],
+  ['کمیسیون', 'مالی', 'تسویه', 'درآمد'],
+];
+
+const SYNONYM_INDEX = SEARCH_SYNONYMS.map((group) => group.map(normalizeSearchText));
+
+/** Expand a query with its synonym group when any member is present. */
+export function expandSearchText(raw: string): string {
+  const norm = normalizeSearchText(raw);
+  const compact = norm.replace(/\s+/g, '');
+  const extra: string[] = [];
+  for (const group of SYNONYM_INDEX) {
+    if (group.some((term) => norm.includes(term) || compact.includes(term.replace(/\s+/g, '')))) {
+      extra.push(...group);
+    }
+  }
+  return normalizeSearchText(`${raw} ${extra.join(' ')}`);
+}
+
+/** Forgiving match: normalization, compact form and synonyms. */
+export function matchesSearch(query: string, fields: (string | undefined | null)[]): boolean {
+  const normQ = normalizeSearchText(query);
+  if (!normQ) return true;
+  const haystack = normalizeSearchText(fields.filter(Boolean).join(' '));
+  const haystackCompact = haystack.replace(/\s+/g, '');
+  const compactQ = normQ.replace(/\s+/g, '');
+  if (haystackCompact.includes(compactQ)) return true;
+  const inHaystack = (term: string) =>
+    haystack.includes(term) || haystackCompact.includes(term.replace(/\s+/g, ''));
+  // Whole-query synonym phrase (e.g. «کارت به کارت» -> «رسید پرداخت»).
+  for (const group of SYNONYM_INDEX) {
+    const queryIsMember = group.some((term) =>
+      normQ === term || compactQ === term.replace(/\s+/g, ''));
+    if (queryIsMember && group.some(inHaystack)) return true;
+  }
+  // Every query token must match itself or one of its own synonyms.
+  return normQ.split(' ').filter(Boolean).every((token) => {
+    if (inHaystack(token)) return true;
+    return SYNONYM_INDEX.some((group) =>
+      group.some((term) => term === token || term.split(' ').includes(token)) &&
+      group.some(inHaystack));
+  });
+}
+
 /**
  * Splits a raw keyword string (comma/newline separated) into clean unique chips.
  */
@@ -64,17 +123,7 @@ export function matchesProductSearch(
   query: string,
   fields: (string | undefined | null)[]
 ): boolean {
-  const normQ = normalizeSearchText(query);
-  if (!normQ) return true;
-
-  const haystackNorm = normalizeSearchText(fields.filter(Boolean).join(' '));
-  const haystackCompact = haystackNorm.replace(/\s+/g, '');
-  const queryCompact = normQ.replace(/\s+/g, '');
-
-  if (haystackCompact.includes(queryCompact)) return true;
-
-  const tokens = normQ.split(' ').filter((t) => t.length >= 1);
-  return tokens.every((token) => haystackNorm.includes(token) || haystackCompact.includes(token));
+  return matchesSearch(query, fields);
 }
 
 /**

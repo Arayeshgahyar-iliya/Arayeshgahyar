@@ -3,7 +3,7 @@ import { newUlid, nowUtcIso } from '../../db/client';
 import { sendTelegramMessage } from '../../payments';
 import { checkRateLimit, writeAuditLog } from '../../security';
 import type { AppContext } from '../../types';
-import { cachedCardSettings } from './shared';
+import { cachedCardSettings, mainMenu, type ReplyMarkup } from './shared';
 
 export type SupportPermission = 'tickets' | 'orders' | 'receipts';
 export const SUPPORT_PERMISSIONS: SupportPermission[] = ['tickets', 'orders', 'receipts'];
@@ -28,11 +28,42 @@ export async function isBotOwner(c: AppContext, telegramUserId: string): Promise
   return Boolean(owner) && owner === telegramUserId;
 }
 
+export type BotRole = 'owner' | 'support' | 'customer';
+
+/**
+ * The bot has exactly one owner: the numeric Telegram id registered in
+ * the owner panel. Managers/support helpers are a separate, limited
+ * role and never inherit owner rights.
+ */
+export async function botRole(c: AppContext, telegramUserId: string): Promise<BotRole> {
+  if (await isBotOwner(c, telegramUserId)) return 'owner';
+  return (await supportPermissions(c, telegramUserId)).length ? 'support' : 'customer';
+}
+
+/** Main in-chat panel with a role section only its owner/support sees. */
+export async function mainMenuFor(c: AppContext, telegramUserId: string): Promise<ReplyMarkup> {
+  const menu = mainMenu(c);
+  if (!('inline_keyboard' in menu)) return menu;
+  const role = await botRole(c, telegramUserId);
+  if (role === 'owner') {
+    menu.inline_keyboard.push([
+      { text: '👑 پنل مالک ربات', style: 'primary', callback_data: 'owner_panel' },
+    ]);
+  } else if (role === 'support') {
+    menu.inline_keyboard.push([
+      { text: '🛡️ پنل پشتیبانی ربات', style: 'primary', callback_data: 'support_panel' },
+    ]);
+  }
+  return menu;
+}
+
 export async function supportPermissions(
   c: AppContext,
   telegramUserId: string
 ): Promise<SupportPermission[]> {
-  if (await isBotOwner(c, telegramUserId)) return [...SUPPORT_PERMISSIONS];
+  // Owner is not a support admin: keep the roles distinct. Callers that
+  // allow either role use hasSupportPermission below.
+  if (await isBotOwner(c, telegramUserId)) return [];
   const row = await c.env.DB.prepare(
     `SELECT permissions_json FROM telegram_support_admins
       WHERE telegram_user_id = ? AND is_active = 1`
@@ -48,6 +79,7 @@ export async function hasSupportPermission(
   telegramUserId: string,
   permission: SupportPermission
 ): Promise<boolean> {
+  if (await isBotOwner(c, telegramUserId)) return true;
   return (await supportPermissions(c, telegramUserId)).includes(permission);
 }
 
@@ -229,7 +261,16 @@ export async function auditSupportAction(
   detail: string,
   opts: { sensitive?: boolean; failed?: boolean } = {}
 ): Promise<void> {
-  if (await isBotOwner(c, actorTelegramId)) return;
+  if (await isBotOwner(c, actorTelegramId)) {
+    await writeAuditLog(c, {
+      actorRole: 'owner',
+      action: `TELEGRAM_OWNER_${action}`,
+      targetType: 'telegram_users',
+      targetId: actorTelegramId,
+      metadata: { detail, sensitive: Boolean(opts.sensitive), failed: Boolean(opts.failed) },
+    });
+    return;
+  }
   await c.env.DB.prepare(
     `UPDATE telegram_support_admins SET last_action_at = ? WHERE telegram_user_id = ?`
   )

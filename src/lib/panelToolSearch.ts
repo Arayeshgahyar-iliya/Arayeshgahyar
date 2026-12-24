@@ -1,4 +1,4 @@
-import { compactSearchText, normalizeSearchText } from './search';
+import { compactSearchText, matchesSearch, normalizeSearchText } from './search';
 
 export interface PanelToolItem {
   id: string;
@@ -17,11 +17,7 @@ function scorePanelTool(item: PanelToolItem, query: string): number | null {
   const haystack = normalizeSearchText(`${item.label} ${item.group} ${item.keywords ?? ''}`);
   const haystackCompact = haystack.replace(/\s+/g, '');
 
-  const tokens = normQ.split(' ').filter(Boolean);
-  const allTokensMatch = tokens.every(
-    (token) => haystack.includes(token) || haystackCompact.includes(token)
-  );
-  if (!allTokensMatch && !haystackCompact.includes(compactQ)) return null;
+  if (!matchesSearch(query, [item.label, item.group, item.keywords ?? ''])) return null;
 
   if (label === normQ) return 100;
   if (label.startsWith(normQ)) return 90;

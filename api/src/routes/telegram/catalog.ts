@@ -4,10 +4,26 @@ import type { InlineButton, ProductRow } from './shared';
 
 interface ProductFilter { category?: string; categoryId?: string; query?: string }
 
+const SEARCH_SYNONYMS: string[][] = [
+  ['کارت به کارت', 'رسید', 'پرداخت', 'واریز', 'فیش'],
+  ['ریش تراش', 'ریشتراش', 'ماشین اصلاح', 'تریمر', 'خط زن', 'کلیپر', 'موزر'],
+  ['قیچی', 'پیتاژ'],
+  ['سفارش', 'خرید', 'ارسال'],
+  ['نوبت', 'رزرو'],
+];
+export function normalizeBotSearch(raw: string): string {
+  return raw.replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/ة/g, 'ه')
+    .replace(/[\u064B-\u065F\u0670]/g, '').replace(/\u200c/g, ' ')
+    .replace(/[-_.,،;/\\()[\]{}|:!?«»"'`~]+/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+}
 function likePattern(raw: string): string {
-  // Persian/Arabic letter variants must match each other (ی/ي, ک/ك).
-  const norm = raw.replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/‌/g, ' ').trim();
-  return `%${norm.replace(/[%_\\]/g, '\\$&')}%`;
+  return `%${normalizeBotSearch(raw).replace(/[%_\\]/g, '\\$&')}%`;
+}
+export function isCardPaymentSearch(raw: string): boolean {
+  const q = normalizeBotSearch(raw);
+  const compact = q.replace(/\s+/g, '');
+  return ['کارت به کارت', 'رسید', 'واریز', 'فیش', 'شماره کارت', 'صاحب کارت']
+    .some((t) => q.includes(t) || compact.includes(t.replace(/\s+/g, '')));
 }
 
 export async function showProducts(
@@ -23,10 +39,17 @@ export async function showProducts(
   const binds: Array<string | number> = [];
   if (filter.category) { where.push('category = ?'); binds.push(filter.category); }
   if (filter.query) {
-    const pat = likePattern(filter.query);
-    where.push(`(name LIKE ? ESCAPE '\\' OR brand LIKE ? ESCAPE '\\'
-      OR category LIKE ? ESCAPE '\\' OR search_keywords LIKE ? ESCAPE '\\')`);
-    binds.push(pat, pat, pat, pat);
+    const norm = normalizeBotSearch(filter.query);
+    const groups = SEARCH_SYNONYMS.filter((g) => g.some((t) => norm.includes(t)));
+    const terms = groups.length ? [...new Set(groups.flat())] : norm.split(' ').filter(Boolean);
+    const clauses = terms.map(() =>
+      `(REPLACE(REPLACE(REPLACE(name,'ي','ی'),'ك','ک'),'‌',' ') LIKE ? ESCAPE '\\'
+        OR REPLACE(REPLACE(COALESCE(brand,''),'ي','ی'),'ك','ک') LIKE ? ESCAPE '\\'
+        OR REPLACE(REPLACE(category,'ي','ی'),'ك','ک') LIKE ? ESCAPE '\\'
+        OR REPLACE(REPLACE(COALESCE(search_keywords,''),'ي','ی'),'ك','ک') LIKE ? ESCAPE '\\'
+        OR REPLACE(REPLACE(COALESCE(description,''),'ي','ی'),'ك','ک') LIKE ? ESCAPE '\\')`);
+    where.push(`(${clauses.join(groups.length ? ' OR ' : ' AND ')})`);
+    for (const term of terms) { const pat = likePattern(term); binds.push(pat, pat, pat, pat, pat); }
   }
   const rows = await c.env.DB.prepare(
     `SELECT id, name, price, discount_price, stock_qty, delivery_type, telegram_photo_file_id, cover_image_key
