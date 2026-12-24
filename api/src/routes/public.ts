@@ -1775,7 +1775,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     )
       .bind(groupId)
       .first<{ id: string; customer_user_id: string | null; payment_status: string }>();
-    if (!group || (group.customer_user_id !== user.id && user.role !== 'owner' && !(user.permissions ?? []).includes('orders.manage') && !(user.permissions ?? []).includes('*'))) {
+    if (!group || (group.customer_user_id !== user.id && user.role !== 'owner' && !(user.permissions ?? []).includes('orders.manage'))) {
       return c.json({ error: 'not_found', message: 'سفارش یافت نشد.' }, 404);
     }
     const payment = await createPaymentForOrderGroup(c.env.DB, c.env, groupId, 'online_web');

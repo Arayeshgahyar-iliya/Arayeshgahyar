@@ -21,10 +21,13 @@ import {
 } from '../../discounts';
 import { linkedUserId, redeemLinkCode, redeemLinkDeepLink, showAppointments, showNotifications } from './account';
 import { loadAppointmentChat, sendAppointmentMessage } from '../../appointmentMessages';
-import { isBotAdmin } from './botAdmin';
+import { isBotAdmin, ownerPanelMarkup, ownerPanelText } from './botAdmin';
 import {
   auditSupportAction,
+  botRole,
   createSupportInvite,
+  isBotOwner,
+  mainMenuFor,
   hasSupportPermission,
   listSupportAdmins,
   redeemSupportInvite,
@@ -33,7 +36,7 @@ import {
   type SupportPermission,
 } from './support';
 import { cartLines, discountUserKey, cartDiscountLines, showCart } from './cart';
-import { showProducts, showCategories, showFavorites, showProduct } from './catalog';
+import { isCardPaymentSearch, showProducts, showCategories, showFavorites, showProduct } from './catalog';
 import { showMyOrders, createBotOrder, startCheckout } from './checkout';
 import { syncBotCommands } from './commands';
 import {
@@ -164,7 +167,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       await sendTelegramMessage(c.env, chatId, '✂️ پنل آرایشگاه‌یار 👇', removeReplyKeyboard())
         .catch(() => undefined);
     }
-    return reply(c, chatId, MAIN_MENU_TEXT, mainMenu(c));
+    return reply(c, chatId, MAIN_MENU_TEXT, await mainMenuFor(c, telegramUserId));
   }
 
   // Legacy bot reply-keyboard labels and old website prefilled texts:
@@ -182,8 +185,8 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       await setState(c, telegramUserId, { step: 'awaiting_support' });
       return reply(c, chatId, 'پیام پشتیبانی خود را بنویسید و بفرستید. برای انصراف /cancel را بزنید.');
     },
-    'منوی اصلی': async () => reply(c, chatId, MAIN_MENU_TEXT, mainMenu(c)),
-    'خانه': async () => reply(c, chatId, MAIN_MENU_TEXT, mainMenu(c)),
+    'منوی اصلی': async () => reply(c, chatId, MAIN_MENU_TEXT, await mainMenuFor(c, telegramUserId)),
+    'خانه': async () => reply(c, chatId, MAIN_MENU_TEXT, await mainMenuFor(c, telegramUserId)),
     'علاقه‌مندی‌ها': () => showFavorites(c, chatId, telegramUserId),
     'محصولات فروشگاه': () => showProducts(c, chatId),
     'رزرو نوبت': async () => reply(c, chatId, 'رزرو نوبت در مینی‌اپ:', { inline_keyboard: [[{ text: 'باز کردن رزرو', web_app: { url: miniAppUrl(c, 'booking') } }], homeRow] }),
@@ -224,6 +227,12 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
   if (command === '/favorites') return showFavorites(c, chatId, telegramUserId);
   if (command === '/search') {
     const q = text.split(/\s+/).slice(1).join(' ').trim();
+    if (q.length >= 2 && isCardPaymentSearch(q)) {
+      const role = await botRole(c, telegramUserId);
+      if (role === 'owner') return reply(c, chatId, await ownerPanelText(c), ownerPanelMarkup());
+      if (role === 'support') return reply(c, chatId, '🧾 رسیدها و سفارش‌های مجاز شما:', { inline_keyboard: [[{ text: '🚚 سفارش‌های در انتظار ارسال', callback_data: 'adm_orders' }], homeRow] });
+      return showMyOrders(c, chatId, telegramUserId);
+    }
     if (q.length >= 2) return showProducts(c, chatId, undefined, 0, { query: q.slice(0, 80) });
     await setState(c, telegramUserId, { step: 'awaiting_search' });
     return reply(c, chatId, 'نام محصول یا برند را بنویسید و بفرستید. برای انصراف /cancel را بزنید.');
@@ -322,7 +331,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
   }
 
   if (command === '/support_code') {
-    if (!(await isBotAdmin(c, telegramUserId))) {
+    if (!(await isBotOwner(c, telegramUserId))) {
       return reply(c, chatId, 'فقط مالک ربات می‌تواند کد پشتیبان بسازد.', mainMenu(c));
     }
     const withReceipts = /receipts|رسید/.test(text);
@@ -343,7 +352,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     ].join('\n'), mainMenu(c));
   }
   if (command === '/support_list') {
-    if (!(await isBotAdmin(c, telegramUserId))) {
+    if (!(await isBotOwner(c, telegramUserId))) {
       return reply(c, chatId, 'این بخش فقط برای مالک ربات است.', mainMenu(c));
     }
     const admins = await listSupportAdmins(c);
@@ -356,7 +365,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     ].join('\n'), mainMenu(c));
   }
   if (command === '/support_revoke') {
-    if (!(await isBotAdmin(c, telegramUserId))) {
+    if (!(await isBotOwner(c, telegramUserId))) {
       return reply(c, chatId, 'این بخش فقط برای مالک ربات است.', mainMenu(c));
     }
     const target = text.split(/\s+/)[1]?.replace(/[^\d-]/g, '') ?? '';
@@ -386,52 +395,31 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       'با /admin ابزارهای پشتیبانی را ببینید. اقدام‌های شما ثبت و به مالک گزارش می‌شود.',
     ].join('\n'), mainMenu(c));
   }
-  if (command === '/admin' || command === '/stats') {
-    if (!(await isBotAdmin(c, telegramUserId))) {
-      const perms = await supportPermissions(c, telegramUserId);
-      if (!perms.length) {
-        return reply(c, chatId, 'این بخش فقط برای مدیر فروشگاه است.', mainMenu(c));
-      }
-      const buttons = [];
-      if (perms.includes('orders')) buttons.push([{ text: 'سفارش‌های در انتظار ارسال', callback_data: 'adm_orders' }]);
-      if (perms.includes('tickets')) buttons.push([{ text: 'تیکت‌های باز', callback_data: 'adm_tickets' }]);
-      buttons.push(homeRow);
-      return reply(c, chatId, `ابزارهای پشتیبانی شما: ${perms.join('، ')}`,
-        { inline_keyboard: buttons });
+  if (command === '/owner' || command === '/admin' || command === '/stats') {
+    const role = await botRole(c, telegramUserId);
+    if (role === 'owner') {
+      await auditSupportAction(c, telegramUserId, 'OWNER_PANEL_OPENED', 'پنل مالک ربات باز شد', { sensitive: true });
+      return reply(c, chatId, await ownerPanelText(c), ownerPanelMarkup());
     }
-    const [users, products, pendingReceipts, openTickets, paid] = await Promise.all([
-      c.env.DB.prepare(`SELECT COUNT(*) AS n FROM telegram_users`).first<{ n: number }>(),
-      c.env.DB.prepare(`SELECT COUNT(*) AS n FROM products WHERE is_active = 1 AND deleted_at IS NULL`).first<{ n: number }>(),
-      c.env.DB.prepare(`SELECT COUNT(*) AS n FROM payment_receipts WHERE status = 'pending'`).first<{ n: number }>(),
-      c.env.DB.prepare(`SELECT COUNT(*) AS n FROM support_tickets WHERE status = 'open'`).first<{ n: number }>(),
-      c.env.DB.prepare(
-        `SELECT COUNT(*) AS n, COALESCE(SUM(total_amount), 0) AS total FROM order_groups WHERE payment_status = 'paid'`
-      ).first<{ n: number; total: number }>(),
-    ]);
-    return reply(
-      c,
-      chatId,
-      [
-        'آمار فروشگاه',
-        `کاربران ربات: ${faNum(users?.n ?? 0)}`,
-        `محصولات فعال: ${faNum(products?.n ?? 0)}`,
-        `رسیدهای در انتظار بررسی: ${faNum(pendingReceipts?.n ?? 0)}`,
-        `تیکت‌های باز پشتیبانی: ${faNum(openTickets?.n ?? 0)}`,
-        `سفارش‌های پرداخت‌شده: ${faNum(paid?.n ?? 0)} — مجموع ${faNum(paid?.total ?? 0)} تومان`,
-        '',
-        'دستورها: /broadcast ارسال همگانی',
-      ].join('\n'),
-      { inline_keyboard: [
-        [{ text: 'سفارش‌های در انتظار ارسال', callback_data: 'adm_orders' }],
-        [{ text: 'تیکت‌های باز', callback_data: 'adm_tickets' }],
-        [{ text: 'خلاصه امروز', callback_data: 'adm_daily' }],
-        homeRow,
-      ] }
-    );
+    if (command === '/owner' || command === '/stats') {
+      await auditSupportAction(c, telegramUserId, 'OWNER_PANEL_DENIED', 'تلاش برای ورود به پنل مالک', { failed: true });
+      return reply(c, chatId, '👑 این بخش فقط برای مالک ربات است؛ مدیر و پشتیبان به آن دسترسی ندارند.', await mainMenuFor(c, telegramUserId));
+    }
+    const perms = await supportPermissions(c, telegramUserId);
+    if (role !== 'support' || !perms.length) {
+      return reply(c, chatId, '🛡️ این بخش فقط برای پشتیبان مجاز ربات است.', mainMenu(c));
+    }
+    const buttons = [];
+    if (perms.includes('orders')) buttons.push([{ text: '🚚 سفارش‌های در انتظار ارسال', callback_data: 'adm_orders' }]);
+    if (perms.includes('tickets')) buttons.push([{ text: '💬 تیکت‌های باز', callback_data: 'adm_tickets' }]);
+    buttons.push(homeRow);
+    return reply(c, chatId, `🛡️ پنل پشتیبانی ربات\nدسترسی محدود شما: ${perms.join('، ')}\nتنظیمات کارت، آمار مالک، پیام همگانی و ساخت پشتیبان فقط دست مالک است.`,
+      { inline_keyboard: buttons });
   }
   if (command === '/broadcast') {
-    if (!(await isBotAdmin(c, telegramUserId))) {
-      return reply(c, chatId, 'این بخش فقط برای مدیر فروشگاه است.', mainMenu(c));
+    if (!(await isBotOwner(c, telegramUserId))) {
+      await auditSupportAction(c, telegramUserId, 'BROADCAST_DENIED', 'تلاش برای پیام همگانی بدون نقش مالک', { failed: true });
+      return reply(c, chatId, '📣 پیام همگانی فقط دست مالک ربات است.', await mainMenuFor(c, telegramUserId));
     }
     await setState(c, telegramUserId, { step: 'awaiting_broadcast' });
     return reply(c, chatId, 'متن پیام همگانی را بفرستید؛ پیش‌نمایش و تأیید قبل از ارسال نمایش داده می‌شود. /cancel برای انصراف.');
@@ -496,7 +484,13 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
   }
   if (state.step === 'awaiting_search' && text && !text.startsWith('/')) {
     await setState(c, telegramUserId, {});
-    if (text.length < 2) return reply(c, chatId, 'عبارت جستجو خیلی کوتاه است.', mainMenu(c));
+    if (text.length < 2) return reply(c, chatId, 'عبارت جستجو خیلی کوتاه است.', await mainMenuFor(c, telegramUserId));
+    if (isCardPaymentSearch(text)) {
+      const role = await botRole(c, telegramUserId);
+      if (role === 'owner') return reply(c, chatId, await ownerPanelText(c), ownerPanelMarkup());
+      if (role === 'support') return reply(c, chatId, '🧾 رسیدها و سفارش‌های مجاز شما:', { inline_keyboard: [[{ text: '🚚 سفارش‌های در انتظار ارسال', callback_data: 'adm_orders' }], homeRow] });
+      return showMyOrders(c, chatId, telegramUserId);
+    }
     return showProducts(c, chatId, undefined, 0, { query: text.slice(0, 80) });
   }
   if (state.step === 'awaiting_name' && text && !text.startsWith('/')) {
@@ -514,7 +508,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
   if (state.step === 'awaiting_ticket_reply' && text && state.ticketId) {
     if (!(await hasSupportPermission(c, telegramUserId, 'tickets'))) {
       await setState(c, telegramUserId, {});
-      return reply(c, chatId, 'این عملیات فقط برای مدیر فروشگاه است.', mainMenu(c));
+      return reply(c, chatId, 'این عملیات برای نقش شما مجاز نیست.', await mainMenuFor(c, telegramUserId));
     }
     const ticket = await c.env.DB.prepare(
       `SELECT ticket_code, telegram_user_id, status FROM support_tickets WHERE id = ?`
@@ -590,7 +584,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
   if (state.step === 'awaiting_broadcast' && text) {
     if (!(await isBotAdmin(c, telegramUserId))) {
       await setState(c, telegramUserId, {});
-      return reply(c, chatId, 'این بخش فقط برای مدیر فروشگاه است.', mainMenu(c));
+      return reply(c, chatId, 'این بخش فقط برای مالک ربات است.', await mainMenuFor(c, telegramUserId));
     }
     const broadcastNonce = newUlid().slice(-12);
     await setState(c, telegramUserId, { broadcastText: text.slice(0, 3000), broadcastNonce });

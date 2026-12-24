@@ -3,6 +3,9 @@ import { newUlid, nowUtcIso } from '../../db/client';
 import { checkRateLimit, createUserSession, readJsonBody } from '../../security';
 import type { AppContext } from '../../types';
 import type { TelegramRouter } from './shared';
+import { botRole, listSupportAdmins, supportPermissions } from './support';
+import { cachedCardSettings } from './shared';
+import { writeAuditLog } from '../../security';
 
 const enc = new TextEncoder();
 function hex(buf: ArrayBuffer): string {
@@ -76,13 +79,49 @@ export function registerMiniAppRoutes(router: TelegramRouter) {
         sessionCreated = true;
       }
     }
+    const role = await botRole(c, tg.id);
     return c.json({
       ok: true,
+      botRole: role,
+      supportPermissions: role === 'support' ? await supportPermissions(c, tg.id) : [],
       telegramUser: { firstName: tg.firstName, username: tg.username },
       linked: Boolean(row?.linked_user_id),
       sessionCreated,
       sessionReason,
       siteName: row?.full_name ?? null,
     });
+  });
+
+  // Owner-only mini-app section. Verified from Telegram initData and the
+  // registered owner id; managers/support/customers get 403 and no data.
+  router.post('/miniapp/owner', async (c: AppContext) => {
+    const token = c.env.TELEGRAM_BOT_TOKEN?.trim() ?? '';
+    if (!token) return c.json({ error: 'telegram_not_configured' }, 503);
+    const body = await readJsonBody(c);
+    const tg = await verifyMiniAppInitData(typeof body?.initData === 'string' ? body.initData : '', token);
+    if (!tg) return c.json({ error: 'invalid_telegram_data' }, 401);
+    if ((await botRole(c, tg.id)) !== 'owner') {
+      await writeAuditLog(c, { actorRole: 'system', action: 'TELEGRAM_MINIAPP_OWNER_DENIED',
+        targetType: 'telegram_users', targetId: tg.id, metadata: {} });
+      return c.json({ error: 'owner_only', message: 'این بخش فقط برای مالک ربات است.' }, 403);
+    }
+    const [users, pendingReceipts, openTickets, paid, support, card] = await Promise.all([
+      c.env.DB.prepare(`SELECT COUNT(*) AS n FROM telegram_users`).first<{ n: number }>(),
+      c.env.DB.prepare(`SELECT COUNT(*) AS n FROM payment_receipts WHERE status = 'pending'`).first<{ n: number }>(),
+      c.env.DB.prepare(`SELECT COUNT(*) AS n FROM support_tickets WHERE status = 'open'`).first<{ n: number }>(),
+      c.env.DB.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(total_amount),0) AS total FROM order_groups WHERE payment_status='paid'`).first<{ n: number; total: number }>(),
+      listSupportAdmins(c).catch(() => []),
+      cachedCardSettings(c.env.DB),
+    ]);
+    await writeAuditLog(c, { actorRole: 'owner', action: 'TELEGRAM_MINIAPP_OWNER_OPENED',
+      targetType: 'telegram_users', targetId: tg.id, metadata: {} });
+    return c.json({ ok: true, stats: {
+      users: users?.n ?? 0, pendingReceipts: pendingReceipts?.n ?? 0,
+      openTickets: openTickets?.n ?? 0, paidOrders: paid?.n ?? 0, paidTotal: paid?.total ?? 0,
+      activeSupport: support.filter((x) => x.is_active === 1).length,
+      cardEnabled: Boolean(card.enabled && card.cardNumber),
+      cardLast4: card.cardNumber ? card.cardNumber.slice(-4) : '',
+      cardHolderName: card.cardHolderName,
+    }});
   });
 }

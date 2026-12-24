@@ -244,3 +244,15 @@ test('security: image dimension pixel cap rejects decompression bombs', async ()
   assert.deepEqual(extractImageDimensions(pngHeader(4000, 3000), 'image/png'), { width: 4000, height: 3000 });
   assert.equal(extractImageDimensions(pngHeader(12000, 12000), 'image/png'), null);
 });
+
+test('site owner is distinct: admin star permission never equals owner', async () => {
+  const { hasEffectivePermission } = await import('../api/src/security');
+  const executive = {
+    id: 'admin-1', role: 'admin', permissions: ['*', 'settings.manage', 'orders.manage'],
+  } as never;
+  const owner = { id: 'owner-1', role: 'owner', permissions: ['*'] } as never;
+  // '*' alone grants an admin nothing; explicit permissions still work.
+  assert.equal(hasEffectivePermission(executive, 'seo.manage'), false);
+  assert.equal(hasEffectivePermission(executive, 'orders.manage'), true);
+  assert.equal(hasEffectivePermission(owner, 'seo.manage'), true);
+});

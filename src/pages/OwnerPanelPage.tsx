@@ -14,7 +14,7 @@ import {
   ROLE_LABELS_FA,
   PermissionMatrixEditor,
 } from '../components/dashboard/owner-panel/shared';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { AdminBarbersDirectoryPanel } from '../components/dashboard/admin/AdminBarbersDirectoryPanel';
 import { CustomerSupportPanel } from '../components/dashboard/admin/CustomerSupportPanel';
 import { DiscountCodesPanel } from '../components/dashboard/admin/DiscountCodesPanel';
@@ -52,6 +52,7 @@ import { resolveSiteLogo } from '../lib/telegram';
 export default function OwnerPanelPage() {
   const { section } = useParams<{ section?: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { authUser, siteSettings, neighborhoodOptions, refreshBootstrap, logout } = useApp();
 
   const activeSection: OwnerSectionId = OWNER_NAV.some((item) => item.id === section)
@@ -676,7 +677,7 @@ export default function OwnerPanelPage() {
               {activeSection === 'discounts' && <DiscountCodesPanel />}
               {activeSection === 'seo' && <SeoPanel />}
               {activeSection === 'orders' && (
-                <StoreManagementPanel initialTab="orders" onDataChanged={() => void loadDashboard()} />
+                <StoreManagementPanel initialTab={searchParams.get('tab') === 'receipts' ? 'receipts' : 'orders'} onDataChanged={() => void loadDashboard()} />
               )}
 
               {/* 1.7. CUSTOMER MESSAGES, COMPLAINTS & REVIEWS */}

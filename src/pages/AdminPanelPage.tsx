@@ -63,7 +63,7 @@ export default function AdminPanelPage() {
   const { section } = useParams<{ section?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const {
+    const {
     authUser,
     hasPermission,
     siteSettings,
@@ -1267,7 +1267,7 @@ export default function AdminPanelPage() {
 
               {/* 5. ORDERS + COMMISSION LEDGER */}
               {activeSection === 'orders' && (
-                <StoreManagementPanel initialTab="orders" onDataChanged={() => void loadDashboard()} />
+                <StoreManagementPanel initialTab={searchParams.get('tab') === 'receipts' ? 'receipts' : 'orders'} onDataChanged={() => void loadDashboard()} />
               )}
 
               {/* 6. STORE & INVENTORY MANAGEMENT */}

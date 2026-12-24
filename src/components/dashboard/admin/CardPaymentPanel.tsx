@@ -38,8 +38,9 @@ const RECEIPT_STATUS_FA: Record<string, string> = {
  * bot (admin-configured, never hard-coded) and receipt review queue.
  */
 export function CardPaymentPanel() {
-  const { hasPermission } = useApp();
-  const canManageSettings = hasPermission('settings.manage');
+  const { authUser, hasPermission } = useApp();
+  const isOwner = authUser?.role === 'owner';
+  const canManageSettings = isOwner;
   const canReview = hasPermission('orders.manage');
 
   const [settings, setSettings] = useState<CardSettings | null>(null);
@@ -54,7 +55,7 @@ export function CardPaymentPanel() {
   const load = useCallback(async () => {
     try {
       const [settingsData, receiptsData] = await Promise.all([
-        apiFetch<CardSettings>('/api/v1/admin/card-payment-settings'),
+        isOwner ? apiFetch<CardSettings>('/api/v1/admin/card-payment-settings') : Promise.resolve(null),
         apiFetch<{ receipts: ReceiptRow[] }>(`/api/v1/admin/payment-receipts?status=${statusFilter}`),
       ]);
       setSettings(settingsData);
@@ -62,7 +63,7 @@ export function CardPaymentPanel() {
     } catch {
       setErrorMsg('بارگذاری تنظیمات پرداخت کارت‌به‌کارت انجام نشد.');
     }
-  }, [statusFilter]);
+  }, [statusFilter, isOwner]);
 
   useEffect(() => {
     void load();
@@ -118,9 +119,9 @@ export function CardPaymentPanel() {
       {errorMsg && <StatusAlert variant="error" message={errorMsg} />}
       {successMsg && <StatusAlert variant="success" message={successMsg} />}
 
-      <section className="rounded-2xl border border-outline-variant bg-surface-container-low p-5 flex flex-col gap-4">
+      {isOwner && <section className="rounded-2xl border border-outline-variant bg-surface-container-low p-5 flex flex-col gap-4">
         <div>
-          <h2 className="font-title text-title-md text-pearl">پرداخت کارت‌به‌کارت در ربات تلگرام</h2>
+          <h2 className="font-title text-title-md text-pearl">👑 پرداخت کارت‌به‌کارت در ربات تلگرام — فقط مالک</h2>
           <p className="font-body text-body-md text-on-surface-variant">
             شماره کارت زیر در ربات فروشگاه به مشتری نمایش داده می‌شود. تا وقتی این بخش فعال و شماره
             کارت ثبت نشده باشد، ربات اطلاعات کارت نشان نمی‌دهد.
@@ -187,7 +188,7 @@ export function CardPaymentPanel() {
             </div>
             <div className="flex flex-col gap-1.5">
               <label htmlFor="tg-admin-chat" className={labelClass}>
-                شناسه چت تلگرام مدیر برای اعلان رسید جدید (اختیاری)
+                شناسه عددی تلگرام مالک ربات (فقط مالک)
               </label>
               <input
                 id="tg-admin-chat"
@@ -213,7 +214,7 @@ export function CardPaymentPanel() {
         ) : (
           <p className="font-body text-body-md text-on-surface-variant">در حال بارگذاری تنظیمات…</p>
         )}
-      </section>
+      </section>}
 
       <section className="rounded-2xl border border-outline-variant bg-surface-container-low p-5 flex flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-3">

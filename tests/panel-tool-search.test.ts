@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { filterPanelTools, type PanelToolItem } from '../src/lib/panelToolSearch';
-import { compactSearchText, normalizeSearchText } from '../src/lib/search';
+import { compactSearchText, matchesSearch, normalizeSearchText } from '../src/lib/search';
 
 const TOOLS: PanelToolItem[] = [
   { id: 'orders', label: 'سفارش‌ها و رسیدها', group: 'فروشگاه', keywords: 'ارسال پیک پرداخت کارت به کارت' },
@@ -42,4 +42,20 @@ test('filterPanelTools only returns items the panel exposed (permissions)', () =
   assert.deepEqual(filterPanelTools(visibleForBarber, 'کمیسیون'), []);
   assert.deepEqual(filterPanelTools(visibleForBarber, '').map((t) => t.id), ['bookings']);
   assert.deepEqual(filterPanelTools([], 'نوبت'), []);
+});
+
+test('card-to-card search finds receipts in every spelling and synonym', () => {
+  const ownerTools: PanelToolItem[] = [
+    { id: 'receipts', label: '💳 کارت‌به‌کارت و رسیدها', group: 'پنل مالک', keywords: 'رسید پرداخت واریز شماره کارت' },
+    { id: 'appearance', label: '🎨 ظاهر سایت', group: 'پنل مالک', keywords: 'تم رنگ نور زرد' },
+  ];
+  for (const q of ['کارت به کارت', 'کارت‌به‌کارت', 'كارت به كارت', 'کارتبهکارت', 'رسید', 'رسيد', 'پرداخت', 'واریز', 'شماره کارت']) {
+    assert.deepEqual(filterPanelTools(ownerTools, q).map((t) => t.id), ['receipts'], q);
+  }
+  assert.equal(matchesSearch('کارت به کارت', ['سفارش‌ها و رسیدها']), true);
+  assert.equal(matchesSearch('كارت به كارت', ['پرداخت سفارش']), true);
+  assert.equal(matchesSearch('ظاهر سایت', ['تم و رنگ و نور زرد']), true);
+  // Customer-visible items never include owner tools.
+  const customerTools = TOOLS.filter((t) => t.id === 'orders');
+  assert.deepEqual(filterPanelTools(customerTools, 'ظاهر سایت'), []);
 });

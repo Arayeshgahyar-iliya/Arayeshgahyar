@@ -144,7 +144,7 @@ export async function resolveAuthorizedSalonContext(
   const isPlatformPriv =
     user.role === 'owner' ||
     (user.role === 'admin' &&
-      (user.permissions.includes('*') || user.permissions.includes('salons.manage')));
+      user.permissions.includes('salons.manage'));
 
   if (isPlatformPriv) {
     const allSalonsRes = await db

@@ -225,7 +225,7 @@ test('admin: ship/deliver transitions, ticket reply and close, daily summary', a
   await msg(env, '/start', admin);
   // Non-admin cannot use admin actions.
   const denied = await cb(env, 'adm_ship:o1');
-  assert.match(String(denied.data.text), /فقط برای مدیر/);
+  assert.match(String(denied.data.text), /مجاز نیست|مالک/);
 
   const shipped = await cb(env, 'adm_ship:o1', admin);
   assert.match(String(shipped.data.text), /ارسال‌شده ثبت شد/);
@@ -549,10 +549,10 @@ test('support invite: owner-only code, one-time redeem, limited role, revoke', a
   const tickets = await cb(env, 'adm_tickets', helper);
   assert.match(JSON.stringify(tickets.data), /T-9/);
   const receiptDenied = await cb(env, 'adm_ok:whatever', helper);
-  assert.match(String(receiptDenied.data.text), /فقط برای مدیر/);
+  assert.match(String(receiptDenied.data.text), /مجاز نیست|مالک/);
   // Broadcast stays owner-only.
   const bc = await msg(env, '/broadcast', helper);
-  assert.match(String(bc.data.text), /فقط برای مدیر/);
+  assert.match(String(bc.data.text), /مجاز نیست|مالک/);
 
   // Owner lists and revokes; access ends immediately.
   const list = await msg(env, '/support_list', owner);
@@ -560,7 +560,7 @@ test('support invite: owner-only code, one-time redeem, limited role, revoke', a
   const revoked = await msg(env, '/support_revoke 555', owner);
   assert.match(String(revoked.data.text), /لغو شد/);
   const after = await cb(env, 'adm_tickets', helper);
-  assert.match(String(after.data.text), /فقط برای مدیر/);
+  assert.match(String(after.data.text), /مجاز نیست|مالک/);
   // Actions were audited.
   const audits = sqlite.prepare(
     `SELECT COUNT(*) AS n FROM audit_logs WHERE action LIKE 'TELEGRAM_SUPPORT%'`
@@ -738,4 +738,52 @@ test('reply keyboard removed, /app mini app and initData verification', async ()
   assert.equal(verified?.id, '123456789');
   params.set('hash', '0'.repeat(64));
   assert.equal(await verifyMiniAppInitData(params.toString(), token), null);
+});
+
+test('owner is distinct from support/customer in bot panel, commands and search', async () => {
+  const { sqlite, env } = setup(false);
+  const owner = { id: 777, first_name: 'مالک', username: 'owner' };
+  const helper = { id: 555, first_name: 'پشتیبان', username: 'helper' };
+  const customer = { id: 556, first_name: 'مشتری', username: 'customer' };
+  sqlite.exec(`
+    UPDATE site_settings SET telegram_admin_chat_id = '777', card_to_card_enabled = 1,
+      card_number = '6037000000001234', card_holder_name = 'مالک' WHERE id = 'default';
+    INSERT INTO telegram_support_admins (telegram_user_id, permissions_json, invited_by_telegram_id, is_active, created_at)
+    VALUES ('555', '["tickets","orders"]', '777', 1, datetime('now'));
+  `);
+  const ownerStart = await msg(env, '/start', owner);
+  assert.match(JSON.stringify(ownerStart.data), /پنل مالک ربات/);
+  assert.doesNotMatch(JSON.stringify(ownerStart.data), /پنل پشتیبانی ربات/);
+  const helperStart = await msg(env, '/start', helper);
+  assert.match(JSON.stringify(helperStart.data), /پنل پشتیبانی ربات/);
+  assert.doesNotMatch(JSON.stringify(helperStart.data), /پنل مالک ربات/);
+  const customerStart = await msg(env, '/start', customer);
+  assert.doesNotMatch(JSON.stringify(customerStart.data), /پنل مالک|پنل پشتیبانی/);
+
+  const ownerPanel = await msg(env, '/owner', owner);
+  assert.match(String(ownerPanel.data.text), /شما مالک ربات هستید، نه مدیر/);
+  assert.match(String(ownerPanel.data.text), /کارت‌به‌کارت/);
+  for (const who of [helper, customer]) {
+    const denied = await msg(env, '/owner', who);
+    assert.match(String(denied.data.text), /فقط برای مالک/);
+    const statsDenied = await msg(env, '/stats', who);
+    assert.match(String(statsDenied.data.text), /فقط برای مالک/);
+    const cbDenied = await cb(env, 'owner_panel', who);
+    assert.match(String(cbDenied.data.text), /فقط برای مالک/);
+    const dailyDenied = await cb(env, 'adm_daily', who);
+    assert.match(String(dailyDenied.data.text), /فقط دست مالک|مجاز نیست/);
+  }
+  const helperAdmin = await msg(env, '/admin', helper);
+  assert.match(String(helperAdmin.data.text), /پنل پشتیبانی/);
+  assert.match(String(helperAdmin.data.text), /فقط دست مالک/);
+
+  // Card-to-card search reaches the right place per role, every spelling.
+  for (const q of ['کارت به کارت', 'کارت‌به‌کارت', 'كارت به كارت', 'رسید']) {
+    const found = await msg(env, `/search ${q}`, owner);
+    assert.match(String(found.data.text), /پنل مالک/, q);
+  }
+  const helperSearch = await msg(env, '/search کارت به کارت', helper);
+  assert.match(String(helperSearch.data.text), /رسیدها و سفارش‌های مجاز/);
+  const customerSearch = await msg(env, '/search کارت به کارت', customer);
+  assert.doesNotMatch(String(customerSearch.data.text), /پنل مالک/);
 });

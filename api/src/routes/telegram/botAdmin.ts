@@ -8,10 +8,12 @@ import { writeAuditLog } from '../../security';
 import type { AppContext } from '../../types';
 import { reply, cachedCardSettings } from './shared';
 
+/** The single bot owner (registered numeric id), never a manager/support. */
 export async function isBotAdmin(c: AppContext, telegramUserId: string): Promise<boolean> {
   const card = await cachedCardSettings(c.env.DB);
   return Boolean(card.telegramAdminChatId) && card.telegramAdminChatId === telegramUserId;
 }
+export const isBotOwnerAccount = isBotAdmin;
 
 /**
  * Admin receipt review from inside Telegram (legacy parity). The site
@@ -188,4 +190,46 @@ export async function channelGate(
       ],
     }
   );
+}
+
+/** Distinct owner panel: full bot control, visible to the owner only. */
+export async function ownerPanelText(c: AppContext): Promise<string> {
+  const [users, products, pendingReceipts, openTickets, paid, support, card] = await Promise.all([
+    c.env.DB.prepare(`SELECT COUNT(*) AS n FROM telegram_users`).first<{ n: number }>(),
+    c.env.DB.prepare(`SELECT COUNT(*) AS n FROM products WHERE is_active = 1 AND deleted_at IS NULL`).first<{ n: number }>(),
+    c.env.DB.prepare(`SELECT COUNT(*) AS n FROM payment_receipts WHERE status = 'pending'`).first<{ n: number }>(),
+    c.env.DB.prepare(`SELECT COUNT(*) AS n FROM support_tickets WHERE status = 'open'`).first<{ n: number }>(),
+    c.env.DB.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(total_amount), 0) AS total FROM order_groups WHERE payment_status = 'paid'`).first<{ n: number; total: number }>(),
+    c.env.DB.prepare(`SELECT COUNT(*) AS n FROM telegram_support_admins WHERE is_active = 1`).first<{ n: number }>().catch(() => ({ n: 0 })),
+    cachedCardSettings(c.env.DB),
+  ]);
+  const fa = (n: number) => n.toLocaleString('fa-IR');
+  return [
+    '👑 پنل مالک ربات',
+    'شما مالک ربات هستید، نه مدیر؛ این بخش فقط برای شما نمایش داده می‌شود.',
+    '',
+    `👥 کاربران ربات: ${fa(users?.n ?? 0)}`,
+    `🛍️ محصولات فعال: ${fa(products?.n ?? 0)}`,
+    `🧾 رسیدهای در انتظار بررسی: ${fa(pendingReceipts?.n ?? 0)}`,
+    `💬 تیکت‌های باز: ${fa(openTickets?.n ?? 0)}`,
+    `📦 سفارش‌های پرداخت‌شده: ${fa(paid?.n ?? 0)} — مجموع ${fa(paid?.total ?? 0)} تومان`,
+    `🛡️ پشتیبان‌های فعال: ${fa(support?.n ?? 0)}`,
+    `💳 پرداخت کارت‌به‌کارت: ${card.enabled && card.cardNumber ? `فعال، کارت پایان ${card.cardNumber.slice(-4)}${card.cardHolderName ? ` به نام ${card.cardHolderName}` : ''}` : 'غیرفعال یا ناقص؛ در پنل مالک سایت تکمیل کنید'}`,
+    '',
+    'ابزارهای مالک: آمار، سفارش و رسید، تیکت، پیام همگانی، ساخت و لغو پشتیبان و تنظیمات کارت در پنل مالک سایت.',
+  ].join('\n');
+}
+
+export function ownerPanelMarkup() {
+  return {
+    inline_keyboard: [
+      [{ text: '📊 خلاصه امروز', style: 'primary' as const, callback_data: 'adm_daily' },
+       { text: '🚚 سفارش‌های در انتظار ارسال', style: 'primary' as const, callback_data: 'adm_orders' }],
+      [{ text: '💬 تیکت‌های باز', style: 'primary' as const, callback_data: 'adm_tickets' },
+       { text: '📣 پیام همگانی', style: 'primary' as const, callback_data: 'owner_broadcast' }],
+      [{ text: '🛡️ مدیریت پشتیبان‌ها', style: 'primary' as const, callback_data: 'owner_support' },
+       { text: '💳 تنظیمات کارت و پرداخت', style: 'primary' as const, callback_data: 'owner_card' }],
+      [{ text: '🏠 خانه', style: 'danger' as const, callback_data: 'menu' }],
+    ],
+  };
 }

@@ -434,7 +434,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (perm: string) => {
       if (!authUser) return false;
       if (authUser.role === 'owner') return true;
-      return authUser.permissions.includes('*') || authUser.permissions.includes(perm);
+      // Admins (even executive) never inherit owner rights via '*'.
+      return authUser.role === 'admin' && authUser.permissions.includes(perm);
     },
     [authUser]
   );
