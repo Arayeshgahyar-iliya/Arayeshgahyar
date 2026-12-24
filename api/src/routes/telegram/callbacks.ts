@@ -34,6 +34,7 @@ import {
 } from './checkout';
 import {
   mainMenu,
+  MAIN_MENU_TEXT,
   cardPaymentInstructions,
   listCategories,
   STATUS_FA,
@@ -692,7 +693,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
   if (data === 'myorders') return showMyOrders(c, chatId, telegramUserId, callbackId);
   if (data === 'menu') {
     await setState(c, telegramUserId, {});
-    return reply(c, chatId, 'به فروشگاه آرایشگاه‌یار خوش آمدید. چه کاری انجام دهم؟', mainMenu(c), callbackId);
+    return reply(c, chatId, MAIN_MENU_TEXT, mainMenu(c), callbackId);
   }
   if (data.startsWith('p:')) return showProduct(c, chatId, data.slice(2), callbackId);
   if (data.startsWith('buy:')) {
