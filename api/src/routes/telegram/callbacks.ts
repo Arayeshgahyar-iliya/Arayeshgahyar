@@ -94,8 +94,8 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
     return reply(
       c,
       chatId,
-      'پیام پشتیبانی خود را بنویسید و بفرستید (متن، عکس یا فایل). برای انصراف /cancel را بزنید.',
-      undefined,
+      '✍️ پیام پشتیبانی خود را همین‌جا بنویسید و بفرستید (متن، عکس یا فایل).',
+      { inline_keyboard: [[{ text: '❌ انصراف', style: 'danger', callback_data: 'menu' }]] },
       callbackId
     );
   }

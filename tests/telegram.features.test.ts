@@ -658,7 +658,7 @@ test('bot buttons use official Telegram colours, no coloured circles', async () 
   assert.ok(menu && 'inline_keyboard' in menu);
   for (const row of menu.inline_keyboard) {
     for (const b of row) {
-      assert.doesNotMatch(b.text, /[🔵🔴🟢]/);
+      assert.doesNotMatch(b.text, /(?:🔵|🔴|🟢)/u);
       assert.equal(b.style, 'primary', b.text);
     }
   }
@@ -691,7 +691,7 @@ test('in-chat panel on /start and /menu, no keyboard under the text box', async 
     assert.match(flat, /نوبت‌های من/);
     assert.match(flat, /پشتیبانی/);
     assert.match(flat, /"style":"primary"/);
-    assert.doesNotMatch(flat, /[🔵🔴🟢]/);
+    assert.doesNotMatch(flat, /(?:🔵|🔴|🟢)/u);
   }
   const home = await cb(env, 'menu', panelUser);
   assert.match(JSON.stringify(home.data), /inline_keyboard/);
@@ -786,4 +786,35 @@ test('owner is distinct from support/customer in bot panel, commands and search'
   assert.match(String(helperSearch.data.text), /رسیدها و سفارش‌های مجاز/);
   const customerSearch = await msg(env, '/search کارت به کارت', customer);
   assert.doesNotMatch(String(customerSearch.data.text), /پنل مالک/);
+});
+
+test('/start in-chat menu is the primary experience: every button works, no dead end', async () => {
+  const { sqlite, env } = setup(false);
+  sqlite.exec(`
+    UPDATE site_settings SET telegram_admin_chat_id = '777' WHERE id = 'default';
+    INSERT INTO telegram_support_admins (telegram_user_id, permissions_json, invited_by_telegram_id, is_active, created_at)
+    VALUES ('555', '["tickets","orders"]', '777', 1, datetime('now'));
+  `);
+  const roles = [
+    { id: 556, first_name: 'مشتری', username: 'customer' },
+    { id: 555, first_name: 'پشتیبان', username: 'helper' },
+    { id: 777, first_name: 'مالک', username: 'owner' },
+  ];
+  for (const who of roles) {
+    const start = await msg(env, '/start', who);
+    assert.match(String(start.data.text), /از پنل زیر انتخاب کنید/);
+    const rows = ((start.data.reply_markup as { inline_keyboard?: unknown[][] } | undefined)?.inline_keyboard ?? []) as Array<Array<Record<string, unknown>>>;
+    const buttons = rows.flat();
+    assert.ok(buttons.length >= 12, 'full in-chat menu on /start');
+    assert.ok(buttons.some((b) => String(b.text).includes('Open')), 'mini-app alternative present');
+    for (const b of buttons) {
+      assert.match(String(b.text), /\p{Extended_Pictographic}/u, `emoji on ${b.text}`);
+      if (typeof b.callback_data !== 'string') continue;
+      const res = await cb(env, b.callback_data, who);
+      const text = String(res.data.text ?? '');
+      assert.ok(text.length > 0, `${b.callback_data} for ${who.username} replies`);
+      assert.doesNotMatch(text, /متوجه نشدم/, `${b.callback_data} for ${who.username}`);
+      assert.ok(res.data.reply_markup, `${b.callback_data} for ${who.username} keeps a way onward`);
+    }
+  }
 });

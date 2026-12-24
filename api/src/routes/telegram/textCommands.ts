@@ -183,7 +183,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     'پیگیری سفارش': () => showMyOrders(c, chatId, telegramUserId),
     'پشتیبانی': async () => {
       await setState(c, telegramUserId, { step: 'awaiting_support' });
-      return reply(c, chatId, 'پیام پشتیبانی خود را بنویسید و بفرستید. برای انصراف /cancel را بزنید.');
+      return reply(c, chatId, '✍️ پیام پشتیبانی خود را همین‌جا بنویسید و بفرستید (متن، عکس یا فایل).', { inline_keyboard: [[{ text: '❌ انصراف', style: 'danger', callback_data: 'menu' }]] });
     },
     'منوی اصلی': async () => reply(c, chatId, MAIN_MENU_TEXT, await mainMenuFor(c, telegramUserId)),
     'خانه': async () => reply(c, chatId, MAIN_MENU_TEXT, await mainMenuFor(c, telegramUserId)),
@@ -191,7 +191,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     'محصولات فروشگاه': () => showProducts(c, chatId),
     'رزرو نوبت': async () => reply(c, chatId, 'رزرو نوبت در مینی‌اپ:', { inline_keyboard: [[{ text: 'باز کردن رزرو', web_app: { url: miniAppUrl(c, 'booking') } }], homeRow] }),
     'نوبت‌های من': () => showAppointments(c, chatId, telegramUserId),
-    'جستجو': async () => { await setState(c, telegramUserId, { step: 'awaiting_search' }); return reply(c, chatId, 'نام محصول یا برند را بنویسید و بفرستید.'); },
+    'جستجو': async () => { await setState(c, telegramUserId, { step: 'awaiting_search' }); return reply(c, chatId, '🔍 نام محصول، برند یا کلمه‌ای مثل «کارت به کارت» را بنویسید و بفرستید.', { inline_keyboard: [[{ text: '❌ انصراف', style: 'danger', callback_data: 'menu' }]] }); },
     'دسته بندی ها': () => showCategories(c, chatId),
     'سفارش های من': () => showMyOrders(c, chatId, telegramUserId),
     'نوبت های من': () => showAppointments(c, chatId, telegramUserId),
@@ -252,11 +252,11 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
   }
   if (command === '/support') {
     await setState(c, telegramUserId, { step: 'awaiting_support' });
-    return reply(c, chatId, 'پیام پشتیبانی خود را بنویسید و بفرستید. برای انصراف /cancel را بزنید.');
+    return reply(c, chatId, '✍️ پیام پشتیبانی خود را همین‌جا بنویسید و بفرستید (متن، عکس یا فایل).', { inline_keyboard: [[{ text: '❌ انصراف', style: 'danger', callback_data: 'menu' }]] });
   }
   if (command === '/track') {
     await setState(c, telegramUserId, { step: 'awaiting_track' });
-    return reply(c, chatId, 'کد سفارش را بفرستید. برای انصراف /cancel را بزنید.');
+    return reply(c, chatId, '📦 کد سفارش را بفرستید.', { inline_keyboard: [[{ text: '❌ انصراف', style: 'danger', callback_data: 'menu' }]] });
   }
   if (command === '/book' || command === '/booking') {
     return reply(c, chatId, '📅 رزرو نوبت در مینی‌اپ ربات:', { inline_keyboard: [
