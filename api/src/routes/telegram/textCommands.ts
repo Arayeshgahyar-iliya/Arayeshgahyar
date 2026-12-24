@@ -38,6 +38,7 @@ import { showMyOrders, createBotOrder, startCheckout } from './checkout';
 import { syncBotCommands } from './commands';
 import {
   mainMenu,
+  MAIN_MENU_TEXT,
   cardPaymentInstructions,
   STATUS_FA,
   homeRow,
@@ -153,21 +154,17 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
         mainMenu(c)
       );
     }
-    // No fixed keyboard under the chat box (owner request): close it for
-    // users who still have it. The / command list and the compact Open
-    // mini-app button beside the chat box stay. Awaited, not fire-and-
-    // forget, so the Worker cannot be torn down before Telegram applies it.
+    // In-chat panel (inline buttons inside the message) is back at the
+    // owner's request, the / command list stays, and only the fixed
+    // keyboard under the text box stays removed: close it for users who
+    // still have it, then show the panel. Awaited, not fire-and-forget,
+    // so the Worker cannot be torn down before Telegram applies it.
     await syncBotCommands(c, telegramUserId).catch(() => false);
-    if (c.env.TELEGRAM_BOT_TOKEN?.trim()) {
-      await sendTelegramMessage(c.env, chatId, 'با / همه دستورها را می‌بینید و با دکمه Open مینی‌اپ باز می‌شود.', removeReplyKeyboard())
+    if (command === '/start' && c.env.TELEGRAM_BOT_TOKEN?.trim()) {
+      await sendTelegramMessage(c.env, chatId, '✂️ پنل آرایشگاه‌یار 👇', removeReplyKeyboard())
         .catch(() => undefined);
     }
-    return reply(
-      c,
-      chatId,
-      'آرایشگاه‌یار\nپیدا کن، مقایسه کن، نوبت بگیر\n\nفروشگاه و رزرو داخل مینی‌اپ، خرید سریع در ربات، همه با قیمت و موجودی لحظه‌ای سایت.',
-      mainMenu(c)
-    );
+    return reply(c, chatId, MAIN_MENU_TEXT, mainMenu(c));
   }
 
   // Legacy bot reply-keyboard labels and old website prefilled texts:
@@ -185,8 +182,8 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       await setState(c, telegramUserId, { step: 'awaiting_support' });
       return reply(c, chatId, 'پیام پشتیبانی خود را بنویسید و بفرستید. برای انصراف /cancel را بزنید.');
     },
-    'منوی اصلی': async () => reply(c, chatId, 'منوی اصلی فروشگاه:', mainMenu(c)),
-    'خانه': async () => reply(c, chatId, 'منوی اصلی فروشگاه:', mainMenu(c)),
+    'منوی اصلی': async () => reply(c, chatId, MAIN_MENU_TEXT, mainMenu(c)),
+    'خانه': async () => reply(c, chatId, MAIN_MENU_TEXT, mainMenu(c)),
     'علاقه‌مندی‌ها': () => showFavorites(c, chatId, telegramUserId),
     'محصولات فروشگاه': () => showProducts(c, chatId),
     'رزرو نوبت': async () => reply(c, chatId, 'رزرو نوبت در مینی‌اپ:', { inline_keyboard: [[{ text: 'باز کردن رزرو', web_app: { url: miniAppUrl(c, 'booking') } }], homeRow] }),

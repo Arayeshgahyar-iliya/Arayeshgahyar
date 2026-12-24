@@ -173,26 +173,51 @@ const PRIMARY_CALLBACKS = new Set([
   'appointments', 'profile', 'notifications', 'support', 'guide',
 ]);
 
+/** Beautiful, meaningful emoji for plain menu labels (owner request). */
+const BUTTON_EMOJI: Record<string, string> = {
+  'ادامه خرید': '🛍️', 'ارسال به کاربران': '📣', 'ارسال شد': '🚚',
+  'ارسال شماره تماس': '📱', 'افزودن به سبد': '🧺', 'انصراف از پرداخت': '↩️',
+  'انصراف': '↩️', 'بازگشت': '↩️', 'باز کردن رزرو': '📅', 'باز کردن مینی‌اپ': '✨',
+  'بازگشت به محصولات': '↩️', 'بستن تیکت': '✅', 'بله، لغو کن': '🗑️',
+  'تأیید پرداخت': '✅', 'تحویل شد': '📦', 'تغییر کد تخفیف': '🎟️',
+  'تیکت‌ها': '💬', 'تیکت‌های باز': '💬', 'ثبت سفارش و پرداخت': '💳',
+  'جستجو': '🔍', 'جستجوی دیگر': '🔍', 'حذف کد تخفیف': '🗑️',
+  'خالی‌کردن سبد': '🗑️', 'خرید': '🛒', 'خلاصه امروز': '📊',
+  'دسته‌بندی‌ها': '🗂️', 'راهنمای خرید': '📖', 'رد رسید': '⛔',
+  'رزرو نوبت': '📅', 'سبد خرید': '🧺', 'سفارش‌های در انتظار ارسال': '🚚',
+  'سفارش‌های در انتظار': '⏳', 'سفارش‌های من': '📦',
+  'عضو شدم، بررسی کن': '✅', 'عضویت در کانال': '📣',
+  'قطع اتصال سایت': '🔌', 'خانه': '🏠', 'لغو': '↩️', 'محصولات': '🛍️',
+  'مشاهده تیکت‌ها': '💬', 'مشاهده در سایت': '🌐', 'مشاهده محصولات': '🛍️',
+  'نشانی جدید': '📍', 'نه': '↩️', 'نوبت‌های من': '🗓️',
+  'همه در سایت': '🌐', 'همه محصولات': '🛍️', 'واردکردن کد اتصال': '🔗',
+  'پرداخت آنلاین': '💳', 'پشتیبانی': '💬', 'کد تخفیف': '🎟️',
+  'کپی شماره کارت': '💳', 'کپی مبلغ (تومان)': '💰',
+};
+
 /**
- * Colour every inline button with Telegram's official style field:
- * menus and main actions blue (primary), confirm/pay green (success),
- * back/cancel/delete red (danger). Neutral choices stay unstyled so the
- * keyboard stays chic and minimal instead of a rainbow.
+ * Colour every inline button with Telegram's official background style:
+ * menus blue (primary), back/cancel/delete/home red (danger),
+ * confirm/pay/buy green (success), each with a meaningful emoji and
+ * never a coloured-circle emoji. Dynamic labels (product/category
+ * names) keep their own text and get the blue menu colour.
  */
 export function styleButtons(markup?: ReplyMarkup): ReplyMarkup | undefined {
   if (!markup || !('inline_keyboard' in markup)) return markup;
   return {
     inline_keyboard: markup.inline_keyboard.map((row) =>
       row.map((button) => {
-        if (button.style) return button;
-        const text = button.text.replace(/[🔵🔴🟢]\s*/g, '');
+        const plain = button.text.replace(/[🔵🔴🟢]\s*/g, '').trim();
+        const emoji = BUTTON_EMOJI[plain];
+        const text = emoji ? `${emoji} ${plain}` : plain;
+        if (button.style) return { ...button, text };
         const cb = button.callback_data ?? '';
         let style: InlineButton['style'];
-        if (/بازگشت|انصراف|لغو|حذف|رد رسید|خانه/.test(text) || /cancel|delete|reject/.test(cb)) {
+        if (/بازگشت|انصراف|لغو|حذف|رد رسید|خانه|این من نیستم|قطع اتصال|خالی‌کردن/.test(plain) || /cancel|delete|reject|unlink|clear/.test(cb) || plain === '🗑') {
           style = 'danger';
-        } else if (/تأیید|پرداخت|ثبت سفارش|ارسال شد|تحویل شد|^خرید/.test(text) || cb === 'checkout') {
+        } else if (/تأیید|پرداخت|ثبت سفارش|ارسال شد|تحویل شد|^خرید|افزودن به سبد|عضو شدم/.test(plain) || cb === 'checkout') {
           style = 'success';
-        } else if (PRIMARY_CALLBACKS.has(cb) || button.url || button.web_app) {
+        } else if (PRIMARY_CALLBACKS.has(cb) || button.url || button.web_app || button.callback_data || button.copy_text) {
           style = 'primary';
         }
         return { ...button, text, ...(style ? { style } : {}) };
@@ -302,43 +327,62 @@ export function miniAppUrl(c: AppContext, tab?: string): string {
   return `${origin}/miniapp${tab ? `?tab=${encodeURIComponent(tab)}` : ''}`;
 }
 
+export const MAIN_MENU_TEXT = [
+  '✂️ آرایشگاه‌یار',
+  'پیدا کن، مقایسه کن، نوبت بگیر',
+  '',
+  'از پنل زیر انتخاب کنید:',
+  '🛍️ خرید و فروشگاه   📅 رزرو و نوبت',
+  '📦 سفارش‌ها   👤 حساب   💬 پشتیبانی',
+].join('\n');
+
+/**
+ * In-chat panel (inline keyboard inside the message) — the owner's
+ * requested surface. It is NOT the fixed keyboard under the text box:
+ * that stays removed. Buttons carry Telegram's official background
+ * colours (menus blue, back/cancel red, confirm/pay green) with a
+ * meaningful emoji each and no coloured-circle emoji.
+ */
 export function mainMenu(c: AppContext): ReplyMarkup {
+  const blue = 'primary' as const;
   return {
     inline_keyboard: [
-      [{ text: '✨ باز کردن مینی‌اپ فروشگاه و رزرو', web_app: { url: miniAppUrl(c) } }],
+      [{ text: '✨ Open — مینی‌اپ فروشگاه و رزرو', style: blue, web_app: { url: miniAppUrl(c) } }],
       [
-        { text: '🛍️ محصولات فروشگاه', callback_data: 'products' },
-        { text: '📅 رزرو نوبت', web_app: { url: miniAppUrl(c, 'booking') } },
+        { text: '🛍️ محصولات فروشگاه', style: blue, callback_data: 'products' },
+        { text: '📅 رزرو نوبت', style: blue, web_app: { url: miniAppUrl(c, 'booking') } },
       ],
       [
-        { text: '🗂️ دسته‌بندی‌ها', callback_data: 'cats' },
-        { text: '🔍 جستجو', callback_data: 'search' },
+        { text: '🗂️ دسته‌بندی‌ها', style: blue, callback_data: 'cats' },
+        { text: '🔍 جستجوی محصول', style: blue, callback_data: 'search' },
       ],
       [
-        { text: '🧺 سبد خرید', callback_data: 'cart' },
-        { text: '❤️ علاقه‌مندی‌ها', callback_data: 'favorites' },
+        { text: '🧺 سبد خرید', style: blue, callback_data: 'cart' },
+        { text: '❤️ علاقه‌مندی‌ها', style: blue, callback_data: 'favorites' },
       ],
       [
-        { text: '📦 سفارش‌های من', callback_data: 'myorders' },
-        { text: '🗓️ نوبت‌های من', callback_data: 'appointments' },
+        { text: '📦 سفارش‌های من', style: blue, callback_data: 'myorders' },
+        { text: '🗓️ نوبت‌های من', style: blue, callback_data: 'appointments' },
       ],
       [
-        { text: '👤 حساب و اتصال سایت', callback_data: 'profile' },
-        { text: '🔔 اعلان‌ها', callback_data: 'notifications' },
+        { text: '👤 حساب و اتصال سایت', style: blue, callback_data: 'profile' },
+        { text: '🔔 اعلان‌ها', style: blue, callback_data: 'notifications' },
       ],
       [
-        { text: '💬 پشتیبانی', callback_data: 'support' },
-        { text: '📖 راهنمای خرید', callback_data: 'guide' },
+        { text: '💬 پشتیبانی', style: blue, callback_data: 'support' },
+        { text: '📖 راهنمای خرید', style: blue, callback_data: 'guide' },
       ],
       [
-        { text: '📣 کانال رسمی', url: 'https://t.me/arayeshgahyar' },
-        { text: '🌐 وب‌سایت', url: c.env.APP_ORIGIN || 'https://arayeshgahyar.ir' },
+        { text: '📣 کانال رسمی', style: blue, url: 'https://t.me/arayeshgahyar' },
+        { text: '🌐 وب‌سایت', style: blue, url: c.env.APP_ORIGIN || 'https://arayeshgahyar.ir' },
       ],
     ],
   };
 }
 
-export const homeRow: InlineButton[] = [{ text: '🏠 خانه', callback_data: 'menu' }];
+export const homeRow: InlineButton[] = [
+  { text: '🏠 خانه', style: 'danger', callback_data: 'menu' },
+];
 
 export async function setState(c: AppContext, telegramUserId: string, state: BotState) {
   if (state.step) state = { ...state, at: Date.now() };
