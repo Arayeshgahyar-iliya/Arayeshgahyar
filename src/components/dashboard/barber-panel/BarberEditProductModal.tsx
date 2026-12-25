@@ -71,9 +71,11 @@ export function BarberEditProductModal({
           <input
             type="text"
             required
+            minLength={2}
+            maxLength={60}
             value={editProd.name}
             onChange={(e) => setEditProd({ ...editProd, name: e.target.value })}
-            placeholder="نام کالا"
+            placeholder="نام کوتاه کالا (حداکثر ۶۰ نویسه)"
             className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
           />
           <input

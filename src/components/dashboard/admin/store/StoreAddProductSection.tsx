@@ -4,6 +4,7 @@ import { ProductImageEditor } from '../../../ProductImageEditor';
 import type { AdminDashboardPayload } from '../../../../lib/api';
 import type { GalleryImageFile } from './shared';
 import { ProductKeywordsPanel } from '../ProductKeywordsPanel';
+import { PRODUCT_NAME_MAX_LENGTH, productNameLength } from '../../../../../shared/productName';
 
 export interface StoreAddProductSectionProps {
   data: AdminDashboardPayload | null;
@@ -137,12 +138,13 @@ export function StoreAddProductSection({
                       type="text"
                       required
                       minLength={2}
+                      maxLength={PRODUCT_NAME_MAX_LENGTH}
                       value={newName}
                       onChange={(e) => setNewName(e.target.value)}
                       placeholder="مثلاً روغن آرگان مراقبت ریش"
                       className="min-h-[44px] px-3.5 bg-surface-container-low border border-outline rounded-xl text-on-surface focus:border-primary focus:outline-none"
                     />
-                    <FieldHelp>نام کامل و دقیق محصول را بنویسید؛ همین نام در سایت و ربات تلگرام به مشتری نمایش داده می‌شود.</FieldHelp>
+                    <FieldHelp>{`نام کوتاه و روشن بنویسید؛ حداکثر ${toFaDigits(PRODUCT_NAME_MAX_LENGTH)} نویسه (${toFaDigits(productNameLength(newName))}/${toFaDigits(PRODUCT_NAME_MAX_LENGTH)}). جزئیات بیشتر را در توضیحات بنویسید تا نام در سایت و ربات خوانا بماند.`}</FieldHelp>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">

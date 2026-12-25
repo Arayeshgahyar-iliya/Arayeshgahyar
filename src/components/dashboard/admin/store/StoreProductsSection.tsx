@@ -307,9 +307,12 @@ export function StoreProductsSection({
                                 <input
                                   type="text"
                                   value={editName}
+                                  maxLength={60}
                                   onChange={(e) => setEditName(e.target.value)}
+                                  aria-describedby="edit-product-name-help"
                                   className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface"
                                 />
+                                <span id="edit-product-name-help" className="font-body text-[11px] leading-5 text-on-surface-variant">نام کوتاه، حداکثر ۶۰ نویسه؛ جزئیات در توضیحات.</span>
                               </div>
                               <div className="flex flex-col gap-1">
                                 <label className="font-label text-label-sm text-on-surface-variant">

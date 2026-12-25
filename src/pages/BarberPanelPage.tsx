@@ -440,7 +440,8 @@ export default function BarberPanelPage() {
     const numericPrice = parseInt(newProdPrice.replace(/[^\d]/g, ''), 10) || 0;
     const numericDiscount = parseInt(newProdDiscountPrice.replace(/[^\d]/g, ''), 10) || 0;
     const stockQty = parseInt(newProdStock, 10) || 10;
-    if (!cleanName || numericPrice < 10_000) return;
+    if (cleanName.length < 2 || cleanName.length > 60) { setErrorMsg('نام محصول باید بین ۲ تا ۶۰ نویسه باشد؛ جزئیات بیشتر را در توضیحات بنویسید.'); return; }
+    if (numericPrice < 10_000) return;
 
     setSavingProduct(true);
     try {
@@ -1423,12 +1424,15 @@ export default function BarberPanelPage() {
             <input
               type="text"
               required
+              minLength={2}
+              maxLength={60}
               aria-label="نام کالا"
-              placeholder="نام کالا (مثلاً اسپری حالت‌دهنده)"
+              placeholder="نام کوتاه کالا، حداکثر ۶۰ نویسه (مثلاً اسپری حالت‌دهنده)"
               value={newProdName}
               onChange={(e) => setNewProdName(e.target.value)}
               className="min-h-[48px] w-full px-3 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface focus:border-primary focus:outline-none"
             />
+            <p className="font-body text-[11px] leading-5 text-on-surface-variant">نام کوتاه و روشن بنویسید تا در سایت و ربات خوانا بماند؛ جزئیات بیشتر در توضیحات.</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input
                 type="text"

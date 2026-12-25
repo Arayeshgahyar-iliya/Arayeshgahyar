@@ -437,7 +437,7 @@ export default function ProductDetailPage() {
                   className="min-h-[48px] border border-outline text-pearl hover:border-primary px-2 rounded-xl font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1.5 text-center leading-snug disabled:opacity-50 active:scale-[0.98] transition-transform"
                 >
                   <PlatformLogo platform="telegram" size="sm" />
-                  <span>پرداخت در ربات</span>
+                  <span>پرداخت</span>
                 </button>
                 <button type="button" disabled={favoriteBusy} aria-busy={favoriteBusy} aria-pressed={favorited} aria-label={favorited ? 'این کالا در علاقه‌مندی‌های شماست' : 'افزودن این کالا به علاقه‌مندی‌ها'} onClick={async () => {
                 if (favoriteBusy) return;
@@ -570,8 +570,9 @@ export default function ProductDetailPage() {
               {relatedProducts.map((rel) => (
                 <article
                   key={rel.id}
-                  className="bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1 hover:border-primary/50"
+                  className="relative bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1 hover:border-primary/50"
                 >
+                  <Link to={`/product/${rel.id}`} aria-label={`مشاهده جزئیات ${rel.name}`} className="absolute inset-0 z-[1] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" />
                   <div>
                     <Link to={`/product/${rel.id}`} className="group block relative">
                       <ProductImage
@@ -588,7 +589,7 @@ export default function ProductDetailPage() {
                     </Link>
                     <div className="p-2.5 sm:p-gutter-md flex flex-col gap-1">
                       <span className="font-label text-[11px] sm:text-label-sm text-on-surface-variant truncate">{rel.category}</span>
-                      <h3 className="font-title text-[13px] leading-5 sm:text-title-md text-pearl line-clamp-2 min-h-[40px]">{rel.name}</h3>
+                      <h3 className="font-title text-[13px] leading-5 sm:text-title-md sm:leading-7 text-pearl line-clamp-3 break-words min-h-[60px] sm:min-h-[84px]">{rel.name}</h3>
                       <span className="font-label text-[14px] sm:text-label-lg text-primary tabular-nums whitespace-nowrap">
                         {formatToman(rel.price)}
                       </span>
@@ -597,7 +598,7 @@ export default function ProductDetailPage() {
                       </span>
                     </div>
                   </div>
-                  <div className="p-2.5 pt-0 sm:p-gutter-md sm:pt-0">
+                  <div className="relative z-[2] p-2.5 pt-0 sm:p-gutter-md sm:pt-0">
                     <Link
                       to={`/product/${rel.id}`}
                       className="w-full min-h-[44px] rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm flex items-center justify-center hover:border-primary active:scale-[0.98] transition-transform"
@@ -643,7 +644,7 @@ export default function ProductDetailPage() {
             <div className="w-full max-w-md bg-surface-container border border-outline rounded-t-3xl sm:rounded-2xl p-4 sm:p-gutter-lg pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-gutter-lg flex flex-col gap-3.5 max-h-[92dvh] overflow-y-auto">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-title text-title-lg text-pearl">
-                  {orderCode ? 'سفارش شما ثبت شد' : 'ثبت سفارش این کالا'}
+                  {orderCode ? 'سفارش شما ثبت شد' : 'سفارش سریع این کالا'}
                 </h2>
                 <button
                   type="button"
@@ -659,11 +660,12 @@ export default function ProductDetailPage() {
 
               {!orderCode ? (
                 <form onSubmit={handleOrderSubmit} className="flex flex-col gap-3">
-                  <div className="bg-surface-container-low border border-outline-variant rounded-xl p-3 flex items-center justify-between gap-2">
-                    <span className="font-title text-title-sm text-pearl">{product.name}</span>
-                    <span className="font-label text-label-md text-primary tabular-nums shrink-0">
-                      {formatToman(product.price * ordQty)}
-                    </span>
+                  <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-2.5 flex items-center gap-3">
+                    <ProductImage src={product.cardImage || product.image} alt={product.name} focal={product.imageFocal} className="w-16 h-16 shrink-0 rounded-xl border border-outline-variant" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-title text-title-sm text-pearl leading-6 line-clamp-2 break-words">{product.name}</p>
+                      <p className="font-label text-label-sm text-on-surface-variant tabular-nums">قیمت هر عدد: {formatToman(product.price)}</p>
+                    </div>
                   </div>
                   {ordError && (
                     <StatusAlert variant="error" message={ordError} onDismiss={() => setOrdError(null)} />
@@ -709,21 +711,11 @@ export default function ProductDetailPage() {
                       <label htmlFor="ord-qty" className="font-label text-label-sm text-on-surface">
                         تعداد
                       </label>
-                      <input
-                        id="ord-qty"
-                        type="number"
-                        min={1}
-                        max={Math.max(1, product.stockQty || 1)}
-                        dir="ltr"
-                        value={ordQty}
-                        onChange={(e) =>
-                          setOrdQty(
-                            Math.max(1, Math.min(product.stockQty || 50, Number(e.target.value) || 1))
-                          )
-                        }
-                        aria-label="تعداد"
-                        className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
-                      />
+                      <div className="flex items-center rounded-xl border border-outline-variant bg-surface-container-low overflow-hidden min-h-[48px]">
+                        <button type="button" aria-label="افزایش تعداد" disabled={ordQty >= Math.max(1, product.stockQty || 1)} onClick={() => setOrdQty((q) => Math.min(Math.max(1, product.stockQty || 1), q + 1))} className="w-11 h-12 flex items-center justify-center text-primary text-title-lg disabled:opacity-40">+</button>
+                        <span className="flex-1 text-center font-label text-label-lg text-pearl tabular-nums" aria-live="polite">{toFaDigits(ordQty)}</span>
+                        <button type="button" aria-label="کاهش تعداد" disabled={ordQty <= 1} onClick={() => setOrdQty((q) => Math.max(1, q - 1))} className="w-11 h-12 flex items-center justify-center text-primary text-title-lg disabled:opacity-40">−</button>
+                      </div>
                     </div>
                     <div className="flex flex-col gap-1">
                       <label htmlFor="ord-method" className="font-label text-label-sm text-on-surface">
@@ -816,7 +808,14 @@ export default function ProductDetailPage() {
                         className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums focus:border-primary focus:outline-none" />
                     </div>
                   )}
-<div className="p-2.5 rounded-xl bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface-variant flex items-center justify-between gap-2">
+{(() => { const subtotal = product.price * ordQty; const shipping = ordMethod === 'salon_pickup' || subtotal >= 1_500_000 ? 0 : 65_000; const remain = Math.max(0, 1_500_000 - subtotal); return (
+                    <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-3 grid gap-1.5 text-sm" aria-live="polite">
+                      <p className="flex justify-between gap-2"><span>جمع {toFaDigits(ordQty)} عدد</span><b className="tabular-nums">{formatToman(subtotal)}</b></p>
+                      <p className="flex justify-between gap-2"><span>هزینه ارسال</span><b>{shipping === 0 ? 'رایگان' : formatToman(shipping)}</b></p>
+                      {ordMethod === 'city_courier' && remain > 0 && <><p className="text-on-surface-variant">تا ارسال رایگان: {formatToman(remain)}</p><div className="h-2 rounded-full bg-surface overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${Math.min(100, subtotal / 15_000)}%` }} /></div></>}
+                      <p className="flex justify-between gap-2 border-t border-outline-variant pt-1.5"><span>مبلغ نهایی</span><b className="text-primary tabular-nums">{formatToman(subtotal + shipping)}</b></p>
+                    </div>); })()}
+                  <div className="p-2.5 rounded-xl bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface-variant flex items-center justify-between gap-2">
                     <span>
                       {securityConfig.onlinePaymentEnabled
                         ? 'پرداخت آنلاین از درگاه رسمی'
@@ -839,7 +838,7 @@ export default function ProductDetailPage() {
                   >
                     {ordLoading
                       ? 'در حال ثبت سفارش…'
-                      : `ثبت سفارش · ${toFaDigits(ordQty)} عدد · ${formatToman(product.price * ordQty)}`}
+                      : `ثبت سفارش سریع · ${formatToman(product.price * ordQty + (ordMethod === 'salon_pickup' || product.price * ordQty >= 1_500_000 ? 0 : 65_000))}`}
                   </button>
                 </form>
               ) : (
@@ -857,7 +856,7 @@ export default function ProductDetailPage() {
                     className="btn-cta-telegram w-full min-h-[46px] px-4 py-2.5 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug"
                   >
                     <PlatformLogo platform="telegram" size="xs" />
-                    <span>{siteSettings.appearance.storeTelegramPaymentLabel || 'پرداخت محصول در ربات تلگرام'}</span>
+                    <span>پرداخت</span>
                   </a>
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full pt-1">
                     <Link
