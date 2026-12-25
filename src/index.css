@@ -1005,7 +1005,7 @@ img, video, canvas, svg { max-width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ay-dialog, .ay-toast, .ay-slideover, .ay-stagger > *, .ay-card-hover, .ay-cart-added, .ay-details-panel, .ay-heart-pop .ay-heart-base { animation: none !important; transition: none !important; transform: none !important; }
-  .ay-heart-burst, .ay-fly-cart { display: none !important; }
+  .ay-heart-burst { display: none !important; } /* fly-cart: JS gives a gentle fade instead */
   .ay-cart-target-pulse { animation: none !important; }
 }
 
@@ -1671,3 +1671,8 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
   #main-content.ay-salons-main { padding-inline: 8px !important; }
   .ay-salon-card { width: 100%; }
 }
+
+/* Favorite button label stays on one complete line on small phones:
+   tight padding beats the global fluid button padding. */
+.ay-favorite-btn { padding-inline: .5rem !important; white-space: nowrap; }
+.ay-favorite-btn .ay-heart-icon { flex-shrink: 0; }

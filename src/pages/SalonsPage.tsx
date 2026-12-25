@@ -869,9 +869,9 @@ export function SalonsPage() {
                   {pagedSalons.map((salon) => (
                     <article
                       key={salon.id}
-                      className="ay-salon-card bg-surface-container border border-outline-variant rounded-2xl overflow-hidden flex flex-col sm:flex-row transition-transform duration-card-hover hover:-translate-y-0.5 hover:border-primary/50"
+                      className="ay-salon-card sm:h-[216px] lg:h-[224px] bg-surface-container border border-outline-variant rounded-2xl overflow-hidden flex flex-col sm:flex-row transition-transform duration-card-hover hover:-translate-y-0.5 hover:border-primary/50"
                     >
-                      <Link to={buildSalonDetailUrl(salon.id)} aria-label={`مشاهده ${salon.name}`} className="w-full h-44 min-[400px]:h-52 sm:w-52 sm:h-auto shrink-0 relative block bg-surface-container-low">
+                      <Link to={buildSalonDetailUrl(salon.id)} aria-label={`مشاهده ${salon.name}`} className="w-full h-44 min-[400px]:h-52 sm:w-56 lg:w-64 sm:h-full shrink-0 relative block bg-surface-container-low">
                         <SafeImage
                           src={salon.image}
                           alt={salon.name}
@@ -887,7 +887,7 @@ export function SalonsPage() {
                       <div className="flex-1 min-w-0 p-4 sm:p-gutter-lg flex flex-col justify-between gap-3">
                         <div>
                           <div className="flex items-start justify-between gap-2 mb-1">
-                            <h2 className="font-title text-[18px] sm:text-title-lg text-pearl leading-7 line-clamp-2 min-w-0"><Link to={buildSalonDetailUrl(salon.id)} className="hover:text-primary">{salon.name}</Link></h2>
+                            <h2 className="font-title text-[18px] sm:text-title-lg text-pearl leading-7 line-clamp-2 min-w-0 sm:min-h-[56px]"><Link to={buildSalonDetailUrl(salon.id)} className="hover:text-primary">{salon.name}</Link></h2>
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-container-high border border-outline text-pearl font-label text-label-sm sm:text-label-md tabular-nums shrink-0">
                               <span className="material-symbols-outlined text-label-md text-gold-verified" aria-hidden="true">
                                 star

@@ -442,7 +442,7 @@ export default function ProductDetailPage() {
                 </span>
                 <span className="ay-add-cart-label" style={{ fontSize: 16 }}>{outOfStock && !cartAdded ? 'ناموجود' : cartAdded ? 'در سبد خرید است؛ حذف شود' : 'افزودن به سبد خرید'}</span>
               </button>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2">
                 <button
                   type="button"
                   disabled={outOfStock}
@@ -470,12 +470,12 @@ export default function ProductDetailPage() {
                 } catch {
                   // Browser memory already saved it; server sync retries next time.
                 } finally { setFavoriteBusy(false); }
-              }} className={`ay-heart-btn min-h-[48px] px-2 rounded-xl border font-label text-label-sm sm:text-label-md disabled:opacity-50 active:scale-[0.98] transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 ${favorited ? 'border-[#e11d63] bg-[#e11d63] text-white' : 'border-outline text-pearl'}`}>
+              }} className={`ay-heart-btn ay-favorite-btn min-w-0 min-h-[48px] rounded-xl border font-label text-[13px] sm:text-label-md disabled:opacity-50 active:scale-[0.98] transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 ${favorited ? 'border-[#e11d63] bg-[#e11d63] text-white' : 'border-outline text-pearl'}`}>
                 <span className="ay-heart-icon" aria-hidden="true">
                   
                   <span className="ay-heart-base material-symbols-outlined text-[23px]" style={favorited ? { fontVariationSettings: "'FILL' 1" } : undefined}>favorite</span>
                 </span>
-                <span>{favorited ? 'در علاقه‌مندی‌ها' : 'علاقه‌مندی'}</span>
+                <span className="whitespace-nowrap">{favorited ? 'در علاقه‌مندی‌ها' : 'علاقه‌مندی'}</span>
               </button>
               </div>
               <button
@@ -495,7 +495,7 @@ export default function ProductDetailPage() {
             <div className="rounded-2xl border border-outline-variant bg-surface-container overflow-hidden">
               <button type="button" aria-expanded={detailsOpen} aria-controls="product-extra-details" onClick={() => setDetailsOpen((v) => !v)} className="w-full min-h-[52px] px-4 flex items-center justify-between gap-3 font-title text-title-md text-pearl hover:bg-surface-container-low active:scale-[0.99] transition-transform">
                 <span>توضیحات و مشخصات بیشتر</span>
-                <span aria-hidden="true" className={`text-title-lg leading-none transition-transform duration-300 ${detailsOpen ? 'rotate-180' : ''}`}>^</span>
+                <span aria-hidden="true" className={`material-symbols-outlined text-[20px] leading-none shrink-0 text-primary transition-transform duration-300 ${detailsOpen ? 'rotate-180' : ''}`}>expand_more</span>
               </button>
               {detailsOpen && (
                 <div id="product-extra-details" className="ay-details-panel flex flex-col gap-4 p-3.5 sm:p-4 pt-1 border-t border-outline-variant">

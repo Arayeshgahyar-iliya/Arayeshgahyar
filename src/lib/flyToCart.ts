@@ -16,9 +16,12 @@ export async function flyCartIconToHeader(source: HTMLElement | null, direction:
   const prev = { transform: '', opacity: '', transition: '' };
   try {
     if (!source || typeof document === 'undefined') return;
-    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
-    target = document.querySelector<HTMLElement>('[data-cart-target="header"]');
+    // Pick the visible header cart: on desktop a hidden duplicate must
+    // never win and silently cancel the flight with a zero rect.
+    target = Array.from(document.querySelectorAll<HTMLElement>('[data-cart-target="header"]'))
+      .find((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }) ?? null;
     if (!target) return;
 
     // Never stack clones on rapid taps.
@@ -50,9 +53,16 @@ export async function flyCartIconToHeader(source: HTMLElement | null, direction:
     flyer = document.createElement('div');
     flyer.className = direction === 'add' ? 'ay-fly-cart' : 'ay-fly-cart ay-fly-cart-return';
     const flyerSize = plan.size;
-    flyer.style.width = `${flyerSize}px`;
-    flyer.style.height = `${flyerSize}px`;
-    flyer.style.zIndex = '9999';
+    flyer.style.cssText = [
+      'position:fixed', 'left:0', 'top:0', 'z-index:2147483000',
+      `width:${flyerSize}px`, `height:${flyerSize}px`,
+      'border-radius:999px', 'display:grid', 'place-items:center',
+      'pointer-events:none', 'color:#06202b', 'opacity:0',
+      'background:radial-gradient(circle at 32% 28%, #f4da88 0%, #e5c158 34%, #19b8d6 78%, #0e7ea8 100%)',
+      'border:1px solid rgba(244,218,136,.9)',
+      'box-shadow:0 0 0 5px rgba(25,230,230,.16),0 14px 34px -8px rgba(14,126,168,.8),0 0 28px rgba(229,193,88,.55)',
+      'will-change:transform,opacity',
+    ].join(';');
     flyer.setAttribute('aria-hidden', 'true');
     flyer.innerHTML =
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -66,16 +76,25 @@ export async function flyCartIconToHeader(source: HTMLElement | null, direction:
     const place = (x: number, y: number, scale: number, rotate: number) =>
       `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) scale(${scale}) rotate(${rotate}deg)`;
 
-    const animation = flyer.animate(
-      [
-        { transform: place(startX, startY, 0.82, 0), opacity: 0, offset: 0 },
-        { transform: place(startX, startY - firstLift, peakScale, -8), opacity: 1, offset: 0.22 },
-        { transform: place(midX, liftY, isDesktop ? 1.2 : 1.08, 5), opacity: 1, offset: 0.55 },
-        { transform: place(endX, endY + 18, 0.64, -3), opacity: 1, offset: 0.84 },
-        { transform: place(endX, endY, 0.3, 0), opacity: 0, offset: 1 },
-      ],
-      { duration, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' },
-    );
+    const animation = reducedMotion
+      ? flyer.animate(
+          [
+            { transform: place(startX, startY, 0.9, 0), opacity: 0 },
+            { transform: place(startX, startY, 1, 0), opacity: 1, offset: 0.35 },
+            { transform: place(endX, endY, 0.7, 0), opacity: 0 },
+          ],
+          { duration: 650, easing: 'ease-out', fill: 'forwards' },
+        )
+      : flyer.animate(
+          [
+            { transform: place(startX, startY, 0.82, 0), opacity: 0, offset: 0 },
+            { transform: place(startX, startY - firstLift, peakScale, -8), opacity: 1, offset: 0.22 },
+            { transform: place(midX, liftY, isDesktop ? 1.2 : 1.08, 5), opacity: 1, offset: 0.55 },
+            { transform: place(endX, endY + 18, 0.64, -3), opacity: 1, offset: 0.84 },
+            { transform: place(endX, endY, 0.3, 0), opacity: 0, offset: 1 },
+          ],
+          { duration, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' },
+        );
     activeAnimation = animation;
     // Original icon lifts a little and visibly returns to its place.
     const iconAnimation = direction === 'add'
@@ -91,7 +110,7 @@ export async function flyCartIconToHeader(source: HTMLElement | null, direction:
     // drops the animation (tab switch, node removal, rapid taps).
     await Promise.race([
       Promise.allSettled([animation.finished, iconAnimation.finished]),
-      new Promise((resolve) => window.setTimeout(resolve, duration + 450)),
+      new Promise((resolve) => window.setTimeout(resolve, (reducedMotion ? 650 : duration) + 450)),
     ]);
   } catch {
     // Animation is decoration only; cart state is already saved.
