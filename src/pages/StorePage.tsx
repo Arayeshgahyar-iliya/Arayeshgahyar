@@ -14,7 +14,7 @@ import { isPaymentSearchIntent, matchesProductSearch } from '../lib/search';
 import { buildTelegramStartUrl, resolveSiteLogo } from '../lib/telegram';
 import { IranProvinceCityFields } from '../components/IranProvinceCityFields';
 import { composeIranAddress, isValidIranProvinceCity, isValidPostalCode, normalizePostalCode, parseIranProvinceCity } from '../../shared/iranAddress';
-import { flyCartIconToHeader } from '../lib/flyToCart';
+import { useCartToggle } from '../lib/useCartToggle';
 
 const PRODUCTS_PER_PAGE = 8;
 
@@ -86,10 +86,8 @@ export default function StorePage() {
     return () => { document.removeEventListener('mousedown', onPointer); document.removeEventListener('keydown', onKey); };
   }, [categoryOpen]);
 
-  const [addingId, setAddingId] = useState<string | null>(null);
-  const [cartAnim, setCartAnim] = useState<{ id: string; direction: 'add' | 'remove' } | null>(null);
-  const [optimisticQty, setOptimisticQty] = useState<Record<string, number>>({});
   const [cartNotice, setCartNotice] = useState<string | null>(null);
+  const cartToggle = useCartToggle({ cart, addToCart, updateCartQty, removeFromCart, openCartDrawer, onError: setCartNotice });
 
   const [orderingProduct, setOrderingProduct] = useState<Product | null>(null);
   const [ordName, setOrdName] = useState('');
@@ -282,41 +280,15 @@ export default function StorePage() {
     setCurrentPage(1);
   };
 
-  const cartQtyOf = (product: Product) =>
-    optimisticQty[product.id] ??
-    cart.items.find((i) => i.productId === (product.dbId || product.id) || i.productId === product.id || i.slug === product.slug)?.quantity ?? 0;
+  const cartQtyOf = (product: Product) => cartToggle.qtyOf(product);
 
   const handleAddToCart = async (
     product: Product,
     source: HTMLElement | null = null,
     openDrawerAfter = false,
   ) => {
-    if (addingId) return;
     setCartNotice(null);
-    const qty = cartQtyOf(product);
-    const removing = !openDrawerAfter && qty > 0;
-    setAddingId(product.id);
-    setCartAnim({ id: product.id, direction: removing ? 'remove' : 'add' });
-    // Optimistic toggle like global stores: state flips on the click itself,
-    // animation starts immediately, server confirms in parallel.
-    setOptimisticQty((prev) => ({ ...prev, [product.id]: removing ? qty - 1 : qty + 1 }));
-    try {
-      const fly = openDrawerAfter ? Promise.resolve() : flyCartIconToHeader(source, removing ? 'remove' : 'add');
-      if (removing) {
-        if (qty > 1) await updateCartQty(product.dbId || product.id, qty - 1);
-        else await removeFromCart(product.dbId || product.id);
-      } else {
-        await addToCart(product.dbId || product.id, 1);
-        if (openDrawerAfter) openCartDrawer();
-      }
-      await fly;
-    } catch (err) {
-      setCartNotice(err instanceof Error ? err.message : 'به‌روزرسانی سبد ناموفق بود؛ دوباره تلاش کنید.');
-    } finally {
-      setAddingId(null);
-      setCartAnim(null);
-      setOptimisticQty((prev) => { const next = { ...prev }; delete next[product.id]; return next; });
-    }
+    await cartToggle.toggle(product, source, 1, openDrawerAfter);
   };
 
   const handleQuickOrderSubmit = async (e: React.FormEvent) => {
@@ -713,9 +685,9 @@ export default function StorePage() {
                       const isWarehouse = product.supplyType === 'warehouse';
                       const outOfStock = (product.stockQty ?? 0) <= 0;
                       const inCart = cartQtyOf(product) > 0;
-                      const animHere = cartAnim?.id === product.id ? cartAnim.direction : null;
+                      const animHere = cartToggle.directionOf(product);
                       const iconGone = animHere === 'add' ? false : animHere === 'remove' ? true : inCart;
-                      const busyHere = addingId === product.id;
+                      const busyHere = cartToggle.busyOf(product);
                       return (
                         <article
                           key={product.id}
@@ -724,8 +696,8 @@ export default function StorePage() {
                           }`}
                         >
                           <Link to={`/product/${product.id}`} aria-label={`مشاهده جزئیات ${product.name}`} className="absolute inset-0 z-[1] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" />
-                          <div>
-                            <Link to={`/product/${product.id}`} className="group block relative">
+                          <div className="pointer-events-none">
+                            <div className="group block relative">
                               <ProductImage
                                 src={product.cardImage || product.image}
                                 alt={product.name}
@@ -750,7 +722,7 @@ export default function StorePage() {
                                   {toFaDigits(product.discountPercent!)}٪
                                 </span>
                               ) : null}
-                            </Link>
+                            </div>
                             <div className="p-2.5 sm:p-3 flex flex-col gap-0.5">
                               <div className="flex items-center justify-between gap-1.5 text-[11px] leading-5 text-primary font-label font-bold min-w-0">
                                 <span className="truncate min-w-0">{product.category}</span>
@@ -767,7 +739,7 @@ export default function StorePage() {
                               >
                                 {product.name}
                               </Link>
-                              <div data-no-card-link className="relative z-[2] cursor-default select-text">
+                              <div>
                               {product.specs.filter((spec) => spec.label !== 'برند').length > 0 && (
                                 <p className="font-label text-[11px] leading-5 sm:text-label-sm text-on-surface-variant truncate">
                                   {product.specs
@@ -803,38 +775,32 @@ export default function StorePage() {
                               </div>
                             </div>
                           </div>
-                          <div className="relative z-[2] p-2.5 pt-1 sm:p-3 sm:pt-1 flex flex-col gap-1.5">
+                          <div className="relative z-[2] pointer-events-none p-2.5 pt-1 sm:p-3 sm:pt-1 flex flex-col gap-1.5">
                             <button
                               type="button"
                               data-product-action="cart"
-                              disabled={(outOfStock && !inCart) || addingId === product.id}
-                              aria-busy={addingId === product.id}
+                              disabled={outOfStock && !inCart}
+                              aria-busy={busyHere}
                               aria-pressed={inCart}
                               onClick={(event) => void handleAddToCart(product, event.currentTarget)}
-                              className={`${busyHere ? 'ay-cart-busy' : inCart ? 'ay-cart-success ay-cart-added' : 'btn-cta-primary'} ay-add-cart-btn w-full min-w-0 min-h-[48px] rounded-xl font-label font-bold flex items-center justify-center gap-1.5 text-center disabled:opacity-50 active:scale-[0.98] transition`}
+                              className={`${busyHere ? 'ay-cart-busy' : inCart ? 'ay-cart-success ay-cart-added' : 'btn-cta-primary'} ay-add-cart-btn pointer-events-auto relative z-[2] w-full min-w-0 min-h-[48px] rounded-xl font-label font-bold flex items-center justify-center gap-1.5 text-center disabled:opacity-50 active:scale-[0.98] transition`}
                             >
                               <span data-cart-icon className={`ay-cart-icon-slot h-[30px] w-[30px] shrink-0 rounded-full border border-white/30 bg-white/20 ${iconGone ? 'ay-cart-icon-gone' : ''}`} aria-hidden="true">
                                 <span className="material-symbols-outlined text-[23px] leading-none">shopping_bag</span>
                               </span>
                               <span className="ay-add-cart-label" aria-live="polite">
-                                {outOfStock
-                                  ? 'ناموجود'
-                                  : busyHere
-                                    ? animHere === 'remove' ? 'در حال کم‌کردن…' : 'در حال افزودن…'
-                                    : inCart
-                                      ? 'در سبد است؛ حذف شود'
-                                      : 'افزودن به سبد'}
+                                {outOfStock && !inCart ? 'ناموجود' : inCart ? 'در سبد است؛ حذف شود' : 'افزودن به سبد'}
                               </span>
                             </button>
                             <button
                               type="button"
                               data-product-action="telegram-payment"
-                              disabled={outOfStock || addingId === product.id}
-                              aria-busy={addingId === product.id}
+                              disabled={outOfStock}
+                              aria-busy={busyHere}
                               aria-label={`پرداخت ${product.name} در ربات تلگرام`}
                               title={telegramLabel}
                               onClick={(event) => void handleAddToCart(product, event.currentTarget, true)}
-                              className="btn-cta-telegram w-full min-w-0 min-h-[46px] px-2 rounded-xl font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1.5 text-center disabled:opacity-50 active:scale-[0.98] transition-transform"
+                              className="btn-cta-telegram pointer-events-auto relative z-[2] w-full min-w-0 min-h-[46px] px-2 rounded-xl font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1.5 text-center disabled:opacity-50 active:scale-[0.98] transition-transform"
                             >
                               <span>پرداخت</span>
                               <PlatformLogo platform="telegram" size="xs" />
@@ -850,7 +816,7 @@ export default function StorePage() {
                                 setCreatedOrderCode(null);
                                 setTelegramPayload(null);
                               }}
-                              className="w-full min-w-0 min-h-[44px] px-2 rounded-xl border border-outline-variant bg-surface-container-low text-on-surface-variant hover:text-pearl hover:border-outline font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1 text-center disabled:opacity-50 active:scale-[0.98] transition"
+                              className="pointer-events-auto relative z-[2] w-full min-w-0 min-h-[44px] px-2 rounded-xl border border-outline-variant bg-surface-container-low text-on-surface-variant hover:text-pearl hover:border-outline font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1 text-center disabled:opacity-50 active:scale-[0.98] transition"
                             >
                               <span>سفارش سریع</span>
                             </button>
@@ -1069,7 +1035,7 @@ export default function StorePage() {
                     href={telegramPayload ? buildTelegramStartUrl(siteSettings, telegramPayload) : '/account?tab=orders'}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="btn-cta-telegram w-full min-h-[46px] py-2.5 px-4 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug"
+                    className="btn-cta-telegram pointer-events-auto relative z-[2] w-full min-h-[46px] py-2.5 px-4 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug"
                   >
                     <PlatformLogo platform="telegram" size="xs" />
                     <span>پرداخت</span>

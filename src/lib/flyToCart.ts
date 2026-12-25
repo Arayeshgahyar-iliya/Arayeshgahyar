@@ -25,9 +25,14 @@ export async function flyCartIconToHeader(source: HTMLElement | null, direction:
     try { activeAnimation?.cancel(); } catch { /* noop */ }
     activeFlyer?.remove(); activeFlyer = null; activeAnimation = null;
     icon = source.querySelector<HTMLElement>('[data-cart-icon]') ?? source;
-    const from = icon.getBoundingClientRect();
+    // A removed icon has width 0 by design; fall back to the button box
+    // so the return flight still lands beside the label.
+    const iconRect = icon.getBoundingClientRect();
+    const sourceRect = source.getBoundingClientRect();
+    const from = iconRect.width >= 4 ? iconRect : sourceRect;
     const to = target.getBoundingClientRect();
     if (!from.width || !to.width) return;
+    icon.getAnimations?.().forEach((animation) => animation.cancel());
     prev.transform = icon.style.transform; prev.opacity = icon.style.opacity; prev.transition = icon.style.transition;
 
     const plan = cartFlight(
@@ -95,7 +100,10 @@ export async function flyCartIconToHeader(source: HTMLElement | null, direction:
     flyer?.remove();
     if (activeFlyer === flyer) activeFlyer = null;
     activeAnimation = null;
-    if (icon) { icon.style.transform = prev.transform; icon.style.opacity = prev.opacity; icon.style.transition = prev.transition; }
+    if (icon) {
+      icon.getAnimations?.().forEach((animation) => animation.cancel());
+      icon.style.transform = prev.transform; icon.style.opacity = prev.opacity; icon.style.transition = prev.transition;
+    }
     if (target) {
       target.classList.remove('ay-cart-target-pulse');
       void target.offsetWidth;
