@@ -561,7 +561,7 @@ export default function MiniAppPage() {
           <button onClick={() => setCancelTarget(null)} className={ghostBtn}>نوبت من بماند</button>
         </div>
       </div>}
-      <nav className="fixed bottom-0 inset-x-0 z-20 bg-surface/95 backdrop-blur border-t border-outline/40 px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+      <nav className="ay-mini-nav fixed bottom-0 inset-x-0 z-20 bg-surface/95 backdrop-blur border-t border-outline/40 px-1 sm:px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <div className={`max-w-3xl mx-auto grid gap-0.5 sm:gap-1 ${tabs.length > 6 ? 'grid-cols-7' : 'grid-cols-6'}`}>
           {tabs.map(([id,label]) => <button key={id} onClick={() => setTab(id)} aria-current={tab===id ? 'page' : undefined}
             className={`min-w-0 min-h-[54px] rounded-2xl text-[10px] leading-tight break-words sm:text-sm px-0 transition-colors ${tab===id?'bg-primary text-on-primary font-bold shadow-[0_6px_16px_-8px_var(--color-primary)]':'text-on-surface-variant font-bold'}`}>{label}</button>)}

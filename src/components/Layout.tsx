@@ -362,7 +362,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             </button>
           </div>
         </div>
-        <div className="md:hidden max-w-7xl mx-auto px-3 pb-2">
+        <div className="ay-shell-pad md:hidden max-w-7xl mx-auto px-3 pb-2">
           <button type="button" onClick={() => setSearchOpen(true)} aria-label="جستجوی سراسری سایت"
               className="ay-search-trigger">
               <HeaderIcon name="search" className="w-6 h-6 shrink-0 text-primary" />
@@ -370,7 +370,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             </button>
         </div>
         <nav aria-label="دسته‌بندی‌های اصلی">
-          <div ref={railRef} className="ay-rail ay-nav-rail relative max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg flex items-center gap-1 overflow-x-auto">
+          <div ref={railRef} className="ay-rail ay-nav-rail ay-shell-pad relative max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg flex items-center gap-1 overflow-x-auto">
             {indicator && (
               <span aria-hidden="true" className="ay-nav-indicator" style={{ transform: `translateX(${indicator.left}px)`, width: indicator.width }} />
             )}

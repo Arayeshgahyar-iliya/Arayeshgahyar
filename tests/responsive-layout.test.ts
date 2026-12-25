@@ -69,3 +69,36 @@ test('dialog CSS keeps sheets full-width and caps centered panels', () => {
   assert.match(css, /\[role="dialog"\] > div:not\(\[class~="w-full"\]\)/);
   assert.match(css, /max-height: 100dvh/);
 });
+
+test('fluid sizing math fits every width 280-1920 without clipping', () => {
+  const clamp = (min: number, vw: number, max: number, w: number) =>
+    Math.min(max, Math.max(min, (vw * w) / 100));
+  let prevGutter = 0;
+  for (const w of [280, 320, 344, 360, 375, 390, 412, 430, 480, 540, 640, 768, 820, 1024, 1280, 1440, 1920]) {
+    const gutter = clamp(10, 3.4, 24, w);
+    const touch = clamp(44, 12, 48, w);
+    const controlH = clamp(44, 12.5, 52, w);
+    const drawer = Math.min(0.88 * w, 320);
+    assert.ok(gutter >= prevGutter && gutter <= 24, `gutter monotonic at ${w}`);
+    prevGutter = gutter;
+    assert.ok(touch >= 44 && touch <= 48, `touch target at ${w}`);
+    assert.ok(controlH >= 44 && controlH <= 52, `control height at ${w}`);
+    assert.ok(drawer < w, `drawer leaves backdrop visible at ${w}`);
+    assert.ok((w - 2 * gutter - 12) / 2 >= 110 || w >= 768, `2-col card usable at ${w}`);
+    assert.ok((Math.min(w, 576) - 8) / 4 >= 56 || w >= 1024, `bottom tab at ${w}`);
+  }
+  const css = read('src/index.css');
+  assert.match(css, /--ay-page-gutter: clamp\(10px, 3\.4dvw, 24px\)/);
+  assert.match(css, /--ay-control-h: clamp\(44px, 12\.5dvw, 52px\)/);
+  assert.match(css, /\.ay-support-fab \{ left: calc\(0\.75rem \+ var\(--ay-safe-left\)\)/);
+  assert.match(css, /\[role="dialog"\]:has\(> \.ay-tools-drawer\) \{ padding-inline: 0; \}/);
+  assert.doesNotMatch(read('src/components/SupportFab.tsx'), /100vw/);
+  assert.doesNotMatch(read('src/components/ThemeToggle.tsx'), /100vw/);
+});
+
+test('search placeholder never slides under the magnifier icon', () => {
+  const css = read('src/index.css');
+  assert.match(css, /input\[class~="pr-10"\] \{ padding-right: 2\.75rem; \}/);
+  assert.match(css, /input\[class~="pr-11"\] \{ padding-right: 3rem; \}/);
+  assert.match(css, /\.ay-search-field input \{ width: auto; padding-inline: 0; \}/);
+});

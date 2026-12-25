@@ -34,7 +34,7 @@ export function SupportFab() {
   return (
     <div
       ref={rootRef}
-      className={`fixed z-40 left-3 sm:left-5 flex flex-col items-start gap-2 transition-[bottom] duration-300 ${
+      className={`ay-support-fab fixed z-40 flex flex-col items-start gap-2 transition-[bottom] duration-300 ${
         consentGateOpen
           ? 'bottom-[calc(17.5rem+env(safe-area-inset-bottom,0px))] lg:bottom-40'
           : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-6'
@@ -44,7 +44,7 @@ export function SupportFab() {
         <div
           role="menu"
           aria-label="راه‌های پشتیبانی"
-          className="ay-support-menu w-56 max-w-[calc(100vw-24px)] p-1.5"
+          className="ay-support-menu w-56 max-w-[calc(100dvw-24px)] p-1.5"
         >
           <Link
             to="/contact"
