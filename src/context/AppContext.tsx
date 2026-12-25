@@ -321,7 +321,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setSalons(Array.isArray(data.salons) ? data.salons : []);
       setProducts(Array.isArray(data.products) ? data.products : []);
       if (Array.isArray(data.neighborhoods) && data.neighborhoods.length > 0) {
-        setNeighborhoods(data.neighborhoods);
+        // Persian alphabetical order in every dropdown, even for a
+        // neighborhood added by hand later (server sorts too).
+        setNeighborhoods([...data.neighborhoods].sort((a, b) => a.name.localeCompare(b.name, 'fa')));
       }
       if (Array.isArray(data.productCategories) && data.productCategories.length > 0) {
         setProductCategories(data.productCategories);

@@ -129,4 +129,10 @@ test('shiraz neighborhoods alphabetical with real coordinates', async () => {
   assert.match(mig, /OpenStreetMap/);
   assert.match(mig, /SET is_active = 0/);
   assert.doesNotMatch(mig, /DROP TABLE|DELETE FROM shiraz_neighborhoods/);
+  // A neighborhood the owner adds by hand later lands in its Persian
+  // alphabetical place automatically — server and display both sort.
+  const hoods = readFileSync(new URL('../api/src/neighborhoods.ts', import.meta.url), 'utf8');
+  assert.match(hoods, /localeCompare\([\s\S]*?'fa'\)/);
+  const appCtx = readFileSync(new URL('../src/context/AppContext.tsx', import.meta.url), 'utf8');
+  assert.match(appCtx, /a\.name\.localeCompare\(b\.name, 'fa'\)/);
 });

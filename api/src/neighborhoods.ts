@@ -106,7 +106,13 @@ export async function listNeighborhoods(
     city_type: string;
   }>();
 
-  return res.results.map((r) => {
+  // Persian alphabetical order is enforced here, in the server, so a
+  // neighborhood the owner adds by hand lands in its alphabetical place
+  // in every dropdown automatically — sort_order is only a tiebreaker.
+  const sorted = [...res.results].sort((a, b) =>
+    normalizePersianNeighborhoodName(String(a.name)).localeCompare(
+      normalizePersianNeighborhoodName(String(b.name)), 'fa'));
+  return sorted.map((r) => {
     const coords = normalizeIranCoords(r.lat, r.lng);
     return {
       id: String(r.id),
