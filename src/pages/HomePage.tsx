@@ -857,10 +857,10 @@ export function HomePage() {
                           disabled={outOfStock || addingProductId === product.id}
                           aria-busy={addingProductId === product.id}
                           onClick={(event) => void handleQuickAddCart(product.dbId || product.id, event.currentTarget)}
-                          className="btn-cta-primary flex-1 min-w-0 min-h-[44px] px-1 rounded-xl font-label text-[12px] sm:text-label-sm flex items-center justify-center whitespace-nowrap disabled:opacity-50 active:scale-[0.98] transition-transform"
+                          className="btn-cta-primary ay-add-cart-btn flex-1 min-w-0 min-h-[44px] rounded-xl font-label font-bold flex items-center justify-center gap-1 disabled:opacity-50 active:scale-[0.98] transition-transform"
                         >
                           <span data-cart-icon className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">shopping_bag</span>
-                          <span className="truncate">
+                          <span className="ay-add-cart-label">
                             {outOfStock
                               ? 'ناموجود'
                               : addingProductId === product.id

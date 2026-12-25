@@ -221,3 +221,37 @@ test('buttons forms and text boxes scale proportionally together', () => {
   assert.match(css, /input:not\(\[type="checkbox"\]\)[\s\S]*?min-height: var\(--ay-control-h\)/);
   assert.match(css, /textarea \{ min-height: calc\(var\(--ay-control-h\) \* 2\)/);
 });
+
+test('cart icons, calm stable fly animation, drawer hierarchy, full add label', () => {
+  const fly = readFileSync(new URL('../src/lib/flyToCart.ts', import.meta.url), 'utf8');
+  const store = readFileSync(new URL('../src/pages/StorePage.tsx', import.meta.url), 'utf8');
+  const drawer = readFileSync(new URL('../src/components/CartDrawer.tsx', import.meta.url), 'utf8');
+  const icons = readFileSync(new URL('../src/components/HeaderIcon.tsx', import.meta.url), 'utf8');
+  // Quick-order icon is inline SVG, never the icon font.
+  assert.match(icons, /bolt:/);
+  assert.match(store, /HeaderIcon name="bolt"/);
+  assert.doesNotMatch(store, />bolt</);
+  // Header cart glyph is not squeezed by global button padding.
+  assert.match(css, /\.ay-icon-btn \{[^}]*padding: 0 !important/);
+  assert.match(css, /ay-cart-btn svg \{ width: clamp\(36px/);
+  // Calm flight, clone always removed, icon restored, promise settles.
+  assert.match(fly, /1600 : 1500, 1900/);
+  assert.match(fly, /Promise\.race/);
+  assert.match(fly, /flyer\?\.remove\(\)/);
+  assert.match(fly, /icon\.style\.transform = prev\.transform/);
+  // Blue/gold identity, no orange.
+  assert.doesNotMatch(css, /#f97316|249, 115, 22/);
+  assert.match(css, /ay-fly-cart \{[\s\S]*?#19b8d6/);
+  // Drawer hierarchy + full add-to-cart label on mobile.
+  assert.match(drawer, /ay-cart-drawer/);
+  assert.match(css, /\.ay-cart-total \{ font-size: 18px/);
+  assert.match(store, /ay-add-cart-btn/);
+  assert.match(store, /ay-add-cart-label/);
+  assert.match(css, /\.ay-add-cart-label \{ white-space: normal/);
+});
+
+test('abandoned cart reminder shows at most twice', () => {
+  assert.match(layout, /ay-cart-reminder/);
+  assert.match(layout, /count >= 2/);
+  assert.match(layout, /cartReminderShow/);
+});

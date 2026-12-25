@@ -555,12 +555,12 @@ export function SalonDetailPage() {
                                 setAddingProductId(null);
                               }
                             }}
-                            className="btn-cta-emerald w-full min-h-[44px] rounded-xl font-label text-label-sm flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-[0.98] transition-transform"
+                            className="btn-cta-emerald ay-add-cart-btn w-full min-h-[44px] rounded-xl font-label font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-[0.98] transition-transform"
                           >
                             <span data-cart-icon className="material-symbols-outlined text-title-md" aria-hidden="true">
                               add_shopping_cart
                             </span>
-                            <span>
+                            <span className="ay-add-cart-label">
                               {prod.stockQty === 0
                                 ? 'ناموجود'
                                 : addingProductId === prod.id

@@ -3,7 +3,7 @@ import React from 'react';
 export type HeaderIconName =
   | 'cart' | 'search' | 'menu' | 'person' | 'support'
   | 'home' | 'store' | 'bag' | 'calendar' | 'close' | 'send' | 'review' | 'info' | 'partner'
-  | 'chevron' | 'bell' | 'shield' | 'settings' | 'logout' | 'doc';
+  | 'chevron' | 'bell' | 'shield' | 'settings' | 'logout' | 'doc' | 'bolt';
 
 const PATHS: Record<HeaderIconName, React.ReactNode> = {
   cart: (<>
@@ -87,6 +87,9 @@ const PATHS: Record<HeaderIconName, React.ReactNode> = {
     <path d="M7 3.5h6.5L18 8v12.5H7v-17Z" />
     <path d="M13.5 3.5V8H18M9.8 12.5h4.8M9.8 16h4.8" />
   </>),
+  bolt: (<>
+    <path d="M13.2 2.8 5.4 13.1h5l-1.1 8.1 7.8-10.3h-5l1.1-8.1Z" fill="currentColor" fillOpacity="0.22" />
+  </>),
   close: (<>
     <path d="m6 6 12 12M18 6 6 18" />
   </>),
@@ -101,7 +104,7 @@ export function HeaderIcon({ name, className = 'w-6 h-6' }: { name: HeaderIconNa
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={name === 'cart' ? 2.15 : 1.8}
+      strokeWidth={name === 'cart' ? 2.45 : name === 'bolt' ? 1.9 : 1.8}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

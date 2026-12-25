@@ -254,7 +254,7 @@ export function CartDrawer() {
         onClick={closeCartDrawer}
         className="absolute inset-0 bg-surface/80 backdrop-blur-sm"
       />
-      <aside className="relative w-full max-w-md bg-surface-container-high border-r border-outline h-full flex flex-col z-10">
+      <aside className="ay-cart-drawer relative w-full max-w-md bg-surface-container-high border-r border-outline h-full flex flex-col z-10">
         <div className="px-gutter-lg py-4 border-b border-outline-variant flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-primary text-title-lg" aria-hidden="true">
@@ -364,11 +364,11 @@ export function CartDrawer() {
                       className="w-16 h-16 rounded-md border border-outline-variant shrink-0"
                     />
                     <div className="flex-1 min-w-[120px]">
-                      <h3 className="font-title text-label-lg text-pearl truncate">{item.name}</h3>
-                      <p className="font-label text-label-sm text-on-surface-variant truncate">
+                      <h3 className="ay-cart-item-name font-title text-pearl line-clamp-2 break-words">{item.name}</h3>
+                      <p className="ay-cart-item-seller font-label text-on-surface-variant truncate">
                         {item.sellerName}
                       </p>
-                      <span className="font-label text-label-md text-primary tabular-nums">
+                      <span className="ay-cart-item-price font-title text-primary tabular-nums">
                         {formatToman(item.lineTotal)}
                       </span>
                     </div>
@@ -506,7 +506,7 @@ export function CartDrawer() {
                 )}
               </div>
 
-              <div className="bg-surface-container-low border border-outline-variant rounded-lg p-3 flex flex-col gap-2 text-body-md">
+              <div className="ay-cart-summary bg-surface-container-low border border-outline-variant rounded-lg p-3 flex flex-col gap-2">
                 <div className="flex items-center justify-between text-on-surface-variant">
                   <span>جمع کالاها</span>
                   <span className="tabular-nums">
@@ -535,7 +535,7 @@ export function CartDrawer() {
                     <div className="h-2 rounded-full bg-surface overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${Math.min(100, cart.subtotal / 15_000)}%` }} /></div>
                   </div>
                 )}
-                <div className="flex items-center justify-between pt-2 border-t border-outline-variant font-title text-pearl">
+                <div className="ay-cart-total flex items-center justify-between pt-2 border-t border-outline-variant font-title text-pearl">
                   <span>مبلغ قابل ثبت</span>
                   <span className="text-primary tabular-nums">{formatToman(totalPreview)}</span>
                 </div>
