@@ -92,7 +92,7 @@ test('fluid sizing math fits every width 280-1920 without clipping', () => {
   const css = read('src/index.css');
   assert.match(css, /--ay-page-gutter: clamp\(10px, 3\.4dvw, 24px\)/);
   assert.match(css, /--ay-control-h: clamp\(44px, 12\.5dvw, 52px\)/);
-  assert.match(css, /\.ay-support-fab \{ left: calc\(\.625rem \+ var\(--ay-safe-left\)\); \}/);
+  assert.match(css, /\.ay-support-fab \{ left: calc\(\.5rem \+ var\(--ay-safe-left\)\); \}/);
   assert.match(css, /\[role="dialog"\]:has\(> \.ay-tools-drawer\) \{ padding-inline: 0; \}/);
   assert.doesNotMatch(read('src/components/SupportFab.tsx'), /100vw/);
   assert.doesNotMatch(read('src/components/ThemeToggle.tsx'), /100vw/);
@@ -109,10 +109,10 @@ test('mobile dock is icon-only and compact, support sits beside it', () => {
   }
   assert.doesNotMatch(layout, /ay-bottom-link[\s\S]{0,500}font-label text-label-sm/);
   assert.match(fab, /<span className="hidden lg:inline">پشتیبانی<\/span>/);
-  assert.match(fab, /h-\[54px\] w-\[54px\]/);
-  assert.match(fab, /ay-support-fab-docked bottom-\[calc\(0\.625rem\+env\(safe-area-inset-bottom,0px\)\)\]/);
-  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?left: calc\(4\.375rem \+ var\(--ay-safe-left\)\);[\s\S]*?bottom: calc\(\.625rem \+ env\(safe-area-inset-bottom, 0px\)\);/);
-  assert.match(css, /\.ay-mobile-dock-inner \{ height: 54px;/);
+  assert.match(fab, /h-\[48px\] w-\[48px\]/);
+  assert.match(fab, /ay-support-fab-docked bottom-\[calc\(0\.5rem\+env\(safe-area-inset-bottom,0px\)\)\]/);
+  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?left: calc\(4rem \+ var\(--ay-safe-left\)\);[\s\S]*?bottom: calc\(\.5rem \+ env\(safe-area-inset-bottom, 0px\)\);/);
+  assert.match(css, /\.ay-mobile-dock-inner \{ height: 48px;/);
   assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border-radius: 999px;/);
   // Clear brand border (theme tokens, so dark and light both separate
   // from the page) instead of the faint hairline.
