@@ -1250,8 +1250,8 @@ export function AccountPage() {
           />
         )}
 
-        <nav aria-label="بخش‌های حساب کاربری" className="bg-surface-container border border-outline-variant rounded-2xl p-2.5 sm:p-3">
-          <div className="grid grid-cols-4 lg:grid-cols-8 gap-1.5 sm:gap-2" role="tablist" aria-label="همه بخش‌های حساب">
+        <nav aria-label="بخش‌های حساب کاربری" className="bg-surface-container border border-outline-variant rounded-2xl p-1.5 sm:p-3">
+          <div className="grid grid-cols-4 lg:grid-cols-8 gap-1 sm:gap-2" role="tablist" aria-label="همه بخش‌های حساب">
             {accountNavGroups.flatMap((group) => group.items).map((item) => {
               const active = activeTab === item.id;
               return (
@@ -1262,12 +1262,12 @@ export function AccountPage() {
                   aria-selected={active}
                   aria-current={active ? 'page' : undefined}
                   onClick={() => { setActiveTab(item.id); setFeedback(null); setErrorMsg(null); }}
-                  className={`min-h-[76px] sm:min-h-[84px] rounded-xl border px-1.5 py-2.5 flex flex-col items-center justify-center gap-1.5 text-center min-w-0 transition-colors ${active ? 'bg-primary text-on-primary border-primary shadow-sm' : 'bg-surface-container-low border-transparent text-pearl hover:border-primary/50 hover:bg-primary/8'}`}
+                  className={`min-h-[62px] sm:min-h-[84px] rounded-xl border px-1 py-1.5 sm:py-2.5 flex flex-col items-center justify-center gap-1 sm:gap-1.5 text-center min-w-0 transition-colors ${active ? 'bg-primary text-on-primary border-primary shadow-sm' : 'bg-surface-container-low border-transparent text-pearl hover:border-primary/50 hover:bg-primary/8'}`}
                 >
-                  <span className={`w-10 h-10 rounded-full inline-flex items-center justify-center shrink-0 ${active ? 'bg-white/18 text-on-primary' : 'bg-primary/12 text-primary'}`}>
-                    <AccountNavIcon name={item.icon} className="w-5 h-5" />
+                  <span className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full inline-flex items-center justify-center shrink-0 ${active ? 'bg-white/18 text-on-primary' : 'bg-primary/12 text-primary'}`}>
+                    <AccountNavIcon name={item.icon} className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
                   </span>
-                  <span className="block w-full truncate font-label text-[11.5px] sm:text-[12.5px] font-bold leading-tight">{item.label}</span>
+                  <span className="block w-full truncate font-label text-[11px] sm:text-[12.5px] font-bold leading-tight">{item.label}</span>
                   {item.value && <span className={`block w-full truncate font-label text-[10.5px] tabular-nums leading-tight ${active ? 'text-on-primary/85' : 'text-on-surface-variant'}`}>{item.value}</span>}
                 </button>
               );

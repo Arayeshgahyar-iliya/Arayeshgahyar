@@ -3,7 +3,7 @@ import { PasswordInput } from '../PasswordInput';
 import { toFaDigits } from '../../data/mockData';
 import { formatJalaliDateTime, type AuthUser, type UserSessionItem } from '../../lib/api';
 import { formatCountdownFa, normalizeOtpDigits, type AccountTab } from './shared';
-import { SettingsGroup, SettingsRow } from '../dashboard/PanelSettings';
+import { AuthenticatorIcon, SettingsGroup, SettingsRow } from '../dashboard/PanelSettings';
 import { OtpCodeInput } from '../OtpCodeInput';
 
 export interface AccountSecuritySectionProps {
@@ -181,7 +181,7 @@ export function AccountSecuritySection({
                 />
                 <SettingsRow
                   label="ورود دو مرحله‌ای"
-                  icon="phonelink_lock"
+                  iconNode={<AuthenticatorIcon />}
                   value={authUser.totp_enabled && authUser.otp_2fa_enabled ? 'برنامه و ایمیل' : authUser.totp_enabled ? 'برنامه کدساز' : authUser.otp_2fa_enabled ? 'کد ایمیل' : 'غیرفعال'}
                 />
                 <SettingsRow
@@ -463,7 +463,7 @@ export function AccountSecuritySection({
               <SettingsGroup title="روش‌های تأیید">
                 <SettingsRow
                   label="برنامه کدساز"
-                  icon="phonelink_lock"
+                  iconNode={<AuthenticatorIcon />}
                   value={authUser.totp_enabled ? 'فعال' : 'غیرفعال'}
                   active={Boolean(authUser.totp_enabled)}
                 />

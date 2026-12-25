@@ -33,6 +33,8 @@ interface SettingsRowProps {
   value?: React.ReactNode;
   hint?: string;
   icon?: string;
+  /** Internal SVG icon; use when the subset icon font has no glyph. */
+  iconNode?: React.ReactNode;
   active?: boolean;
   danger?: boolean;
   onClick?: () => void;
@@ -45,6 +47,7 @@ export function SettingsRow({
   value,
   hint,
   icon,
+  iconNode,
   active = false,
   danger = false,
   onClick,
@@ -60,7 +63,14 @@ export function SettingsRow({
   ].join(' ');
   const body = (
     <>
-      {icon && (
+      {iconNode ? (
+        <span
+          className={`shrink-0 inline-flex ${danger ? 'text-error' : active ? 'text-primary' : 'text-on-surface-variant'}`}
+          aria-hidden="true"
+        >
+          {iconNode}
+        </span>
+      ) : icon ? (
         <span
           className={`material-symbols-outlined text-[20px] shrink-0 ${
             danger ? 'text-error' : active ? 'text-primary' : 'text-on-surface-variant'
@@ -69,7 +79,7 @@ export function SettingsRow({
         >
           {icon}
         </span>
-      )}
+      ) : null}
       <span className="min-w-0 flex-1">
         <span className="block truncate">{label}</span>
         {hint && (
@@ -125,6 +135,8 @@ export interface MobileMenuItem {
   id: string;
   label: string;
   icon?: string;
+  /** Internal SVG icon; use when the subset icon font has no glyph. */
+  iconNode?: React.ReactNode;
   active?: boolean;
   value?: React.ReactNode;
   onClick: () => void;
@@ -232,5 +244,18 @@ export function PanelStat({
       <span className="block truncate font-label text-[11.5px] text-on-surface-variant">{label}</span>
       <p className={`mt-0.5 font-title text-title-md tabular-nums break-words ${tone}`}>{value}</p>
     </div>
+  );
+}
+
+/** Authenticator-app icon as an internal SVG (phone + key): the subset
+ * icon font has no phonelink_lock glyph, so the font name leaked. */
+export function AuthenticatorIcon({ className = 'w-[22px] h-[22px]' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+      <line x1="10.5" y1="5" x2="13.5" y2="5" />
+      <circle cx="12" cy="11" r="2.6" />
+      <path d="M12 13.6v3.2M12 15.2h2" />
+    </svg>
   );
 }
