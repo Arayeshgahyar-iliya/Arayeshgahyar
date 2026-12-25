@@ -714,7 +714,7 @@ export default function StorePage() {
                                 src={product.cardImage || product.image}
                                 alt={product.name}
                                 focal={product.imageFocal}
-                                className="aspect-[4/3] w-full border-b border-outline-variant"
+                                className="aspect-[16/11] w-full border-b border-outline-variant"
                               />
                               <span
                                 className={`absolute top-2 right-2 max-w-[calc(100%-16px)] truncate px-2 py-0.5 rounded-md font-label text-[11px] backdrop-blur-md border ${
@@ -735,8 +735,8 @@ export default function StorePage() {
                                 </span>
                               ) : null}
                             </Link>
-                            <div className="p-2.5 sm:p-3.5 flex flex-col gap-1">
-                              <div className="flex items-center justify-between gap-1.5 text-label-sm text-on-surface-variant font-label min-w-0">
+                            <div className="p-2.5 sm:p-3 flex flex-col gap-0.5">
+                              <div className="flex items-center justify-between gap-1.5 text-[11px] leading-5 text-primary font-label font-bold min-w-0">
                                 <span className="truncate min-w-0">{product.category}</span>
                                 {product.sku && (
                                   <span dir="ltr" className="hidden sm:block tabular-nums opacity-80 truncate max-w-[46%] shrink-0 text-label-sm">
@@ -747,15 +747,24 @@ export default function StorePage() {
                               <Link
                                 to={`/product/${product.id}`}
                                 title={product.name}
-                                className="font-title text-[13px] leading-5 sm:text-title-md sm:leading-7 text-pearl hover:text-primary transition-colors line-clamp-3 break-words min-h-[60px] sm:min-h-[84px]"
+                                className="font-title font-bold text-[14px] leading-6 sm:text-[17px] sm:leading-7 text-pearl hover:text-primary transition-colors line-clamp-2 break-words min-h-[48px] sm:min-h-[56px]"
                               >
                                 {product.name}
                               </Link>
                               <div data-no-card-link className="relative z-[2] cursor-default select-text">
+                              {product.specs.filter((spec) => spec.label !== 'برند').length > 0 && (
+                                <p className="font-label text-[11px] leading-5 sm:text-label-sm text-on-surface-variant truncate">
+                                  {product.specs
+                                    .filter((spec) => spec.label !== 'برند')
+                                    .slice(0, 2)
+                                    .map((spec) => `${spec.label}: ${spec.value}`)
+                                    .join(' • ')}
+                                </p>
+                              )}
                               <div className="flex items-center justify-between gap-2 flex-wrap">
                                 <div className="flex flex-col">
                                   <div className="flex items-center gap-1.5 flex-wrap">
-                                    <span className="font-label text-[13px] sm:text-label-lg text-primary tabular-nums whitespace-nowrap">
+                                    <span className="font-title font-bold text-[15px] leading-6 sm:text-[19px] sm:leading-7 text-primary tabular-nums whitespace-nowrap">
                                       {formatToman(product.price)}
                                     </span>
 
@@ -778,7 +787,7 @@ export default function StorePage() {
                               </div>
                             </div>
                           </div>
-                          <div className="relative z-[2] p-2.5 pt-0 sm:p-3.5 sm:pt-0 flex flex-col gap-1.5">
+                          <div className="relative z-[2] p-2.5 pt-1 sm:p-3 sm:pt-1 flex flex-col gap-1.5">
                             <button
                               type="button"
                               data-product-action="cart"

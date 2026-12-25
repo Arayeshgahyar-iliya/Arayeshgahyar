@@ -822,17 +822,17 @@ export function HomePage() {
                           src={product.cardImage || product.image}
                           alt={product.name}
                           focal={product.imageFocal}
-                          className="aspect-[4/3] w-full border-b border-outline-variant"
+                          className="aspect-[16/11] w-full border-b border-outline-variant"
                         />
-                        <div className="p-2.5 sm:p-gutter-md flex flex-col gap-1">
-                          <span className="font-label text-[11px] sm:text-label-sm text-on-surface-variant truncate min-w-0">
+                        <div className="p-2.5 sm:p-3 flex flex-col gap-0.5">
+                          <span className="font-label font-bold text-[11px] leading-5 text-primary truncate min-w-0">
                             {product.category} ·{' '}
                             {product.supplyType === 'warehouse' ? 'انبار مرکزی' : product.sellerName}
                           </span>
-                          <h2 className="font-title text-[13px] leading-5 sm:text-title-md text-pearl line-clamp-2 break-words min-h-[40px]">
+                          <h2 className="font-title font-bold text-[14px] leading-6 sm:text-[17px] sm:leading-7 text-pearl line-clamp-2 break-words min-h-[48px] sm:min-h-[56px]">
                             {product.name}
                           </h2>
-                          <span className="font-label text-[14px] sm:text-label-lg text-primary tabular-nums whitespace-nowrap">
+                          <span className="font-title font-bold text-[15px] leading-6 sm:text-[19px] sm:leading-7 text-primary tabular-nums whitespace-nowrap">
                             {formatToman(product.price)}
                           </span>
                           <span className="font-label text-[11px] text-on-surface-variant truncate">
@@ -845,7 +845,7 @@ export function HomePage() {
                         </div>
                       </Link>
 
-                      <div className="p-2.5 pt-0 sm:p-gutter-md sm:pt-0 flex items-center gap-2">
+                      <div className="p-2.5 pt-1 sm:p-3 sm:pt-1 flex items-center gap-2">
                         <button
                           type="button"
                           disabled={outOfStock || addingProductId === product.id}

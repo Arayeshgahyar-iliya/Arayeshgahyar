@@ -186,4 +186,11 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(store, /data-no-card-link className="relative z-\[2\] cursor-default select-text"/);
   assert.match(css, /\.ay-support-btn \{[\s\S]*?radial-gradient[\s\S]*?#9333ea[\s\S]*?#4c1d95/);
   assert.match(read('src/pages/SalonsPage.tsx'), /searchParams\.get\('q'\)/);
+  const migration = read('migrations/0036_current_product_names_specs.sql');
+  for (const name of ['پیش‌بند اصلاح هاوایی مدل 03', 'قیچی اصلاح کوبالت مدل XZ', 'ماشین اصلاح وال Vapor Edition', 'واکس مو ردوان مدل S020', 'سشوار حرفه‌ای فیلیپس BHD274']) {
+    assert.match(migration, new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+  assert.match(store, /line-clamp-2 break-words min-h-\[48px\] sm:min-h-\[56px\]/);
+  assert.match(store, /font-title font-bold text-\[15px\][^"]*sm:text-\[19px\]/);
+  assert.doesNotMatch(store, /line-clamp-3 break-words min-h-\[60px\]/);
 });
