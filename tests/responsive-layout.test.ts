@@ -118,8 +118,8 @@ test('mobile dock is icon-only and compact, support sits beside it', () => {
   assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border-radius: 999px;/);
   // Clear brand border (theme tokens, so dark and light both separate
   // from the page) instead of the faint hairline.
-  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?background: linear-gradient\(180deg,[\s\S]*?var\(--color-primary\) 14%[\s\S]*?var\(--color-surface-container-high\)/);
-  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border: 1\.5px solid color-mix\(in srgb, var\(--color-primary\) 76%, var\(--color-surface-container-high\)\);/);
+  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?linear-gradient\(180deg, #123a63[\s\S]*?#071a33/);
+  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border: 1\.5px solid color-mix\(in srgb, var\(--color-gold-verified\) 72%/);
   // Top bar stays proportionate, not oversized: 48/56px row, calmer
   // glyphs and search, while touch targets stay at least 44px.
   assert.match(layout, /h-12 sm:h-14 flex items-center/);
@@ -227,7 +227,7 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(store, /<CategoryIcon active=\{active\} compact \/>/);
   assert.doesNotMatch(store, />category<\/span>/);
   assert.doesNotMatch(store, /data-no-card-link/);
-  assert.match(css, /\.ay-support-btn \{[\s\S]*?radial-gradient[\s\S]*?#c084fc[\s\S]*?#7c4dd6/);
+  assert.match(css, /\.ay-support-btn \{[\s\S]*?radial-gradient[\s\S]*?#a855f7[\s\S]*?#4c1d95/);
   assert.match(read('src/pages/SalonsPage.tsx'), /searchParams\.get\('q'\)/);
   const migration = read('migrations/0036_current_product_names_specs.sql');
   for (const name of ['پیش‌بند اصلاح هاوایی مدل 03', 'قیچی اصلاح کوبالت مدل XZ', 'ماشین اصلاح وال Vapor Edition', 'واکس مو ردوان مدل S020', 'سشوار حرفه‌ای فیلیپس BHD274']) {
