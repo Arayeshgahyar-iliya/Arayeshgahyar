@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 
 /**
@@ -163,12 +163,25 @@ export function PanelMobileMenu({
   onClose: () => void;
   onLogout?: () => void;
 }) {
+  // Lock the page behind the sheet: without this, touch scroll chains
+  // into the panel page, the browser chrome shows/hides, the dvh height
+  // keeps changing and the menu jumps and repaints while scrolling.
+  useEffect(() => {
+    const prevBody = document.body.style.overflow;
+    const prevHtml = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBody;
+      document.documentElement.style.overflow = prevHtml;
+    };
+  }, []);
   return (
     <div
-      className="ay-panel-mobile-menu w-full max-h-[86dvh] overflow-y-auto overscroll-contain rounded-t-3xl border-t border-outline bg-surface px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-3"
+      className="ay-panel-mobile-menu w-full h-[86svh] max-h-[86svh] overflow-hidden rounded-t-3xl border-t border-outline bg-surface px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col"
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="sticky top-0 z-10 -mx-3 px-3 py-1 bg-surface flex items-center justify-between">
+      <div className="shrink-0 px-1 py-1 bg-surface flex items-center justify-between">
         <span className="font-title text-title-md text-pearl">{title}</span>
         <button
           type="button"
@@ -179,6 +192,7 @@ export function PanelMobileMenu({
           <span className="material-symbols-outlined" aria-hidden="true">close</span>
         </button>
       </div>
+      <div className="ay-panel-mobile-menu-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col gap-3 pb-1">
       {groups
         .filter((group) => group.items.length > 0)
         .map((group) => (
@@ -200,6 +214,7 @@ export function PanelMobileMenu({
           <SettingsRow label="خروج از حساب" icon="logout" danger onClick={onLogout} />
         </SettingsGroup>
       )}
+      </div>
     </div>
   );
 }

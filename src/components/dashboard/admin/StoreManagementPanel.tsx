@@ -534,7 +534,7 @@ export function StoreManagementPanel({
       );
 
       if (coverFile) {
-        setCreateProgressText('در حال بارگذاری تصویر اصلی محصول...');
+        setCreateProgressText('در حال آپلود تصویر اصلی محصول…');
         try {
           const fd = new FormData();
           fd.append('file', coverFile);
@@ -554,7 +554,7 @@ export function StoreManagementPanel({
       if (galleryFiles.length > 0) {
         for (let i = 0; i < galleryFiles.length; i += 1) {
           setCreateProgressText(
-            `در حال بارگذاری تصاویر گالری (${toFaDigits(i + 1)} از ${toFaDigits(galleryFiles.length)})...`
+            `در حال آپلود تصاویر گالری (${toFaDigits(i + 1)} از ${toFaDigits(galleryFiles.length)})…`
           );
           try {
             const fd = new FormData();
