@@ -301,7 +301,7 @@ test('return flight survives the add flight finishing and lands beside the label
 
 test('add-to-cart colour catches the eye and salon cards are full-width on phones', () => {
   const css = read('src/index.css');
-  assert.match(css, /\.ay-add-cart-btn:not\(\.ay-cart-success\):not\(\.ay-cart-busy\) \{[\s\S]*?#22d3ee[\s\S]*?#0369a1[\s\S]*?244, 218, 136/);
+  assert.match(css, /\.ay-add-cart-btn:not\(\.ay-cart-success\):not\(\.ay-cart-busy\) \{[\s\S]*?#19e6e6[\s\S]*?#075985[\s\S]*?244, 218, 136/);
   const home = read('src/pages/HomePage.tsx');
   assert.match(home, /ay-salon-card[^"]*flex flex-col/);
   assert.match(home, /w-full h-44 min-\[400px\]:h-52/);
@@ -419,4 +419,13 @@ test('every upload button says uploading and panel menu scroll is locked and sta
   assert.match(menu, /h-\[86svh\][\s\S]*?overflow-hidden/);
   assert.match(menu, /ay-panel-mobile-menu-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain/);
   assert.doesNotMatch(menu, /max-h-\[86dvh\] overflow-y-auto/);
+});
+
+test('site header is truly frozen while scrolling', () => {
+  const layout = read('src/components/Layout.tsx');
+  assert.match(layout, /className="ay-fixed-top"/);
+  assert.match(layout, /topBarHeight/);
+  assert.doesNotMatch(layout, /ay-shell-header sticky/);
+  const css = read('src/index.css');
+  assert.match(css, /\.ay-fixed-top \{[\s\S]*?position: fixed;[\s\S]*?top: 0;/);
 });

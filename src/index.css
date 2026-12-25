@@ -1181,13 +1181,18 @@ button > .material-symbols-outlined, a > .material-symbols-outlined { margin-blo
   --ay-hairline: color-mix(in srgb, var(--color-outline-variant) 85%, transparent);
 }
 
-/* --- Shell: quiet sticky header, search is the hero --- */
-.ay-shell-header {
-  /* Frozen header on mobile and desktop: explicit here so a layered
-     global rule can never silently defeat the Tailwind sticky utility. */
-  position: sticky;
+/* --- Shell: frozen header, search is the hero --- */
+.ay-fixed-top {
+  /* Fixed, not sticky: sticky broke under overflow-x clip on html in
+     some mobile browsers and the header scrolled away. The measured
+     spacer in Layout keeps content clear of this frame. */
+  position: fixed;
   top: 0;
+  inset-inline: 0;
   z-index: 40;
+}
+.ay-shell-header {
+  position: relative;
   background-color: color-mix(in srgb, var(--color-surface) 97%, transparent);
   border-bottom: 1px solid var(--ay-hairline);
 }
@@ -1501,7 +1506,8 @@ html[data-theme="light"] .ay-support-btn {
   --ay-safe-left: env(safe-area-inset-left, 0px);
   --ay-safe-right: env(safe-area-inset-right, 0px);
 }
-html { scroll-behavior: auto; }
+html { scroll-behavior: auto; scroll-padding-top: 168px; }
+@media (min-width: 768px) { html { scroll-padding-top: 116px; } }
 html, body { max-width: 100%; overflow-x: clip; overflow-anchor: auto; overscroll-behavior-y: auto; }
 .ay-shell-header > div {
   padding-inline: calc(var(--ay-page-gutter) + var(--ay-safe-right)) calc(var(--ay-page-gutter) + var(--ay-safe-left));
@@ -1671,25 +1677,54 @@ html[data-theme="light"] select {
   .ay-product-grid { gap: 8px; }
 }
 
-/* Add-to-cart is the one action that must catch the eye: vivid site
-   cyan-to-blue, gold edge and a soft glow in both themes. Busy stays
+/* Add-to-cart is the one action that must catch the eye first: the
+   site's own vivid cyan (#19e6e6) flowing into deep blue, a clear gold
+   rim and a warm cyan-gold glow, so it outranks every other button on
+   the card in both themes while staying inside the brand. Busy stays
    gold, in-cart stays deep blue, so the three moments read instantly. */
 .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-busy) {
-  background-image: linear-gradient(135deg, #22d3ee 0%, #0891b2 48%, #0369a1 100%) !important;
-  background-color: #0891b2 !important;
+  background-image:
+    radial-gradient(130% 170% at 14% -30%, rgba(255,255,255,.5) 0%, rgba(255,255,255,0) 46%),
+    linear-gradient(135deg, #19e6e6 0%, #06b6d4 34%, #0284c7 68%, #075985 100%) !important;
+  background-color: #0284c7 !important;
   color: #ffffff !important;
-  border: 1px solid rgba(244, 218, 136, .85) !important;
-  box-shadow: 0 10px 26px -10px rgba(8, 145, 178, .95), 0 0 22px -6px rgba(34, 211, 238, .75), inset 0 1px 0 rgba(255,255,255,.55) !important;
-  text-shadow: 0 1px 2px rgba(3, 32, 43, .35);
+  border: 1.5px solid rgba(244, 218, 136, .95) !important;
+  box-shadow:
+    0 12px 30px -10px rgba(2, 132, 199, 1),
+    0 0 0 1px rgba(25, 230, 230, .35),
+    0 0 28px -6px rgba(25, 230, 230, .9),
+    0 6px 22px -8px rgba(229, 193, 88, .65),
+    inset 0 1px 0 rgba(255,255,255,.65),
+    inset 0 -10px 20px rgba(7, 89, 133, .45) !important;
+  text-shadow: 0 1px 3px rgba(3, 32, 43, .45);
 }
 .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-busy):hover:not(:disabled) {
-  filter: brightness(1.1);
-  box-shadow: 0 14px 32px -10px rgba(8, 145, 178, 1), 0 0 30px -4px rgba(34, 211, 238, .9), inset 0 1px 0 rgba(255,255,255,.6) !important;
+  filter: brightness(1.12) saturate(1.08);
+  box-shadow:
+    0 16px 36px -10px rgba(2, 132, 199, 1),
+    0 0 0 1px rgba(25, 230, 230, .5),
+    0 0 38px -4px rgba(25, 230, 230, 1),
+    0 8px 26px -8px rgba(229, 193, 88, .8),
+    inset 0 1px 0 rgba(255,255,255,.7),
+    inset 0 -10px 20px rgba(7, 89, 133, .4) !important;
 }
-.ay-add-cart-btn .ay-cart-icon-slot { color: #ffffff; }
+.ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-busy):active:not(:disabled) {
+  filter: brightness(1.04);
+}
+.ay-add-cart-btn .ay-cart-icon-slot { color: #ffffff; filter: drop-shadow(0 1px 3px rgba(3,32,43,.5)); }
 html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-busy) {
-  background-image: linear-gradient(135deg, #06b6d4 0%, #0284c7 55%, #075985 100%) !important;
-  box-shadow: 0 10px 26px -10px rgba(2, 132, 199, .8), 0 0 18px -6px rgba(6, 182, 212, .65), inset 0 1px 0 rgba(255,255,255,.55) !important;
+  /* Same brand flow, a shade deeper so it still pops on the light page. */
+  background-image:
+    radial-gradient(130% 170% at 14% -30%, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 46%),
+    linear-gradient(135deg, #06c8d8 0%, #0891b2 36%, #0369a1 72%, #0c4a6e 100%) !important;
+  border-color: rgba(212, 175, 55, .95) !important;
+  box-shadow:
+    0 12px 28px -10px rgba(3, 105, 161, .95),
+    0 0 0 1px rgba(6, 182, 212, .4),
+    0 0 24px -6px rgba(6, 182, 212, .85),
+    0 6px 20px -8px rgba(212, 175, 55, .6),
+    inset 0 1px 0 rgba(255,255,255,.65),
+    inset 0 -10px 20px rgba(12, 74, 110, .45) !important;
 }
 /* Salon cards on phones: full-width, no wasted side margin. */
 @media (max-width: 639px) {
