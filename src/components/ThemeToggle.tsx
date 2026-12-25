@@ -98,7 +98,7 @@ export function ThemeToggle({ variant = 'icon' }: { variant?: 'icon' | 'row' } =
         <div
           role="menu"
           aria-label="انتخاب تم سایت"
-          className={`absolute ${variant === 'row' ? 'right-0 w-full' : 'left-0 w-52'} top-[calc(100%+8px)] z-50 max-w-[calc(100vw-24px)] rounded-2xl border border-outline bg-surface-container-low shadow-2xl p-1.5`}
+          className={`absolute ${variant === 'row' ? 'right-0 w-full' : 'left-0 w-52'} top-[calc(100%+8px)] z-50 max-w-[calc(100dvw-24px)] rounded-2xl border border-outline bg-surface-container-low shadow-2xl p-1.5`}
         >
           {OPTIONS.map((option) => {
             const selected = option.value === preference;

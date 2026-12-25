@@ -1387,3 +1387,33 @@ html, body { max-width: 100%; overflow-x: clip; }
   /* iOS focus zoom guard wins over the fluid type scale. */
   #main-content :where(input, select, textarea), [role="dialog"] :where(input, select, textarea) { font-size: 16px !important; }
 }
+
+/* Fluid-system audit fixes (tested 280-1920px): every fixed/floating
+   surface respects the same gutter + safe-area math as the page, so
+   nothing clips on foldables, notched phones or landscape tablets. */
+.ay-shell-pad {
+  padding-inline: calc(var(--ay-page-gutter) + var(--ay-safe-right)) calc(var(--ay-page-gutter) + var(--ay-safe-left));
+}
+.ay-support-fab { left: calc(0.75rem + var(--ay-safe-left)); }
+@media (min-width: 640px) {
+  .ay-support-fab { left: calc(1.25rem + var(--ay-safe-left)); }
+}
+.ay-mini-nav {
+  padding-inline: calc(0.25rem + var(--ay-safe-right)) calc(0.25rem + var(--ay-safe-left));
+}
+@media (min-width: 640px) {
+  .ay-mini-nav { padding-inline: calc(0.5rem + var(--ay-safe-right)) calc(0.5rem + var(--ay-safe-left)); }
+}
+@media (max-width: 359px) {
+  /* 7 mini-app tabs on a foldable: keep the full label, shrink type. */
+  .ay-mini-nav button { font-size: 9.5px; min-height: 50px; border-radius: 12px; }
+  .ay-bottom-link span:last-child { font-size: 10.5px; }
+}
+@media (max-width: 1023px) {
+  /* iPad Safari also focus-zooms fields under 16px. */
+  #main-content :where(input, select, textarea), [role="dialog"] :where(input, select, textarea) { font-size: 16px !important; }
+}
+[role="dialog"] {
+  padding-inline: var(--ay-safe-right) var(--ay-safe-left);
+}
+[role="dialog"]:has(> .ay-tools-drawer) { padding-inline: 0; }
