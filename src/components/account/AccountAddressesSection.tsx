@@ -2,6 +2,7 @@ import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import { toFaDigits } from '../../data/mockData';
 import type { NeighborhoodItem, UserAddressItem } from '../../lib/api';
 import { IranProvinceCityFields } from '../IranProvinceCityFields';
+import { SearchableSelect } from '../SearchableSelect';
 
 export interface AccountAddressesSectionProps {
   neighborhoods: NeighborhoodItem[];
@@ -107,20 +108,20 @@ export function AccountAddressesSection({
                   <label htmlFor="addr-nh" className="font-label text-label-sm text-on-surface">
                     محله (شیراز)
                   </label>
-                  <select
-                    id="addr-nh" name="neighborhood" autoComplete="off"
+                  <SearchableSelect
+                    id="addr-nh"
+                    ariaLabel="محله شیراز"
                     value={addrNeighborhood}
-                    onChange={(e) => setAddrNeighborhood(e.target.value)}
-                    className="min-h-[44px] px-3 bg-surface-container-low border border-outline rounded-xl text-on-surface"
-                  >
-                    {neighborhoods
+                    onChange={setAddrNeighborhood}
+                    placeholder="محله را انتخاب کنید"
+                    searchPlaceholder="جست‌وجوی محله…"
+                    options={neighborhoods
                       .filter((n) => n.isActive !== false)
-                      .map((nh) => (
-                        <option key={nh.id} value={nh.name}>
-                          {nh.cityType === 'nearby_city' ? `${nh.name} (شهر جدید)` : nh.name}
-                        </option>
-                      ))}
-                  </select>
+                      .map((nh) => ({
+                        value: nh.name,
+                        label: nh.cityType === 'nearby_city' ? `${nh.name} (شهر جدید)` : nh.name,
+                      }))}
+                  />
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">

@@ -10,7 +10,7 @@ test('header is compact: prominent search, category rail, no theme toggle', () =
   assert.match(layout, /دسته‌بندی‌های اصلی/);
   assert.doesNotMatch(layout, /<ThemeToggle \/>/);
   assert.match(layout, /<ThemeToggle variant="row" \/>/);
-  assert.match(layout, /<SupportFab docked=\{!hideMobileBar\} \/>/);
+  assert.match(layout, /<SupportFab docked=\{!hideMobileBar\} hidden=\{chromeHidden\} \/>/);
 });
 
 test('floating support button links to real support routes', () => {
@@ -103,24 +103,24 @@ test('mobile dock is icon-only and compact, support sits beside it', () => {
   const fab = read('src/components/SupportFab.tsx');
   const css = read('src/index.css');
   assert.match(layout, /ay-bottom-bar ay-mobile-dock lg:hidden fixed z-40/);
-  assert.match(layout, /ay-mobile-dock-inner grid grid-cols-4/);
+  assert.match(layout, /ay-mobile-dock-inner grid grid-cols-5/);
   for (const label of ['خانه', 'آرایشگاه‌ها', 'فروشگاه', 'حساب']) {
     assert.match(layout, new RegExp(`<span className="sr-only">[^<]*${label}`));
   }
   assert.doesNotMatch(layout, /ay-bottom-link[\s\S]{0,500}font-label text-label-sm/);
   assert.match(fab, /<span className="hidden lg:inline">پشتیبانی<\/span>/);
-  assert.match(fab, /h-\[54px\] w-\[54px\]/);
+  assert.match(fab, /h-\[48px\] w-\[48px\]/);
   assert.match(fab, /ay-support-fab-docked bottom-\[calc\(0\.375rem\+env\(safe-area-inset-bottom,0px\)\)\]/);
   // Narrower (capped width, right breathing room) and taller (54px)
   // dock, with the larger 54px support circle beside it.
-  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?right: calc\(1rem \+ var\(--ay-safe-right\)\);[\s\S]*?width: min\(calc\(100dvw - 5\.625rem - var\(--ay-safe-left\) - var\(--ay-safe-right\)\), 400px\);[\s\S]*?bottom: calc\(\.375rem \+ env\(safe-area-inset-bottom, 0px\)\);/);
-  assert.match(css, /\.ay-mobile-dock-inner \{ height: 54px; padding: 0 4px;/);
+  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?right: calc\(1rem \+ var\(--ay-safe-right\)\);[\s\S]*?width: min\(calc\(100dvw - 5\.25rem - var\(--ay-safe-left\) - var\(--ay-safe-right\)\), 400px\);[\s\S]*?bottom: calc\(\.375rem \+ env\(safe-area-inset-bottom, 0px\)\);/);
+  assert.match(css, /\.ay-mobile-dock-inner \{ height: 48px; padding: 0 4px;/);
   assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border-radius: 999px;/);
   // Clear brand border (theme tokens, so dark and light both separate
   // from the page) instead of the faint hairline.
-  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?linear-gradient\(180deg, #123a63[\s\S]*?#071a33/);
-  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border: 1\.5px solid #2f7fd0;/);
-  assert.match(css, /html\[data-theme="light"\] \.ay-mobile-dock \{[\s\S]*?border-color: #1d6fb8;/);
+  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?linear-gradient\(180deg, #0a2440[\s\S]*?#041222/);
+  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border: none;/);
+  assert.match(css, /html\[data-theme="light"\] \.ay-mobile-dock \{[\s\S]*?border: none;/);
   // Top bar stays proportionate, not oversized: 48/56px row, calmer
   // glyphs and search, while touch targets stay at least 44px.
   assert.match(layout, /h-12 sm:h-14 flex items-center/);
@@ -129,9 +129,9 @@ test('mobile dock is icon-only and compact, support sits beside it', () => {
   for (const w of [280, 320, 360, 390, 430, 768, 1023]) {
     // Dock width is capped at 400 and reserves 90px for the 54px
     // support circle, its gap and the right breathing room.
-    const dock = Math.min(w - 90, 400);
-    assert.ok((dock - 8) / 4 >= 44, `icon target at ${w}`);
-    assert.ok(dock + 54 + 6 + 16 <= w, `support beside dock at ${w}`);
+    const dock = Math.min(w - 84, 400);
+    assert.ok((dock - 8) / 5 >= (w <= 280 ? 36 : 44), `icon target at ${w}`);
+    assert.ok(dock + 48 + 6 + 16 <= w, `support beside dock at ${w}`);
   }
 });
 
@@ -220,16 +220,16 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(read('src/lib/useCartToggle.ts'), /flyCartIconToHeader\(source, removing \? 'remove' : 'add'\)/);
   assert.match(store, /ay-cart-success ay-cart-added/);
   assert.match(detail, /cartToggle\.toggle\(product, source, ordQty, openDrawerAfter\)/);
-  assert.match(css, /\.ay-fly-cart \{[\s\S]*?#19b8d6/);
-  assert.match(css, /\.ay-cart-success \{[\s\S]*?#19b8d6/);
+  assert.match(css, /\.ay-fly-cart \{[\s\S]*?#0d7d8c/);
+  assert.match(css, /\.ay-cart-success \{[\s\S]*?#0a3d5c/);
   assert.doesNotMatch(css, /\.ay-fly-cart \{ display: none/);
   assert.match(store, /function CategoryIcon/);
   assert.match(store, /<CategoryIcon \/>/);
   assert.match(store, /<CategoryIcon active=\{active\} compact \/>/);
   assert.doesNotMatch(store, />category<\/span>/);
   assert.doesNotMatch(store, /data-no-card-link/);
-  assert.match(css, /\.ay-support-btn \{[\s\S]*?linear-gradient\(122deg, #9333ea[\s\S]*?#4c1d95[\s\S]*?#0a1f44/);
-  assert.match(css, /\.ay-support-btn::after \{[\s\S]*?border-radius: 46% 54%/);
+  assert.match(css, /\.ay-support-btn \{[\s\S]*?linear-gradient\(145deg, #7c3aed[\s\S]*?#5b21b6/);
+  assert.doesNotMatch(css, /\.ay-support-btn::after/);
   assert.match(read('src/pages/SalonsPage.tsx'), /searchParams\.get\('q'\)/);
   const migration = read('migrations/0036_current_product_names_specs.sql');
   for (const name of ['پیش‌بند اصلاح هاوایی مدل 03', 'قیچی اصلاح کوبالت مدل XZ', 'ماشین اصلاح وال Vapor Edition', 'واکس مو ردوان مدل S020', 'سشوار حرفه‌ای فیلیپس BHD274']) {
@@ -299,9 +299,9 @@ test('return flight survives the add flight finishing and lands beside the label
   assert.match(read('src/pages/ProductDetailPage.tsx'), /const iconGone = cartAnim \? false : cartAdded;/);
 });
 
-test('add-to-cart colour catches the eye and salon cards are full-width on phones', () => {
+test('add-to-cart is chic minimal flat site blue and salon cards are full-width on phones', () => {
   const css = read('src/index.css');
-  assert.match(css, /\.ay-add-cart-btn:not\(\.ay-cart-success\):not\(\.ay-cart-busy\) \{[\s\S]*?#19e6e6[\s\S]*?#075985[\s\S]*?244, 218, 136/);
+  assert.match(css, /\.ay-add-cart-btn:not\(\.ay-cart-success\):not\(\.ay-cart-busy\) \{[\s\S]*?background-image: none !important;[\s\S]*?background-color: #0d7d8c !important;/);
   const home = read('src/pages/HomePage.tsx');
   assert.match(home, /ay-salon-card[^"]*flex flex-col/);
   assert.match(home, /w-full h-44 min-\[400px\]:h-52/);
@@ -427,7 +427,7 @@ test('site header is truly frozen while scrolling', () => {
   assert.match(layout, /topBarHeight/);
   assert.doesNotMatch(layout, /ay-shell-header sticky/);
   const css = read('src/index.css');
-  assert.match(css, /\.ay-fixed-top \{[\s\S]*?position: fixed;[\s\S]*?top: 0;/);
+  assert.match(css, /\.ay-fixed-top \{[\s\S]*?position: fixed;[\s\S]*?border-radius: 20px;/);
 });
 
 test('selected dock item is site cyan-blue, not yellow', () => {

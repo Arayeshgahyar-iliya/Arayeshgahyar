@@ -1177,5 +1177,38 @@ test('OTP switch auto-enables with authenticator app and toggles safely', async 
   const on = await client.json('/api/v1/auth/2fa/email-otp/switch', 'POST', { enabled: true });
   assert.equal(on.status, 200);
   assert.equal(on.data.otp_2fa_enabled, true);
+
+  // Backup codes: encrypted in the database, viewable with the password,
+  // used state visible, and regenerable automatically.
+  const issued = enable.data.recoveryCodes as string[];
+  assert.equal(issued.length, 8);
+  const stored = sqlite.prepare(`SELECT code_hash, code_enc, used_at FROM totp_recovery_codes ORDER BY created_at, id`)
+    .all() as Array<{ code_hash: string; code_enc: string | null; used_at: string | null }>;
+  assert.equal(stored.length, 8);
+  for (const r of stored) {
+    assert.ok(r.code_enc && r.code_enc.includes(':'));
+    for (const plain of issued) assert.ok(!r.code_enc!.includes(plain));
+  }
+  const badView = await client.json('/api/v1/auth/2fa/recovery-codes/view', 'POST', { password: 'StrongPass123!x' });
+  assert.equal(badView.status, 401);
+  sqlite.prepare(`UPDATE totp_recovery_codes SET used_at = ? WHERE code_enc = ?`)
+    .run(new Date().toISOString(), stored[0].code_enc);
+  const view = await client.json('/api/v1/auth/2fa/recovery-codes/view', 'POST', { password: 'StrongPass123!' });
+  assert.equal(view.status, 200);
+  const viewed = view.data.codes as Array<{ code: string; used: boolean }>;
+  assert.equal(viewed.length, 8);
+  assert.equal(viewed.filter((c) => c.used).length, 1);
+  assert.deepEqual(viewed.map((c) => c.code).sort(), [...issued].sort());
+
+  const regen = await client.json('/api/v1/auth/2fa/recovery-codes/regenerate', 'POST', {
+    password: 'StrongPass123!', code,
+  });
+  assert.equal(regen.status, 200);
+  const freshCodes = regen.data.codes as Array<{ code: string; used: boolean }>;
+  assert.equal(freshCodes.length, 8);
+  assert.ok(freshCodes.every((c) => !c.used));
+  const after = sqlite.prepare(`SELECT COUNT(*) AS n FROM totp_recovery_codes WHERE code_enc IS NOT NULL AND used_at IS NULL`)
+    .get() as { n: number };
+  assert.equal(after.n, 8);
   sqlite.close();
 });

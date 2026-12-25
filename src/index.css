@@ -345,13 +345,15 @@ input, select, textarea {
   }
 
   .ay-alert-success {
-    background-color: rgba(5, 150, 105, 0.22);
-    background-image: linear-gradient(270deg, rgba(16, 185, 129, 0.28), rgba(6, 78, 59, 0.34));
-    border-color: rgba(52, 211, 153, 0.65);
+    /* Beautiful harmonious green for connection/success messages,
+       clearly green and never turquoise. */
+    background-color: rgba(22, 163, 74, 0.22);
+    background-image: linear-gradient(270deg, rgba(34, 197, 94, 0.30), rgba(20, 83, 45, 0.36));
+    border-color: rgba(74, 222, 128, 0.65);
     border-right-width: 4px;
-    border-right-color: #10b981;
-    color: #d1fae5;
-    box-shadow: 0 12px 30px -12px rgba(16, 185, 129, 0.45), inset 0 1px 0 rgba(167, 243, 208, 0.2);
+    border-right-color: #22c55e;
+    color: #dcfce7;
+    box-shadow: 0 12px 30px -12px rgba(34, 197, 94, 0.45), inset 0 1px 0 rgba(187, 247, 208, 0.2);
   }
 
   .ay-alert-error {
@@ -375,9 +377,9 @@ input, select, textarea {
   }
 
   .ay-badge-success {
-    background-color: rgba(16, 185, 129, 0.15);
-    border: 1px solid rgba(52, 211, 153, 0.45);
-    color: #6ee7b7;
+    background-color: rgba(34, 197, 94, 0.16);
+    border: 1px solid rgba(74, 222, 128, 0.55);
+    color: #86efac;
   }
 
   .ay-badge-error {
@@ -903,32 +905,25 @@ img, video, canvas, svg { max-width: 100%; }
     position: fixed; left: 0; top: 0; z-index: 90;
     width: 48px; height: 48px; border-radius: 999px;
     display: grid; place-items: center; pointer-events: none;
-    color: #06202b;
-    background: radial-gradient(circle at 32% 28%, #f4da88 0%, #e5c158 34%, #19b8d6 78%, #0e7ea8 100%);
-    border: 1px solid rgba(244, 218, 136, .9);
-    box-shadow:
-      0 0 0 5px rgba(25, 230, 230, .16),
-      0 14px 34px -8px rgba(14, 126, 168, .8),
-      0 0 28px rgba(229, 193, 88, .55),
-      inset 0 1px 0 rgba(255, 255, 255, .55);
+    color: #ffffff;
+    background: #0d7d8c;
+    border: 1px solid rgba(25, 230, 230, .35);
+    box-shadow: 0 10px 24px -12px rgba(13, 125, 140, .85);
     will-change: transform, opacity;
   }
-  .ay-fly-cart svg { width: 30px; height: 30px; filter: drop-shadow(0 2px 5px rgba(6, 32, 43, .35)); }
+  .ay-fly-cart svg { width: 26px; height: 26px; }
   .ay-cart-success {
-    background-image: linear-gradient(135deg, #19b8d6, #0e7ea8 55%, #0a5f83) !important;
-    background-color: #0e7ea8 !important;
+    background-image: none !important;
+    background-color: #0a3d5c !important;
     color: #ffffff !important;
-    border: 1px solid rgba(229, 193, 88, .85) !important;
-    box-shadow:
-      0 12px 30px -12px rgba(14, 126, 168, .9),
-      0 0 24px -6px rgba(25, 230, 230, .55),
-      inset 0 1px 0 rgba(255, 255, 255, .5) !important;
+    border: 1px solid rgba(25, 230, 230, .3) !important;
+    box-shadow: 0 6px 16px -10px rgba(10, 61, 92, .8) !important;
   }
   .ay-cart-target-pulse { animation: ay-cart-target-pulse 640ms cubic-bezier(.34,1.56,.64,1); }
   /* Cart button colour by moment: idle = site blue, busy = gold,
      in-cart = deep blue with gold edge (remove), flying return = muted. */
-  .ay-cart-busy { background-image: linear-gradient(135deg, #f4da88, #e5c158) !important; background-color: #e5c158 !important; color: #3a2b00 !important; border: 1px solid rgba(244,218,136,.9) !important; }
-  .ay-fly-cart-return { background: radial-gradient(circle at 32% 28%, #bfeef7 0%, #19b8d6 55%, #0a5f83 100%); border-color: rgba(25,230,230,.8); }
+  .ay-cart-busy { background-image: none !important; background-color: #c9a94e !important; color: #2e2403 !important; border: 1px solid rgba(201,169,78,.5) !important; box-shadow: none !important; }
+  .ay-fly-cart-return { background: #0a3d5c; border-color: rgba(25,230,230,.35); }
   /* Icon beside the label: rises away when added, drops back when removed. */
   .ay-cart-icon-slot { display: inline-flex; align-items: center; justify-content: center; overflow: hidden; transition: width 420ms cubic-bezier(.22,1,.36,1), opacity 320ms ease, transform 420ms cubic-bezier(.22,1,.36,1), margin 420ms ease; }
   .ay-cart-icon-gone { width: 0 !important; opacity: 0; transform: translateY(-22px) scale(.7); margin-inline: -3px; pointer-events: none; }
@@ -1181,15 +1176,23 @@ button > .material-symbols-outlined, a > .material-symbols-outlined { margin-blo
   --ay-hairline: color-mix(in srgb, var(--color-outline-variant) 85%, transparent);
 }
 
-/* --- Shell: frozen header, search is the hero --- */
+/* --- Shell: frozen floating header, search is the hero --- */
 .ay-fixed-top {
-  /* Fixed, not sticky: sticky broke under overflow-x clip on html in
-     some mobile browsers and the header scrolled away. The measured
-     spacer in Layout keeps content clear of this frame. */
+  /* Frozen and floating: fixed (sticky broke under overflow-x clip on
+     html in some mobile browsers), lifted off the edges with rounded
+     corners and a soft shadow. The measured spacer in Layout keeps
+     content clear of this frame. */
   position: fixed;
-  top: 0;
-  inset-inline: 0;
+  top: calc(.5rem + env(safe-area-inset-top, 0px));
+  inset-inline: clamp(.5rem, 2dvw, 1.25rem);
   z-index: 40;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 28%, var(--ay-hairline));
+  box-shadow: 0 18px 44px -18px rgba(2,10,24,.75), 0 0 0 1px rgba(25,230,230,.10), inset 0 1px 0 rgba(255,255,255,.14);
+}
+html[data-theme="light"] .ay-fixed-top {
+  box-shadow: 0 18px 40px -20px rgba(11,39,72,.45), 0 0 0 1px rgba(2,132,199,.12), inset 0 1px 0 rgba(255,255,255,.6);
 }
 .ay-shell-header {
   position: relative;
@@ -1410,53 +1413,21 @@ html[data-theme="light"] .ay-card, html[data-theme="light"] .ay-table-wrap {
   isolation: isolate;
   overflow: hidden;
   color: #ffffff;
-  /* A chic wave of colour: dark purple cresting into deep navy, with a
-     soft lavender light at the top and a navy swell rising from below
-     (the ::after layer), so the button reads purple and navy at once
-     on phones and desktop, in both themes. */
-  background:
-    radial-gradient(120% 150% at 16% -10%, rgba(233,213,255,.55) 0%, rgba(233,213,255,0) 44%),
-    radial-gradient(130% 120% at 88% 118%, rgba(30,64,175,.55) 0%, rgba(30,64,175,0) 58%),
-    linear-gradient(122deg, #9333ea 0%, #6d28d9 30%, #4c1d95 52%, #312e81 74%, #172554 90%, #0a1f44 100%);
-  border: 1.5px solid rgba(167,139,250,.85);
+  /* Simple, chic, professional: one calm deep-purple gradient, a fine
+     lavender rim and a soft shadow. No wave, no extra layers. */
+  background: linear-gradient(145deg, #7c3aed 0%, #6d28d9 55%, #5b21b6 100%);
+  border: 1.5px solid rgba(196,181,253,.75);
   box-shadow:
-    0 18px 38px -16px rgba(76,29,149,.8),
-    0 0 24px -10px rgba(124,93,217,.75),
-    inset 0 1px 0 rgba(255,255,255,.65),
-    inset 0 -12px 24px rgba(10,31,68,.45);
-  transition: transform 180ms cubic-bezier(0,0,.2,1);
+    0 14px 32px -14px rgba(91,33,182,.85),
+    inset 0 1px 0 rgba(255,255,255,.35);
+  transition: transform 180ms cubic-bezier(0,0,.2,1), box-shadow 180ms cubic-bezier(0,0,.2,1);
 }
-.ay-support-btn::after {
-  /* The wave itself: a broad navy swell with a curved crest sweeping
-     across the lower half, edged with a faint violet light. */
-  content: "";
-  position: absolute;
-  width: 175%; height: 105%;
-  left: -38%; bottom: -62%;
-  border-radius: 46% 54% 52% 48% / 58% 62% 38% 42%;
-  background: linear-gradient(180deg, rgba(56,89,199,.5) 0%, rgba(23,37,84,.72) 42%, rgba(10,31,68,.92) 100%);
-  box-shadow: 0 -1px 0 rgba(196,181,253,.55), inset 0 10px 18px rgba(147,197,253,.18);
-  transform: rotate(-7deg);
-  pointer-events: none; z-index: -1;
-}
-.ay-support-btn::before {
-  content: "";
-  position: absolute; inset: 1px 1px auto 1px; height: 48%;
-  border-radius: 999px 999px 55% 55%;
-  background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,0));
-  pointer-events: none; z-index: -1;
-}
-.ay-support-btn:hover { transform: translateY(-1px); box-shadow: 0 22px 44px -18px rgba(76,29,149,.9), 0 0 30px -9px rgba(124,93,217,.85), inset 0 1px 0 rgba(255,255,255,.75), inset 0 -12px 24px rgba(10,31,68,.5); }
+.ay-support-btn:hover { transform: translateY(-1px); box-shadow: 0 18px 38px -14px rgba(91,33,182,.95), inset 0 1px 0 rgba(255,255,255,.45); }
 .ay-support-btn:active { transform: scale(.97); }
 html[data-theme="light"] .ay-support-btn {
-  /* Same purple-to-navy wave, a shade brighter so it stays chic and
-     clearly purple against the light page. */
-  background:
-    radial-gradient(120% 150% at 16% -10%, rgba(245,208,254,.75) 0%, rgba(245,208,254,0) 46%),
-    radial-gradient(130% 120% at 88% 118%, rgba(37,99,235,.5) 0%, rgba(37,99,235,0) 58%),
-    linear-gradient(122deg, #a855f7 0%, #7c3aed 30%, #5b21b6 52%, #3730a3 74%, #1e3a8a 90%, #12275c 100%);
-  border-color: rgba(139,92,246,.8);
-  box-shadow: 0 18px 36px -18px rgba(91,33,182,.75), 0 0 22px -10px rgba(139,92,246,.8), inset 0 1px 0 rgba(255,255,255,.65), inset 0 -12px 24px rgba(18,39,92,.42);
+  background: linear-gradient(145deg, #8b5cf6 0%, #7c3aed 55%, #6d28d9 100%);
+  border-color: rgba(167,139,250,.85);
+  box-shadow: 0 14px 30px -14px rgba(109,40,217,.75), inset 0 1px 0 rgba(255,255,255,.4);
 }
 .ay-support-menu {
   border-radius: var(--ay-radius-lg);
@@ -1677,54 +1648,33 @@ html[data-theme="light"] select {
   .ay-product-grid { gap: 8px; }
 }
 
-/* Add-to-cart is the one action that must catch the eye first: the
-   site's own vivid cyan (#19e6e6) flowing into deep blue, a clear gold
-   rim and a warm cyan-gold glow, so it outranks every other button on
-   the card in both themes while staying inside the brand. Busy stays
-   gold, in-cart stays deep blue, so the three moments read instantly. */
+/* Add-to-cart: chic, minimal, harmonious. One flat site-blue surface,
+   a hairline edge and a single soft shadow — no gold rim, no glow,
+   no gloss. Busy stays muted gold, in-cart stays deep navy. */
 .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-busy) {
-  background-image:
-    radial-gradient(130% 170% at 14% -30%, rgba(255,255,255,.5) 0%, rgba(255,255,255,0) 46%),
-    linear-gradient(135deg, #19e6e6 0%, #06b6d4 34%, #0284c7 68%, #075985 100%) !important;
-  background-color: #0284c7 !important;
+  background-image: none !important;
+  background-color: #0d7d8c !important;
   color: #ffffff !important;
-  border: 1.5px solid rgba(244, 218, 136, .95) !important;
-  box-shadow:
-    0 12px 30px -10px rgba(2, 132, 199, 1),
-    0 0 0 1px rgba(25, 230, 230, .35),
-    0 0 28px -6px rgba(25, 230, 230, .9),
-    0 6px 22px -8px rgba(229, 193, 88, .65),
-    inset 0 1px 0 rgba(255,255,255,.65),
-    inset 0 -10px 20px rgba(7, 89, 133, .45) !important;
-  text-shadow: 0 1px 3px rgba(3, 32, 43, .45);
+  border: 1px solid rgba(25, 230, 230, .28) !important;
+  box-shadow: 0 6px 16px -10px rgba(13, 125, 140, .8) !important;
+  text-shadow: none;
+  letter-spacing: 0;
 }
 .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-busy):hover:not(:disabled) {
-  filter: brightness(1.12) saturate(1.08);
-  box-shadow:
-    0 16px 36px -10px rgba(2, 132, 199, 1),
-    0 0 0 1px rgba(25, 230, 230, .5),
-    0 0 38px -4px rgba(25, 230, 230, 1),
-    0 8px 26px -8px rgba(229, 193, 88, .8),
-    inset 0 1px 0 rgba(255,255,255,.7),
-    inset 0 -10px 20px rgba(7, 89, 133, .4) !important;
+  background-color: #0a6b79 !important;
+  box-shadow: 0 8px 18px -10px rgba(13, 125, 140, .85) !important;
 }
 .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-busy):active:not(:disabled) {
-  filter: brightness(1.04);
+  background-color: #085a66 !important;
 }
-.ay-add-cart-btn .ay-cart-icon-slot { color: #ffffff; filter: drop-shadow(0 1px 3px rgba(3,32,43,.5)); }
+.ay-add-cart-btn .ay-cart-icon-slot { color: #ffffff; filter: none; }
 html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-busy) {
-  /* Same brand flow, a shade deeper so it still pops on the light page. */
-  background-image:
-    radial-gradient(130% 170% at 14% -30%, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 46%),
-    linear-gradient(135deg, #06c8d8 0%, #0891b2 36%, #0369a1 72%, #0c4a6e 100%) !important;
-  border-color: rgba(212, 175, 55, .95) !important;
-  box-shadow:
-    0 12px 28px -10px rgba(3, 105, 161, .95),
-    0 0 0 1px rgba(6, 182, 212, .4),
-    0 0 24px -6px rgba(6, 182, 212, .85),
-    0 6px 20px -8px rgba(212, 175, 55, .6),
-    inset 0 1px 0 rgba(255,255,255,.65),
-    inset 0 -10px 20px rgba(12, 74, 110, .45) !important;
+  background-color: #005a8f !important;
+  border-color: rgba(0, 90, 143, .25) !important;
+  box-shadow: 0 6px 16px -10px rgba(0, 90, 143, .7) !important;
+}
+html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-busy):hover:not(:disabled) {
+  background-color: #004e7d !important;
 }
 /* Salon cards on phones: full-width, no wasted side margin. */
 @media (max-width: 639px) {
@@ -1747,36 +1697,40 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
        on the left, and a 54px height so it reads as a dock, not a line. */
     right: calc(1rem + var(--ay-safe-right));
     left: auto;
-    width: min(calc(100dvw - 5.625rem - var(--ay-safe-left) - var(--ay-safe-right)), 400px);
+    width: min(calc(100dvw - 5.25rem - var(--ay-safe-left) - var(--ay-safe-right)), 400px);
     bottom: calc(.375rem + env(safe-area-inset-bottom, 0px));
     padding: 0;
     /* Distinct raised surface in both themes: a blue-tinted gradient a
        clear step above the page background, with a brand edge, so the
        compact dock never melts into the page behind it. */
+    /* Professional deep navy, darker than before, with no border:
+       separation comes from the soft shadow alone. */
     background:
-      radial-gradient(120% 180% at 85% -40%, rgba(25,230,230,.22), rgba(25,230,230,0) 52%),
-      radial-gradient(100% 160% at 8% 130%, rgba(229,193,88,.20), rgba(229,193,88,0) 55%),
-      linear-gradient(180deg, #123a63 0%, #0b2748 55%, #071a33 100%);
-    /* Edge in the blue palette but a clear step apart from the deep
-       navy body: a sapphire-blue rim with a soft blue halo, so the
-       dock outline reads at a glance in both themes. */
-    border: 1.5px solid #2f7fd0;
+      radial-gradient(120% 180% at 85% -40%, rgba(25,230,230,.14), rgba(25,230,230,0) 52%),
+      linear-gradient(180deg, #0a2440 0%, #061a30 55%, #041222 100%);
+    border: none;
     border-radius: 999px;
-    box-shadow: 0 18px 40px -14px rgba(2,10,24,.85), 0 0 0 1px rgba(56,150,225,.45), 0 0 22px -8px rgba(47,127,208,.8), inset 0 1px 0 rgba(147,197,253,.45), inset 0 -12px 24px rgba(0,0,0,.38);
+    box-shadow: 0 18px 40px -14px rgba(2,10,24,.9), inset 0 1px 0 rgba(147,197,253,.28), inset 0 -12px 24px rgba(0,0,0,.45);
+    transition: transform 300ms cubic-bezier(.22,1,.36,1), opacity 300ms ease;
   }
   html[data-theme="light"] .ay-mobile-dock {
-    /* A deeper blue rim against the light page, same family. */
-    border-color: #1d6fb8;
-    box-shadow: 0 18px 40px -16px rgba(11,39,72,.55), 0 0 0 1px rgba(29,111,184,.4), 0 0 20px -8px rgba(29,111,184,.65), inset 0 1px 0 rgba(147,197,253,.5), inset 0 -12px 24px rgba(0,0,0,.38);
+    border: none;
+    box-shadow: 0 18px 40px -16px rgba(4,18,34,.6), inset 0 1px 0 rgba(147,197,253,.32), inset 0 -12px 24px rgba(0,0,0,.45);
   }
-  .ay-mobile-dock-inner { height: 54px; padding: 0 4px; gap: 0; }
+  /* Scrolling down on phones: dock slides away for breathing room. */
+  .ay-mobile-dock.ay-dock-hidden {
+    transform: translateY(calc(100% + 1rem));
+    opacity: 0;
+    pointer-events: none;
+  }
+  .ay-mobile-dock-inner { height: 48px; padding: 0 4px; gap: 0; }
   .ay-mobile-dock .ay-bottom-link {
-    min-height: 54px;
+    min-height: 48px;
     margin: 0;
     border-radius: 999px;
     gap: 0;
   }
-  .ay-mobile-dock .ay-bottom-link svg { width: 24px; height: 24px; }
+  .ay-mobile-dock .ay-bottom-link svg { width: 22px; height: 22px; }
   .ay-mobile-dock .ay-bottom-link { color: #b9d2ea; }
   .ay-mobile-dock .ay-bottom-link:hover { color: #ffffff; }
   .ay-mobile-dock .ay-bottom-link.text-primary {
@@ -1794,7 +1748,7 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
   }
   .ay-mobile-dock .ay-bottom-link.text-primary svg { filter: drop-shadow(0 1px 3px rgba(3,32,43,.55)); }
   .ay-support-fab { left: calc(.375rem + var(--ay-safe-left)); }
-  /* Support circle matches the taller dock height and keeps a clear
+  /* Support circle matches the compact dock height and keeps a clear
      purple edge against the page in both themes. */
   .ay-support-fab-docked .ay-support-btn { border-width: 1.5px; }
 }
@@ -1960,4 +1914,52 @@ input[type="password"]::placeholder {
   direction: rtl;
   text-align: right;
   text-overflow: ellipsis;
+}
+
+/* Phones: scrolling down collapses the header nav rail so only the
+   logo row and search stay frozen; desktop keeps the full header. */
+@media (max-width: 1023px) {
+  .ay-header-nav {
+    max-height: 56px;
+    opacity: 1;
+    overflow: hidden;
+    transition: max-height 300ms cubic-bezier(.22,1,.36,1), opacity 220ms ease;
+  }
+  .ay-header-nav-hidden {
+    max-height: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ay-header-nav, .ay-mobile-dock { transition: none !important; }
+}
+
+/* Small chic crescent switch for the email-code 2FA option. */
+.ay-crescent-switch {
+  position: relative; width: 2.75rem; height: 1.5rem; flex: none;
+  border-radius: 999px; border: 1px solid var(--color-outline);
+  background: var(--color-surface-container);
+  transition: background .25s ease, border-color .25s ease;
+}
+.ay-crescent-switch:disabled { opacity: .5; }
+.ay-crescent-switch.is-on {
+  border-color: rgb(25 230 230 / .65);
+  background: linear-gradient(120deg, #0e7490, #155e9c);
+  box-shadow: 0 4px 14px -6px rgb(25 230 230 / .55);
+}
+.ay-crescent-knob {
+  position: absolute; top: 50%; right: .1875rem;
+  width: 1.125rem; height: 1.125rem; border-radius: 999px;
+  transform: translateY(-50%);
+  background: transparent;
+  box-shadow: inset -5px 2px 0 0 #cbd5e1;
+  transition: right .25s ease, box-shadow .25s ease;
+}
+.ay-crescent-switch.is-on .ay-crescent-knob {
+  right: calc(100% - 1.3125rem);
+  box-shadow: inset -5px 2px 0 0 #f4da88;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ay-crescent-switch, .ay-crescent-knob { transition: none; }
 }

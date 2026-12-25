@@ -198,13 +198,14 @@ export function AccountPage() {
   const [totpQrDataUrl, setTotpQrDataUrl] = useState<string | null>(null);
   const [totpCopied, setTotpCopied] = useState(false);
   const [totpConfirmCode, setTotpConfirmCode] = useState('');
-  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [recoveryCodes, setRecoveryCodes] = useState<Array<{ code: string | null; used: boolean }> | null>(null);
   const [disablePassword, setDisablePassword] = useState('');
   const [disableCode, setDisableCode] = useState('');
   const [emailOtp2faSent, setEmailOtp2faSent] = useState(false);
   const [emailOtp2faCode, setEmailOtp2faCode] = useState('');
   const [devEmailOtp2faHint, setDevEmailOtp2faHint] = useState<string | null>(null);
   const [deletePassword, setDeletePassword] = useState('');
+  const [accountDeleted, setAccountDeleted] = useState(false);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
   // Telegram bot link state
@@ -801,7 +802,7 @@ export function AccountPage() {
         method: 'POST',
         body: JSON.stringify({ code: normalizeOtpDigits(totpConfirmCode) }),
       });
-      setRecoveryCodes(res.recoveryCodes);
+      setRecoveryCodes(res.recoveryCodes.map((code) => ({ code, used: false })));
       setTotpSetupData(null);
       setTotpQrDataUrl(null);
       setTotpCopied(false);
@@ -814,6 +815,35 @@ export function AccountPage() {
       setErrorMsg(err instanceof Error ? err.message : 'تأیید کد انجام نشد.');
     } finally {
       setTwoFaBusy(false);
+    }
+  };
+
+  const handleViewRecoveryCodes = async (password: string): Promise<boolean> => {
+    try {
+      const res = await apiFetch<{ ok: boolean; codes: Array<{ code: string | null; used: boolean }> }>(
+        '/api/v1/auth/2fa/recovery-codes/view',
+        { method: 'POST', body: JSON.stringify({ password }) }
+      );
+      setRecoveryCodes(res.codes);
+      return true;
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'نمایش کدهای پشتیبان انجام نشد.');
+      return false;
+    }
+  };
+
+  const handleRegenerateRecoveryCodes = async (password: string, code: string): Promise<boolean> => {
+    try {
+      const res = await apiFetch<{ ok: boolean; codes: Array<{ code: string | null; used: boolean }> }>(
+        '/api/v1/auth/2fa/recovery-codes/regenerate',
+        { method: 'POST', body: JSON.stringify({ password, code: normalizeOtpDigits(code) }) }
+      );
+      setRecoveryCodes(res.codes);
+      setFeedback('کدهای پشتیبان تازه خودکار ساخته شدند؛ کدهای قبلی دیگر کار نمی‌کنند.');
+      return true;
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ساخت کدهای پشتیبان تازه انجام نشد.');
+      return false;
     }
   };
 
@@ -1041,7 +1071,7 @@ export function AccountPage() {
         method: 'POST',
         body: JSON.stringify({ password: deletePassword, confirm: 'حذف حساب' }),
       });
-      await logout();
+      setAccountDeleted(true);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'حذف حساب انجام نشد.');
     } finally {
@@ -1504,6 +1534,8 @@ export function AccountPage() {
             totpConfirmCode={totpConfirmCode}
             setTotpConfirmCode={setTotpConfirmCode}
             recoveryCodes={recoveryCodes}
+            handleViewRecoveryCodes={handleViewRecoveryCodes}
+            handleRegenerateRecoveryCodes={handleRegenerateRecoveryCodes}
             disablePassword={disablePassword}
             setDisablePassword={setDisablePassword}
             disableCode={disableCode}
@@ -1582,6 +1614,27 @@ export function AccountPage() {
       {confirmAction === 'deleteAddress' && confirmTargetId && <ConfirmDialog title="می‌خواهید این نشانی را حذف کنید؟" body="با حذف، این نشانی دیگر برای سفارش‌های بعدی پیشنهاد نمی‌شود؛ سفارش‌های قبلی تغییری نمی‌کنند." confirmLabel="حذف این نشانی" cancelLabel="نشانی بماند" onCancel={() => { setConfirmAction(null); setConfirmTargetId(null); }} onConfirm={() => { const id = confirmTargetId; setConfirmAction(null); setConfirmTargetId(null); void handleDeleteAddress(id); }} />}
       {confirmAction === 'unlink' && <ConfirmDialog title="می‌خواهید اتصال تلگرام را قطع کنید؟" body="با قطع اتصال، ربات دیگر به حساب سایتتان وصل نیست؛ سفارش‌ها و نوبت‌های قبلی حذف نمی‌شوند و بعداً می‌توانید دوباره متصل شوید." confirmLabel="قطع اتصال تلگرام" cancelLabel="متصل بماند" onCancel={() => setConfirmAction(null)} onConfirm={() => void handleUnlinkTelegram()} />}
       {confirmAction === 'delete' && <ConfirmDialog title="آیا از حذف حساب کاربری خود اطمینان دارید؟" body="حذف همیشگی و برگشت‌ناپذیر است؛ اطلاعات شخصی و رمزنگاری‌شده پاک یا ناشناس می‌شود و فقط سوابق مالی لازم قانونی بدون هویت شما می‌ماند." confirmLabel="بله" cancelLabel="خیر" onCancel={() => setConfirmAction(null)} onConfirm={() => void handleDeleteAccount()} />}
+      {accountDeleted && (
+        <div className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center p-4 bg-black/60" role="dialog" aria-modal="true" aria-labelledby="account-deleted-title">
+          <div className="w-full max-w-md rounded-3xl border border-primary/40 bg-surface-container p-6 text-center shadow-2xl">
+            <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400" aria-hidden="true">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 9.5 18 20 6.5" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/></svg>
+            </span>
+            <h2 id="account-deleted-title" className="font-title text-title-lg text-pearl">حساب حذف شد</h2>
+            <p className="mt-2.5 font-body text-body-sm leading-7 text-on-surface-variant">
+              حساب کاربری شما با موفقیت حذف شد. از همراهی‌تان سپاسگزاریم و بابت هر خطا یا مشکلی که در این مسیر پیش آمده باشد، صمیمانه عذرخواهی می‌کنیم. امیدواریم روزی دوباره میزبان شما باشیم.
+            </p>
+            <button
+              type="button"
+              autoFocus
+              onClick={async () => { await logout(); window.location.assign('/'); }}
+              className="btn-press mt-5 min-h-[48px] w-full rounded-2xl bg-primary text-on-primary font-label text-label-md font-bold"
+            >
+              بازگشت به صفحه اصلی
+            </button>
+          </div>
+        </div>
+      )}
     </Layout>
 
   );

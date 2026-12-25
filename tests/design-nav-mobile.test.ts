@@ -241,7 +241,7 @@ test('cart icons, calm stable fly animation, drawer hierarchy, full add label', 
   assert.match(fly, /restoreIcon\(icon\);/);
   // Blue/gold identity, no orange.
   assert.doesNotMatch(css, /#f97316|249, 115, 22/);
-  assert.match(css, /ay-fly-cart \{[\s\S]*?#19b8d6/);
+  assert.match(css, /ay-fly-cart \{[\s\S]*?#0d7d8c/);
   // Drawer hierarchy + full add-to-cart label on mobile.
   assert.match(drawer, /ay-cart-drawer/);
   assert.match(css, /\.ay-cart-total \{ font-size: 18px/);
@@ -369,7 +369,7 @@ test('header shows the logged-in name beside the account button', () => {
 });
 
 test('mobile header stays frozen while scrolling', () => {
-  assert.match(css, /\.ay-fixed-top \{[^}]*position: fixed;[^}]*top: 0;[^}]*z-index: 40;/s);
+  assert.match(css, /\.ay-fixed-top \{[^}]*position: fixed;[^}]*z-index: 40;[^}]*border-radius: 20px;/s);
   assert.match(layout, /className=\"ay-fixed-top\"/);
 });
 
