@@ -1417,3 +1417,15 @@ html, body { max-width: 100%; overflow-x: clip; }
   padding-inline: var(--ay-safe-right) var(--ay-safe-left);
 }
 [role="dialog"]:has(> .ay-tools-drawer) { padding-inline: 0; }
+
+/* Search fields with an inside icon: the fluid control padding must
+   never eat the icon-side space, or the placeholder slides under the
+   magnifier (RTL: icon sits at the right/start). Restore the exact
+   icon-side padding the markup asked for, at every width. */
+input[class~="pr-10"] { padding-right: 2.75rem; }
+input[class~="pr-11"] { padding-right: 3rem; }
+input[class~="pl-12"] { padding-left: 3.25rem; }
+input[class~="pl-14"] { padding-left: 3.75rem; }
+/* Global search sheet: icon and field sit in one flex row, so the
+   field itself needs no inline padding or forced full width. */
+.ay-search-field input { width: auto; padding-inline: 0; }

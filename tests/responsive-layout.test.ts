@@ -95,3 +95,10 @@ test('fluid sizing math fits every width 280-1920 without clipping', () => {
   assert.doesNotMatch(read('src/components/SupportFab.tsx'), /100vw/);
   assert.doesNotMatch(read('src/components/ThemeToggle.tsx'), /100vw/);
 });
+
+test('search placeholder never slides under the magnifier icon', () => {
+  const css = read('src/index.css');
+  assert.match(css, /input\[class~="pr-10"\] \{ padding-right: 2\.75rem; \}/);
+  assert.match(css, /input\[class~="pr-11"\] \{ padding-right: 3rem; \}/);
+  assert.match(css, /\.ay-search-field input \{ width: auto; padding-inline: 0; \}/);
+});
