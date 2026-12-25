@@ -243,7 +243,11 @@ test('video UI layer is wired: toast, slide-over, OTP, settings, motion', () => 
   assert.doesNotMatch(read('src/pages/ProductDetailPage.tsx'), /window\.alert/);
   assert.match(read('src/components/SlideOver.tsx'), /onPrev/);
   assert.match(read('src/components/dashboard/admin/CardPaymentPanel.tsx'), /SlideOver/);
-  assert.match(read('src/components/OtpCodeInput.tsx'), /one-time-code/);
+  const otpInput = read('src/components/OtpCodeInput.tsx');
+  assert.match(otpInput, /autoComplete="one-time-code"/);
+  assert.match(otpInput, /inputMode="numeric"/);
+  assert.equal((otpInput.match(/<input/g) ?? []).length, 1, 'mobile OS autofill needs one real OTP input, not six');
+  assert.doesNotMatch(read('src/pages/LoginPage.tsx'), /SettingsGroup title="کد ورود ایمیل"|با رقم ششم خودکار بررسی می‌شود/);
   assert.match(read('src/pages/LoginPage.tsx'), /OtpCodeInput/);
   assert.match(read('src/pages/MiniAppPage.tsx'), /ay-settings-row/);
   assert.match(read('src/pages/MiniAppPage.tsx'), /miniapp\/text-receipt/);
