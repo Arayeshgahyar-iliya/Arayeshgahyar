@@ -76,7 +76,29 @@ export function useCartToggle({ cart, addToCart, updateCartQty, removeFromCart, 
     setBusyKeys((prev) => ({ ...prev, [key]: (prev[key] ?? 0) + 1 }));
 
     // Animation is decoration: start now, never lock the button for it.
-    if (!openDrawerAfter) void flyCartIconToHeader(source, removing ? 'remove' : 'add');
+    const animationPromise = openDrawerAfter
+      ? Promise.resolve()
+      : flyCartIconToHeader(source, removing ? 'remove' : 'add');
+    const clearDirection = () => {
+      if (generationRef.current[key] !== generation) return;
+      setDirections((prev) => {
+        if (!(key in prev)) return prev;
+        const copy = { ...prev };
+        delete copy[key];
+        return copy;
+      });
+    };
+    if (removing) {
+      // Keep the slot open (icon hidden by the flight) until the flyer
+      // actually lands beside the label; clearing on the fast server
+      // reply made the icon pop in early and broke the return.
+      void animationPromise.then(clearDirection, clearDirection);
+    } else if (!openDrawerAfter) {
+      // The icon has lifted away by now; collapse its slot.
+      window.setTimeout(clearDirection, 560);
+    } else {
+      clearDirection();
+    }
 
     const previous = queueRef.current[key] ?? Promise.resolve();
     const run = previous.catch(() => undefined).then(async () => {
@@ -110,11 +132,6 @@ export function useCartToggle({ cart, addToCart, updateCartQty, removeFromCart, 
           delete next[key];
           optimisticRef.current = next;
           setOptimisticQty(next);
-          setDirections((prev) => {
-            const copy = { ...prev };
-            delete copy[key];
-            return copy;
-          });
         }
       }
     });

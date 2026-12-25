@@ -270,7 +270,26 @@ test('second tap decrements and rapid taps queue in click order', async () => {
   const store = read('src/pages/StorePage.tsx');
   assert.doesNotMatch(store, /disabled=\{[^}]*busyHere/);
   const fly = read('src/lib/flyToCart.ts');
-  assert.match(fly, /iconRect\.width >= 4 \? iconRect : sourceRect/);
+  assert.match(fly, /iconRect\.width >= 4 \? iconRect : landing/);
+});
+
+test('return flight survives the add flight finishing and lands beside the label', () => {
+  const fly = read('src/lib/flyToCart.ts');
+  // Token guard: the older flight must not cancel the return flight.
+  assert.match(fly, /const token = \+\+flightToken/);
+  assert.match(fly, /const isCurrent = token === flightToken/);
+  assert.match(fly, /if \(isCurrent\) \{[\s\S]*?ownAnimation\?\.cancel/);
+  // Landing beside the label from the committed (new) label width.
+  assert.match(fly, /requestAnimationFrame/);
+  assert.match(fly, /ay-add-cart-label/);
+  assert.match(fly, /\(labelRect\.width \+ 6\) \/ 2/);
+  assert.match(fly, /direction === 'remove'[\s\S]*?endY - 30/);
+  const hook = read('src/lib/useCartToggle.ts');
+  assert.match(hook, /animationPromise\.then\(clearDirection, clearDirection\)/);
+  for (const file of ['src/pages/StorePage.tsx', 'src/pages/HomePage.tsx', 'src/pages/SalonDetailPage.tsx']) {
+    assert.match(read(file), /const iconGone = animHere \? false : inCart;/, file);
+  }
+  assert.match(read('src/pages/ProductDetailPage.tsx'), /const iconGone = cartAnim \? false : cartAdded;/);
 });
 
 test('add-to-cart colour catches the eye and salon cards are full-width on phones', () => {

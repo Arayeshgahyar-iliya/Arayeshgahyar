@@ -686,7 +686,7 @@ export default function StorePage() {
                       const outOfStock = (product.stockQty ?? 0) <= 0;
                       const inCart = cartQtyOf(product) > 0;
                       const animHere = cartToggle.directionOf(product);
-                      const iconGone = animHere === 'add' ? false : animHere === 'remove' ? true : inCart;
+                      const iconGone = animHere ? false : inCart;
                       const busyHere = cartToggle.busyOf(product);
                       return (
                         <article

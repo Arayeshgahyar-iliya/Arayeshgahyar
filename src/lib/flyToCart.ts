@@ -8,15 +8,25 @@ import { cartFlight } from './animationMath';
 let activeFlyer: HTMLElement | null = null;
 let activeAnimation: Animation | null = null;
 let pulseTimer = 0;
+let flightToken = 0;
 
 export async function flyCartIconToHeader(source: HTMLElement | null, direction: 'add' | 'remove' = 'add'): Promise<void> {
   let flyer: HTMLElement | null = null;
   let icon: HTMLElement | null = null;
   let target: HTMLElement | null = null;
   const prev = { transform: '', opacity: '', transition: '' };
+  const token = ++flightToken;
+  let ownAnimation: Animation | null = null;
   try {
     if (!source || typeof document === 'undefined') return;
     const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // Let React commit the new label/slot state first, so the landing
+    // point is computed from the label the user will actually see.
+    await new Promise<void>((resolve) => {
+      if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(() => resolve());
+      else window.setTimeout(resolve, 16);
+    });
+    if (token !== flightToken) return;
 
     // Pick the visible header cart: on desktop a hidden duplicate must
     // never win and silently cancel the flight with a zero rect.
@@ -32,7 +42,21 @@ export async function flyCartIconToHeader(source: HTMLElement | null, direction:
     // so the return flight still lands beside the label.
     const iconRect = icon.getBoundingClientRect();
     const sourceRect = source.getBoundingClientRect();
-    const from = iconRect.width >= 4 ? iconRect : sourceRect;
+    // On the second tap the slot is still collapsed (width 0) at click
+    // time. Land beside the label, where the slot re-opens, not in the
+    // middle of the button: in RTL the icon sits right of the label and
+    // the centred group shifts by half the slot as it expands.
+    const labelRect = source.querySelector<HTMLElement>('.ay-add-cart-label')?.getBoundingClientRect();
+    const slotSize = Math.min(36, Math.max(22, iconRect.height || 30));
+    const landing = labelRect && labelRect.width > 0
+      ? {
+          left: sourceRect.left + sourceRect.width / 2 + (labelRect.width + 6) / 2 - slotSize / 2,
+          top: sourceRect.top + sourceRect.height / 2 - slotSize / 2,
+          width: slotSize,
+          height: slotSize,
+        }
+      : sourceRect;
+    const from = iconRect.width >= 4 ? iconRect : landing;
     const to = target.getBoundingClientRect();
     if (!from.width || !to.width) return;
     icon.getAnimations?.().forEach((animation) => animation.cancel());
@@ -85,16 +109,28 @@ export async function flyCartIconToHeader(source: HTMLElement | null, direction:
           ],
           { duration: 650, easing: 'ease-out', fill: 'forwards' },
         )
-      : flyer.animate(
-          [
-            { transform: place(startX, startY, 0.82, 0), opacity: 0, offset: 0 },
-            { transform: place(startX, startY - firstLift, peakScale, -8), opacity: 1, offset: 0.22 },
-            { transform: place(midX, liftY, isDesktop ? 1.2 : 1.08, 5), opacity: 1, offset: 0.55 },
-            { transform: place(endX, endY + 18, 0.64, -3), opacity: 1, offset: 0.84 },
-            { transform: place(endX, endY, 0.3, 0), opacity: 0, offset: 1 },
-          ],
-          { duration, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' },
-        );
+      : direction === 'remove'
+        ? flyer.animate(
+            [
+              { transform: place(startX, startY, 0.55, 0), opacity: 0, offset: 0 },
+              { transform: place(startX, startY - firstLift * 0.45, peakScale, 8), opacity: 1, offset: 0.2 },
+              { transform: place(midX, liftY, isDesktop ? 1.2 : 1.08, -5), opacity: 1, offset: 0.55 },
+              { transform: place(endX, endY - 30, 0.72, 3), opacity: 1, offset: 0.84 },
+              { transform: place(endX, endY, 0.58, 0), opacity: 0, offset: 1 },
+            ],
+            { duration, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' },
+          )
+        : flyer.animate(
+            [
+              { transform: place(startX, startY, 0.82, 0), opacity: 0, offset: 0 },
+              { transform: place(startX, startY - firstLift, peakScale, -8), opacity: 1, offset: 0.22 },
+              { transform: place(midX, liftY, isDesktop ? 1.2 : 1.08, 5), opacity: 1, offset: 0.55 },
+              { transform: place(endX, endY + 18, 0.64, -3), opacity: 1, offset: 0.84 },
+              { transform: place(endX, endY, 0.3, 0), opacity: 0, offset: 1 },
+            ],
+            { duration, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' },
+          );
+    ownAnimation = animation;
     activeAnimation = animation;
     // Original icon lifts a little and visibly returns to its place.
     const iconAnimation = direction === 'add'
@@ -115,20 +151,27 @@ export async function flyCartIconToHeader(source: HTMLElement | null, direction:
   } catch {
     // Animation is decoration only; cart state is already saved.
   } finally {
-    try { activeAnimation?.cancel(); } catch { /* noop */ }
+    // A newer flight (the second tap) owns the shared state now: the
+    // older flight finishing must never cancel the return flight, its
+    // icon animation, or its pulse. Only clean up our own clone.
+    const isCurrent = token === flightToken;
+    if (isCurrent) {
+      try { ownAnimation?.cancel(); } catch { /* noop */ }
+      if (activeAnimation === ownAnimation) activeAnimation = null;
+    }
     flyer?.remove();
     if (activeFlyer === flyer) activeFlyer = null;
-    activeAnimation = null;
-    if (icon) {
+    if (isCurrent && icon) {
       icon.getAnimations?.().forEach((animation) => animation.cancel());
       icon.style.transform = prev.transform; icon.style.opacity = prev.opacity; icon.style.transition = prev.transition;
     }
-    if (target) {
-      target.classList.remove('ay-cart-target-pulse');
-      void target.offsetWidth;
-      target.classList.add('ay-cart-target-pulse');
+    const pulseEl = direction === 'add' ? target : source;
+    if (isCurrent && pulseEl) {
+      pulseEl.classList.remove('ay-cart-target-pulse');
+      void pulseEl.offsetWidth;
+      pulseEl.classList.add('ay-cart-target-pulse');
       window.clearTimeout(pulseTimer);
-      pulseTimer = window.setTimeout(() => target?.classList.remove('ay-cart-target-pulse'), 720);
+      pulseTimer = window.setTimeout(() => pulseEl.classList.remove('ay-cart-target-pulse'), 720);
     }
   }
 }

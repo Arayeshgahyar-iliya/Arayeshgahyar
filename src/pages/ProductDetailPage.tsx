@@ -192,7 +192,7 @@ export default function ProductDetailPage() {
   const cartAdded = cartQty > 0;
   const cartAnim = cartToggle.directionOf(product);
   const addingCart = cartToggle.busyOf(product);
-  const iconGone = cartAnim === 'add' ? false : cartAnim === 'remove' ? true : cartAdded;
+  const iconGone = cartAnim ? false : cartAdded;
   const galleryItems = Array.from(
     new Map(
       [{ src: product.image, alt: product.name, focal: product.imageFocal }, ...product.gallery]

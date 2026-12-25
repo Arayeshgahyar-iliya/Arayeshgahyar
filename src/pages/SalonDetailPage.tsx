@@ -521,7 +521,7 @@ export function SalonDetailPage() {
                       const inCart = cartToggle.qtyOf(prod) > 0;
                       const busyHere = cartToggle.busyOf(prod);
                       const animHere = cartToggle.directionOf(prod);
-                      const iconGone = animHere === 'add' ? false : animHere === 'remove' ? true : inCart;
+                      const iconGone = animHere ? false : inCart;
                       return (
                       <article
                         key={prod.id}
