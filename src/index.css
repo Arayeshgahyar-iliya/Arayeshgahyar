@@ -1448,3 +1448,23 @@ html, body { max-width: 100%; overflow-x: clip; }
 /* Global search sheet: icon and field sit in one flex row, so the
    field itself needs no inline padding or forced full width. */
 .ay-search-field input { width: auto; padding-inline: 0; }
+
+/* Every dropdown chevron in the site sits in ONE place: the inline
+   end (left in RTL), vertically centred, same size and colour in
+   both themes. Native select arrows vary by browser, so they are
+   replaced with one drawn chevron; custom dropdown buttons already
+   put expand_more at the same end. */
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2319e6e6' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: left 0.7rem center;
+  background-size: 18px 18px;
+}
+html[data-theme="light"] select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%230b6e8c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+/* Reserve chevron space so the chosen label never slides under it,
+   beating the fluid padding rule the same way search fields do. */
+#main-content select, [role="dialog"] select, select.ay-input { padding-left: 2.3rem; }

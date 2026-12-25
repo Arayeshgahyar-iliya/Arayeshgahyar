@@ -129,3 +129,15 @@ test('home dropdown labels short and service categories expanded', () => {
   assert.match(cats, /SERVICE_FILTER_OPTIONS/);
   assert.match(read('src/pages/SalonsPage.tsx'), /matchesServiceFilter\(s\.name, serviceFilter\)/);
 });
+
+test('home CTAs attractive, showcase tabs one line, dropdown chevron unified', () => {
+  const home = read('src/pages/HomePage.tsx');
+  assert.match(home, /همین حالا نوبت بگیر/);
+  assert.match(home, /آرایشگاه نزدیک من/);
+  assert.doesNotMatch(home, /رزرو آنلاین نوبت.*←|همه آرایشگاه‌ها ←/);
+  assert.match(home, /آرایشگاه‌ها<span className="inline-flex items-center justify-center min-w-\[22px\]/);
+  const css = read('src/index.css');
+  assert.match(css, /select \{[^}]*appearance: none;/);
+  assert.match(css, /background-position: left 0\.7rem center;/);
+  assert.match(css, /#main-content select, \[role="dialog"\] select, select\.ay-input \{ padding-left: 2\.3rem; \}/);
+});

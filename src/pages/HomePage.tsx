@@ -236,26 +236,30 @@ export function HomePage() {
                 </form>
               )}
 
-              {/* Primary Hero CTAs */}
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+              {/* Primary Hero CTAs: clear, attractive actions with icons,
+                  no stray arrows or dull text links. */}
+              <div className="flex flex-wrap items-center gap-2">
                 <Link
                   to="/booking"
-                  className="inline-flex items-center min-h-[44px] font-label text-label-md text-primary hover:underline underline-offset-4"
+                  className="btn-cta-gold inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 rounded-2xl font-label text-label-md font-bold whitespace-nowrap active:scale-[0.98] transition-transform"
                 >
-                  {appearance.heroPrimaryCtaLabel || 'رزرو آنلاین نوبت'} ←
+                  <span className="material-symbols-outlined text-[20px]" aria-hidden="true">calendar_month</span>
+                  {appearance.heroPrimaryCtaLabel || 'همین حالا نوبت بگیر'}
                 </Link>
                 <Link
                   to={salonsHref}
-                  className="inline-flex items-center min-h-[44px] font-label text-label-md text-on-surface-variant hover:text-pearl transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 rounded-2xl bg-surface-container border border-outline text-pearl font-label text-label-md whitespace-nowrap hover:border-primary active:scale-[0.98] transition-transform"
                 >
-                  {appearance.heroSecondaryCtaLabel || 'مشاهده روی نقشه'}
+                  <span className="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">map</span>
+                  {appearance.heroSecondaryCtaLabel || 'آرایشگاه نزدیک من'}
                 </Link>
                 {storeEnabled && (
                   <Link
                     to="/store"
-                    className="inline-flex items-center min-h-[44px] font-label text-label-md text-on-surface-variant hover:text-pearl transition-colors"
+                    className="inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 rounded-2xl bg-surface-container border border-outline text-pearl font-label text-label-md whitespace-nowrap hover:border-primary active:scale-[0.98] transition-transform"
                   >
-                    فروشگاه
+                    <span className="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">shopping_bag</span>
+                    خرید محصول اصل
                   </Link>
                 )}
               </div>
@@ -423,7 +427,7 @@ export function HomePage() {
                     : 'text-on-surface-variant hover:text-pearl hover:bg-surface-container'
                 }`}
               >
-                <span>آرایشگاه‌ها (<span className="inline-block min-w-[2ch] text-center tabular-nums">{bootstrapLoading ? '…' : toFaDigits(visibleSalons.length)}</span>)</span>
+                <span className="inline-flex items-center gap-1 whitespace-nowrap">آرایشگاه‌ها<span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 rounded-full bg-primary/15 text-primary text-[11px] font-bold tabular-nums">{bootstrapLoading ? '…' : toFaDigits(visibleSalons.length)}</span></span>
               </button>
 
               {storeEnabled && (
@@ -437,7 +441,7 @@ export function HomePage() {
                       : 'text-on-surface-variant hover:text-pearl hover:bg-surface-container'
                   }`}
                 >
-                  <span>فروشگاه (<span className="inline-block min-w-[2ch] text-center tabular-nums">{bootstrapLoading ? '…' : toFaDigits(products.length)}</span>)</span>
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap">فروشگاه<span className="inline-flex items-center justify-center min-w-[22px] h-[22px] px-1 rounded-full bg-primary/15 text-primary text-[11px] font-bold tabular-nums">{bootstrapLoading ? '…' : toFaDigits(products.length)}</span></span>
                 </button>
               )}
 
@@ -451,7 +455,7 @@ export function HomePage() {
                     : 'text-on-surface-variant hover:text-pearl hover:bg-surface-container'
                 }`}
               >
-                <span>اعتماد و نظرات</span>
+                <span className="whitespace-nowrap">اعتماد و نظرات</span>
               </button>
             </div>
 
@@ -484,10 +488,10 @@ export function HomePage() {
               >
                 <span>
                   {activeShowcase === 'store'
-                    ? 'همه محصولات ←'
+                    ? 'همه محصولات'
                     : activeShowcase === 'trust'
-                      ? 'استاندارد اعتماد ←'
-                      : 'همه آرایشگاه‌ها ←'}
+                      ? 'استاندارد اعتماد'
+                      : 'همه آرایشگاه‌ها'}
                 </span>
               </Link>
             </div>
