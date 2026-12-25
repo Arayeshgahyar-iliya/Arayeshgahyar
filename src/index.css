@@ -1405,17 +1405,34 @@ html[data-theme="light"] .ay-card, html[data-theme="light"] .ay-table-wrap {
   isolation: isolate;
   overflow: hidden;
   color: #ffffff;
+  /* A chic wave of colour: dark purple cresting into deep navy, with a
+     soft lavender light at the top and a navy swell rising from below
+     (the ::after layer), so the button reads purple and navy at once
+     on phones and desktop, in both themes. */
   background:
-    radial-gradient(120% 150% at 18% 0%, rgba(233,213,255,.65) 0%, rgba(233,213,255,0) 42%),
-    radial-gradient(110% 140% at 92% 110%, rgba(125,211,252,.28) 0%, rgba(125,211,252,0) 46%),
-    linear-gradient(135deg, #a855f7 0%, #7c3aed 42%, #6d28d9 78%, #4c1d95 100%);
-  border: 1.5px solid color-mix(in srgb, var(--color-gold-verified) 55%, rgba(233,213,255,.95));
+    radial-gradient(120% 150% at 16% -10%, rgba(233,213,255,.55) 0%, rgba(233,213,255,0) 44%),
+    radial-gradient(130% 120% at 88% 118%, rgba(30,64,175,.55) 0%, rgba(30,64,175,0) 58%),
+    linear-gradient(122deg, #6d28d9 0%, #4c1d95 34%, #312e81 62%, #172554 86%, #0a1f44 100%);
+  border: 1.5px solid rgba(167,139,250,.85);
   box-shadow:
-    0 18px 38px -16px rgba(155,126,217,.75),
-    0 0 24px -10px rgba(216,180,254,.7),
-    inset 0 1px 0 rgba(255,255,255,.7),
-    inset 0 -10px 22px rgba(124,93,191,.28);
+    0 18px 38px -16px rgba(76,29,149,.8),
+    0 0 24px -10px rgba(124,93,217,.75),
+    inset 0 1px 0 rgba(255,255,255,.65),
+    inset 0 -12px 24px rgba(10,31,68,.45);
   transition: transform 180ms cubic-bezier(0,0,.2,1);
+}
+.ay-support-btn::after {
+  /* The wave itself: a broad navy swell with a curved crest sweeping
+     across the lower half, edged with a faint violet light. */
+  content: "";
+  position: absolute;
+  width: 175%; height: 105%;
+  left: -38%; bottom: -62%;
+  border-radius: 46% 54% 52% 48% / 58% 62% 38% 42%;
+  background: linear-gradient(180deg, rgba(56,89,199,.5) 0%, rgba(23,37,84,.72) 42%, rgba(10,31,68,.92) 100%);
+  box-shadow: 0 -1px 0 rgba(196,181,253,.55), inset 0 10px 18px rgba(147,197,253,.18);
+  transform: rotate(-7deg);
+  pointer-events: none; z-index: -1;
 }
 .ay-support-btn::before {
   content: "";
@@ -1424,15 +1441,17 @@ html[data-theme="light"] .ay-card, html[data-theme="light"] .ay-table-wrap {
   background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,0));
   pointer-events: none; z-index: -1;
 }
-.ay-support-btn:hover { transform: translateY(-1px); box-shadow: 0 22px 44px -18px rgba(155,126,217,.85), 0 0 30px -9px rgba(216,180,254,.85), inset 0 1px 0 rgba(255,255,255,.75), inset 0 -10px 22px rgba(124,93,191,.3); }
+.ay-support-btn:hover { transform: translateY(-1px); box-shadow: 0 22px 44px -18px rgba(76,29,149,.9), 0 0 30px -9px rgba(124,93,217,.85), inset 0 1px 0 rgba(255,255,255,.75), inset 0 -12px 24px rgba(10,31,68,.5); }
 .ay-support-btn:active { transform: scale(.97); }
 html[data-theme="light"] .ay-support-btn {
+  /* Same purple-to-navy wave, a shade brighter so it stays chic and
+     clearly purple against the light page. */
   background:
-    radial-gradient(120% 150% at 18% 0%, rgba(245,208,254,.8) 0%, rgba(245,208,254,0) 44%),
-    radial-gradient(110% 140% at 92% 110%, rgba(125,211,252,.36) 0%, rgba(125,211,252,0) 48%),
-    linear-gradient(135deg, #b07fe8 0%, #8b5cf6 48%, #6d28d9 100%);
-  border-color: rgba(167,139,250,.65);
-  box-shadow: 0 18px 36px -18px rgba(139,114,205,.7), 0 0 22px -10px rgba(196,181,253,.75), inset 0 1px 0 rgba(255,255,255,.65), inset 0 -10px 22px rgba(124,93,191,.24);
+    radial-gradient(120% 150% at 16% -10%, rgba(245,208,254,.75) 0%, rgba(245,208,254,0) 46%),
+    radial-gradient(130% 120% at 88% 118%, rgba(37,99,235,.5) 0%, rgba(37,99,235,0) 58%),
+    linear-gradient(122deg, #7c3aed 0%, #5b21b6 34%, #3730a3 62%, #1e3a8a 86%, #12275c 100%);
+  border-color: rgba(139,92,246,.8);
+  box-shadow: 0 18px 36px -18px rgba(91,33,182,.75), 0 0 22px -10px rgba(139,92,246,.8), inset 0 1px 0 rgba(255,255,255,.65), inset 0 -12px 24px rgba(18,39,92,.42);
 }
 .ay-support-menu {
   border-radius: var(--ay-radius-lg);
@@ -1703,9 +1722,17 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
       radial-gradient(120% 180% at 85% -40%, rgba(25,230,230,.22), rgba(25,230,230,0) 52%),
       radial-gradient(100% 160% at 8% 130%, rgba(229,193,88,.20), rgba(229,193,88,0) 55%),
       linear-gradient(180deg, #123a63 0%, #0b2748 55%, #071a33 100%);
-    border: 1.5px solid color-mix(in srgb, var(--color-gold-verified) 72%, #0b2748);
+    /* Edge in the blue palette but a clear step apart from the deep
+       navy body: a sapphire-blue rim with a soft blue halo, so the
+       dock outline reads at a glance in both themes. */
+    border: 1.5px solid #2f7fd0;
     border-radius: 999px;
-    box-shadow: 0 18px 40px -14px rgba(2,10,24,.85), 0 0 0 1px rgba(25,230,230,.16), inset 0 1px 0 rgba(255,255,255,.22), inset 0 -12px 24px rgba(0,0,0,.38);
+    box-shadow: 0 18px 40px -14px rgba(2,10,24,.85), 0 0 0 1px rgba(56,150,225,.45), 0 0 22px -8px rgba(47,127,208,.8), inset 0 1px 0 rgba(147,197,253,.45), inset 0 -12px 24px rgba(0,0,0,.38);
+  }
+  html[data-theme="light"] .ay-mobile-dock {
+    /* A deeper blue rim against the light page, same family. */
+    border-color: #1d6fb8;
+    box-shadow: 0 18px 40px -16px rgba(11,39,72,.55), 0 0 0 1px rgba(29,111,184,.4), 0 0 20px -8px rgba(29,111,184,.65), inset 0 1px 0 rgba(147,197,253,.5), inset 0 -12px 24px rgba(0,0,0,.38);
   }
   .ay-mobile-dock-inner { height: 54px; padding: 0 4px; gap: 0; }
   .ay-mobile-dock .ay-bottom-link {
@@ -1829,7 +1856,8 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
    horizontal rails/tables keep both axes available to touch. */
 .ay-owner-console { overflow-x: clip; }
 .ay-owner-console #main-content { min-width: 0; overflow-anchor: none; }
-.ay-panel-mobile-menu { -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+.ay-panel-mobile-menu { contain: layout paint; }
+.ay-panel-mobile-menu-scroll { -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; }
 @media (max-width: 1023px) {
   .ay-owner-console { touch-action: pan-y pinch-zoom; }
   .ay-owner-console [class*="overflow-x-auto"] {

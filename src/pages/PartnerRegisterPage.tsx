@@ -132,7 +132,7 @@ export default function PartnerRegisterPage() {
       if (totalFiles > 0) {
         for (const [docType, fileArr] of Object.entries(selectedFiles) as [DocKey, File[]][]) {
           for (const file of fileArr) {
-            setUploadStatus(`در حال بارگذاری امن فایل ${count + 1} از ${totalFiles}...`);
+            setUploadStatus(`در حال آپلود امن فایل ${count + 1} از ${totalFiles}…`);
             const formData = new FormData();
             if (appRes.uploadToken) {
               formData.append('uploadToken', appRes.uploadToken);
@@ -568,7 +568,7 @@ export default function PartnerRegisterPage() {
                       disabled={submitting}
                       className="btn-cta-indigo w-full sm:w-auto min-h-[48px] px-7 rounded-xl font-label text-label-md inline-flex items-center justify-center disabled:opacity-50"
                     >
-                      {submitting ? 'در حال ارسال مدارک...' : 'تکمیل و ارسال درخواست عضویت'}
+                      {submitting ? (uploadStatus?.includes('آپلود') ? 'در حال آپلود…' : 'در حال ارسال مدارک…') : 'تکمیل و ارسال درخواست عضویت'}
                     </button>
                   </div>
                 </div>

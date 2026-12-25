@@ -149,7 +149,7 @@ export function ProductImageSettingsPanel({ productId }: { productId: string }) 
             setMsg('تنظیم عکس‌ها ذخیره شد و در فروشگاه و ربات اعمال می‌شود.');
           } catch (e) { setMsg(e instanceof Error ? e.message : 'ذخیره انجام نشد.'); }
           finally { setBusy(false); } }}>
-        {busy ? 'در حال ذخیره…' : 'ذخیره تنظیم عکس‌ها'}
+        {busy ? 'در حال آپلود و ذخیره…' : 'ذخیره تنظیم عکس‌ها'}
       </button>
     </div>
   );

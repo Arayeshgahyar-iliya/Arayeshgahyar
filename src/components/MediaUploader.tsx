@@ -208,7 +208,7 @@ export function MediaUploader({
 
           <div className="flex-1 min-w-0 text-center sm:text-right">
             <p className="text-sm text-[#F2F7F8]">
-              {uploading ? 'در حال بارگذاری و بررسی تصویر...' : 'فایل را اینجا بکشید و رها کنید یا از دستگاه انتخاب کنید'}
+              {uploading ? 'در حال آپلود و بررسی تصویر…' : 'فایل را اینجا بکشید و رها کنید یا از دستگاه انتخاب کنید'}
             </p>
             <p className="text-xs text-[#9EB0B8] mt-1">
               {multiple ? 'امکان بارگذاری چند تصویر و تغییر ترتیب نمایش وجود دارد.' : 'با بارگذاری جدید، تصویر قبلی جایگزین می‌شود.'}
@@ -217,12 +217,15 @@ export function MediaUploader({
 
           <button
             type="button"
+            aria-busy={uploading}
             disabled={uploading || !entityId}
             onClick={() => inputRef.current?.click()}
             className="min-h-[44px] w-full sm:w-auto px-4 rounded-xl bg-[#19D6D2] text-[#071116] font-semibold text-sm inline-flex items-center justify-center gap-2 shrink-0 disabled:opacity-50"
           >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">upload</span>
-            <span>{uploading ? 'در حال ارسال...' : singlePreviewUrl ? 'تغییر تصویر' : 'انتخاب تصویر'}</span>
+            {uploading
+              ? <span className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin shrink-0" aria-hidden="true" />
+              : <span className="material-symbols-outlined text-[18px]" aria-hidden="true">upload</span>}
+            <span>{uploading ? 'در حال آپلود…' : singlePreviewUrl ? 'تغییر تصویر' : 'انتخاب تصویر'}</span>
           </button>
         </div>
       </div>

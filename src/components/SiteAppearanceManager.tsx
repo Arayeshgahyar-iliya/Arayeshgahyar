@@ -432,7 +432,7 @@ export function SiteAppearanceManager({ onSaved }: SiteAppearanceManagerProps) {
                   <span className="material-symbols-outlined text-title-sm text-gold-verified" aria-hidden="true">
                     upload
                   </span>
-                  <span>{logoUploading ? 'در حال بارگذاری...' : 'آپلود لوگوی جدید'}</span>
+                  <span>{logoUploading ? 'در حال آپلود…' : 'آپلود لوگوی جدید'}</span>
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"

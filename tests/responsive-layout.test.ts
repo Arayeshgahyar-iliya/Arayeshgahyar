@@ -119,7 +119,8 @@ test('mobile dock is icon-only and compact, support sits beside it', () => {
   // Clear brand border (theme tokens, so dark and light both separate
   // from the page) instead of the faint hairline.
   assert.match(css, /\.ay-mobile-dock \{[\s\S]*?linear-gradient\(180deg, #123a63[\s\S]*?#071a33/);
-  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border: 1\.5px solid color-mix\(in srgb, var\(--color-gold-verified\) 72%/);
+  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border: 1\.5px solid #2f7fd0;/);
+  assert.match(css, /html\[data-theme="light"\] \.ay-mobile-dock \{[\s\S]*?border-color: #1d6fb8;/);
   // Top bar stays proportionate, not oversized: 48/56px row, calmer
   // glyphs and search, while touch targets stay at least 44px.
   assert.match(layout, /h-12 sm:h-14 flex items-center/);
@@ -227,7 +228,8 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(store, /<CategoryIcon active=\{active\} compact \/>/);
   assert.doesNotMatch(store, />category<\/span>/);
   assert.doesNotMatch(store, /data-no-card-link/);
-  assert.match(css, /\.ay-support-btn \{[\s\S]*?radial-gradient[\s\S]*?#a855f7[\s\S]*?#4c1d95/);
+  assert.match(css, /\.ay-support-btn \{[\s\S]*?linear-gradient\(122deg, #6d28d9[\s\S]*?#4c1d95[\s\S]*?#0a1f44/);
+  assert.match(css, /\.ay-support-btn::after \{[\s\S]*?border-radius: 46% 54%/);
   assert.match(read('src/pages/SalonsPage.tsx'), /searchParams\.get\('q'\)/);
   const migration = read('migrations/0036_current_product_names_specs.sql');
   for (const name of ['پیش‌بند اصلاح هاوایی مدل 03', 'قیچی اصلاح کوبالت مدل XZ', 'ماشین اصلاح وال Vapor Edition', 'واکس مو ردوان مدل S020', 'سشوار حرفه‌ای فیلیپس BHD274']) {
@@ -403,4 +405,18 @@ test('desktop login button sits beside header cart, coordinated and clear', () =
   assert.ok(cart > 0 && login > cart && login - cart < 1200, 'login immediately after cart in header actions');
   const css = read('src/index.css');
   assert.match(css, /@media \(min-width: 1024px\) \{[\s\S]*\.ay-header-login-btn \{[\s\S]*min-height: 48px;/);
+});
+
+test('every upload button says uploading and panel menu scroll is locked and stable', () => {
+  const uploader = read('src/components/MediaUploader.tsx');
+  assert.match(uploader, /uploading \? 'در حال آپلود…' :/);
+  assert.match(uploader, /aria-busy=\{uploading\}/);
+  assert.match(read('src/components/SiteAppearanceManager.tsx'), /logoUploading \? 'در حال آپلود…'/);
+  assert.match(read('src/pages/PartnerRegisterPage.tsx'), /در حال آپلود امن فایل/);
+  assert.match(read('src/components/dashboard/admin/StoreManagementPanel.tsx'), /در حال آپلود تصویر اصلی محصول/);
+  const menu = read('src/components/dashboard/PanelSettings.tsx');
+  assert.match(menu, /document\.body\.style\.overflow = 'hidden'/);
+  assert.match(menu, /h-\[86svh\][\s\S]*?overflow-hidden/);
+  assert.match(menu, /ay-panel-mobile-menu-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain/);
+  assert.doesNotMatch(menu, /max-h-\[86dvh\] overflow-y-auto/);
 });
