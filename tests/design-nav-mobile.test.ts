@@ -51,7 +51,7 @@ test('login default, register link, password rules and consent', async () => {
   assert.match(login, /autoComplete="new-password"/);
   assert.match(login, /autoComplete="username"/);
   const strength = readFileSync(new URL('../src/components/PasswordStrength.tsx', import.meta.url), 'utf8');
-  assert.match(strength, /رمز قوی/);
+  assert.doesNotMatch(strength, /اگر گوگل/);
   // Short professional consent with terms + privacy links only.
   assert.match(login, /با ساخت حساب،/);
   assert.match(login, /شرایط استفاده/);
@@ -79,17 +79,20 @@ test('hamburger tools menu: grouped settings rows on mobile and desktop', () => 
   assert.match(layout, /transition-transform duration-300/);
 });
 
-test('mandatory consent tick before sign-in and register', () => {
+test('consent tick only for first-time account creation', () => {
   const login = readFileSync(new URL('../src/pages/LoginPage.tsx', import.meta.url), 'utf8');
   assert.match(login, /useState\(false\);\n  const \[botPayload/);
-  assert.match(login, /legalConsentRow\('با ورود،'\)/);
+  assert.doesNotMatch(login, /legalConsentRow\('با ورود،'\)/);
   assert.match(login, /legalConsentRow\('با ساخت حساب،'\)/);
   assert.doesNotMatch(login, /implicitConsentNote/);
   assert.doesNotMatch(login, /accept_policies: true/);
   assert.match(login, /accept_policies: acceptedPolicies/);
-  assert.ok((login.match(/disabled=\{loading \|\| !acceptedPolicies\}/g) ?? []).length >= 5);
+  assert.ok((login.match(/disabled=\{loading \|\| !acceptedPolicies\}/g) ?? []).length >= 3);
   const google = readFileSync(new URL('../src/components/GoogleSignInButton.tsx', import.meta.url), 'utf8');
   assert.match(google, /accept_policies: acceptPolicies/);
   const auth = readFileSync(new URL('../api/src/routes/auth.ts', import.meta.url), 'utf8');
-  assert.ok((auth.match(/accept_policies !== true/g) ?? []).length >= 7);
+  assert.ok((auth.match(/accept_policies !== true/g) ?? []).length >= 4);
+  assert.match(auth, /First-time account creation requires the consent tick/);
+  const strength = readFileSync(new URL('../src/components/PasswordStrength.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(strength, /اگر گوگل/);
 });

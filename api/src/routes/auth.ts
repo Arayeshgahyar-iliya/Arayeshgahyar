@@ -246,7 +246,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const body = await readJsonBody(c);
     if (body?.accept_policies !== true) {
       return c.json(
-        { error: 'policies_required', message: 'مطالعه و پذیرش قوانین، شرایط استفاده و سیاست کوکی‌ها الزامی است.' },
+        { error: 'policies_required', message: 'برای ساخت حساب، تیک پذیرش شرایط استفاده و حریم خصوصی را بزنید.' },
         400
       );
     }
@@ -481,12 +481,8 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     }
 
     const body = await readJsonBody(c);
-    if (body?.accept_policies !== true) {
-      return c.json(
-        { error: 'policies_required', message: 'مطالعه و پذیرش قوانین، شرایط استفاده و سیاست کوکی‌ها برای ورود الزامی است.' },
-        400
-      );
-    }
+    // Consent tick is only for first-time account creation; existing
+    // users sign in without re-accepting.
     const botOk = await verifyBotProtection(c, body);
     if (!botOk) {
       return c.json(
@@ -918,12 +914,6 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     }
 
     const body = await readJsonBody(c);
-    if (body?.accept_policies !== true) {
-      return c.json(
-        { error: 'policies_required', message: 'مطالعه و پذیرش قوانین، شرایط استفاده و سیاست کوکی‌ها الزامی است.' },
-        400
-      );
-    }
     const botOk = await verifyBotProtection(c, body);
     if (!botOk) {
       return c.json(
@@ -1042,12 +1032,6 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     }
 
     const body = await readJsonBody(c);
-    if (body?.accept_policies !== true) {
-      return c.json(
-        { error: 'policies_required', message: 'مطالعه و پذیرش قوانین و سیاست کوکی‌ها الزامی است.' },
-        400
-      );
-    }
 
     const email = String(body?.email ?? '').trim().toLowerCase();
     const code = normalizeDigits(String(body?.code ?? '')).replace(/\s+/g, '');
@@ -2275,12 +2259,6 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     }
 
     const body = await readJsonBody(c);
-    if (body?.accept_policies !== true) {
-      return c.json(
-        { error: 'policies_required', message: 'پذیرش شرایط استفاده و حریم خصوصی برای ورود الزامی است.' },
-        400
-      );
-    }
     const credential = typeof body?.credential === 'string' ? body.credential : '';
     if (!credential) {
       return c.json({ error: 'missing_credential', message: 'اعتبارنامه گوگل دریافت نشد.' }, 400);
@@ -2384,6 +2362,14 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         });
       }
     } else {
+      // First-time account creation requires the consent tick;
+      // existing Google users sign in without it.
+      if (body?.accept_policies !== true) {
+        return c.json(
+          { error: 'policies_required', message: 'برای ساخت حساب، تیک پذیرش شرایط استفاده و حریم خصوصی را بزنید.' },
+          400
+        );
+      }
       // Create new customer account (never auto-elevates privileges!)
       isNewAccount = true;
       const newUserId = newUlid();

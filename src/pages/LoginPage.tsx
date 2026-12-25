@@ -208,7 +208,6 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
     e.preventDefault();
     setErrorMsg(null);
     setInfoMsg(null);
-    if (!ensurePolicyChecked()) return;
     if (/\s/.test(loginPassword) || loginPassword.length < 6) {
       setErrorMsg('رمز عبور کمتر از ۶ کاراکتر یا دارای فاصله پذیرفته نمی‌شود.');
       return;
@@ -254,7 +253,6 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
   const handleRequestEmailOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
-    if (!ensurePolicyChecked()) return;
     setInfoMsg(null);
     setLoading(true);
     try {
@@ -286,7 +284,6 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
   const handleVerifyEmailOtp = async (e?: React.FormEvent, codeOverride?: string) => {
     e?.preventDefault();
     if (loading) return;
-    if (!ensurePolicyChecked()) return;
     setErrorMsg(null);
     setInfoMsg(null);
     setLoading(true);
@@ -760,7 +757,6 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
               </form>
             ) : viewMode === 'signin' ? (
               <div className="flex flex-col gap-4">
-                {legalConsentRow('با ورود،')}
                 <GoogleSignInButton
                   clientId={securityConfig.googleClientId}
                   onSuccess={handleGoogleSuccess}
@@ -769,8 +765,8 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     setInfoMsg(null);
                     setErrorMsg(msg);
                   }}
-                  disabled={loading || !acceptedPolicies}
-                  acceptPolicies={acceptedPolicies}
+                  disabled={loading}
+                  acceptPolicies={true}
                 />
                 <div className="ay-auth-divider"><span>یا</span></div>
                 <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-surface-container-low border border-outline-variant">
@@ -859,7 +855,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
 
                     <button
                       type="submit"
-                      disabled={loading || !acceptedPolicies}
+                      disabled={loading}
                       className="btn-cta-primary btn-press min-h-[48px] px-6 rounded-xl font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60"
                     >
                       {loading ? 'در حال بررسی...' : 'ورود'}
@@ -901,7 +897,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     <BotProtectionWidget onChange={setBotPayload} resetKey={botResetKey} compact />
                     <button
                       type="submit"
-                      disabled={loading || !acceptedPolicies}
+                      disabled={loading}
                       className="btn-press min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60"
                     >
                       {loading ? 'در حال ارسال کد...' : 'ارسال کد یک‌بارمصرف به ایمیل'}
