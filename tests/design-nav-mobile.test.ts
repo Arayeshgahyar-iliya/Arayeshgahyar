@@ -326,11 +326,25 @@ test('account panel: every section visible in one simple menu', () => {
   for (const label of ['نوبت‌های من', 'سفارش‌ها', 'اعلان‌ها', 'ذخیره‌شده‌ها', 'مشخصات من', 'نشانی‌ها', 'نظرات و شکایات', 'امنیت و حریم خصوصی']) {
     assert.ok(src.includes(label), label);
   }
-  assert.ok(src.includes('grid grid-cols-4 lg:grid-cols-8'));
+  // Grouped menu management: titled groups with scannable rows that
+  // show each section's current value, not one flat tile grid.
+  assert.ok(src.includes("title: 'رزرو و خرید'"));
+  assert.ok(src.includes("title: 'حساب من'"));
+  assert.ok(src.includes('accountNavGroups.map((group)'));
+  assert.ok(src.includes('grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4'));
   assert.ok(!src.includes('aria-label="خلاصه حساب"'));
   for (const tab of ['profile', 'bookings', 'orders', 'activity', 'saved', 'addresses', 'notifications', 'security']) {
     assert.ok(src.includes(`activeTab === '${tab}'`), tab);
   }
+  // Permanent deletion asks exactly this, with «بله»/«خیر» and «خیر»
+  // as the default (ConfirmDialog auto-focuses the cancel button).
+  assert.ok(src.includes('title="آیا از حذف حساب کاربری خود اطمینان دارید؟"'));
+  assert.ok(src.includes('confirmLabel="بله" cancelLabel="خیر"'));
+  const dialog = readFileSync(new URL('../src/components/ConfirmDialog.tsx', import.meta.url), 'utf8');
+  assert.match(dialog, /autoFocus[^>]*onClick=\{onCancel\}/);
+  // Logout sits under the account menu, neutral, away from deletion.
+  assert.ok(src.includes('label="خروج از حساب" hint="حساب و داده‌های شما می‌ماند'));
+  assert.ok(!src.includes('label="خروج از حساب" icon="logout" danger'));
 });
 
 test('mobile header stays frozen while scrolling', () => {

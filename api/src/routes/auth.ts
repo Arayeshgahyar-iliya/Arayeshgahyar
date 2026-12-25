@@ -2152,6 +2152,8 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const stmts = [
       c.env.DB.prepare(
         `UPDATE users SET email = ?, phone = NULL, full_name = 'کاربر حذف‌شده',
+                email_enc = NULL, email_fp = NULL, phone_enc = NULL, phone_fp = NULL,
+                full_name_enc = NULL,
                 password_hash = NULL, totp_secret_enc = NULL, totp_enabled = 0, otp_2fa_enabled = 0,
                 google_sub = NULL, avatar_url = '', salon_id = NULL, is_active = 0,
                 email_verified_at = NULL, deleted_at = ?, updated_at = ?

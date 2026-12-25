@@ -1688,8 +1688,12 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
    round support button beside it on the same baseline. */
 @media (max-width: 1023px) {
   .ay-mobile-dock {
-    right: calc(.375rem + var(--ay-safe-right));
-    left: calc(3.5rem + var(--ay-safe-left));
+    /* Narrower and taller than the full-width strip: capped width with
+       breathing room on the right, room for the larger support circle
+       on the left, and a 54px height so it reads as a dock, not a line. */
+    right: calc(1rem + var(--ay-safe-right));
+    left: auto;
+    width: min(calc(100dvw - 5.625rem - var(--ay-safe-left) - var(--ay-safe-right)), 400px);
     bottom: calc(.375rem + env(safe-area-inset-bottom, 0px));
     padding: 0;
     /* Distinct raised surface in both themes: a blue-tinted gradient a
@@ -1702,16 +1706,16 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
     border-radius: 999px;
     box-shadow: 0 16px 36px -14px rgba(0,0,0,.72), 0 0 0 1px color-mix(in srgb, var(--color-primary) 18%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-primary) 34%, transparent);
   }
-  .ay-mobile-dock-inner { height: 44px; padding: 0 3px; gap: 0; }
+  .ay-mobile-dock-inner { height: 54px; padding: 0 4px; gap: 0; }
   .ay-mobile-dock .ay-bottom-link {
-    min-height: 44px;
+    min-height: 54px;
     margin: 0;
     border-radius: 999px;
     gap: 0;
   }
-  .ay-mobile-dock .ay-bottom-link svg { width: 22px; height: 22px; }
+  .ay-mobile-dock .ay-bottom-link svg { width: 24px; height: 24px; }
   .ay-support-fab { left: calc(.375rem + var(--ay-safe-left)); }
-  /* Support circle matches the compact dock height and keeps a clear
+  /* Support circle matches the taller dock height and keeps a clear
      purple edge against the page in both themes. */
   .ay-support-fab-docked .ay-support-btn { border-width: 1.5px; }
 }
