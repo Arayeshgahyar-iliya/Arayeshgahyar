@@ -657,7 +657,34 @@ export function SiteAppearanceManager({ onSaved }: SiteAppearanceManagerProps) {
               <button type="button" className="min-h-[44px] px-4 rounded-xl border border-outline shrink-0" onClick={() => updateAppearance('announcementBarColor', '#e5c158')}>برگشت به پیش‌فرض</button>
             </span>
           </label>
-          <div aria-hidden="true" className="min-h-[40px] rounded-xl flex items-center justify-center px-3 text-center font-label text-label-sm" style={{ backgroundColor: appearance.announcementBarColor || '#e5c158', color: readableOn(appearance.announcementBarColor || '#e5c158') }}>
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="رنگ‌های آماده بند بالای سایت">
+            {[
+              { name: 'طلایی لوکس', color: '#e5c158' },
+              { name: 'فیروزه‌ای سایت', color: '#19e6e6' },
+              { name: 'آبی یاقوتی', color: '#0e5aa8' },
+              { name: 'آبی عمیق شب', color: '#0b2a52' },
+              { name: 'بنفش سلطنتی', color: '#6d28d9' },
+              { name: 'سبز زمردی', color: '#047857' },
+              { name: 'رز شیک', color: '#be185d' },
+              { name: 'مشکی طلایی', color: '#17130a' },
+            ].map((preset) => {
+              const selected = (appearance.announcementBarColor || '#e5c158').toLowerCase() === preset.color;
+              return (
+                <button
+                  key={preset.color}
+                  type="button"
+                  aria-pressed={selected}
+                  onClick={() => updateAppearance('announcementBarColor', preset.color)}
+                  className={`btn-press min-h-[44px] px-2.5 rounded-full border-2 font-label text-label-sm inline-flex items-center gap-1.5 ${selected ? 'border-primary bg-primary/12 text-pearl' : 'border-outline-variant bg-surface-container-low text-pearl hover:border-primary'}`}
+                >
+                  <span aria-hidden="true" className="w-5 h-5 rounded-full border border-black/20 shrink-0" style={{ background: `linear-gradient(135deg, ${preset.color}, color-mix(in srgb, ${preset.color} 55%, #000))` }} />
+                  {preset.name}
+                  {selected && <span className="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">check</span>}
+                </button>
+              );
+            })}
+          </div>
+          <div aria-hidden="true" className="min-h-[40px] rounded-xl flex items-center justify-center px-3 text-center font-label text-label-sm" style={{ background: `linear-gradient(90deg, color-mix(in srgb, ${appearance.announcementBarColor || '#e5c158'} 55%, #000), ${appearance.announcementBarColor || '#e5c158'} 45%, color-mix(in srgb, ${appearance.announcementBarColor || '#e5c158'} 70%, #fff))`, color: readableOn(appearance.announcementBarColor || '#e5c158') }}>
             {draft.announcementText || 'پیش‌نمایش بند بالای سایت'}
           </div>
           <p className="text-body-sm text-on-surface-variant">رنگ متن بند خودکار خوانا می‌شود و با ذخیره روی موبایل و دسکتاپ اعمال می‌شود.</p>

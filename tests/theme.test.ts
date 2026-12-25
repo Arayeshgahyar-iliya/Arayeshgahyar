@@ -130,4 +130,6 @@ test('owner manages the top announcement bar colour end to end', () => {
   assert.ok(manager.includes("updateAppearance('announcementBarColor'"));
   assert.ok(layout.includes('appearance.announcementBarColor'));
   assert.ok(security.includes('announcementBarColor'));
+  assert.ok(manager.includes('طلایی لوکس') && manager.includes('فیروزه‌ای سایت') && manager.includes('آبی یاقوتی'));
+  assert.ok(layout.includes('linear-gradient(90deg, color-mix'));
 });
