@@ -314,7 +314,8 @@ export function AccountSecuritySection({
                     <input
                       id="sec-otp-code"
                       type="text"
-                      inputMode="numeric"
+                      inputMode="numeric" pattern="[0-9]*" enterKeyHint="done"
+                      name="one-time-code" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false}
                       maxLength={6}
                       required
                       dir="ltr"
@@ -430,7 +431,8 @@ export function AccountSecuritySection({
                       <input
                         id="verify-email-code"
                         type="text"
-                        inputMode="numeric"
+                        inputMode="numeric" pattern="[0-9]*" enterKeyHint="done"
+                        name="one-time-code" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false}
                         maxLength={6}
                         required
                         dir="ltr"
@@ -534,7 +536,8 @@ export function AccountSecuritySection({
                       <input
                         id="totp-confirm-code"
                         type="text"
-                        inputMode="numeric"
+                        inputMode="numeric" pattern="[0-9]*" enterKeyHint="done"
+                        name="one-time-code" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false}
                         maxLength={6}
                         required
                         dir="ltr"
@@ -733,7 +736,7 @@ export function AccountSecuritySection({
                       value={telegramConfirmCode}
                       onChange={(e) => setTelegramConfirmCode(e.target.value)}
                       placeholder="ABCD2345"
-                      name="one-time-code" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+                      autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false}
                       className="ay-input min-h-[44px] flex-1 text-left uppercase"
                     />
                     <button

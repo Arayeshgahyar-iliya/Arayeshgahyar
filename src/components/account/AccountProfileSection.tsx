@@ -256,7 +256,8 @@ export function AccountProfileSection({
                     <form onSubmit={handleVerifyEmail} className="flex gap-2">
                       <input
                         type="text"
-                        inputMode="numeric"
+                        inputMode="numeric" pattern="[0-9]*" enterKeyHint="done"
+                        name="one-time-code" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false}
                         maxLength={6}
                         required
                         dir="ltr"
@@ -354,7 +355,8 @@ export function AccountProfileSection({
                       <input
                         id="confirm-new-email-code"
                         type="text"
-                        inputMode="numeric"
+                        inputMode="numeric" pattern="[0-9]*" enterKeyHint="done"
+                        name="one-time-code" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false}
                         maxLength={6}
                         required
                         dir="ltr"

@@ -296,7 +296,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
       setResendIn(60);
       setEmailOtpCode('');
       setDevOtpHint(res.devOtpHint || null);
-      setInfoMsg(res.message || 'کد ورود ۶ رقمی به ایمیل شما ارسال شد.');
+      setInfoMsg(null);
     } catch (err) {
       setBotResetKey((k) => k + 1);
       setErrorMsg(err instanceof Error ? err.message : 'ارسال کد ورود انجام نشد.');
@@ -359,9 +359,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
       setTwoFaEmailSent(true);
       setTotpCode('');
       setResendIn(60);
-      setInfoMsg(res.devOtpHint
-        ? `کد آزمایشی محیط توسعه: ${res.devOtpHint}`
-        : `کد ۶ رقمی به ${res.maskedEmail ?? 'ایمیل حساب'} ارسال شد؛ هرزنامه را هم ببینید.`);
+setInfoMsg(res.devOtpHint ? `کد آزمایشی محیط توسعه: ${res.devOtpHint}` : null);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'ارسال کد ایمیل انجام نشد.');
     } finally {
@@ -416,7 +414,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
       setResetSent(true);
       setResetCode('');
       setDevResetHint(res.devResetHint || null);
-      setInfoMsg(res.message || 'کد ۶ رقمی بازیابی به ایمیل ثبت‌شده ارسال شد.');
+      setInfoMsg(null);
     } catch (err) {
       setBotResetKey((k) => k + 1);
       setErrorMsg(err instanceof Error ? err.message : 'ارسال کد بازیابی انجام نشد.');
@@ -582,7 +580,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
           : 'ورود سریع مهمان';
 
   const subtitleText = challengeToken
-    ? 'روش تأیید را انتخاب کنید و کد ۶ رقمی را وارد کنید.'
+    ? 'کد ۶ رقمی را وارد کنید.'
     : viewMode === 'forgot'
       ? 'کد تأیید به ایمیل حساب ارسال می‌شود.'
       : viewMode === 'guest'
@@ -755,109 +753,38 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
             )}
 
             {challengeToken ? (
-              <form onSubmit={handleVerify2FA} className="flex flex-col gap-3">
-                <SettingsGroup title="روش تأیید">
-                  {twoFactor?.methods.totp !== false && (
-                    <SettingsRow
-                      label="برنامه کدساز"
-                      icon="phonelink_lock"
-                      value={twoFaMethod === 'totp' ? 'انتخاب‌شده' : 'کد ۶ رقمی'}
-                      active={twoFaMethod === 'totp'}
-                      onClick={() => { setTwoFaMethod('totp'); setTotpCode(''); setErrorMsg(null); }}
-                    />
-                  )}
-                  {twoFactor?.methods.emailOtp && (
-                    <SettingsRow
-                      label="کد ایمیل"
-                      icon="mail"
-                      value={twoFactor.maskedEmail ?? 'ایمیل حساب'}
-                      active={twoFaMethod === 'email_otp'}
-                      onClick={() => { setTwoFaMethod('email_otp'); setTotpCode(''); setErrorMsg(null); }}
-                    />
-                  )}
-                </SettingsGroup>
+              <form onSubmit={handleVerify2FA} className="flex flex-col gap-4 pt-1">
+                {twoFactor?.methods.totp !== false && twoFactor?.methods.emailOtp && (
+                  <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-surface-container-low border border-outline-variant" role="group" aria-label="روش تأیید">
+                    <button type="button" aria-pressed={twoFaMethod === 'totp'} onClick={() => { setTwoFaMethod('totp'); setUseRecoveryCode(false); setTotpCode(''); setErrorMsg(null); }} className={`min-h-[44px] rounded-lg font-label text-label-sm transition-colors ${twoFaMethod === 'totp' ? 'bg-primary text-on-primary font-bold' : 'text-on-surface-variant hover:text-pearl'}`}>برنامه کدساز</button>
+                    <button type="button" aria-pressed={twoFaMethod === 'email_otp'} onClick={() => { setTwoFaMethod('email_otp'); setUseRecoveryCode(false); setTotpCode(''); setErrorMsg(null); }} className={`min-h-[44px] rounded-lg font-label text-label-sm transition-colors ${twoFaMethod === 'email_otp' ? 'bg-primary text-on-primary font-bold' : 'text-on-surface-variant hover:text-pearl'}`}>کد ایمیل</button>
+                  </div>
+                )}
 
                 {twoFaMethod === 'email_otp' && !twoFaEmailSent ? (
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => void handleRequest2faEmailCode()}
-                    className="btn-cta-primary btn-press min-h-[48px] px-6 rounded-xl font-label text-label-lg disabled:opacity-60"
-                  >
+                  <button type="button" disabled={loading} onClick={() => void handleRequest2faEmailCode()} className="btn-cta-primary btn-press min-h-[48px] px-6 rounded-xl font-label text-label-lg disabled:opacity-60">
                     {loading ? 'در حال ارسال کد…' : `ارسال کد به ${twoFactor?.maskedEmail ?? 'ایمیل حساب'}`}
                   </button>
                 ) : (
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="login-2fa-code" className="font-label text-label-md text-on-surface">
-                      {twoFaMethod === 'email_otp' ? 'کد ۶ رقمی ایمیل' : 'کد ۶ رقمی برنامه یا کد پشتیبان'}
-                    </label>
-                    {useRecoveryCode ? (
-                      <input
-                        id="login-2fa-code"
-                        type="text"
-                        required
-                        dir="ltr"
-                        name="one-time-code" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false}
-                        value={totpCode}
-                        onChange={(e) => setTotpCode(e.target.value)}
-                        placeholder="کد پشتیبان"
-                        className="min-h-[48px] px-4 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-title-md tracking-widest focus:border-primary focus:outline-none"
-                      />
-                    ) : (
-                    <OtpCodeInput
-                      id="login-2fa-code"
-                      value={totpCode}
-                      disabled={loading}
-                      state={errorMsg ? 'error' : 'idle'}
-                      onChange={(v) => { setTotpCode(v); if (errorMsg) setErrorMsg(null); }}
-                      onComplete={(code) => void handleVerify2FA(undefined, code)}
-                    />
-                    )}
-                    <p className="font-label text-label-sm text-on-surface-variant text-center">
-                      {useRecoveryCode ? 'کد پشتیبان یک‌بارمصرف است.' : 'با رقم ششم خودکار بررسی می‌شود.'}
+                  <>
+                    <p className="text-center font-body text-body-sm text-on-surface-variant">
+                      {useRecoveryCode ? 'کد پشتیبان را وارد کنید.' : twoFaMethod === 'email_otp' ? <>کد به <span dir="ltr" className="text-pearl">{twoFactor?.maskedEmail ?? 'ایمیل حساب'}</span> ارسال شد.</> : 'کد برنامه کدساز را وارد کنید.'}
                     </p>
-                    {twoFaMethod === 'totp' && (
-                      <button
-                        type="button"
-                        onClick={() => { setUseRecoveryCode((v) => !v); setTotpCode(''); setErrorMsg(null); }}
-                        className="self-center font-label text-label-md text-primary hover:underline"
-                      >
-                        {useRecoveryCode ? 'استفاده از کد برنامه کدساز' : 'کد پشتیبان دارم'}
-                      </button>
+                    {useRecoveryCode ? (
+                      <input id="login-2fa-code" type="text" required dir="ltr" autoFocus name="one-time-code" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false} value={totpCode} onChange={(e) => setTotpCode(e.target.value)} placeholder="کد پشتیبان" aria-label="کد پشتیبان" className="mx-auto min-h-[52px] w-full max-w-[21rem] px-4 text-center bg-surface-container-low border border-outline rounded-2xl text-on-surface font-body text-title-md tracking-widest focus:border-primary focus:outline-none" />
+                    ) : (
+                      <OtpCodeInput id="login-2fa-code" value={totpCode} disabled={loading} state={errorMsg ? 'error' : 'idle'} onChange={(v) => { setTotpCode(v); if (errorMsg) setErrorMsg(null); }} onComplete={(code) => void handleVerify2FA(undefined, code)} />
                     )}
-                    {twoFaMethod === 'email_otp' && (
-                      <button
-                        type="button"
-                        disabled={loading || resendIn > 0}
-                        onClick={() => void handleRequest2faEmailCode()}
-                        className="self-center font-label text-label-md text-primary hover:underline disabled:text-on-surface-variant disabled:no-underline"
-                      >
-                        {resendIn > 0 ? `ارسال دوباره کد تا ${resendIn} ثانیه دیگر` : 'ارسال دوباره کد به ایمیل'}
-                      </button>
-                    )}
-                  </div>
+                    <div className="flex items-center justify-center gap-5">
+                      {twoFaMethod === 'totp' && <button type="button" onClick={() => { setUseRecoveryCode((v) => !v); setTotpCode(''); setErrorMsg(null); }} className="min-h-[44px] font-label text-label-md text-primary hover:underline">{useRecoveryCode ? 'کد برنامه کدساز' : 'کد پشتیبان دارم'}</button>}
+                      {twoFaMethod === 'email_otp' && <button type="button" disabled={loading || resendIn > 0} onClick={() => void handleRequest2faEmailCode()} className="min-h-[44px] font-label text-label-md text-primary hover:underline disabled:text-on-surface-variant disabled:no-underline">{resendIn > 0 ? `ارسال دوباره تا ${resendIn} ثانیه دیگر` : 'ارسال دوباره کد'}</button>}
+                    </div>
+                  </>
                 )}
-                <div className="flex items-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setChallengeToken(null);
-                      setTwoFactor(null);
-                      setTotpCode('');
-                      setErrorMsg(null);
-                    }}
-                    className="btn-press min-h-[46px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md"
-                  >
-                    بازگشت به ورود
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={loading || (twoFaMethod === 'email_otp' && !twoFaEmailSent)}
-                    className="btn-press flex-1 min-h-[46px] rounded-xl bg-primary text-on-primary font-label text-label-lg disabled:opacity-60"
-                  >
-                    {loading ? 'در حال بررسی کد…' : 'تأیید کد و ورود به حساب'}
-                  </button>
-                </div>
+                <button type="submit" disabled={loading || (twoFaMethod === 'email_otp' && !twoFaEmailSent) || (!useRecoveryCode && totpCode.length !== 6)} className="btn-press min-h-[48px] rounded-xl bg-primary text-on-primary font-label text-label-lg disabled:opacity-60">
+                  {loading ? 'در حال بررسی کد…' : 'تأیید کد و ورود به حساب'}
+                </button>
+                <button type="button" onClick={() => { setChallengeToken(null); setTwoFactor(null); setTotpCode(''); setErrorMsg(null); }} className="self-center min-h-[44px] px-3 font-label text-label-md text-on-surface-variant hover:text-pearl hover:underline">بازگشت به ورود</button>
               </form>
             ) : viewMode === 'signin' ? (
               <div className="flex flex-col gap-3">
@@ -1021,64 +948,16 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     </p>
                   </form>
                 ) : (
-                  <form onSubmit={handleVerifyEmailOtp} className="flex flex-col gap-3">
-                    <SettingsGroup title="کد ورود ایمیل">
-                      <SettingsRow label="ایمیل مقصد" icon="mail" value={<span dir="ltr">{loginEmail}</span>} />
-                      <SettingsRow label="اعتبار کد" icon="schedule" value="۱۰ دقیقه" />
-                    </SettingsGroup>
-                    <p className="font-label text-label-sm text-on-surface-variant text-center">هرزنامه را هم ببینید.</p>
-                    {devOtpHint && (
-                      <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/40 text-primary font-label text-label-md tabular-nums">
-                        کد آزمایشی محیط توسعه: <strong dir="ltr">{devOtpHint}</strong>
-                      </div>
-                    )}
-                    <div className="flex flex-col gap-1.5">
-                      <label htmlFor="otp-login-code" className="font-label text-label-md text-on-surface">
-                        کد ۶ رقمی
-                      </label>
-                      <OtpCodeInput id="otp-login-code" value={emailOtpCode} disabled={loading}
-                        state={errorMsg ? 'error' : 'idle'}
-                        onChange={(v) => { setEmailOtpCode(v); if (errorMsg) setErrorMsg(null); }}
-                        onComplete={(code) => void handleVerifyEmailOtp(undefined, code)} />
-                      <p className="font-label text-label-sm text-on-surface-variant text-center">با رقم ششم خودکار بررسی می‌شود.</p>
-                      <button
-                        type="button"
-                        disabled={loading || resendIn > 0}
-                        onClick={() => {
-                          setOtpSent(false);
-                          setEmailOtpCode('');
-                          setDevOtpHint(null);
-                          setErrorMsg(null);
-                          setInfoMsg(null);
-                          setBotResetKey((k) => k + 1);
-                        }}
-                        className="self-center font-label text-label-md text-primary hover:underline disabled:text-on-surface-variant disabled:no-underline"
-                      >
-                        {resendIn > 0 ? `ارسال دوباره کد تا ${resendIn} ثانیه دیگر` : 'ارسال دوباره کد به ایمیل'}
-                      </button>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOtpSent(false);
-                          setEmailOtpCode('');
-                          setDevOtpHint(null);
-                          setErrorMsg(null);
-                          setInfoMsg(null);
-                          setBotResetKey((k) => k + 1);
-                        }}
-                        className="btn-press min-h-[46px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md"
-                      >
-                        تغییر ایمیل
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={loading || emailOtpCode.length !== 6}
-                        className="btn-press flex-1 min-h-[46px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg disabled:opacity-60"
-                      >
-                        {loading ? 'در حال تأیید کد…' : 'تأیید کد و ورود به حساب'}
-                      </button>
+                  <form onSubmit={handleVerifyEmailOtp} className="flex flex-col gap-4 pt-1">
+                    <p className="text-center font-body text-body-sm text-on-surface-variant">کد به <span dir="ltr" className="text-pearl">{loginEmail}</span> ارسال شد.</p>
+                    {devOtpHint && <p className="text-center font-label text-label-md text-primary tabular-nums">کد آزمایشی محیط توسعه: <strong dir="ltr">{devOtpHint}</strong></p>}
+                    <OtpCodeInput id="otp-login-code" value={emailOtpCode} disabled={loading} state={errorMsg ? 'error' : 'idle'} onChange={(v) => { setEmailOtpCode(v); if (errorMsg) setErrorMsg(null); }} onComplete={(code) => void handleVerifyEmailOtp(undefined, code)} />
+                    <button type="submit" disabled={loading || emailOtpCode.length !== 6} className="btn-press min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg disabled:opacity-60">
+                      {loading ? 'در حال تأیید کد…' : 'تأیید کد و ورود به حساب'}
+                    </button>
+                    <div className="flex items-center justify-center gap-5">
+                      <button type="button" disabled={loading || resendIn > 0} onClick={() => { setOtpSent(false); setEmailOtpCode(''); setDevOtpHint(null); setErrorMsg(null); setInfoMsg(null); setBotResetKey((k) => k + 1); }} className="min-h-[44px] font-label text-label-md text-primary hover:underline disabled:text-on-surface-variant disabled:no-underline">{resendIn > 0 ? `ارسال دوباره تا ${resendIn} ثانیه دیگر` : 'ارسال دوباره کد'}</button>
+                      <button type="button" onClick={() => { setOtpSent(false); setEmailOtpCode(''); setDevOtpHint(null); setErrorMsg(null); setInfoMsg(null); setBotResetKey((k) => k + 1); }} className="min-h-[44px] font-label text-label-md text-on-surface-variant hover:text-pearl hover:underline">تغییر ایمیل</button>
                     </div>
                   </form>
                 )}
@@ -1124,9 +1003,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                 <form onSubmit={handleForgotConfirm} className="flex flex-col gap-3">
                   {/* Lets Google Password Manager offer a strong password for this account. */}
                   <input type="hidden" name="username" autoComplete="username" value={resetEmail} readOnly />
-                  <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface-variant">
-                    کد بازیابی به <strong dir="ltr" className="text-pearl">{resetEmail}</strong> ارسال شد.
-                  </div>
+                  <p className="text-center font-body text-body-sm text-on-surface-variant">کد بازیابی به <strong dir="ltr" className="text-pearl">{resetEmail}</strong> ارسال شد.</p>
                   {devResetHint && (
                     <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/40 text-primary font-label text-label-md tabular-nums">
                       کد آزمایشی محیط توسعه: <strong dir="ltr">{devResetHint}</strong>
@@ -1136,20 +1013,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     <label htmlFor="reset-code" className="font-label text-label-md text-on-surface">
                       کد بازیابی ۶ رقمی
                     </label>
-                    <input
-                      id="reset-code"
-                      type="text"
-                      inputMode="numeric"
-                      pattern="[0-9]{6}"
-                      maxLength={6}
-                      required
-                      dir="ltr"
-                      name="one-time-code" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false}
-                      value={resetCode}
-                      onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      placeholder="123456"
-                      className="min-h-[48px] px-4 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-title-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
-                    />
+                    <OtpCodeInput id="reset-code" value={resetCode} disabled={loading} state={errorMsg ? 'error' : 'idle'} ariaLabel="کد بازیابی ۶ رقمی" onChange={(v) => { setResetCode(v); if (errorMsg) setErrorMsg(null); }} />
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="reset-new-pass" className="font-label text-label-md text-on-surface">
