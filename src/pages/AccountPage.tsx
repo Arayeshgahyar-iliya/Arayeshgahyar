@@ -63,6 +63,18 @@ export function AccountPage() {
     setActiveTabState(tab);
     setSearchParams(tab === 'bookings' ? {} : { tab }, { replace: true });
   };
+  useEffect(() => {
+    const payment = searchParams.get('payment');
+    if (payment === 'success' || payment === 'failed') {
+      setActiveTabState('orders');
+      setFeedback(payment === 'success' ? 'پرداخت با موفقیت ثبت شد.' : 'پرداخت کامل نشد؛ سفارش شما در همین بخش قابل پیگیری است.');
+      setSearchParams({ tab: 'orders' }, { replace: true });
+      return;
+    }
+    const fromUrl = searchParams.get('tab');
+    const valid: AccountTab[] = ['profile', 'bookings', 'orders', 'activity', 'saved', 'addresses', 'notifications', 'security'];
+    setActiveTabState(valid.includes(fromUrl as AccountTab) ? (fromUrl as AccountTab) : 'bookings');
+  }, [searchParams, setSearchParams]);
   const [bookingsPage, setBookingsPage] = useState(1);
   const [ordersPage, setOrdersPage] = useState(1);
   const [bookingStatusFilter, setBookingStatusFilter] = useState<'all' | 'active' | 'completed' | 'closed'>('all');

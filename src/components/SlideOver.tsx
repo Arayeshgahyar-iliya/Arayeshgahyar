@@ -20,7 +20,7 @@ export function SlideOver({ title, onClose, onPrev, onNext, hasPrev, hasNext, ch
     <div className="fixed inset-0 z-[95] bg-black/55 flex items-end sm:items-stretch sm:justify-start"
       role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
       <div ref={ref} tabIndex={-1} onClick={(e) => e.stopPropagation()}
-        className="ay-slideover w-full sm:w-[430px] max-h-[88dvh] sm:max-h-none overflow-y-auto bg-surface-container border border-outline rounded-t-3xl sm:rounded-none p-5 grid gap-4 content-start shadow-2xl">
+        className="ay-slideover w-full sm:w-[430px] max-h-[88dvh] sm:max-h-none overflow-y-auto bg-surface-container-high border border-outline rounded-t-3xl sm:rounded-none p-5 grid gap-4 content-start shadow-2xl">
         <div className="flex items-center gap-2">
           <h2 className="flex-1 min-w-0 font-title text-title-md text-pearl break-words">{title}</h2>
           {onPrev && (

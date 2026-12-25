@@ -13,6 +13,7 @@ import { SupportFab } from './SupportFab';
 import { ArticlesIcon } from './ArticlesIcon';
 import { HeaderIcon } from './HeaderIcon';
 import { glowStyle } from '../lib/glow';
+import { useDialogFocus } from './useDialogFocus';
 
 // Heavy overlays load on first open, never with the homepage: cart drawer
 // (checkout + captcha), navigation sheet, legal texts and global search.
@@ -33,6 +34,7 @@ function optionalExternalHref(platform: string, raw: string | null | undefined):
 
 export function Layout({ children, hideMobileBar = false, withAmbientGlow = false }: LayoutProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerRef = useDialogFocus<HTMLDivElement>(drawerOpen, () => setDrawerOpen(false));
   const [searchOpen, setSearchOpen] = useState(false);
   // Once opened, overlays stay mounted so close animations/state survive.
   const [cartEverOpened, setCartEverOpened] = useState(false);
@@ -65,7 +67,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       const el = rail.querySelector<HTMLElement>('[data-nav-active="true"]');
       if (!el) { setIndicator(null); return; }
       setIndicator({ left: el.offsetLeft, width: el.offsetWidth });
-      el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     };
     measure();
     window.addEventListener('resize', measure);
@@ -213,7 +215,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       to: '/salons',
       label: 'آرایشگاه‌ها',
       icon: 'storefront',
-      match: (p: string) => p.startsWith('/salons') || p.startsWith('/salon'),
+      match: (p: string) => p === '/salons' || p.startsWith('/salons/') || p.startsWith('/salon/'),
     },
     ...(storeEnabled
       ? [
@@ -264,7 +266,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               setAnnouncementDismissed(siteSettings.announcementText);
               try { window.localStorage.setItem('ay-announcement-dismissed', siteSettings.announcementText); } catch { /* private mode */ }
             }}
-            className="shrink-0 w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-gold-verified/15"
+            className="shrink-0 w-11 h-11 rounded-full inline-flex items-center justify-center hover:bg-gold-verified/15"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
           </button>
@@ -293,33 +295,6 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             </span>
           </Link>
 
-          <nav
-            aria-label="منوی اصلی"
-            className="hidden"
-          >
-            {navItems.map((item) => {
-              const active = item.match(pathname);
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  aria-current={active ? 'page' : undefined}
-                  className={`min-h-[44px] px-3 xl:px-3.5 rounded-lg font-label text-label-sm xl:text-label-md inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 ${
-                    active
-                      ? 'bg-primary/14 text-primary font-semibold'
-                      : item.featured
-                        ? 'text-primary hover:bg-primary/10'
-                        : 'text-on-surface-variant hover:text-pearl hover:bg-surface-container/60'
-                  }`}
-                >
-                  {item.featured && !active && (
-                    <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
 
           <div className="hidden md:block flex-1 min-w-0 max-w-xl mx-1">
             <button type="button" onClick={() => setSearchOpen(true)} aria-label="جستجوی سراسری سایت"
@@ -348,7 +323,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             <Link
               to={authUser ? '/account' : '/login'}
               aria-label={authUser ? 'حساب کاربری' : 'ورود یا ثبت‌نام'}
-              className="btn-auth-header relative inline-flex items-center justify-center gap-1 min-[400px]:gap-1.5 min-h-[40px] sm:min-h-[44px] ps-2 pe-2.5 min-[400px]:ps-2.5 min-[400px]:pe-3 sm:px-4 py-1.5 rounded-full font-label text-[12.5px] min-[400px]:text-[13px] sm:text-label-md font-semibold whitespace-nowrap shrink-0"
+              className="btn-auth-header relative inline-flex items-center justify-center gap-1 min-[400px]:gap-1.5 min-h-[44px] ps-2 pe-2.5 min-[400px]:ps-2.5 min-[400px]:pe-3 sm:px-4 py-1.5 rounded-full font-label text-[12.5px] min-[400px]:text-[13px] sm:text-label-md font-semibold whitespace-nowrap shrink-0"
             >
               <span className="hidden min-[360px]:inline-flex items-center justify-center w-6 h-6 rounded-full bg-black/15 shrink-0" aria-hidden="true">
                 <HeaderIcon name="person" className="w-[18px] h-[18px]" />
@@ -430,8 +405,8 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               data-nav-active={pathname.startsWith('/booking') || pendingNav === '/booking' ? 'true' : undefined}
               onClick={() => setPendingNav('/booking')}
               aria-current={pathname.startsWith('/booking') ? 'page' : undefined}
-              className={`ay-nav-link min-h-[44px] px-3.5 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 font-label text-label-md rounded-t-xl text-gold-verified ${
-                pathname.startsWith('/booking') || pendingNav === '/booking' ? 'ay-nav-link-active ay-nav-link-gold font-bold' : ''
+              className={`ay-nav-link min-h-[44px] px-3.5 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 font-label text-label-md rounded-t-xl ${
+                pathname.startsWith('/booking') || pendingNav === '/booking' ? 'ay-nav-link-active ay-nav-link-gold text-gold-verified font-bold' : 'text-on-surface-variant hover:text-pearl'
               }`}
             >
               <HeaderIcon name="calendar" className="w-5 h-5" />
@@ -448,6 +423,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           search, cart, account and booking only. */}
       {drawerOpen && (
       <div
+        ref={drawerRef}
         id="ay-tools-menu"
         role="dialog"
         aria-modal="true"
@@ -474,11 +450,20 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
           {([
             {
+              title: 'دسترسی اصلی',
+              rows: [
+                { to: '/', label: 'خانه', icon: 'home' as const },
+                { to: '/salons', label: 'آرایشگاه‌ها', icon: 'store' as const },
+                ...(storeEnabled ? [{ to: '/store', label: 'فروشگاه', icon: 'bag' as const }] : []),
+                { to: '/booking', label: 'رزرو نوبت', icon: 'calendar' as const },
+              ],
+            },
+            {
               title: 'حساب کاربری',
               rows: [
                 { to: authUser ? '/account' : '/login', label: authUser ? 'حساب من' : 'ورود / ثبت‌نام', value: authUser ? authUser.full_name : 'مهمان', icon: 'person' as const },
                 ...(panelShortcut ? [{ to: panelShortcut.to, label: panelShortcut.label, value: authUser?.role === 'owner' ? 'مالک' : authUser?.role === 'admin' ? 'مدیر' : 'سالن', icon: 'shield' as const }] : []),
-                { to: '/account', label: 'نوبت‌ها و سفارش‌ها', value: unreadNotificationCount > 0 ? `${toFaDigits(unreadNotificationCount)} اعلان تازه` : undefined, icon: 'bell' as const },
+                { to: authUser ? '/account?tab=bookings' : '/login', label: 'نوبت‌ها و سفارش‌ها', value: unreadNotificationCount > 0 ? `${toFaDigits(unreadNotificationCount)} اعلان تازه` : undefined, icon: 'bell' as const },
               ],
             },
             {
@@ -500,17 +485,17 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             {
               title: 'قوانین',
               rows: [
-                { to: '/legal/terms', label: 'شرایط استفاده', icon: 'doc' as const },
-                { to: '/legal/privacy', label: 'حریم خصوصی', icon: 'doc' as const },
+                { to: '/terms', label: 'شرایط استفاده', icon: 'doc' as const },
+                { to: '/privacy', label: 'حریم خصوصی', icon: 'doc' as const },
                 { to: '/legal/payment', label: 'قوانین پرداخت', icon: 'doc' as const },
               ],
             },
-          ] as { title: string; rows: { to: string; label: string; value?: string; icon?: 'person'|'shield'|'bell'|'partner'|'review'|'support'|'info'|'doc'; articles?: boolean }[] }[]).map((group) => (
+          ] as { title: string; rows: { to: string; label: string; value?: string; icon?: 'person'|'shield'|'bell'|'partner'|'review'|'support'|'info'|'doc'|'home'|'store'|'bag'|'calendar'; articles?: boolean }[] }[]).map((group) => (
             <section key={group.title} className="pt-gutter-md">
               <h3 className="px-1 pb-2 font-label text-label-sm font-bold text-on-surface-variant">{group.title}</h3>
               <nav aria-label={group.title} className="flex flex-col gap-1.5">
                 {group.rows.map((row) => {
-                  const active = pathname === row.to || pathname.startsWith(`${row.to}/`);
+                  const rowPath = row.to.split('?')[0]; const active = rowPath === '/' ? pathname === '/' : pathname === rowPath || pathname.startsWith(`${rowPath}/`);
                   return (
                     <Link key={`${group.title}-${row.label}`} to={row.to} onClick={() => setDrawerOpen(false)}
                       aria-current={active ? 'page' : undefined} tabIndex={drawerOpen ? 0 : -1}
@@ -576,9 +561,6 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               </button>
             </div>
           )}
-          <span className="pt-gutter-md font-label text-label-sm text-on-surface-variant text-center">
-            {appearance.brandTagline || 'پیدا کن • مقایسه کن • نوبت بگیر'}
-          </span>
         </div>
       </div>
       )}
@@ -613,62 +595,62 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               <h3 className="font-title text-title-md text-pearl">لینک‌های مهم</h3>
               <ul className="flex flex-col gap-2">
                 <li>
-                  <Link to="/salons" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                  <Link to="/salons" className="inline-flex items-center min-h-[44px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                     آرایشگاه‌های شیراز
                   </Link>
                 </li>
                 {storeEnabled && (
                   <li>
-                    <Link to="/store" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                    <Link to="/store" className="inline-flex items-center min-h-[44px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                       فروشگاه محصولات
                     </Link>
                   </li>
                 )}
                 <li>
-                  <Link to="/verified" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                  <Link to="/verified" className="inline-flex items-center min-h-[44px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                     فرآیند نشان تأییدشده
                   </Link>
                 </li>
                 <li>
-                  <Link to={ROUTES.articles} className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                  <Link to={ROUTES.articles} className="inline-flex items-center min-h-[44px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                     مقاله‌ها و راهنماها
                   </Link>
                 </li>
                 <li>
-                  <Link to="/complaints" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                  <Link to="/complaints" className="inline-flex items-center min-h-[44px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                     شکایات و نظرات
                   </Link>
                 </li>
                 <li>
-                  <Link to="/about" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                  <Link to="/about" className="inline-flex items-center min-h-[44px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                     درباره آرایشگاه‌یار
                   </Link>
                 </li>
                 <li>
-                  <Link to="/contact" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                  <Link to="/contact" className="inline-flex items-center min-h-[44px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                     تماس با ما و پشتیبانی
                   </Link>
                 </li>
                 <li>
-                  <Link to="/partner-register" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                  <Link to="/partner-register" className="inline-flex items-center min-h-[44px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                     ثبت آرایشگاه و همکاری
                   </Link>
                 </li>
                 {authUser ? (
                   <li>
-                    <Link to="/account" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                    <Link to="/account" className="inline-flex items-center min-h-[44px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                       حساب کاربری و پیگیری سفارش
                     </Link>
                   </li>
                 ) : (
                   <>
                     <li>
-                      <Link to="/login" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                      <Link to="/login" className="inline-flex items-center min-h-[44px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                         ورود به حساب کاربری
                       </Link>
                     </li>
                     <li>
-                      <Link to="/register" className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
+                      <Link to="/register" className="inline-flex items-center min-h-[44px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                         ثبت‌نام کاربر جدید
                       </Link>
                     </li>
@@ -687,7 +669,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                       <li key={l.id}>
                         <Link
                           to={l.targetPath}
-                          className="inline-flex items-center min-h-[24px] text-body-md text-on-surface-variant hover:text-primary transition-colors"
+                          className="inline-flex items-center min-h-[44px] text-body-md text-on-surface-variant hover:text-primary transition-colors"
                         >
                           {l.label}
                         </Link>
@@ -723,26 +705,26 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               {appearance.footerCopyright || '© ۱۴۰۵ تمامی حقوق برای پلتفرم آرایشگاه‌یار محفوظ است.'}
             </span>
             <div className="flex flex-wrap items-center justify-center gap-3 font-label text-label-sm">
-              <Link to="/legal/terms" className="inline-flex items-center min-h-[24px] px-1 hover:text-primary transition-colors">
+              <Link to="/terms" className="inline-flex items-center min-h-[44px] px-1 hover:text-primary transition-colors">
                 شرایط استفاده
               </Link>
               <span>•</span>
-              <Link to="/legal/privacy" className="inline-flex items-center min-h-[24px] px-1 hover:text-primary transition-colors">
+              <Link to="/privacy" className="inline-flex items-center min-h-[44px] px-1 hover:text-primary transition-colors">
                 حریم خصوصی
               </Link>
               <span>•</span>
-              <Link to="/legal/cookies" className="inline-flex items-center min-h-[24px] px-1 hover:text-primary transition-colors">
+              <Link to="/legal/cookies" className="inline-flex items-center min-h-[44px] px-1 hover:text-primary transition-colors">
                 سیاست کوکی‌ها
               </Link>
               <span>•</span>
-              <Link to="/legal/payment" className="inline-flex items-center min-h-[24px] px-1 hover:text-primary transition-colors">
+              <Link to="/legal/payment" className="inline-flex items-center min-h-[44px] px-1 hover:text-primary transition-colors">
                 قوانین پرداخت
               </Link>
               <span>•</span>
               <button
                 type="button"
                 onClick={reopenConsentGate}
-                className="inline-flex items-center min-h-[24px] px-1 text-primary hover:underline"
+                className="inline-flex items-center min-h-[44px] px-1 text-primary hover:underline"
               >
                 تنظیمات کوکی
               </button>
@@ -770,7 +752,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             <Link
               to="/salons"
               className={`ay-bottom-link flex flex-col items-center justify-center gap-1 ${
-                pathname.startsWith('/salon') ? 'text-primary' : 'text-on-surface-variant hover:text-pearl'
+                (pathname === '/salons' || pathname.startsWith('/salons/') || pathname.startsWith('/salon/')) ? 'text-primary' : 'text-on-surface-variant hover:text-pearl'
               }`}
             >
               <HeaderIcon name="store" className="w-6 h-6" />
@@ -779,7 +761,9 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             <Link
               to={storeEnabled ? '/store' : '/booking'}
               className={`ay-bottom-link flex flex-col items-center justify-center gap-1 ${
-                pathname.startsWith('/store') || pathname.startsWith('/product')
+                (storeEnabled
+                  ? pathname.startsWith('/store') || pathname.startsWith('/product')
+                  : pathname.startsWith('/booking'))
                   ? 'text-primary'
                   : 'text-on-surface-variant hover:text-pearl'
               }`}
@@ -794,7 +778,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 pathname.startsWith('/register') ||
                 pathname.startsWith('/signup') ||
                 pathname.startsWith('/signin') ||
-                pathname.startsWith('/account')
+                pathname.startsWith('/account') || pathname.startsWith('/auth') || pathname.startsWith('/forgot-password') || pathname.startsWith('/reset-password')
                   ? 'text-primary'
                   : 'text-on-surface-variant hover:text-pearl'
               }`}

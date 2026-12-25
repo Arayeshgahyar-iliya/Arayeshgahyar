@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { PORTAL_ROUTES } from '../lib/routes';
 import { matchesSearch, normalizeSearchText } from '../lib/search';
 
-interface Item { group: string; label: string; hint: string; to: string; keywords: string }
+interface Item { group: string; label: string; hint: string; to: string; keywords: string; action?: 'cart' }
 
 // Customer search only: salons, barbers, services, products and the
 // customer's own tools. Articles and unrelated pages never appear here.
@@ -12,7 +12,7 @@ const PAGES: Item[] = [
   ['💈 آرایشگاه‌ها', '/salons', 'سالن شیراز محله نقشه', 'آرایشگاه‌های شیراز روی نقشه'],
   ['📅 رزرو نوبت', '/booking', 'نوبت آرایشگاه تقویم', 'رزرو آنلاین نوبت'],
   ['🛍️ فروشگاه', '/store', 'محصول خرید کالا', 'محصولات مراقبت و اصلاح'],
-  ['🧺 سبد خرید', '/cart', 'سبد پرداخت خرید کارت به کارت رسید واریز شماره کارت', 'ادامه خرید و پرداخت کارت‌به‌کارت'],
+  ['🧺 سبد خرید', '#cart', 'سبد پرداخت خرید کارت به کارت رسید واریز شماره کارت', 'ادامه خرید و پرداخت کارت‌به‌کارت'],
   ['📦 پیگیری سفارش و رسید پرداخت', '/account?tab=orders', 'سفارش رسید ارسال کارت به کارت پرداخت واریز فیش', 'وضعیت سفارش‌ها و رسید کارت‌به‌کارت'],
   ['💬 پشتیبانی', '/contact', 'پشتیبانی پیام تماس', 'ارتباط با پشتیبانی'],
   ['👤 ورود یا ثبت‌نام', '/login', 'حساب ورود ثبت نام', 'حساب کاربری من'],
@@ -35,6 +35,7 @@ const OWNER: [string, string, string][] = [
   ['کاربران و بازیابی حساب', 'users', 'کاربر رمز حساب'], ['مدیران و دسترسی‌ها', 'admins', 'مدیر مدیر کل دسترسی نقش پشتیبان مالک'],
   ['ظاهر سایت و نور بالای صفحه', 'appearance', 'ظاهر رنگ تم نور زرد لوگو'], ['مدیریت سئو', 'seo', 'سئو متا مقاله گوگل هوش مصنوعی'],
   ['درگاه پرداخت و سرویس‌ها', 'integrations', 'درگاه زرین پال تلگرام ربات ایمیل سرویس'], ['گزارش فعالیت و امنیت', 'audit', 'امنیت گزارش لاگ'],
+  ['درخواست‌های همکاری', 'partners', 'همکاری ثبت سالن'], ['آرایشگران', 'barbers', 'آرایشگر استادکار'], ['شکایات و پشتیبانی', 'support', 'شکایت پیام تیکت'], ['صفحات سایت', 'pages', 'صفحه محتوا قوانین'], ['امکانات سایت', 'flags', 'امکانات ویژگی'],
 ];
 const ADMIN: [string, string, string, string][] = [
   ['نمای کلی مدیر', 'overview', 'داشبورد آمار', 'reports.view'], ['سالن‌ها در پنل مدیر', 'salons', 'سالن تایید', 'salons.manage'],
@@ -43,11 +44,12 @@ const ADMIN: [string, string, string, string][] = [
   ['محصولات فروشگاه', 'store', 'محصول موجودی قیمت عکس', 'products.edit'], ['کدهای تخفیف', 'discounts', 'تخفیف کوپن', 'discounts.manage'],
   ['مدیریت سئو', 'seo', 'سئو متا مقاله گوگل هوش مصنوعی', 'seo.manage'], ['کاربران', 'users', 'کاربر حساب رمز', 'users.manage'],
   ['شکایات و نظرات', 'complaints', 'شکایت نظر پشتیبانی', 'complaints.manage'],
+  ['آرایشگران', 'barbers', 'آرایشگر استادکار', 'barbers.assign'], ['درخواست‌های همکاری', 'partners', 'همکاری ثبت سالن', 'salons.manage'], ['آمار و گزارش', 'reports', 'آمار گزارش', 'reports.view'], ['پیام‌ها', 'messages', 'پیام تماس', 'complaints.manage'], ['صفحات سایت', 'pages', 'صفحه محتوا', 'settings.manage'], ['ارسال اعلان', 'content', 'اعلان پیام همگانی', 'notifications.send'],
 ];
 const BARBER: [string, string, string][] = [
   ['نوبت‌های سالن', 'appointments', 'نوبت مشتری تقویم'], ['زمان‌های کاری', 'slots', 'ساعت کاری زمان خالی'],
-  ['خدمت‌های سالن', 'services', 'خدمت قیمت اصلاح'], ['محصولات سالن', 'products', 'محصول فروشگاه موجودی عکس'],
-  ['سفارش‌های سالن', 'orders', 'سفارش ارسال'], ['نظرات مشتریان', 'reviews', 'نظر امتیاز'],
+  ['خدمت‌های سالن', 'services', 'خدمت قیمت اصلاح'], ['نظرات مشتریان', 'reviews', 'نظر امتیاز'],
+  ['تیم سالن', 'team', 'تیم همکار آرایشگر'], ['پروفایل سالن', 'profile', 'پروفایل مشخصات'], ['تأیید سالن', 'verification', 'تایید مدارک نشان'], ['آمار سالن', 'analytics', 'آمار گزارش'],
 ];
 
 export function GlobalSearch({ variant = 'icon', autoOpen = false, onClose }: {
@@ -56,7 +58,7 @@ export function GlobalSearch({ variant = 'icon', autoOpen = false, onClose }: {
   autoOpen?: boolean;
   onClose?: () => void;
 } = {}) {
-  const { salons, products, authUser, hasPermission } = useApp();
+  const { salons, products, authUser, hasPermission, featureFlags, openCartDrawer } = useApp();
   const navigate = useNavigate();
   const [open, setOpenState] = useState(autoOpen);
   const setOpen = (value: boolean) => {
@@ -78,7 +80,11 @@ export function GlobalSearch({ variant = 'icon', autoOpen = false, onClose }: {
   useEffect(() => { if (open) setTimeout(() => inputRef.current?.focus(), 30); }, [open]);
 
   const items = useMemo<Item[]>(() => {
-    const list: Item[] = [...PAGES];
+    const storeEnabled = featureFlags.store !== false;
+    const list: Item[] = PAGES
+      .filter((item) => storeEnabled || (item.to !== '/store' && item.to !== '#cart'))
+      .filter((item) => authUser ? item.to !== '/login' : item.to !== '/account?tab=orders')
+      .map((item) => item.to === '#cart' ? { ...item, action: 'cart' as const } : item);
     for (const s of salons) {
       list.push({ group: '💈 آرایشگاه‌ها', label: s.name, hint: s.neighborhood || s.address || 'آرایشگاه', to: `/salon/${s.id}`, keywords: `${s.neighborhood} ${s.address} ${(s.services||[]).map(x=>x.name).join(' ')}` });
       for (const b of s.barbers || []) list.push({ group: '✂️ آرایشگرها', label: b.name, hint: s.name, to: `/booking/${s.id}`, keywords: `${b.specialty || ''} ${s.name}` });
@@ -92,7 +98,7 @@ export function GlobalSearch({ variant = 'icon', autoOpen = false, onClose }: {
       if (authUser.role === 'barber') list.push(...BARBER.map(([label, tab, keywords]) => ({ group: 'پنل آرایشگاه', label, hint: 'ابزار سالن', to: `${PORTAL_ROUTES.barber}?tab=${tab}`, keywords })));
     }
     return list;
-  }, [salons, products, authUser, hasPermission]);
+  }, [salons, products, authUser, hasPermission, featureFlags]);
 
   const results = useMemo(() => {
     const q = normalizeSearchText(query);
@@ -120,7 +126,7 @@ export function GlobalSearch({ variant = 'icon', autoOpen = false, onClose }: {
       .map((r) => r.item);
   }, [items, query]);
 
-  const choose = (item: Item) => { setOpen(false); setQuery(''); navigate(item.to); };
+  const choose = (item: Item) => { setOpen(false); setQuery(''); if (item.action === 'cart') { openCartDrawer(); return; } navigate(item.to); };
   let lastGroup = '';
 
   return (
@@ -140,7 +146,7 @@ export function GlobalSearch({ variant = 'icon', autoOpen = false, onClose }: {
       {open && (
         <div className="fixed inset-0 z-[70] flex items-start justify-center p-2 sm:p-4" role="dialog" aria-modal="true" aria-label="جستجوی سراسری">
           <button type="button" aria-label="بستن جستجو" className="absolute inset-0 bg-black/55 backdrop-blur-sm" onClick={() => setOpen(false)} />
-          <div className="relative w-full max-w-2xl max-h-[calc(100dvh-1rem)] sm:max-h-[82dvh] flex flex-col rounded-2xl bg-surface-container-low border border-outline shadow-2xl overflow-hidden mt-1 sm:mt-10">
+          <div className="relative w-full max-w-2xl max-h-[calc(100dvh-1rem)] sm:max-h-[82dvh] flex flex-col rounded-2xl bg-surface-container-high border border-outline shadow-2xl overflow-hidden mt-1 sm:mt-10">
             <div className="flex items-center gap-2 p-3 border-b border-outline-variant">
               <span className="material-symbols-outlined text-primary shrink-0" aria-hidden="true">search</span>
               <input ref={inputRef} value={query} onChange={(e) => { setQuery(e.target.value); setHighlight(0); }}

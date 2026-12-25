@@ -145,3 +145,25 @@ test('shiraz neighborhoods alphabetical with real coordinates', async () => {
   const appCtx = readFileSync(new URL('../src/context/AppContext.tsx', import.meta.url), 'utf8');
   assert.match(appCtx, /a\.name\.localeCompare\(b\.name, 'fa'\)/);
 });
+
+test('mobile root causes: layered globals, real links, one primary action', () => {
+  // Unlayered globals used to beat Tailwind utilities and crush icons.
+  assert.match(css, /@layer base \{\s*:where\(button, a\[class\*="min-h-"\]\) \{ padding-inline/);
+  assert.match(css, /@layer base \{\s*#main-content button/);
+  assert.doesNotMatch(css, /#main-content table \{ display: block/);
+  assert.doesNotMatch(css, /:where\(\.flex\):has\(> button\)/);
+  const search = readFileSync(new URL('../src/components/GlobalSearch.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(search, /'\/cart'/);
+  assert.match(search, /action: 'cart'/);
+  assert.match(search, /openCartDrawer\(\)/);
+  const callbacks = readFileSync(new URL('../api/src/routes/telegram/callbacks.ts', import.meta.url), 'utf8');
+  assert.doesNotMatch(callbacks, /\/owner\/store/);
+  assert.match(callbacks, /ay-console-9f4k\/orders\?tab=receipts/);
+  const checker = readFileSync(new URL('../scripts/check-links.mjs', import.meta.url), 'utf8');
+  assert.match(checker, /Tuple nav arrays/);
+  assert.match(checker, /Backend-built site links/);
+  const account = readFileSync(new URL('../src/pages/AccountPage.tsx', import.meta.url), 'utf8');
+  assert.match(account, /searchParams\.get\('payment'\)/);
+  assert.match(layout, /دسترسی اصلی/);
+  assert.doesNotMatch(layout, /className="hidden"\n          >\n            \{navItems/);
+});

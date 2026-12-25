@@ -61,7 +61,7 @@ export const OWNER_NAV: {
   { id: 'orders', category: 'commerce', label: '📦 سفارش‌ها و ارسال', shortLabel: 'سفارش‌ها', icon: 'local_shipping' },
   { id: 'ledger', category: 'commerce', label: '💰 مالی و کمیسیون', shortLabel: 'مالی و کمیسیون', icon: 'account_balance' },
   { id: 'integrations', category: 'commerce', label: '💳 درگاه پرداخت و سرویس‌ها', shortLabel: 'درگاه پرداخت', icon: 'hub' },
-  { id: 'support', category: 'support', label: '💬 شکایات، پیام‌ها و نظرات', shortLabel: 'شکایات و پیام‌ها', icon: 'support_agent' },
+  { id: 'support', category: 'support', label: '💬 شکایات، پیام‌ها و نظرات', shortLabel: 'پشتیبانی', icon: 'support_agent' },
   { id: 'users', category: 'security', label: '👥 کاربران و بازیابی حساب', shortLabel: 'کاربران', icon: 'manage_accounts' },
   { id: 'admins', category: 'security', label: '🛡️ مدیران و دسترسی‌ها', shortLabel: 'مدیران', icon: 'admin_panel_settings' },
   { id: 'audit', category: 'security', label: '🧾 گزارش فعالیت و امنیت', shortLabel: 'گزارش فعالیت‌ها', icon: 'history' },
