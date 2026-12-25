@@ -135,7 +135,7 @@ export function AdminAddSalonModal({
         <input
           type="text"
           required
-          placeholder="آدرس کامل (خیابان، کوچه، پلاک)"
+          placeholder="آدرس کامل (خیابان، کوچه، پلاک)" name="street-address" autoComplete="organization street-address"
           value={newSalonAddr}
           onChange={(e) => setNewSalonAddr(e.target.value)}
           className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
@@ -167,7 +167,7 @@ export function AdminAddSalonModal({
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <input
-            type="tel"
+            type="tel" name="tel" autoComplete="tel" inputMode="tel"
             dir="ltr"
             value={newSalonPhone}
             onChange={(e) => setNewSalonPhone(e.target.value)}
@@ -205,7 +205,7 @@ export function AdminAddSalonModal({
             </span>
           </div>
           <input
-            type="tel"
+            type="tel" name="tel" autoComplete="tel" inputMode="tel"
             dir="ltr"
             value={newSalonOwnerPhone}
             onChange={(e) => setNewSalonOwnerPhone(e.target.value)}

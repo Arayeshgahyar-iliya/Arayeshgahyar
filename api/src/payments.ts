@@ -2,6 +2,7 @@ import { newUlid, nowUtcIso, type D1DatabaseLike } from './db/client';
 import { recordReceiptRiskSignal } from './risk';
 import type { Env } from './types';
 import { maybeReleaseDiscountForCanceledGroup } from './discounts';
+import { decryptPii } from './pii';
 
 /**
  * Shared online-payment module for the website checkout AND the Telegram
@@ -349,22 +350,24 @@ export interface CardPaymentSettings {
   telegramAdminChatId: string;
 }
 
-export async function getCardPaymentSettings(db: D1DatabaseLike): Promise<CardPaymentSettings> {
+export async function getCardPaymentSettings(db: D1DatabaseLike, env?: Env): Promise<CardPaymentSettings> {
   const row = await db
     .prepare(
-      `SELECT card_to_card_enabled, card_number, card_holder_name, card_bank_name,
+      `SELECT card_to_card_enabled, card_number, card_number_enc, card_holder_name, card_bank_name,
               payment_expiry_minutes, telegram_admin_chat_id
          FROM site_settings WHERE id = 'default'`
     )
     .first<{
       card_to_card_enabled: number;
       card_number: string;
+      card_number_enc: string | null;
       card_holder_name: string;
       card_bank_name: string;
       payment_expiry_minutes: number;
       telegram_admin_chat_id: string;
     }>();
-  const cardNumber = (row?.card_number ?? '').replace(/\D/g, '');
+  const decrypted = env ? await decryptPii(env, row?.card_number_enc).catch(() => null) : null;
+  const cardNumber = (decrypted ?? row?.card_number ?? '').replace(/\D/g, '');
   return {
     // A card number must be admin-configured; nothing is hard-coded.
     enabled: row?.card_to_card_enabled === 1 && cardNumber.length === 16,

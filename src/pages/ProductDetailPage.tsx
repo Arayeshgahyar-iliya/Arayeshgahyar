@@ -656,7 +656,7 @@ export default function ProductDetailPage() {
                       </label>
                       <input
                         id="ord-phone"
-                        type="tel"
+                        type="tel" name="tel" autoComplete="tel" inputMode="tel"
                         required
                         dir="ltr"
                         value={ordPhone}

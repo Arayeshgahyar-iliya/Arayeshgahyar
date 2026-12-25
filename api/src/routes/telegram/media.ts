@@ -64,7 +64,7 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
       )
       .run();
     await setState(c, telegramUserId, {});
-    const card = await cachedCardSettings(c.env.DB);
+    const card = await cachedCardSettings(c.env.DB, c.env);
     if (card.telegramAdminChatId) {
       await sendTelegramMessage(
         c.env,
@@ -282,7 +282,7 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
       targetId: receiptId,
       metadata: { orderCode: owned.order_code, total: owned.total_amount },
     });
-    const card = await cachedCardSettings(c.env.DB);
+    const card = await cachedCardSettings(c.env.DB, c.env);
     if (card.telegramAdminChatId) {
       const adminMarkup = {
         inline_keyboard: [[

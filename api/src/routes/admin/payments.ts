@@ -30,6 +30,7 @@ import { invalidateBotCaches } from '../telegram/shared';
 import { createSupportInvite, listSupportAdmins, parsePermissions, revokeSupportAdmin } from '../telegram/support';
 import type { AdminRouter } from './shared';
 import { decryptTracking } from '../../textReceipt';
+import { encryptPii } from '../../pii';
 
 export function registerAdminPaymentRoutes(router: AdminRouter): void {
   // --- Discount codes (کد تخفیف): shared by site checkout and the bot ---
@@ -273,7 +274,7 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
 
   // --- Card-to-card payment settings & receipt review (Telegram bot) ---
   router.get('/card-payment-settings', requireOwner(), async (c: AppContext) => {
-    const settings = await getCardPaymentSettings(c.env.DB);
+    const settings = await getCardPaymentSettings(c.env.DB, c.env);
     const isOwner = true;
     return c.json({
       enabled: settings.enabled,
@@ -298,21 +299,23 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
     if (enabled && cardNumber.length !== 16) {
       return c.json({ error: 'invalid_card', message: 'شماره کارت باید ۱۶ رقم باشد.' }, 400);
     }
-    const previous = await getCardPaymentSettings(c.env.DB);
+    const previous = await getCardPaymentSettings(c.env.DB, c.env);
     const expiryRaw = Number(body?.expiryMinutes ?? 120);
     const expiryMinutes = Number.isFinite(expiryRaw)
       ? Math.max(5, Math.min(10080, Math.floor(expiryRaw)))
       : 120;
+    const cardNumberEnc = await encryptPii(c.env, cardNumber || null).catch(() => null);
     await c.env.DB.prepare(
       `UPDATE site_settings
-          SET card_to_card_enabled = ?, card_number = ?, card_holder_name = ?,
+          SET card_to_card_enabled = ?, card_number = ?, card_number_enc = ?, card_holder_name = ?,
               card_bank_name = ?, payment_expiry_minutes = ?, telegram_admin_chat_id = ?,
               updated_at = ?, updated_by = ?
         WHERE id = 'default'`
     )
       .bind(
         enabled ? 1 : 0,
-        cardNumber,
+        cardNumberEnc ? '' : cardNumber,
+        cardNumberEnc,
         String(body?.cardHolderName ?? '').trim().slice(0, 100),
         String(body?.cardBankName ?? '').trim().slice(0, 100),
         expiryMinutes,
@@ -348,7 +351,7 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
   // only tickets/orders/receipts; card settings, stats, broadcast and
   // creating managers stay with the single owner.
   router.get('/telegram-managers', requireOwner(), async (c: AppContext) => {
-    const settings = await getCardPaymentSettings(c.env.DB);
+    const settings = await getCardPaymentSettings(c.env.DB, c.env);
     return c.json({
       ownerTelegramId: settings.telegramAdminChatId,
       managers: (await listSupportAdmins(c)).map((m) => ({
@@ -362,7 +365,7 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
   });
 
   router.post('/telegram-managers/invite', requireOwner(), async (c: AppContext) => {
-    const settings = await getCardPaymentSettings(c.env.DB);
+    const settings = await getCardPaymentSettings(c.env.DB, c.env);
     if (!settings.telegramAdminChatId) {
       return c.json({ error: 'owner_telegram_id_missing', message: 'ابتدا شناسه عددی تلگرام مالک را در همین بخش ذخیره کنید.' }, 409);
     }
@@ -377,7 +380,7 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
   });
 
   router.post('/telegram-managers/revoke', requireOwner(), async (c: AppContext) => {
-    const settings = await getCardPaymentSettings(c.env.DB);
+    const settings = await getCardPaymentSettings(c.env.DB, c.env);
     const body = await readJsonBody(c);
     const target = String(body?.telegramUserId ?? '').replace(/[^\d-]/g, '').slice(0, 32);
     if (!target || target === settings.telegramAdminChatId) {

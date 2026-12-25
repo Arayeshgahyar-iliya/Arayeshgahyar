@@ -1068,7 +1068,7 @@ export default function OwnerPanelPage() {
                 </label>
                 <input
                   id="new-admin-email"
-                  type="email"
+                  type="email" name="email" autoComplete="email"
                   required
                   dir="ltr"
                   placeholder="name@arayeshgahyar.ir"
@@ -1086,7 +1086,7 @@ export default function OwnerPanelPage() {
                 </label>
                 <input
                   id="new-admin-phone"
-                  type="tel"
+                  type="tel" name="tel" autoComplete="tel" inputMode="tel"
                   required
                   dir="ltr"
                   placeholder="09170000000"

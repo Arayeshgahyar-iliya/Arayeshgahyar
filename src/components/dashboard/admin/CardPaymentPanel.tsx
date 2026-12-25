@@ -129,6 +129,20 @@ export function CardPaymentPanel() {
     } finally { setManagerBusy(false); }
   };
 
+  const runPiiBackfill = async () => {
+    setManagerBusy(true); setErrorMsg(null); setSuccessMsg(null);
+    try {
+      for (let i = 0; i < 50; i++) {
+        const res = await apiFetch<{ done: boolean; users: number; addresses: number }>(
+          '/api/v1/owner/pii-backfill', { method: 'POST', body: '{}' });
+        if (res.done) break;
+      }
+      setSuccessMsg('🔐 اطلاعات حساس کاربران و نشانی‌ها رمزنگاری شد و شماره کارت مقصد هم رمزنگاری و متن ساده‌اش پاک شد.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'رمزنگاری اطلاعات حساس انجام نشد.');
+    } finally { setManagerBusy(false); }
+  };
+
   const createChannelEntryLink = async () => {
     setManagerBusy(true); setErrorMsg(null); setSuccessMsg(null);
     try {
@@ -309,6 +323,11 @@ export function CardPaymentPanel() {
           onClick={() => void createChannelEntryLink()}
           className="min-h-[46px] px-6 rounded-xl border border-primary/60 text-primary font-label text-label-lg disabled:opacity-60 self-start">
           📣 ساخت لینک ورود ربات برای کانال تلگرام
+        </button>
+        <button type="button" disabled={managerBusy}
+          onClick={() => void runPiiBackfill()}
+          className="min-h-[46px] px-6 rounded-xl border border-emerald-400/60 text-emerald-300 font-label text-label-lg disabled:opacity-60 self-start">
+          🔐 رمزنگاری اطلاعات حساس کاربران و نشانی‌ها
         </button>
         {channelEntryUrl && <p className="rounded-xl bg-surface-container border border-outline p-3 font-label text-label-md text-pearl break-all" dir="ltr">{channelEntryUrl}</p>}
         {managerInvite && <p className="rounded-xl bg-surface-container border border-outline p-3 font-label text-label-md text-pearl break-all" dir="ltr">{managerInvite}</p>}

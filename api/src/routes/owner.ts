@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { hashPassword, sha256Hex, timingSafeEqualStr } from '../auth';
+import { syncUserPii } from '../pii';
 import { newUlid, nowUtcIso } from '../db/client';
 import { deleteSalonSafely } from '../db/salonDeletion';
 import {
@@ -124,6 +125,53 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
   });
 
   router.use('*', requireOwner());
+
+  // Owner-only phased PII backfill: encrypt existing identity/address/card
+  // rows in small batches. Idempotent; plaintext columns stay until every
+  // read path is migrated, so logins/panels never break mid-migration.
+  router.post('/pii-backfill', async (c: AppContext) => {
+    const owner = c.get('authUser')!;
+    const { syncUserPii: sync, encryptPii } = await import('../pii');
+    const users = await c.env.DB.prepare(
+      `SELECT id, email, phone, full_name FROM users
+        WHERE deleted_at IS NULL AND (email_enc IS NULL OR phone_enc IS NULL OR full_name_enc IS NULL)
+        LIMIT 100`
+    ).all<{ id: string; email: string | null; phone: string | null; full_name: string }>()
+      .catch(() => ({ results: [] as never[] }));
+    for (const u of users.results)
+      await sync(c.env.DB, c.env, u.id, { email: u.email, phone: u.phone, fullName: u.full_name });
+    const addresses = await c.env.DB.prepare(
+      `SELECT id, recipient_name, phone, address, postal_code FROM user_addresses
+        WHERE deleted_at IS NULL AND address_enc IS NULL LIMIT 100`
+    ).all<{ id: string; recipient_name: string; phone: string; address: string; postal_code: string | null }>()
+      .catch(() => ({ results: [] as never[] }));
+    for (const a of addresses.results) {
+      await c.env.DB.prepare(
+        `UPDATE user_addresses SET recipient_name_enc = ?, phone_enc = ?, address_enc = ?, postal_code_enc = ? WHERE id = ?`
+      ).bind(await encryptPii(c.env, a.recipient_name), await encryptPii(c.env, a.phone),
+        await encryptPii(c.env, a.address), await encryptPii(c.env, a.postal_code), a.id)
+        .run().catch(() => undefined);
+    }
+    const card = await c.env.DB.prepare(
+      `SELECT card_number FROM site_settings WHERE id = 'default' AND card_number_enc IS NULL AND card_number != ''`
+    ).first<{ card_number: string }>().catch(() => null);
+    let cardMigrated = false;
+    if (card?.card_number) {
+      const enc = await encryptPii(c.env, card.card_number.replace(/\D/g, ''));
+      if (enc) {
+        await c.env.DB.prepare(
+          `UPDATE site_settings SET card_number_enc = ?, card_number = '' WHERE id = 'default'`
+        ).bind(enc).run();
+        cardMigrated = true;
+      }
+    }
+    await writeAuditLog(c, { actorUserId: owner.id, actorRole: 'owner',
+      action: 'PII_BACKFILL_BATCH', targetType: 'users', targetId: owner.id,
+      metadata: { users: users.results.length, addresses: addresses.results.length, cardMigrated } });
+    return c.json({ ok: true, users: users.results.length,
+      addresses: addresses.results.length, cardMigrated,
+      done: users.results.length === 0 && addresses.results.length === 0 });
+  });
 
   router.get('/dashboard', async (c: AppContext) => {
     try {
@@ -438,7 +486,7 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
 
     const id = newUlid();
     const now = nowUtcIso();
-    const passwordHash = await hashPassword(password);
+    const passwordHash = await hashPassword(password, c.env.SESSION_PEPPER);
 
     const stmts = [
       c.env.DB.prepare(
@@ -456,6 +504,7 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     }
 
     await c.env.DB.batch(stmts);
+    await syncUserPii(c.env.DB, c.env, id, { email, phone, fullName });
     await writeAuditLog(c, {
       actorUserId: owner.id,
       actorRole: 'owner',
@@ -782,7 +831,7 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
 
     const nextPassword = generateReadableTempPassword(14);
     const now = nowUtcIso();
-    const passwordHash = await hashPassword(nextPassword);
+    const passwordHash = await hashPassword(nextPassword, c.env.SESSION_PEPPER);
 
     const activeSessionsRow = await c.env.DB.prepare(
       `SELECT COUNT(*) AS cnt FROM sessions WHERE user_id = ? AND revoked_at IS NULL`

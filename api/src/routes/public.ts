@@ -34,6 +34,7 @@ import { stripImageMetadata } from '../media';
 import { storePrivateDocument, validateFileMagicBytes } from '../storage';
 import { isEmailOtpReady } from '../email';
 import { listNeighborhoods } from '../neighborhoods';
+import { encryptPii, decryptPii } from '../pii';
 import {
   createPaymentForOrderGroup,
   getCardPaymentSettings,
@@ -1519,7 +1520,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     }
 
     const now = nowUtcIso();
-    const cardSettings = await getCardPaymentSettings(c.env.DB);
+    const cardSettings = await getCardPaymentSettings(c.env.DB, c.env);
     const paymentExpiresAt = new Date(
       Date.now() + cardSettings.expiryMinutes * 60_000
     ).toISOString();
@@ -2656,13 +2657,26 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
   router.get('/my/addresses', requireAuth(), async (c: AppContext) => {
     const user = c.get('authUser')!;
     const res = await c.env.DB.prepare(
-      `SELECT id, title, recipient_name, phone, neighborhood, address AS full_address, postal_code, is_default, created_at
+      `SELECT id, title, recipient_name, phone, neighborhood, address AS full_address, postal_code, is_default, created_at,
+              recipient_name_enc, phone_enc, address_enc, postal_code_enc
        FROM user_addresses WHERE user_id = ? AND deleted_at IS NULL
        ORDER BY is_default DESC, created_at DESC`
-    )
-      .bind(user.id)
-      .all();
-    return c.json({ addresses: res.results });
+    ).bind(user.id).all<Record<string, unknown>>().catch(async () => {
+      const legacy = await c.env.DB.prepare(
+        `SELECT id, title, recipient_name, phone, neighborhood, address AS full_address, postal_code, is_default, created_at
+         FROM user_addresses WHERE user_id = ? AND deleted_at IS NULL ORDER BY is_default DESC, created_at DESC`
+      ).bind(user.id).all<Record<string, unknown>>();
+      return legacy;
+    });
+    const addresses = await Promise.all(res.results.map(async (a) => ({
+      id: a.id, title: a.title, neighborhood: a.neighborhood,
+      is_default: a.is_default, created_at: a.created_at,
+      recipient_name: (await decryptPii(c.env, a.recipient_name_enc as string)) ?? a.recipient_name,
+      phone: (await decryptPii(c.env, a.phone_enc as string)) ?? a.phone,
+      full_address: (await decryptPii(c.env, a.address_enc as string)) ?? a.full_address,
+      postal_code: (await decryptPii(c.env, a.postal_code_enc as string)) ?? a.postal_code,
+    })));
+    return c.json({ addresses });
   });
 
   router.post('/my/addresses', requireAuth(), async (c: AppContext) => {
@@ -2698,6 +2712,11 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     );
 
     await c.env.DB.batch(stmts);
+    await c.env.DB.prepare(
+      `UPDATE user_addresses SET recipient_name_enc = ?, phone_enc = ?, address_enc = ?, postal_code_enc = ? WHERE id = ?`
+    ).bind(await encryptPii(c.env, recipientName), await encryptPii(c.env, phone),
+      await encryptPii(c.env, fullAddress), await encryptPii(c.env, postalCode || null), id)
+      .run().catch(() => undefined);
     return c.json({ id }, 201);
   });
 

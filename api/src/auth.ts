@@ -1,6 +1,7 @@
 // Password hashing (PBKDF2), session tokens, TOTP 2FA, and signed token helpers using Web Crypto only.
 
-const ITERATIONS = 100_000;
+const ITERATIONS = 210_000;
+const LEGACY_MAX_ITERATIONS = 210_000;
 const enc = new TextEncoder();
 const BASE32_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 
@@ -48,22 +49,42 @@ async function pbkdf2(password: string, salt: Uint8Array, iterations: number): P
   );
 }
 
-export async function hashPassword(password: string): Promise<string> {
+/**
+ * Passwords are never stored reversibly. v2 = PBKDF2-HMAC-SHA256 with a
+ * per-user random salt over an HMAC of the password keyed by the server
+ * pepper (SESSION_PEPPER secret, never in code/repo/DB): a database leak
+ * alone cannot be brute-forced offline. Legacy v1 hashes still verify
+ * and are transparently upgraded on next successful login.
+ */
+export async function hashPassword(password: string, pepper?: string): Promise<string> {
   const salt = crypto.getRandomValues(new Uint8Array(16));
+  if (pepper && pepper.length >= 32) {
+    const pre = await hashWithPepper(`password-v2:${password}`, pepper);
+    const hash = await pbkdf2(pre, salt, ITERATIONS);
+    return `pbkdf2v2$${ITERATIONS}$${toHex(salt)}$${toHex(hash)}`;
+  }
   const hash = await pbkdf2(password, salt, ITERATIONS);
   return `pbkdf2$${ITERATIONS}$${toHex(salt)}$${toHex(hash)}`;
 }
 
-export async function verifyPassword(password: string, stored: string): Promise<boolean> {
+export function passwordNeedsUpgrade(stored: string | null | undefined): boolean {
+  return Boolean(stored) && !stored!.startsWith('pbkdf2v2$');
+}
+
+export async function verifyPassword(password: string, stored: string, pepper?: string): Promise<boolean> {
   try {
     const parts = stored.split('$');
-    if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
+    if (parts.length !== 4 || (parts[0] !== 'pbkdf2' && parts[0] !== 'pbkdf2v2')) return false;
+    if (parts[0] === 'pbkdf2v2' && (!pepper || pepper.length < 32)) return false;
     const iterations = Number.parseInt(parts[1], 10);
-    if (!Number.isInteger(iterations) || iterations < 1 || iterations > ITERATIONS) return false;
+    if (!Number.isInteger(iterations) || iterations < 1 || iterations > LEGACY_MAX_ITERATIONS) return false;
     const salt = fromHex(parts[2]);
     const expected = fromHex(parts[3]);
     if (salt.length !== 16 || expected.length !== 32) return false;
-    const actual = new Uint8Array(await pbkdf2(password, salt, iterations));
+    const material = parts[0] === 'pbkdf2v2'
+      ? await hashWithPepper(`password-v2:${password}`, pepper!)
+      : password;
+    const actual = new Uint8Array(await pbkdf2(material, salt, iterations));
     if (expected.length !== actual.length) return false;
     let diff = 0;
     for (let i = 0; i < actual.length; i++) diff |= expected[i] ^ actual[i];
@@ -74,7 +95,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
 }
 
 export const DUMMY_HASH =
-  'pbkdf2$100000$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000';
+  'pbkdf2$210000$00000000000000000000000000000000$0000000000000000000000000000000000000000000000000000000000000000';
 
 export function newSessionToken(): string {
   return toHex(crypto.getRandomValues(new Uint8Array(32)));

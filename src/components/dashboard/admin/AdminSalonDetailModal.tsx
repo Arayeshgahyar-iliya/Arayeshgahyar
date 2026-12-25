@@ -746,7 +746,7 @@ export function AdminSalonDetailModal({
                     disabled={!canEdit}
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    placeholder="آدرس کامل"
+                    placeholder="آدرس کامل" name="street-address" autoComplete="organization street-address"
                     className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-lg text-pearl"
                   />
                   <select
@@ -1402,7 +1402,7 @@ export function AdminSalonDetailModal({
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     <input
-                      type="tel"
+                      type="tel" name="tel" autoComplete="tel" inputMode="tel"
                       dir="ltr"
                       value={claimTargetPhone}
                       onChange={(e) => setClaimTargetPhone(e.target.value)}

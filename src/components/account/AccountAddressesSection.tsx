@@ -93,7 +93,7 @@ export function AccountAddressesSection({
                     محله یا شهر
                   </label>
                   <select
-                    id="addr-nh"
+                    id="addr-nh" name="address-level2" autoComplete="shipping address-level2"
                     value={addrNeighborhood}
                     onChange={(e) => setAddrNeighborhood(e.target.value)}
                     className="min-h-[44px] px-3 bg-surface-container-low border border-outline rounded-xl text-on-surface"
@@ -114,7 +114,7 @@ export function AccountAddressesSection({
                     نام تحویل‌گیرنده
                   </label>
                   <input
-                    id="addr-rec"
+                    id="addr-rec" name="name" autoComplete="shipping name"
                     type="text"
                     required
                     minLength={2}
@@ -128,7 +128,7 @@ export function AccountAddressesSection({
                     موبایل هماهنگی
                   </label>
                   <input
-                    id="addr-phone"
+                    id="addr-phone" name="tel" autoComplete="shipping tel" inputMode="tel"
                     type="tel"
                     required
                     dir="ltr"
@@ -139,12 +139,30 @@ export function AccountAddressesSection({
                   />
                 </div>
               </div>
+              <div className="grid grid-cols-3 gap-2">
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="addr-country" className="font-label text-label-sm text-on-surface">کشور</label>
+                  <input id="addr-country" name="country" autoComplete="shipping country-name" defaultValue="ایران"
+                    className="min-h-[44px] px-3 bg-surface-container-low border border-outline rounded-xl text-on-surface" />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="addr-state" className="font-label text-label-sm text-on-surface">استان</label>
+                  <input id="addr-state" name="state" autoComplete="shipping address-level1" defaultValue="فارس"
+                    className="min-h-[44px] px-3 bg-surface-container-low border border-outline rounded-xl text-on-surface" />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="addr-city" className="font-label text-label-sm text-on-surface">شهر</label>
+                  <input id="addr-city" name="city" autoComplete="shipping address-level2" defaultValue="شیراز"
+                    className="min-h-[44px] px-3 bg-surface-container-low border border-outline rounded-xl text-on-surface" />
+                </div>
+              </div>
+              <p className="font-label text-label-sm text-on-surface-variant">نشانی ذخیره‌شده مرورگرتان با یک لمس روی نشانی دقیق، نام، موبایل، شهر و کد پستی پر می‌شود.</p>
               <div className="flex flex-col gap-1">
                 <label htmlFor="addr-full" className="font-label text-label-sm text-on-surface">
                   نشانی دقیق
                 </label>
                 <textarea
-                  id="addr-full"
+                  id="addr-full" name="street-address" autoComplete="shipping street-address"
                   rows={2}
                   required
                   minLength={5}
@@ -159,7 +177,7 @@ export function AccountAddressesSection({
                   کد پستی (اختیاری)
                 </label>
                 <input
-                  id="addr-postal"
+                  id="addr-postal" name="postal-code" autoComplete="shipping postal-code" inputMode="numeric"
                   type="text"
                   dir="ltr"
                   value={addrPostalCode}

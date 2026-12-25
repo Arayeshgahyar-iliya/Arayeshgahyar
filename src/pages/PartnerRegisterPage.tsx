@@ -280,7 +280,7 @@ export default function PartnerRegisterPage() {
                       </label>
                       <input
                         id="p-phone"
-                        type="tel"
+                        type="tel" name="tel" autoComplete="tel" inputMode="tel"
                         required
                         dir="ltr"
                         placeholder="09170000000"
@@ -380,7 +380,7 @@ export default function PartnerRegisterPage() {
                       type="text"
                       required
                       placeholder="خیابان، کوچه، پلاک"
-                      value={address}
+                      value={address} name="street-address" autoComplete="organization street-address"
                       onChange={(e) => setAddress(e.target.value)}
                       className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                     />

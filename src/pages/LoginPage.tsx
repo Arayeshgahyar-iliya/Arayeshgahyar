@@ -658,7 +658,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                 </label>
                 <input
                   id="owner-email"
-                  type="email"
+                  type="email" name="email" autoComplete="email"
                   required
                   dir="ltr"
                   value={ownerEmail}
@@ -673,7 +673,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                 </label>
                 <input
                   id="owner-phone"
-                  type="tel"
+                  type="tel" name="tel" autoComplete="tel" inputMode="tel"
                   required
                   dir="ltr"
                   value={ownerPhone}
@@ -859,7 +859,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                         ایمیل
                       </label>
                       <input
-                        id="login-email"
+                        id="login-email" name="username"
                         type="email"
                         required
                         dir="ltr"
@@ -918,7 +918,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                         ایمیل ثبت‌شده حساب
                       </label>
                       <input
-                        id="otp-login-email"
+                        id="otp-login-email" name="username"
                         type="email"
                         required
                         dir="ltr"
@@ -992,7 +992,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                       ایمیل ثبت‌شده در حساب کاربری
                     </label>
                     <input
-                      id="reset-email"
+                      id="reset-email" name="email"
                       type="email"
                       required
                       dir="ltr"
@@ -1131,7 +1131,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                       id="reg-name"
                       type="text"
                       required
-                      autoComplete="name"
+                      name="name" autoComplete="name"
                       value={regName}
                       onChange={(e) => setRegName(e.target.value)}
                       placeholder="نام کامل"
@@ -1160,7 +1160,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     ایمیل
                   </label>
                   <input
-                    id="reg-email"
+                    id="reg-email" name="email"
                     type="email"
                     required
                     dir="ltr"
@@ -1218,7 +1218,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     </label>
                     <input
                       id="guest-phone"
-                      type="tel"
+                      type="tel" name="tel" autoComplete="tel" inputMode="tel"
                       dir="ltr"
                       value={guestPhone}
                       onChange={(e) => setGuestPhone(e.target.value)}

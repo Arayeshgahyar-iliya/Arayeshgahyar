@@ -175,7 +175,7 @@ export function registerMiniAppRoutes(router: TelegramRouter) {
       targetType: 'support_tickets', targetId: ticketCode, metadata: { telegramUserId: tg.id } })
       .catch(() => undefined);
 
-    const card = await cachedCardSettings(c.env.DB);
+    const card = await cachedCardSettings(c.env.DB, c.env);
     if (card.telegramAdminChatId) {
       await sendTelegramMessage(
         c.env,
@@ -215,7 +215,7 @@ export function registerMiniAppRoutes(router: TelegramRouter) {
     const groupId = typeof body?.orderGroupId === 'string' ? body.orderGroupId.slice(0, 64) : '';
     const rawText = typeof body?.text === 'string' ? body.text.slice(0, 600) : '';
     if (!groupId || !rawText) return c.json({ error: 'invalid_input', message: 'سفارش و متن رسید لازم است.' }, 400);
-    const card = await cachedCardSettings(c.env.DB);
+    const card = await cachedCardSettings(c.env.DB, c.env);
     const result = await submitTextReceiptClaim(c.env.DB, c.env.SESSION_PEPPER, {
       groupId, telegramUserId: tg.id, rawText,
       destinationCardLast4: card.cardNumber ? card.cardNumber.slice(-4) : undefined,
@@ -255,7 +255,7 @@ export function registerMiniAppRoutes(router: TelegramRouter) {
       c.env.DB.prepare(`SELECT COUNT(*) AS n FROM support_tickets WHERE status = 'open'`).first<{ n: number }>(),
       c.env.DB.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(total_amount),0) AS total FROM order_groups WHERE payment_status='paid'`).first<{ n: number; total: number }>(),
       listSupportAdmins(c).catch(() => []),
-      cachedCardSettings(c.env.DB),
+      cachedCardSettings(c.env.DB, c.env),
     ]);
     await writeAuditLog(c, { actorRole: 'owner', action: 'TELEGRAM_MINIAPP_OWNER_OPENED',
       targetType: 'telegram_users', targetId: tg.id, metadata: {} });

@@ -13,7 +13,9 @@ import {
   verifyPassword,
   verifyTotpCode,
   verifyTotpCodeStep,
+  passwordNeedsUpgrade,
 } from '../auth';
+import { syncUserPii, piiFingerprint } from '../pii';
 import { newUlid, nowUtcIso } from '../db/client';
 import { ensureGoogleSubColumn, verifyGoogleIdToken } from '../db/googleAuth';
 import { getUserSalonMemberships } from '../db/salonAccess';
@@ -274,7 +276,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
     const id = newUlid();
     const now = nowUtcIso();
-    const passwordHash = await hashPassword(password);
+    const passwordHash = await hashPassword(password, c.env.SESSION_PEPPER);
 
     try {
       await c.env.DB.prepare(
@@ -284,6 +286,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       )
         .bind(id, email, passwordHash, phone, fullName, now, CURRENT_POLICY_VERSION, now, now, now)
         .run();
+      await syncUserPii(c.env.DB, c.env, id, { email, phone, fullName });
     } catch {
       return c.json(
         { error: 'owner_already_exists', message: 'ثبت مالک امکان‌پذیر نشد؛ ممکن است قبلاً ثبت شده باشد.' },
@@ -381,7 +384,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
     const id = newUlid();
     const now = nowUtcIso();
-    const passwordHash = await hashPassword(password);
+    const passwordHash = await hashPassword(password, c.env.SESSION_PEPPER);
 
     await c.env.DB.prepare(
       `INSERT INTO users
@@ -390,6 +393,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     )
       .bind(id, email, passwordHash, phone, fullName, CURRENT_POLICY_VERSION, now, now, now)
       .run();
+    await syncUserPii(c.env.DB, c.env, id, { email, phone, fullName });
 
     // Generate hashed email verification token (queued unless email integration is active)
     const verifyCode = generateNumericOtp(6);
@@ -480,13 +484,14 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       return c.json({ error: 'invalid_credentials', message: 'ایمیل یا رمز عبور نادرست است.' }, 401);
     }
 
+    const emailFp = await piiFingerprint(c.env, 'email', email).catch(() => '');
     const user = await c.env.DB.prepare(
       `SELECT id, email, phone, full_name, role, salon_id, password_hash,
               email_verified_at, totp_enabled, failed_login_count, locked_until
        FROM users
-       WHERE email = ? AND is_active = 1 AND deleted_at IS NULL`
+       WHERE (email = ? OR email_fp = ?) AND is_active = 1 AND deleted_at IS NULL`
     )
-      .bind(email)
+      .bind(email, emailFp)
       .first<{
         id: string;
         email: string;
@@ -509,7 +514,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     }
 
     const now = nowUtcIso();
-    const passwordOk = await verifyPassword(password, user?.password_hash ?? DUMMY_HASH);
+    const passwordOk = await verifyPassword(password, user?.password_hash ?? DUMMY_HASH, c.env.SESSION_PEPPER);
     // Lock state is only revealed after the correct password is presented,
     // so the endpoint cannot be used to enumerate accounts or lock status.
     if (user && passwordOk && user.locked_until && user.locked_until > now) {
@@ -550,6 +555,13 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     )
       .bind(now, CURRENT_POLICY_VERSION, now, now, user.id)
       .run();
+    if (passwordNeedsUpgrade(user.password_hash)) {
+      const upgraded = await hashPassword(password, c.env.SESSION_PEPPER);
+      await c.env.DB.prepare(`UPDATE users SET password_hash = ? WHERE id = ? AND password_hash = ?`)
+        .bind(upgraded, user.id, user.password_hash).run().catch(() => undefined);
+    }
+    await syncUserPii(c.env.DB, c.env, user.id,
+      { email: user.email, phone: user.phone, fullName: user.full_name });
 
     const guestId = c.get('guestSessionId') ?? getCookie(c, guestCookieName(c)) ?? null;
     await recordUserConsent(c, {
@@ -818,7 +830,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       .bind(user.id)
       .first<{ password_hash: string | null; totp_secret_enc: string | null; totp_enabled: number }>();
 
-    if (!row?.password_hash || !(await verifyPassword(password, row.password_hash))) {
+    if (!row?.password_hash || !(await verifyPassword(password, row.password_hash, c.env.SESSION_PEPPER))) {
       return c.json({ error: 'invalid_password', message: 'رمز عبور فعلی نادرست است.' }, 401);
     }
 
@@ -1494,7 +1506,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       return c.json({ error: 'invalid_or_expired', message: 'کد بازیابی نادرست یا منقضی شده است.' }, 401);
     }
 
-    const passwordHash = await hashPassword(newPassword);
+    const passwordHash = await hashPassword(newPassword, c.env.SESSION_PEPPER);
     await c.env.DB.batch([
       c.env.DB.prepare(
         `UPDATE users
@@ -1555,6 +1567,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     )
       .bind(fullName, phoneRaw, now, user.id)
       .run();
+    await syncUserPii(c.env.DB, c.env, user.id, { phone: phoneRaw, fullName });
 
     await writeAuditLog(c, {
       actorUserId: user.id,
@@ -1693,12 +1706,12 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         .bind(user.id)
         .first<{ password_hash: string | null }>();
 
-      if (!row?.password_hash || !(await verifyPassword(currentPassword, row.password_hash))) {
+      if (!row?.password_hash || !(await verifyPassword(currentPassword, row.password_hash, c.env.SESSION_PEPPER))) {
         return c.json({ error: 'invalid_password', message: 'رمز عبور فعلی نادرست است.' }, 401);
       }
     }
 
-    const newHash = await hashPassword(newPassword);
+    const newHash = await hashPassword(newPassword, c.env.SESSION_PEPPER);
     await c.env.DB.batch([
       c.env.DB.prepare(
         method === 'email_otp'
@@ -1751,7 +1764,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const row = await c.env.DB.prepare(`SELECT password_hash FROM users WHERE id = ?`)
       .bind(user.id)
       .first<{ password_hash: string | null }>();
-    if (!row?.password_hash || !(await verifyPassword(currentPassword, row.password_hash))) {
+    if (!row?.password_hash || !(await verifyPassword(currentPassword, row.password_hash, c.env.SESSION_PEPPER))) {
       return c.json({ error: 'invalid_password', message: 'برای تغییر ایمیل، رمز عبور فعلی را صحیح وارد کنید.' }, 401);
     }
 
@@ -1872,6 +1885,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     )
       .bind(newEmail, now, now, user.id)
       .run();
+    await syncUserPii(c.env.DB, c.env, user.id, { email: newEmail });
 
     await writeAuditLog(c, {
       actorUserId: user.id,
@@ -1911,7 +1925,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       .bind(user.id)
       .first<{ password_hash: string | null }>();
     if (row?.password_hash) {
-      if (!(await verifyPassword(password, row.password_hash))) {
+      if (!(await verifyPassword(password, row.password_hash, c.env.SESSION_PEPPER))) {
         return c.json({ error: 'invalid_password', message: 'رمز عبور فعلی نادرست است.' }, 401);
       }
     } else if (confirm !== 'حذف حساب') {
@@ -2366,6 +2380,8 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         )
         .run();
 
+      await syncUserPii(c.env.DB, c.env, newUserId,
+        { email: googleIdentity.email, fullName: googleIdentity.fullName });
       user = {
         id: newUserId,
         email: googleIdentity.email,

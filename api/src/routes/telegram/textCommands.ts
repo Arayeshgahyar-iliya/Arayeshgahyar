@@ -713,7 +713,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       )
       .run();
     await setState(c, telegramUserId, {});
-    const card = await cachedCardSettings(c.env.DB);
+    const card = await cachedCardSettings(c.env.DB, c.env);
     if (card.telegramAdminChatId) {
       await sendTelegramMessage(
         c.env,
@@ -770,7 +770,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     if (!(await checkRateLimit(c, 'telegram_text_receipt', telegramUserId, 5, 3600))) {
       return reply(c, chatId, 'تعداد رسیدهای متنی زیاد است؛ کمی بعد دوباره تلاش کنید یا عکس رسید را بفرستید.', mainMenu(c), undefined, { fresh: true });
     }
-    const card = await cachedCardSettings(c.env.DB);
+    const card = await cachedCardSettings(c.env.DB, c.env);
     const result = await submitTextReceiptClaim(c.env.DB, c.env.SESSION_PEPPER, {
       groupId: state.groupId,
       telegramUserId,

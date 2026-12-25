@@ -580,7 +580,13 @@ export function AccountPage() {
         recipientName: addrRecipient.trim(),
         phone: addrPhone.trim(),
         neighborhood: addrNeighborhood.trim(),
-        fullAddress: addrFull.trim(),
+        fullAddress: (() => {
+          const form = (e.currentTarget as HTMLFormElement | undefined);
+          const get = (n: string) => (form?.elements.namedItem(n) as HTMLInputElement | null)?.value?.trim() ?? '';
+          const parts = [get('country'), get('state'), get('city'), addrFull.trim()]
+            .filter((x, i, a) => x && a.indexOf(x) === i && !addrFull.includes(x));
+          return parts.join('، ').slice(0, 300);
+        })(),
         postalCode: addrPostalCode.trim(),
         isDefault: addrDefault,
       };

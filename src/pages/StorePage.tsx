@@ -838,7 +838,7 @@ export default function StorePage() {
                     <input
                       type="text"
                       required
-                      value={ordName}
+                      value={ordName} name="name" autoComplete="shipping name"
                       onChange={(e) => setOrdName(e.target.value)}
                       placeholder="نام خریدار"
                       className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
@@ -847,7 +847,7 @@ export default function StorePage() {
                       type="tel"
                       required
                       dir="ltr"
-                      value={ordPhone}
+                      value={ordPhone} name="tel" autoComplete="shipping tel" inputMode="tel"
                       onChange={(e) => setOrdPhone(e.target.value)}
                       placeholder="09171234567"
                       className="min-h-[42px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
@@ -908,7 +908,7 @@ export default function StorePage() {
                   <input
                     type="text"
                     required={ordMethod === 'city_courier'}
-                    value={ordAddr}
+                    value={ordAddr} name="street-address" autoComplete="shipping street-address"
                     onChange={(e) => setOrdAddr(e.target.value)}
                     placeholder="آدرس کامل در شیراز"
                     className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"

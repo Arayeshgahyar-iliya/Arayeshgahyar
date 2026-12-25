@@ -76,7 +76,7 @@ export async function showMyOrders(
       `• ${o.order_code} — ${o.product_name} × ${faNum(o.quantity)}\n  مبلغ: ${faNum(o.total_price)} تومان | وضعیت: ${STATUS_FA[o.status] ?? o.status} | پرداخت: ${PAYMENT_FA[o.payment_status] ?? o.payment_status}`
   );
   const buttons: InlineButton[][] = [];
-  const card = await cachedCardSettings(c.env.DB);
+  const card = await cachedCardSettings(c.env.DB, c.env);
   if (card.enabled) {
     for (const o of rows.results) {
       if (o.payment_status !== 'paid' && o.status !== 'canceled' && o.order_group_id) {
@@ -345,7 +345,7 @@ export async function createBotOrder(
   });
   const shippingFee = !hasPhysical || subtotal >= FREE_SHIPPING_FROM_TOMAN ? 0 : SHIPPING_FEE_TOMAN;
   const total = subtotal + shippingFee - discountAmount;
-  const cardSettings = await cachedCardSettings(c.env.DB);
+  const cardSettings = await cachedCardSettings(c.env.DB, c.env);
   const paymentExpiresAt = new Date(Date.now() + cardSettings.expiryMinutes * 60_000).toISOString();
   const groupId = newUlid();
   const groupCode = await generateUniqueCode(c.env.DB, 'order_groups.group_code', 'GRP');

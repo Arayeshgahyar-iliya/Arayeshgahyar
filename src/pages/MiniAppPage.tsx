@@ -340,10 +340,15 @@ export default function MiniAppPage() {
               <p className="text-xs text-on-surface-variant">تخفیف، اگر معتبر باشد، در سرور از مبلغ نهایی کم می‌شود.</p>
             </div>; })()}
             <input value={discountCode} onChange={e=>setDiscountCode(e.target.value)} placeholder="🎟️ کد تخفیف (اختیاری)" autoComplete="off" className={input} />
-            <input value={name} onChange={e=>setName(e.target.value)} placeholder="👤 نام و نام خانوادگی" autoComplete="shipping name" className={input} />
-            <input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="📱 شماره موبایل" inputMode="tel" autoComplete="shipping tel" className={input} />
-            <textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="📍 نشانی کامل تحویل" autoComplete="shipping street-address" className="min-h-24 rounded-2xl bg-surface border border-outline p-4" />
-            <input value={postalCode} onChange={e=>setPostalCode(e.target.value)} placeholder="📮 کد پستی" inputMode="numeric" autoComplete="shipping postal-code" className={input} />
+            <input name="name" value={name} onChange={e=>setName(e.target.value)} placeholder="👤 نام و نام خانوادگی" autoComplete="shipping name" className={input} />
+            <input name="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="📱 شماره موبایل" inputMode="tel" autoComplete="shipping tel" className={input} />
+            <div className="grid grid-cols-3 gap-2">
+              <input name="country" autoComplete="shipping country-name" defaultValue="ایران" aria-label="کشور" className={input} />
+              <input name="state" autoComplete="shipping address-level1" defaultValue="فارس" aria-label="استان" placeholder="استان" className={input} />
+              <input name="city" autoComplete="shipping address-level2" defaultValue="شیراز" aria-label="شهر" placeholder="شهر" className={input} />
+            </div>
+            <textarea name="street-address" value={address} onChange={e=>setAddress(e.target.value)} placeholder="📍 نشانی کامل تحویل" autoComplete="shipping street-address" className="min-h-24 rounded-2xl bg-surface border border-outline p-4" />
+            <input name="postal-code" value={postalCode} onChange={e=>setPostalCode(e.target.value)} placeholder="📮 کد پستی" inputMode="numeric" autoComplete="shipping postal-code" className={input} />
             <button disabled={busy} onClick={() => void checkout()} className="min-h-[52px] rounded-full bg-emerald-500 text-white font-bold disabled:opacity-50">{busy ? '⏳ در حال ثبت…' : '✅ ثبت سفارش و ادامه پرداخت'}</button>
             {orderCode && <a href={resolveTelegramBotUrl(siteSettings)} className={primaryBtn}>💳 پرداخت سفارش {orderCode} در ربات</a>}
           </div>}
@@ -373,8 +378,8 @@ export default function MiniAppPage() {
                 className={`min-h-[48px] px-2 rounded-2xl border text-sm ${slotId === sl.id ? 'bg-primary text-on-primary border-primary' : 'border-outline'}`}>
                 {faDateTime(sl.start_at)}<br /><span className="text-xs">💈 {sl.barber_name}</span></button>)}
             </div> : <p className="text-sm text-on-surface-variant">زمان آزادی برای این سالن ثبت نشده است.</p>}
-            <input value={name} onChange={e=>setName(e.target.value)} placeholder="👤 نام و نام خانوادگی" autoComplete="shipping name" className={input} />
-            <input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="📱 شماره موبایل" inputMode="tel" autoComplete="shipping tel" className={input} />
+            <input name="name" value={name} onChange={e=>setName(e.target.value)} placeholder="👤 نام و نام خانوادگی" autoComplete="shipping name" className={input} />
+            <input name="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="📱 شماره موبایل" inputMode="tel" autoComplete="shipping tel" className={input} />
             <button disabled={busy || !slotId} onClick={() => void book()} className={primaryBtn}>{busy ? '⏳ در حال ثبت…' : '✅ ثبت نوبت'}</button>
           </div>}
         </div>}

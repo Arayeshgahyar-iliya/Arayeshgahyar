@@ -437,7 +437,7 @@ export function AdminSalonsSection({
                       type="text"
                       value={editAddr}
                       onChange={(e) => setEditAddr(e.target.value)}
-                      placeholder="آدرس کامل"
+                      placeholder="آدرس کامل" name="street-address" autoComplete="organization street-address"
                       className="min-h-[40px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
                     />
                     <div className="flex items-center gap-3">
