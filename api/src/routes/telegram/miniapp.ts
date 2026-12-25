@@ -6,7 +6,11 @@ import type { TelegramRouter } from './shared';
 import { botRole, listSupportAdmins, supportPermissions } from './support';
 import { checkChannelMembership, REQUIRED_CHANNEL_URL } from './botAdmin';
 import { cachedCardSettings } from './shared';
+import { validateFreeText } from './guard';
+import { generateUniqueCode } from '../../codes';
+import { sendTelegramMessage } from '../../payments';
 import { writeAuditLog } from '../../security';
+import { submitTextReceiptClaim } from '../../textReceipt';
 
 const enc = new TextEncoder();
 function hex(buf: ArrayBuffer): string {
@@ -109,6 +113,129 @@ export function registerMiniAppRoutes(router: TelegramRouter) {
     });
   });
 
+// Mini-app support: same support_tickets queue as the bot. Identity
+  // comes only from verified initData; channel membership, blocked
+  // state, free-text validation and rate limits match the bot path, so
+  // the mini-app is not a side door around any of them. The identical
+  // message can create exactly one ticket per hour (shared support_dup
+  // bucket with the bot), even under concurrent double-submit.
+  router.post('/miniapp/support', async (c: AppContext) => {
+    const token = c.env.TELEGRAM_BOT_TOKEN?.trim() ?? '';
+    if (!token) return c.json({ error: 'telegram_not_configured' }, 503);
+    const body = await readJsonBody(c);
+    const tg = await verifyMiniAppInitData(
+      typeof body?.initData === 'string' ? body.initData : '', token);
+    if (!tg) return c.json({ error: 'invalid_telegram_data', message: 'داده ورود تلگرام معتبر نیست.' }, 401);
+    if (!(await checkRateLimit(c, 'telegram_miniapp_support', tg.id, 10, 3600))) {
+      return c.json({ error: 'rate_limited', message: 'درخواست‌های زیادی ارسال شده است؛ کمی بعد دوباره تلاش کنید.' }, 429);
+    }
+    const rawMessage = typeof body?.message === 'string' ? body.message
+      : typeof body?.text === 'string' ? body.text : '';
+    const mv = validateFreeText(rawMessage, 5, 2000, 'پیام پشتیبانی');
+    if (!mv.ok) return c.json({ error: 'invalid_message', message: mv.message }, 400);
+
+    const now = nowUtcIso();
+    await c.env.DB.prepare(
+      `INSERT INTO telegram_users (id, telegram_user_id, chat_id, username, first_name, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(telegram_user_id) DO UPDATE SET
+         username = excluded.username, first_name = excluded.first_name, updated_at = excluded.updated_at`
+    ).bind(newUlid(), tg.id, tg.id, tg.username, tg.firstName || null, now, now).run();
+    const row = await c.env.DB.prepare(
+      `SELECT is_blocked FROM telegram_users WHERE telegram_user_id = ?`
+    ).bind(tg.id).first<{ is_blocked: number }>();
+    if (row?.is_blocked) return c.json({ error: 'blocked', message: 'حساب شما مسدود است.' }, 403);
+
+    const membership = await checkChannelMembership(c, tg.id);
+    if (membership.state !== 'member') {
+      return c.json({
+        error: membership.state === 'unavailable' ? 'channel_check_unavailable' : 'channel_required',
+        message: membership.state === 'unavailable'
+          ? 'بررسی عضویت کانال موقتاً ممکن نیست؛ برای امنیت ارسال تیکت بسته است. کمی بعد دوباره تلاش کنید.'
+          : 'برای ارسال تیکت ابتدا در کانال رسمی آرایشگاه‌یار عضو شوید؛ عضویت واقعاً از تلگرام بررسی می‌شود.',
+        channelUrl: REQUIRED_CHANNEL_URL,
+      }, 403);
+    }
+
+    if (!(await checkRateLimit(c, 'support_dup', `${tg.id}:${mv.value.slice(0, 120)}`, 1, 3600))) {
+      return c.json({ error: 'duplicate_message', message: 'این پیام تکراری است و قبلاً ثبت شده است؛ کد پیگیری همان تیکت را نگه دارید.' }, 409);
+    }
+    if (!(await checkRateLimit(c, 'support_ticket', tg.id, 5, 3600))) {
+      return c.json({ error: 'rate_limited', message: 'تعداد تیکت‌های پشتیبانی شما زیاد است؛ کمی بعد دوباره تلاش کنید.' }, 429);
+    }
+
+    const ticketCode = await generateUniqueCode(c.env.DB, 'support_tickets.ticket_code', 'T', 1, 8);
+    const ticketNow = nowUtcIso();
+    await c.env.DB.prepare(
+      `INSERT INTO support_tickets
+         (id, ticket_code, telegram_user_id, username, message_type, message_text, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'text', ?, 'open', ?, ?)`
+    ).bind(newUlid(), ticketCode, tg.id, tg.username, mv.value, ticketNow, ticketNow).run();
+    await writeAuditLog(c, { actorRole: 'customer', action: 'TELEGRAM_MINIAPP_SUPPORT_TICKET',
+      targetType: 'support_tickets', targetId: ticketCode, metadata: { telegramUserId: tg.id } })
+      .catch(() => undefined);
+
+    const card = await cachedCardSettings(c.env.DB, c.env);
+    if (card.telegramAdminChatId) {
+      await sendTelegramMessage(
+        c.env,
+        card.telegramAdminChatId,
+        `تیکت پشتیبانی جدید ${ticketCode} (مینی‌اپ):\n${mv.value.slice(0, 500)}`,
+        { inline_keyboard: [[{ text: 'مشاهده تیکت‌ها', callback_data: 'adm_tickets' }]] }
+      ).catch(() => false);
+    }
+    return c.json({
+      ok: true,
+      ticketCode,
+      message: `پیام شما ثبت شد. کد پیگیری پشتیبانی: ${ticketCode}`,
+    }, 201);
+  });
+
+  // Mini-app text receipt: same claim queue and guards as the bot.
+  // Identity only from verified initData + real channel membership;
+  // the claim never marks the order paid by itself.
+  router.post('/miniapp/text-receipt', async (c: AppContext) => {
+    const token = c.env.TELEGRAM_BOT_TOKEN?.trim() ?? '';
+    if (!token) return c.json({ error: 'telegram_not_configured' }, 503);
+    const body = await readJsonBody(c);
+    const tg = await verifyMiniAppInitData(
+      typeof body?.initData === 'string' ? body.initData : '', token);
+    if (!tg) return c.json({ error: 'invalid_telegram_data', message: 'داده ورود تلگرام معتبر نیست.' }, 401);
+    if (!(await checkRateLimit(c, 'telegram_text_receipt', tg.id, 5, 3600))) {
+      return c.json({ error: 'rate_limited', message: 'تعداد رسیدهای متنی زیاد است؛ کمی بعد دوباره تلاش کنید.' }, 429);
+    }
+    const row = await c.env.DB.prepare(
+      `SELECT linked_user_id, is_blocked FROM telegram_users WHERE telegram_user_id = ?`
+    ).bind(tg.id).first<{ linked_user_id: string | null; is_blocked: number }>();
+    if (row?.is_blocked) return c.json({ error: 'blocked', message: 'حساب شما مسدود است.' }, 403);
+    const membership = await checkChannelMembership(c, tg.id);
+    if (membership.state !== 'member') {
+      return c.json({ error: 'channel_required', message: 'برای ثبت رسید ابتدا عضویت کانال رسمی را کامل کنید.', channelUrl: REQUIRED_CHANNEL_URL }, 403);
+    }
+    const groupId = typeof body?.orderGroupId === 'string' ? body.orderGroupId.slice(0, 64) : '';
+    const rawText = typeof body?.text === 'string' ? body.text.slice(0, 600) : '';
+    if (!groupId || !rawText) return c.json({ error: 'invalid_input', message: 'سفارش و متن رسید لازم است.' }, 400);
+    const card = await cachedCardSettings(c.env.DB, c.env);
+    const result = await submitTextReceiptClaim(c.env.DB, c.env.SESSION_PEPPER, {
+      groupId, telegramUserId: tg.id, rawText,
+      destinationCardLast4: card.cardNumber ? card.cardNumber.slice(-4) : undefined,
+      linkedUserId: row?.linked_user_id ?? null,
+    });
+    if (!result.ok) return c.json({ error: result.duplicate ? 'duplicate' : 'invalid_receipt', message: result.message }, result.duplicate ? 409 : 400);
+    await writeAuditLog(c, { actorRole: 'customer', action: 'TEXT_RECEIPT_CLAIM_MINIAPP',
+      targetType: 'payment_receipts', targetId: result.receiptId,
+      metadata: { orderCode: result.orderCode, riskScore: result.riskScore } }).catch(() => undefined);
+    if (card.telegramAdminChatId) {
+      await sendTelegramMessage(c.env, card.telegramAdminChatId,
+        `🧾 رسید متنی تازه (مینی‌اپ) برای سفارش ${result.orderCode} ثبت شد (پیگیری ${result.maskedTracking}، خطر ${result.riskScore} از ۱۰۰). پرداخت تأیید نشده است؛ با بانک تطبیق دهید.`,
+        { inline_keyboard: [[
+          { text: '✅ تأیید پرداخت', callback_data: `adm_ok:${result.receiptId}` },
+          { text: '⛔ رد رسید', callback_data: `adm_no:${result.receiptId}` },
+        ]] }).catch(() => false);
+    }
+    return c.json({ ok: true, message: `✅ رسید متنی سفارش ${result.orderCode} برای بررسی ثبت شد؛ پرداخت هنوز تأیید نشده و نتیجه در تلگرام اطلاع داده می‌شود.` }, 201);
+  });
+
   // Owner-only mini-app section. Verified from Telegram initData and the
   // registered owner id; managers/support/customers get 403 and no data.
   router.post('/miniapp/owner', async (c: AppContext) => {
@@ -128,7 +255,7 @@ export function registerMiniAppRoutes(router: TelegramRouter) {
       c.env.DB.prepare(`SELECT COUNT(*) AS n FROM support_tickets WHERE status = 'open'`).first<{ n: number }>(),
       c.env.DB.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(total_amount),0) AS total FROM order_groups WHERE payment_status='paid'`).first<{ n: number; total: number }>(),
       listSupportAdmins(c).catch(() => []),
-      cachedCardSettings(c.env.DB),
+      cachedCardSettings(c.env.DB, c.env),
     ]);
     await writeAuditLog(c, { actorRole: 'owner', action: 'TELEGRAM_MINIAPP_OWNER_OPENED',
       targetType: 'telegram_users', targetId: tg.id, metadata: {} });

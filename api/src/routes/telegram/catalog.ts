@@ -1,4 +1,5 @@
 import type { AppContext } from '../../types';
+import { syncLinkedFavorites } from '../../favorites';
 import { mainMenu, miniAppUrl, listCategories, homeRow, effectivePrice, reply, faNum, styleButtons, shortText, chunkText } from './shared';
 import type { InlineButton, ProductRow } from './shared';
 
@@ -123,6 +124,9 @@ export async function showCategories(c: AppContext, chatId: string, callbackQuer
 }
 
 export async function showFavorites(c: AppContext, chatId: string, telegramUserId: string, callbackQueryId?: string) {
+  // Linked accounts share one favorites list with the site; unlinked
+  // bot users are unaffected (sync is a no-op for them).
+  await syncLinkedFavorites(c.env.DB, { telegramUserId });
   const rows = await c.env.DB.prepare(
     `SELECT p.id, p.name, p.price, p.discount_price
        FROM telegram_favorites f JOIN products p ON p.id = f.product_id

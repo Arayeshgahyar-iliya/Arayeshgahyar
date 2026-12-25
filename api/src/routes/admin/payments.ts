@@ -29,6 +29,8 @@ import type { AppContext } from '../../types';
 import { invalidateBotCaches } from '../telegram/shared';
 import { createSupportInvite, listSupportAdmins, parsePermissions, revokeSupportAdmin } from '../telegram/support';
 import type { AdminRouter } from './shared';
+import { decryptTracking } from '../../textReceipt';
+import { encryptPii } from '../../pii';
 
 export function registerAdminPaymentRoutes(router: AdminRouter): void {
   // --- Discount codes (کد تخفیف): shared by site checkout and the bot ---
@@ -272,7 +274,7 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
 
   // --- Card-to-card payment settings & receipt review (Telegram bot) ---
   router.get('/card-payment-settings', requireOwner(), async (c: AppContext) => {
-    const settings = await getCardPaymentSettings(c.env.DB);
+    const settings = await getCardPaymentSettings(c.env.DB, c.env);
     const isOwner = true;
     return c.json({
       enabled: settings.enabled,
@@ -297,21 +299,23 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
     if (enabled && cardNumber.length !== 16) {
       return c.json({ error: 'invalid_card', message: 'شماره کارت باید ۱۶ رقم باشد.' }, 400);
     }
-    const previous = await getCardPaymentSettings(c.env.DB);
+    const previous = await getCardPaymentSettings(c.env.DB, c.env);
     const expiryRaw = Number(body?.expiryMinutes ?? 120);
     const expiryMinutes = Number.isFinite(expiryRaw)
       ? Math.max(5, Math.min(10080, Math.floor(expiryRaw)))
       : 120;
+    const cardNumberEnc = await encryptPii(c.env, cardNumber || null).catch(() => null);
     await c.env.DB.prepare(
       `UPDATE site_settings
-          SET card_to_card_enabled = ?, card_number = ?, card_holder_name = ?,
+          SET card_to_card_enabled = ?, card_number = ?, card_number_enc = ?, card_holder_name = ?,
               card_bank_name = ?, payment_expiry_minutes = ?, telegram_admin_chat_id = ?,
               updated_at = ?, updated_by = ?
         WHERE id = 'default'`
     )
       .bind(
         enabled ? 1 : 0,
-        cardNumber,
+        cardNumberEnc ? '' : cardNumber,
+        cardNumberEnc,
         String(body?.cardHolderName ?? '').trim().slice(0, 100),
         String(body?.cardBankName ?? '').trim().slice(0, 100),
         expiryMinutes,
@@ -347,7 +351,7 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
   // only tickets/orders/receipts; card settings, stats, broadcast and
   // creating managers stay with the single owner.
   router.get('/telegram-managers', requireOwner(), async (c: AppContext) => {
-    const settings = await getCardPaymentSettings(c.env.DB);
+    const settings = await getCardPaymentSettings(c.env.DB, c.env);
     return c.json({
       ownerTelegramId: settings.telegramAdminChatId,
       managers: (await listSupportAdmins(c)).map((m) => ({
@@ -361,7 +365,7 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
   });
 
   router.post('/telegram-managers/invite', requireOwner(), async (c: AppContext) => {
-    const settings = await getCardPaymentSettings(c.env.DB);
+    const settings = await getCardPaymentSettings(c.env.DB, c.env);
     if (!settings.telegramAdminChatId) {
       return c.json({ error: 'owner_telegram_id_missing', message: 'ابتدا شناسه عددی تلگرام مالک را در همین بخش ذخیره کنید.' }, 409);
     }
@@ -376,7 +380,7 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
   });
 
   router.post('/telegram-managers/revoke', requireOwner(), async (c: AppContext) => {
-    const settings = await getCardPaymentSettings(c.env.DB);
+    const settings = await getCardPaymentSettings(c.env.DB, c.env);
     const body = await readJsonBody(c);
     const target = String(body?.telegramUserId ?? '').replace(/[^\d-]/g, '').slice(0, 32);
     if (!target || target === settings.telegramAdminChatId) {
@@ -390,7 +394,9 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
     await expireStalePendingOrders(c.env.DB).catch(() => undefined);
     const status = c.req.query('status') ?? 'pending';
     const rows = await c.env.DB.prepare(
-      `SELECT r.id, r.order_group_id, r.telegram_user_id, r.file_id, r.status,
+      `SELECT r.id, r.order_group_id, r.telegram_user_id, r.status, r.receipt_type,
+              r.text_tracking_ciphertext, r.text_tracking_masked, r.text_amount_toman,
+              r.text_paid_at, r.text_card_last4, r.text_risk_score, r.text_risk_reasons,
               r.reviewed_by, r.reviewed_at, r.review_note, r.created_at,
               g.group_code, g.total_amount, g.customer_name, g.customer_phone,
               (SELECT order_code FROM store_orders WHERE order_group_id = g.id LIMIT 1) AS order_code
@@ -402,7 +408,18 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
     )
       .bind(status, status)
       .all();
-    return c.json({ receipts: rows.results });
+    // Text-claim tracking numbers are decrypted only for this
+    // orders.manage queue; ciphertext/hash/file ids never leave server.
+    const receipts = await Promise.all((rows.results as Array<Record<string, unknown>>).map(async (r) => {
+      const { text_tracking_ciphertext, ...rest } = r;
+      return {
+        ...rest,
+        text_tracking: r.receipt_type === 'text'
+          ? await decryptTracking(c.env.SESSION_PEPPER, String(text_tracking_ciphertext ?? ''))
+          : null,
+      };
+    }));
+    return c.json({ receipts });
   });
 
   // Receipt image proxy: Telegram file_ids are only resolvable with the bot
@@ -416,11 +433,12 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
       );
     }
     const receipt = await c.env.DB.prepare(
-      `SELECT file_id, stored_filename, stored_mime FROM payment_receipts WHERE id = ?`
+      `SELECT file_id, stored_filename, stored_mime, receipt_type FROM payment_receipts WHERE id = ?`
     )
       .bind(c.req.param('id') ?? '')
-      .first<{ file_id: string; stored_filename: string | null; stored_mime: string | null }>();
+      .first<{ file_id: string; stored_filename: string | null; stored_mime: string | null; receipt_type: string | null }>();
     if (!receipt) return c.json({ error: 'not_found' }, 404);
+    if (receipt.receipt_type === 'text') return c.json({ error: 'text_receipt_no_image', message: 'رسید متنی عکس ندارد؛ شماره پیگیری را با صورت‌حساب بانک تطبیق دهید.' }, 404);
     // Sanitized server copy first: validated content, metadata stripped,
     // random filename. Legacy receipts fall back to the Telegram proxy.
     if (receipt.stored_filename && ['image/jpeg','image/png','image/webp'].includes(receipt.stored_mime ?? '')) {

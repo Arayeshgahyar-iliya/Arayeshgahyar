@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AccountActivitySection } from '../components/account/AccountActivitySection';
 import { AccountAddressesSection } from '../components/account/AccountAddressesSection';
@@ -70,6 +71,8 @@ export function AccountPage() {
   const [myReviews, setMyReviews] = useState<MyReviewItem[]>([]);
   const [myComplaints, setMyComplaints] = useState<MyComplaintItem[]>([]);
   const [savedSalons, setSavedSalons] = useState<SavedSalonItem[]>([]);
+  const [confirmAction, setConfirmAction] = useState<null | 'unlink' | 'delete'>(null);
+  const [favoriteProducts, setFavoriteProducts] = useState<Array<{id:string;name:string;price:number}>>([]);
   const [addresses, setAddresses] = useState<UserAddressItem[]>([]);
   const [sessions, setSessions] = useState<UserSessionItem[]>([]);
   const [markingAllRead, setMarkingAllRead] = useState(false);
@@ -252,6 +255,8 @@ export function AccountPage() {
         ]);
         setSessions(sRes.sessions || []);
         setSavedSalons(savedRes.savedSalons || []);
+        const favRes = await apiFetch<{ products?: Array<{id:string;name:string;price:number}>; favorites?: Array<{id:string;name:string;price:number}> }>('/api/v1/my/favorite-products').catch(() => ({ products: [], favorites: [] }));
+        setFavoriteProducts(favRes.products || favRes.favorites || []);
         setAddresses(addrRes.addresses || []);
         setMyReviews(revRes.reviews || []);
         setMyComplaints(cmpRes.complaints || []);
@@ -575,7 +580,13 @@ export function AccountPage() {
         recipientName: addrRecipient.trim(),
         phone: addrPhone.trim(),
         neighborhood: addrNeighborhood.trim(),
-        fullAddress: addrFull.trim(),
+        fullAddress: (() => {
+          const form = (e.currentTarget as HTMLFormElement | undefined);
+          const get = (n: string) => (form?.elements.namedItem(n) as HTMLInputElement | null)?.value?.trim() ?? '';
+          const parts = [get('country'), get('state'), get('city'), addrFull.trim()]
+            .filter((x, i, a) => x && a.indexOf(x) === i && !addrFull.includes(x));
+          return parts.join('، ').slice(0, 300);
+        })(),
         postalCode: addrPostalCode.trim(),
         isDefault: addrDefault,
       };
@@ -865,7 +876,7 @@ export function AccountPage() {
 
   const handleUnlinkTelegram = async () => {
     if (telegramBusy) return;
-    if (!window.confirm('اتصال حساب شما به ربات تلگرام قطع شود؟')) return;
+    setConfirmAction(null);
     setErrorMsg(null);
     setFeedback(null);
     setTelegramBusy(true);
@@ -882,10 +893,10 @@ export function AccountPage() {
     }
   };
 
-  const handleDeleteAccount = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleDeleteAccount = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (deleteBusy) return;
-    if (!window.confirm('حساب شما برای همیشه حذف و اطلاعات شخصی ناشناس‌سازی می‌شود. ادامه می‌دهید؟')) return;
+    setConfirmAction(null);
     setErrorMsg(null);
     setDeleteBusy(true);
     try {
@@ -1236,7 +1247,7 @@ export function AccountPage() {
         {activeTab === 'saved' && authUser && (
           <AccountSavedSection
             siteSettings={siteSettings}
-            savedSalons={savedSalons}
+            savedSalons={savedSalons} favoriteProducts={favoriteProducts}
             busySavedId={busySavedId}
             handleRemoveSavedSalon={handleRemoveSavedSalon}
           />
@@ -1350,8 +1361,8 @@ export function AccountPage() {
             handleCopyTelegramLinkCode={handleCopyTelegramLinkCode}
             handleTelegramLinkRequest={handleTelegramLinkRequest}
             handleTelegramLinkConfirm={handleTelegramLinkConfirm}
-            handleUnlinkTelegram={handleUnlinkTelegram}
-            handleDeleteAccount={handleDeleteAccount}
+            handleUnlinkTelegram={async () => setConfirmAction('unlink')}
+            handleDeleteAccount={async (e) => { e.preventDefault(); setConfirmAction('delete'); }}
             handleRevokeSession={handleRevokeSession}
             handleLogoutAll={handleLogoutAll}
           />
@@ -1387,6 +1398,9 @@ export function AccountPage() {
           />
         )}
       </main>
+      {confirmAction === 'unlink' && <ConfirmDialog title="قطع اتصال تلگرام" body="اتصال حساب سایت به ربات قطع می‌شود؛ سفارش‌ها و نوبت‌های قبلی حذف نمی‌شوند و بعداً می‌توانید دوباره متصل شوید." confirmLabel="بله، اتصال قطع شود" cancelLabel="نه، متصل بماند" onCancel={() => setConfirmAction(null)} onConfirm={() => void handleUnlinkTelegram()} />}
+      {confirmAction === 'delete' && <ConfirmDialog title="حذف همیشگی حساب" body="حساب شما برای همیشه حذف و اطلاعات شخصی ناشناس‌سازی می‌شود. این کار قابل برگشت نیست." confirmLabel="بله، حسابم حذف شود" cancelLabel="نه، حسابم بماند" onCancel={() => setConfirmAction(null)} onConfirm={() => void handleDeleteAccount()} />}
     </Layout>
+
   );
 }

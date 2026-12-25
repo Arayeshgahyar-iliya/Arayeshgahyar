@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { StatusAlert } from './StatusAlert';
+import { ConfirmDialog } from './ConfirmDialog';
 import { apiFetch, apiUploadFormData } from '../lib/api';
 
 export type MediaEntityType =
@@ -41,7 +42,7 @@ export function MediaUploader({
   entityType,
   entityId,
   label,
-  helperText = 'فرمت‌های مجاز: JPG، PNG، WebP • حداکثر ۵ مگابایت',
+  helperText,
   multiple = false,
   currentUrl,
   onUploaded,
@@ -54,6 +55,9 @@ export function MediaUploader({
   const [dragging, setDragging] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [statusMsg, setStatusMsg] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const isAvatar = entityType === 'user_avatar' || entityType === 'barber_avatar';
 
   async function refreshList() {
     if (!entityId) return;
@@ -87,8 +91,9 @@ export function MediaUploader({
         if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
           throw new Error(`فایل «${file.name}» مجاز نیست. فقط JPG، PNG و WebP پذیرفته می‌شوند.`);
         }
-        if (file.size > 5 * 1024 * 1024) {
-          throw new Error(`حجم فایل «${file.name}» بیشتر از ۵ مگابایت است.`);
+        const maxBytes = isAvatar ? 2 * 1024 * 1024 : 5 * 1024 * 1024;
+        if (file.size > maxBytes) {
+          throw new Error(`حجم فایل «${file.name}» بیشتر از ${isAvatar ? '۲' : '۵'} مگابایت است.`);
         }
 
         const fd = new FormData();
@@ -118,6 +123,8 @@ export function MediaUploader({
   }
 
   async function handleDelete(mediaId: string) {
+    if (deleting) return;
+    setDeleting(true);
     setErrorMsg('');
     setStatusMsg('');
     try {
@@ -128,7 +135,7 @@ export function MediaUploader({
       if (onDeleted) onDeleted(mediaId, remaining);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'حذف تصویر انجام نشد.');
-    }
+    } finally { setDeleting(false); setDeleteTarget(null); }
   }
 
   async function handleMove(index: number, direction: -1 | 1) {
@@ -159,7 +166,7 @@ export function MediaUploader({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-semibold text-[#F2F7F8]">{label}</span>
-        <span className="text-xs text-[#9EB0B8]">{helperText}</span>
+        <span className="text-xs text-[#9EB0B8]">{helperText ?? (isAvatar ? 'عکس واقعی JPG، PNG یا WebP • حداکثر ۲ مگابایت • فراداده مکان حذف می‌شود' : 'فرمت‌های مجاز: JPG، PNG، WebP • حداکثر ۵ مگابایت')}</span>
       </div>
 
       <div
@@ -268,10 +275,10 @@ export function MediaUploader({
                   )}
                   <button
                     type="button"
-                    onClick={() => handleDelete(item.id)}
+                    onClick={() => setDeleteTarget(item.id)}
                     title="حذف تصویر"
                     aria-label="حذف تصویر"
-                    className="min-w-[40px] min-h-[40px] rounded-lg bg-[#0D1B22] text-[#EF6A75] hover:bg-[#EF6A75]/15 flex items-center justify-center"
+                    className="min-w-[44px] min-h-[44px] rounded-lg bg-[#0D1B22] text-[#EF6A75] hover:bg-[#EF6A75]/15 flex items-center justify-center"
                   >
                     <span className="material-symbols-outlined text-[16px]" aria-hidden="true">delete</span>
                   </button>
@@ -280,6 +287,17 @@ export function MediaUploader({
             </div>
           ))}
         </div>
+      )}
+      {deleteTarget && (
+        <ConfirmDialog
+          title={isAvatar ? 'حذف عکس پروفایل؟' : 'حذف این تصویر؟'}
+          body={isAvatar ? 'عکس پروفایل شما حذف می‌شود و دیگر نمایش داده نمی‌شود. بعداً می‌توانید عکس تازه بگذارید.' : 'این تصویر حذف می‌شود و دیگر در سایت نمایش داده نمی‌شود.'}
+          confirmLabel="بله، حذف شود"
+          cancelLabel="نه، بماند"
+          busy={deleting}
+          onCancel={() => setDeleteTarget(null)}
+          onConfirm={() => void handleDelete(deleteTarget)}
+        />
       )}
     </div>
   );

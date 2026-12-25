@@ -8,7 +8,7 @@ import {
   checkRateLimit,
   writeAuditLog,
 } from '../../security';
-import { finalizeTelegramLink } from '../../telegramLink';
+import { claimBotOrdersAndSyncFavorites, finalizeTelegramLink } from '../../telegramLink';
 import type { AppContext } from '../../types';
 import { mainMenu, homeRow, reply, faNum, setState } from './shared';
 import type { InlineButton } from './shared';
@@ -184,6 +184,9 @@ export async function redeemLinkCode(
         WHERE telegram_user_id = ?`
     ).bind(row.user_id, nowUtcIso(), telegramUserId),
   ]);
+  // Same post-link unification as every other link path: claim this
+  // Telegram account's guest bot orders and union favorites.
+  await claimBotOrdersAndSyncFavorites(c.env.DB, row.user_id, telegramUserId);
   await setState(c, telegramUserId, {});
   await writeAuditLog(c, {
     actorUserId: row.user_id, actorRole: 'customer',

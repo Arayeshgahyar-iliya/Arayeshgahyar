@@ -60,6 +60,8 @@ export type Env = {
   SESSION_PEPPER: string;
   OTP_PEPPER?: string;
   TOTP_ENCRYPTION_KEY?: string;
+  DATA_ENCRYPTION_KEY?: string;
+  DATA_ENCRYPTION_KEY_PREVIOUS?: string;
   R2_SIGNED_URL_SECRET?: string;
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;

@@ -495,6 +495,12 @@ export function CartDrawer() {
                       : formatToman(appliedDiscount ? appliedDiscount.shippingFee : shippingPreview)}
                   </span>
                 </div>
+                {cart.subtotal > 0 && cart.subtotal < 1_500_000 && deliveryMethod !== 'salon_pickup' && (
+                  <div className="grid gap-1.5">
+                    <p className="font-label text-label-sm text-on-surface-variant">تا ارسال رایگان: {formatToman(1_500_000 - cart.subtotal)}</p>
+                    <div className="h-2 rounded-full bg-surface overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${Math.min(100, cart.subtotal / 15_000)}%` }} /></div>
+                  </div>
+                )}
                 <div className="flex items-center justify-between pt-2 border-t border-outline-variant font-title text-pearl">
                   <span>مبلغ قابل ثبت</span>
                   <span className="text-primary tabular-nums">{formatToman(totalPreview)}</span>
@@ -557,10 +563,10 @@ export function CartDrawer() {
                       نام و نام خانوادگی تحویل‌گیرنده
                     </label>
                     <input
-                      id="cart-name"
+                      id="cart-name" name="name"
                       type="text"
                       required
-                      value={customerName}
+                      value={customerName} autoComplete="shipping name"
                       onChange={(e) => setCustomerName(e.target.value)}
                       placeholder="مثلاً علی رضایی"
                       className="min-h-[42px] px-3 bg-surface-container border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
@@ -571,11 +577,11 @@ export function CartDrawer() {
                       شماره موبایل
                     </label>
                     <input
-                      id="cart-phone"
+                      id="cart-phone" name="tel" inputMode="tel"
                       type="tel"
                       required
                       dir="ltr"
-                      value={customerPhone}
+                      value={customerPhone} autoComplete="shipping tel"
                       onChange={(e) => setCustomerPhone(e.target.value)}
                       placeholder="09171234567"
                       className="min-h-[42px] px-3 text-right bg-surface-container border border-outline rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
@@ -629,6 +635,17 @@ export function CartDrawer() {
                       </div>
                     </div>
                   )}
+                  <div className="grid grid-cols-3 gap-2">
+                    <input id="cart-country" name="country" autoComplete="shipping country-name" defaultValue="ایران" aria-label="کشور"
+                      className="min-h-[44px] px-3 bg-surface-container border border-outline rounded-md text-on-surface" />
+                    <input id="cart-state" name="state" autoComplete="shipping address-level1" defaultValue="فارس" aria-label="استان" placeholder="استان"
+                      className="min-h-[44px] px-3 bg-surface-container border border-outline rounded-md text-on-surface" />
+                    <input id="cart-city" name="city" autoComplete="shipping address-level2" defaultValue="شیراز" aria-label="شهر" placeholder="شهر"
+                      className="min-h-[44px] px-3 bg-surface-container border border-outline rounded-md text-on-surface" />
+                  </div>
+                  <input id="cart-postal" name="postal-code" autoComplete="shipping postal-code" inputMode="numeric"
+                    aria-label="کد پستی" placeholder="کد پستی (اختیاری)"
+                    className="min-h-[44px] px-3 bg-surface-container border border-outline rounded-md text-on-surface tabular-nums" />
                   <div className="flex flex-col gap-1">
                     <label htmlFor="cart-address" className="font-label text-label-sm text-on-surface">
                       {deliveryMethod === 'salon_pickup'
@@ -636,10 +653,10 @@ export function CartDrawer() {
                         : 'آدرس تحویل در شیراز'}
                     </label>
                     <textarea
-                      id="cart-address"
+                      id="cart-address" name="street-address"
                       rows={2}
                       required={deliveryMethod === 'city_courier'}
-                      value={deliveryAddress}
+                      value={deliveryAddress} autoComplete="shipping street-address"
                       onChange={(e) => setDeliveryAddress(e.target.value)}
                       placeholder={
                         deliveryMethod === 'salon_pickup'

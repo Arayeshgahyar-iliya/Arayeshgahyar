@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 export type StatusAlertVariant = 'success' | 'error' | 'warning';
 
@@ -42,8 +42,24 @@ export function StatusAlert({
   className = '',
 }: StatusAlertProps) {
   const meta = VARIANT_META[variant];
+  const timer = useRef<number | null>(null);
+  const text = typeof message === 'string' ? message : '';
+  const schedule = () => {
+    if (!onDismiss || variant === 'error') return; // errors stay until closed
+    if (timer.current) window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(onDismiss, Math.min(9000, 4000 + text.length * 45));
+  };
+  useEffect(() => {
+    schedule();
+    return () => { if (timer.current) window.clearTimeout(timer.current); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [variant, text]);
   return (
     <div
+      onMouseEnter={() => { if (timer.current) window.clearTimeout(timer.current); }}
+      onMouseLeave={schedule}
+      onFocus={() => { if (timer.current) window.clearTimeout(timer.current); }}
+      onBlur={schedule}
       role={meta.role}
       aria-live={variant === 'error' ? 'assertive' : 'polite'}
       className={`${meta.container} ${className}`.trim()}

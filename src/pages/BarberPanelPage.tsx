@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ConfirmDialog } from '../components/ConfirmDialog';
 import {
   BarberEditProductModal,
 } from '../components/dashboard/barber-panel/BarberEditProductModal';
@@ -46,6 +47,7 @@ export default function BarberPanelPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [selectedSalonId, setSelectedSalonId] = useState<string>('');
+  const [confirmDelete, setConfirmDelete] = useState<null | {kind:'service'|'product'; id:string}>(null);
   const [data, setData] = useState<BarberDashboardPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -413,7 +415,7 @@ export default function BarberPanelPage() {
 
   const handleDeleteService = async (id: string) => {
     if (busyServiceId === id) return;
-    if (!window.confirm('این خدمت حذف شود؟ این کار قابل برگشت نیست.')) return;
+    setConfirmDelete(null);
     setBusyServiceId(id);
     try {
       await apiFetch(withSalonQs(`/api/v1/barber/services/${id}`), { method: 'DELETE' });
@@ -495,7 +497,7 @@ export default function BarberPanelPage() {
   };
 
   const handleDeleteProduct = async (prodId: string) => {
-    if (!window.confirm('این کالا از فروشگاه سالن حذف شود؟ این کار قابل برگشت نیست.')) return;
+    setConfirmDelete(null);
     setSavingProduct(true);
     try {
       await apiFetch(withSalonQs(`/api/v1/barber/products/${prodId}`), { method: 'DELETE' });
@@ -1134,7 +1136,7 @@ export default function BarberPanelPage() {
                   busyServiceId={busyServiceId}
                   handleAddService={handleAddService}
                   handleSaveService={handleSaveService}
-                  handleDeleteService={handleDeleteService}
+                  handleDeleteService={async (id) => setConfirmDelete({kind:'service', id})}
                 />
               )}
 
@@ -1216,7 +1218,7 @@ export default function BarberPanelPage() {
                               <button
                                 type="button"
                                 disabled={savingProduct}
-                                onClick={() => void handleDeleteProduct(prodId)}
+                                onClick={() => setConfirmDelete({kind:'product', id:prodId})}
                                 className="min-h-[40px] px-3 rounded-full bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error"
                               >
                                 حذف
@@ -1650,6 +1652,8 @@ export default function BarberPanelPage() {
           </button>
         </div>
       </nav>
+      {confirmDelete && <ConfirmDialog title={confirmDelete.kind === 'service' ? 'حذف خدمت' : 'حذف کالا'} body={confirmDelete.kind === 'service' ? 'این خدمت از فهرست سالن حذف می‌شود و مشتری دیگر نمی‌تواند آن را رزرو کند. این کار قابل برگشت نیست.' : 'این کالا از فروشگاه سالن حذف می‌شود و مشتری دیگر نمی‌تواند آن را بخرد. این کار قابل برگشت نیست.'} confirmLabel="بله، حذف شود" cancelLabel="نه، بماند" onCancel={() => setConfirmDelete(null)} onConfirm={() => void (confirmDelete.kind === 'service' ? handleDeleteService(confirmDelete.id) : handleDeleteProduct(confirmDelete.id))} />}
     </div>
+
   );
 }

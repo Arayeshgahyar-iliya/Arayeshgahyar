@@ -10,6 +10,8 @@ import {
   readBrandingAssetBytes,
   readPublicMediaAssetBytes,
   stripImageMetadata,
+  sanitizeAvatarImage,
+  MAX_AVATAR_BYTES,
   storeBrandingAsset,
   storePublicMediaAsset,
   type MediaEntityType,
@@ -348,6 +350,62 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     const file = formData.get('file');
     if (!(file instanceof File)) {
       return c.json({ error: 'missing_file', message: 'فایل تصویر ارسال نشد.' }, 400);
+    }
+    const isAvatar = entityType === 'user_avatar' || entityType === 'barber_avatar';
+    if (isAvatar) {
+      // Stricter profile-photo gate on every request: authorization was
+      // already checked above; now content, size, dimensions, metadata,
+      // random name, anti-spam and old-avatar replacement.
+      if (!(await checkRateLimit(c, 'avatar_upload', `${user.id}:${getClientIp(c)}`, 5, 3600))) {
+        return c.json({ error: 'rate_limited', message: 'تعداد تغییر عکس پروفایل زیاد است؛ کمی بعد دوباره تلاش کنید.' }, 429);
+      }
+      if (file.size <= 0 || file.size > MAX_AVATAR_BYTES) {
+        return c.json({ error: 'invalid_file_size', message: 'حجم عکس پروفایل باید حداکثر ۲ مگابایت باشد.' }, 400);
+      }
+      const sanitized = sanitizeAvatarImage(new Uint8Array(await file.arrayBuffer()));
+      if (!sanitized) {
+        return c.json({ error: 'invalid_avatar', message: 'فقط عکس واقعی JPG، PNG یا WebP با ابعاد مناسب پروفایل پذیرفته می‌شود؛ فایل جعلی یا چسبانده‌شده رد شد.' }, 400);
+      }
+      const digest = await sha256Hex(sanitized.bytes.buffer as ArrayBuffer);
+      const mediaId = newUlid();
+      const storageKey = `avatars/${mediaId}/${sanitized.filename}`;
+      const previous = await c.env.DB.prepare(
+        `SELECT id, storage_key, storage_provider FROM media_assets
+          WHERE entity_type = ? AND entity_id = ? AND deleted_at IS NULL`
+      ).bind(entityType, authz.resolvedEntityId)
+        .all<{ id: string; storage_key: string; storage_provider: string }>();
+      const storageProvider = await storePublicMediaAsset(c.env, {
+        mediaId, storageKey, entityType, entityId: authz.resolvedEntityId,
+        mimeType: sanitized.mime, sizeBytes: sanitized.bytes.length,
+        width: sanitized.width, height: sanitized.height, sha256: digest,
+        originalFilename: sanitized.filename, altText: altText || 'عکس پروفایل',
+        sortOrder: 0, uploadedBy: user.id, bytes: sanitized.bytes,
+      });
+      const url = mediaServeUrl(mediaId, sanitized.filename);
+      await syncEntityImageOnUpload(c, {
+        entityType, entityId: authz.resolvedEntityId, mediaId, url,
+        altText: altText || 'عکس پروفایل', sortOrder: 0,
+      });
+      // Replace, never accumulate: old avatar bytes are removed so spam
+      // uploads cannot fill D1 and stale photos stop being served.
+      for (const prev of previous.results) {
+        if (prev.id === mediaId) continue;
+        await c.env.DB.batch([
+          c.env.DB.prepare(`UPDATE media_assets SET deleted_at = ? WHERE id = ?`).bind(nowUtcIso(), prev.id),
+          c.env.DB.prepare(`DELETE FROM media_chunks WHERE media_id = ?`).bind(prev.id),
+        ]);
+        if (prev.storage_provider === 'r2' && c.env.R2) await c.env.R2.delete?.(prev.storage_key);
+      }
+      await writeAuditLog(c, {
+        actorUserId: user.id, actorRole: user.role, action: 'AVATAR_UPLOADED',
+        targetType: 'media_assets', targetId: mediaId,
+        metadata: { entityType, entityId: authz.resolvedEntityId, storageProvider,
+          sizeBytes: sanitized.bytes.length, width: sanitized.width, height: sanitized.height },
+      });
+      return c.json({ id: mediaId, url, entityType, entityId: authz.resolvedEntityId,
+        mimeType: sanitized.mime, sizeBytes: sanitized.bytes.length,
+        width: sanitized.width, height: sanitized.height, storageProvider,
+        sortOrder: 0, altText: altText || 'عکس پروفایل' }, 201);
     }
     if (file.size <= 0 || file.size > MAX_MEDIA_BYTES) {
       return c.json({ error: 'invalid_file_size', message: 'حجم تصویر باید بین ۱ بایت تا ۵ مگابایت باشد.' }, 400);
@@ -775,6 +833,18 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     if (!media) {
       return c.json({ error: 'media_not_found' }, 404);
     }
+    if (media.entity_type === 'user_avatar') {
+      // A customer profile photo is not public by URL guessing: only the
+      // account itself (or owner / user managers) may fetch it.
+      const viewer = c.get('authUser');
+      const row = await c.env.DB.prepare(
+        `SELECT entity_id FROM media_assets WHERE id = ? AND deleted_at IS NULL`
+      ).bind(id).first<{ entity_id: string }>();
+      const allowed = viewer && row && (viewer.id === row.entity_id || viewer.role === 'owner'
+        || hasEffectivePermission(viewer, 'users.manage')
+        || hasEffectivePermission(viewer, 'customers.manage'));
+      if (!allowed) return c.json({ error: 'media_not_found' }, 404);
+    }
 
     const bytes = await readPublicMediaAssetBytes(c.env, media);
     if (!bytes) {
@@ -788,6 +858,7 @@ export function buildMediaRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "default-src 'none'; sandbox",
         'Cache-Control': media.entity_type === 'user_avatar' ? 'private, no-store' : 'public, max-age=31536000, immutable',
+        'Content-Disposition': 'inline',
       },
     });
   }

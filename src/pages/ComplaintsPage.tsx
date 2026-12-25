@@ -510,8 +510,8 @@ export default function ComplaintsPage() {
                     </label>
                     <input
                       id="cmp-phone"
-                      type="tel"
-                      inputMode="numeric"
+                      type="tel" name="tel" autoComplete="tel" inputMode="tel"
+                      
                       required
                       maxLength={14}
                       placeholder="09170000000"
@@ -530,7 +530,7 @@ export default function ComplaintsPage() {
                     </label>
                     <input
                       id="cmp-email"
-                      type="email"
+                      type="email" name="email" autoComplete="email"
                       required
                       placeholder="name@example.com"
                       dir="ltr"
@@ -680,8 +680,8 @@ export default function ComplaintsPage() {
                     </label>
                     <input
                       id="rev-phone"
-                      type="tel"
-                      inputMode="numeric"
+                      type="tel" name="tel" autoComplete="tel" inputMode="tel"
+                      
                       required
                       maxLength={14}
                       dir="ltr"
@@ -700,7 +700,7 @@ export default function ComplaintsPage() {
                     </label>
                     <input
                       id="rev-email"
-                      type="email"
+                      type="email" name="email" autoComplete="email"
                       required
                       dir="ltr"
                       placeholder="name@example.com"
@@ -824,8 +824,8 @@ export default function ComplaintsPage() {
                     </label>
                     <input
                       id="fb-phone"
-                      type="tel"
-                      inputMode="numeric"
+                      type="tel" name="tel" autoComplete="tel" inputMode="tel"
+                      
                       required
                       maxLength={14}
                       dir="ltr"
@@ -844,7 +844,7 @@ export default function ComplaintsPage() {
                     </label>
                     <input
                       id="fb-email"
-                      type="email"
+                      type="email" name="email" autoComplete="email"
                       required
                       dir="ltr"
                       placeholder="name@example.com"
@@ -970,7 +970,7 @@ export default function ComplaintsPage() {
               </label>
               <input
                 id="track-phone"
-                type="tel"
+                type="tel" name="tel" autoComplete="tel" inputMode="tel"
                 required
                 value={lookupPhone}
                 onChange={(e) => setLookupPhone(e.target.value)}

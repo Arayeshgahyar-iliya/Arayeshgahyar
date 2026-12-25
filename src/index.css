@@ -826,12 +826,12 @@ img, video, canvas, svg { max-width: 100%; }
 
 @media (max-width: 767px) {
   /* Natural buttons: no giant stretched padding on phones */
-  .ay-btn { min-height: 42px; padding-inline: 14px; font-size: 13px; border-radius: 10px; }
+  .ay-btn { min-height: 44px; padding-inline: 14px; font-size: 13px; border-radius: 10px; }
   .ay-btn-lg { min-height: 46px; padding-inline: 18px; font-size: 14px; }
-  .ay-btn-sm { min-height: 38px; padding-inline: 11px; }
+  .ay-btn-sm { min-height: 44px; padding-inline: 11px; }
   .ay-card { padding: 12px; border-radius: 14px; }
   .ay-input { min-height: 44px; padding-inline: 12px; border-radius: 10px; }
-  .ay-chip { min-height: 36px; padding-inline: 12px; }
+  .ay-chip { min-height: 44px; padding-inline: 12px; }
   .ay-empty { padding: 18px 12px; }
 
   /* Panels: proportionate padding/gaps instead of desktop-sized blocks */
@@ -911,3 +911,43 @@ img, video, canvas, svg { max-width: 100%; }
   box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.6);
 }
 .leaflet-container { font-family: Vazirmatn, sans-serif; background: var(--color-surface); }
+
+/* Video-notes UI layer: elevation = lightness, smart motion, complete
+   button states, settings rows, staggered entrances. All motion is
+   short, ease-out and disabled under prefers-reduced-motion below. */
+@layer components {
+  .ay-elevated { background-color: var(--color-surface-container-high); border: 1px solid var(--color-outline); box-shadow: 0 18px 44px -18px rgba(0,0,0,.55); }
+  .ay-dialog { background-color: var(--color-surface-container-high); animation: ay-pop 220ms cubic-bezier(0,0,.2,1); }
+  .ay-toast { animation: ay-toast-in 260ms cubic-bezier(0,0,.2,1); }
+  .ay-slideover { animation: ay-slide-in 280ms cubic-bezier(0,0,.2,1); }
+  .ay-settings-group { @apply rounded-2xl border border-outline-variant bg-surface-container overflow-hidden; }
+  .ay-settings-group-title { @apply px-4 pt-4 pb-1 font-title text-title-sm text-pearl; }
+  .ay-settings-row { @apply w-full min-h-[52px] px-4 py-3 flex items-center gap-3 text-right border-t border-outline-variant/60; }
+  .ay-settings-row:first-of-type { border-top: 0; }
+  .ay-settings-value { @apply mr-auto font-label text-label-md text-on-surface-variant tabular-nums; }
+  .ay-settings-chevron { @apply text-on-surface-variant shrink-0; }
+  .ay-stagger > * { animation: ay-rise 420ms cubic-bezier(0,0,.2,1) both; }
+  .ay-stagger > *:nth-child(2) { animation-delay: 40ms; }
+  .ay-stagger > *:nth-child(3) { animation-delay: 80ms; }
+  .ay-stagger > *:nth-child(4) { animation-delay: 120ms; }
+  .ay-stagger > *:nth-child(5) { animation-delay: 160ms; }
+  .ay-stagger > *:nth-child(6) { animation-delay: 200ms; }
+}
+@keyframes ay-pop { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes ay-toast-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes ay-slide-in { from { opacity: .4; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+@keyframes ay-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (max-width: 639px) {
+  @keyframes ay-slide-in { from { opacity: .4; transform: translateY(28px); } to { opacity: 1; transform: none; } }
+}
+/* Padding-sized buttons with all six states; primary is 48px. */
+:where(button, a[class*="min-h-"]) { padding-inline: max(1rem, .75em); }
+:where(button):disabled { cursor: not-allowed; filter: saturate(.55); }
+:where(button:not(:disabled)):active { transform: scale(.972); }
+@media (hover: hover) and (pointer: fine) {
+  .ay-card-hover { transition: transform 300ms cubic-bezier(0,0,.2,1), box-shadow 300ms cubic-bezier(0,0,.2,1); }
+  .ay-card-hover:hover { transform: translateY(-2px) scale(1.01); box-shadow: 0 14px 34px -16px rgba(0,0,0,.55); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ay-dialog, .ay-toast, .ay-slideover, .ay-stagger > *, .ay-card-hover { animation: none !important; transition: none !important; transform: none !important; }
+}

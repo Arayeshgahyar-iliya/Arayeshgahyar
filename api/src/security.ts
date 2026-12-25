@@ -791,6 +791,14 @@ export function guestCookieName(c: AppContext): string {
   return isSecureRequest(c) && c.env.ENVIRONMENT === 'production' ? '__Host-guest' : 'guest_sid';
 }
 
+function isIpAddress(value: string): boolean {
+  if (/^(?:\d{1,3}\.){3}\d{1,3}$/.test(value)) {
+    return value.split('.').every((part) => Number(part) <= 255);
+  }
+  // Conservative IPv6 shape check; the value is only a rate-limit/audit key.
+  return /^[0-9a-fA-F:]{2,45}$/.test(value) && value.includes(':');
+}
+
 export function getClientIp(c: AppContext): string {
   // Behind Cloudflare, CF-Connecting-IP is set by the edge and cannot be
   // spoofed by the client. X-Forwarded-For is client-controlled, so it is
@@ -798,10 +806,10 @@ export function getClientIp(c: AppContext): string {
   // production would let attackers rotate fake IPs to bypass rate limits
   // and poison audit logs.
   const cfIp = c.req.header('CF-Connecting-IP')?.trim();
-  if (cfIp) return cfIp;
+  if (cfIp && isIpAddress(cfIp)) return cfIp;
   if (c.env.ENVIRONMENT !== 'production') {
     const forwarded = c.req.header('X-Forwarded-For')?.split(',')[0].trim();
-    if (forwarded) return forwarded;
+    if (forwarded && isIpAddress(forwarded)) return forwarded;
   }
   return '127.0.0.1';
 }
@@ -885,7 +893,8 @@ export async function verifyTurnstile(c: AppContext, token: string | undefined):
   const secret = (c.env.TURNSTILE_SECRET_KEY || '').trim();
   if (!secret || !token || token.length < 10) return false;
   try {
-    const cfIp = c.req.header('CF-Connecting-IP')?.trim();
+    const rawCfIp = c.req.header('CF-Connecting-IP')?.trim();
+    const cfIp = rawCfIp && isIpAddress(rawCfIp) ? rawCfIp : undefined;
     const form = new URLSearchParams({
       secret,
       response: token,
@@ -1250,12 +1259,24 @@ export const csrfOriginGuard: MiddlewareHandler<{ Bindings: Env; Variables: AppV
     'X-Frame-Options': 'DENY',
     'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; sandbox",
     'Cross-Origin-Resource-Policy': 'same-origin',
+    'Cross-Origin-Opener-Policy': 'same-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
     ...(c.env.ENVIRONMENT === 'production'
       ? { 'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' }
       : {}),
   };
   for (const [name, value] of Object.entries(securityHeaders)) c.header(name, value);
+
+  // MITM / route-spoofing guard: in production the API only exists on the
+  // two official HTTPS hostnames. A direct workers.dev hit or a spoofed
+  // Host header must not become a side door around Cloudflare controls.
+  if (c.env.ENVIRONMENT === 'production' && /^https:\/\/(www\.)?arayeshgahyar\.ir\/?$/.test(c.env.APP_ORIGIN ?? '')) {
+    let requestHost = '';
+    try { requestHost = new URL(c.req.url).hostname.toLowerCase(); } catch { /* reject below */ }
+    if (requestHost !== 'arayeshgahyar.ir' && requestHost !== 'www.arayeshgahyar.ir') {
+      return c.json({ error: 'forbidden_host' }, 403);
+    }
+  }
 
   // Hono drops context headers when a handler returns a raw Response
   // (media/document downloads), so re-apply any missing security header
@@ -1288,28 +1309,16 @@ export const csrfOriginGuard: MiddlewareHandler<{ Bindings: Env; Variables: AppV
   if (!['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) {
     const origin = c.req.header('Origin');
     if (origin) {
-      const host = c.env.ENVIRONMENT === 'production' ? null : c.req.header('Host');
-      let allowed = origin === c.env.APP_ORIGIN;
-      if (!allowed && c.env.APP_ORIGIN) {
-        try {
-          const appUrl = new URL(c.env.APP_ORIGIN);
-          const originUrl = new URL(origin);
-          if (
-            originUrl.protocol === appUrl.protocol &&
-            originUrl.host.replace(/^www\./, '') === appUrl.host.replace(/^www\./, '')
-          ) {
-            allowed = true;
-          }
-        } catch {
-          // Fallback to host match below
-        }
-      }
-      if (!allowed && host) {
-        try {
-          const parsedOrigin = new URL(origin);
-          if (parsedOrigin.host === host) allowed = true;
-        } catch {
-          allowed = false;
+      let allowed = false;
+      if (c.env.ENVIRONMENT === 'production') {
+        // Exact HTTPS origins only: no http downgrade, no look-alike host,
+        // no credentials/port tricks in the Origin value.
+        allowed = origin === 'https://arayeshgahyar.ir' || origin === 'https://www.arayeshgahyar.ir';
+      } else {
+        const host = c.req.header('Host');
+        allowed = origin === c.env.APP_ORIGIN;
+        if (!allowed && host) {
+          try { allowed = new URL(origin).host === host; } catch { allowed = false; }
         }
       }
       if (!allowed) {

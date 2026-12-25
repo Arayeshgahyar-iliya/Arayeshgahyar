@@ -27,7 +27,12 @@ export function resolveTelegramBotUrl(
 
 export function resolveSiteLogo(siteSettings: SiteSettings): string {
   const url = (siteSettings.siteLogoUrl || '').trim();
-  return url || IMAGES.logo;
+  if (!url) return IMAGES.logo;
+  if (url.startsWith('/') && !url.startsWith('//')) return url;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password ? parsed.toString() : IMAGES.logo;
+  } catch { return IMAGES.logo; }
 }
 
 /** Deep link that opens the bot with a /start payload (e.g. order_<groupId>). */

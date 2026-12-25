@@ -1,4 +1,5 @@
 import { timingSafeEqualStr } from '../../auth';
+import { syncLinkedFavorites } from '../../favorites';
 import { nowUtcIso } from '../../db/client';
 import {
   createPaymentForOrderGroup,
@@ -235,20 +236,38 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
   }
   if (data.startsWith('fav:')) {
     const productId = data.slice(4);
+    // Union first so a site-side favorite toggles off here instead of
+    // being re-added; then mirror the toggle to the linked site
+    // account in the same batch. Unlinked bot users: bot table only.
+    await syncLinkedFavorites(c.env.DB, { telegramUserId });
+    const linkedId = await linkedUserId(c, telegramUserId);
     const existing = await c.env.DB.prepare(
       `SELECT product_id FROM telegram_favorites WHERE telegram_user_id = ? AND product_id = ?`
     ).bind(telegramUserId, productId).first();
     if (existing) {
-      await c.env.DB.prepare(
+      const stmts = [c.env.DB.prepare(
         `DELETE FROM telegram_favorites WHERE telegram_user_id = ? AND product_id = ?`
-      ).bind(telegramUserId, productId).run();
+      ).bind(telegramUserId, productId)];
+      if (linkedId) stmts.push(c.env.DB.prepare(
+        `DELETE FROM user_product_favorites WHERE user_id = ? AND product_id = ?`
+      ).bind(linkedId, productId));
+      await c.env.DB.batch(stmts).catch(async () => {
+        // Favorites migration pending: bot-side toggle must still work.
+        await stmts[0].run();
+      });
       return reply(c, chatId, 'از علاقه‌مندی‌ها حذف شد.',
         { inline_keyboard: [[{ text: '️ علاقه‌مندی‌ها', callback_data: 'favorites' }], homeRow] }, callbackId);
     }
-    await c.env.DB.prepare(
+    const nowFav = nowUtcIso();
+    const stmts = [c.env.DB.prepare(
       `INSERT OR IGNORE INTO telegram_favorites (telegram_user_id, product_id, created_at)
        SELECT ?, id, ? FROM products WHERE id = ? AND is_active = 1 AND deleted_at IS NULL`
-    ).bind(telegramUserId, nowUtcIso(), productId).run();
+    ).bind(telegramUserId, nowFav, productId)];
+    if (linkedId) stmts.push(c.env.DB.prepare(
+      `INSERT OR IGNORE INTO user_product_favorites (user_id, product_id, created_at)
+       SELECT ?, id, ? FROM products WHERE id = ? AND is_active = 1 AND deleted_at IS NULL`
+    ).bind(linkedId, nowFav, productId));
+    await c.env.DB.batch(stmts).catch(async () => { await stmts[0].run(); });
     return reply(c, chatId, '️ به علاقه‌مندی‌ها اضافه شد.',
       { inline_keyboard: [[{ text: '️ علاقه‌مندی‌ها', callback_data: 'favorites' },
                            { text: 'سبد خرید', callback_data: 'cart' }], homeRow] }, callbackId);
@@ -553,20 +572,20 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
     }
     if (data === 'adm_receipts') {
       const rows = await c.env.DB.prepare(
-        `SELECT r.id, r.created_at,
+        `SELECT r.id, r.created_at, r.receipt_type, r.text_risk_score, r.text_tracking_masked,
                 (SELECT order_code FROM store_orders WHERE order_group_id = r.order_group_id LIMIT 1) AS order_code,
                 (SELECT total_amount FROM order_groups WHERE id = r.order_group_id) AS total_amount
            FROM payment_receipts r
           WHERE r.status = 'pending'
           ORDER BY r.created_at ASC LIMIT 5`
-      ).all<{ id: string; created_at: string; order_code: string | null; total_amount: number | null }>();
+      ).all<{ id: string; created_at: string; receipt_type: string | null; text_risk_score: number | null; text_tracking_masked: string | null; order_code: string | null; total_amount: number | null }>();
       if (!rows.results.length) {
         return reply(c, chatId, '🧾 رسیدی در صف بررسی نیست.',
           { inline_keyboard: [[{ text: '🚚 سفارش‌های در انتظار ارسال', callback_data: 'adm_orders' }], homeRow] }, callbackId);
       }
       const buttons: InlineButton[][] = [];
       for (const r of rows.results) {
-        buttons.push([{ text: `🧾 ${r.order_code ?? 'سفارش'} — ${faNum(r.total_amount ?? 0)} تومان`, callback_data: 'adm_receipts' }]);
+        buttons.push([{ text: `${r.receipt_type === 'text' ? '✍️ رسید متنی' : '🧾 عکس رسید'} ${r.order_code ?? 'سفارش'} — ${faNum(r.total_amount ?? 0)} تومان${r.receipt_type === 'text' ? ` · خطر ${faNum(r.text_risk_score ?? 0)} · پیگیری ${r.text_tracking_masked ?? ''}` : ''}`, callback_data: 'adm_receipts' }]);
         buttons.push([
           { text: '✅ تأیید پرداخت', callback_data: `adm_ok:${r.id}` },
           { text: '⛔ رد رسید', callback_data: `adm_no:${r.id}` },
@@ -574,7 +593,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
       }
       buttons.push(homeRow);
       return reply(c, chatId,
-        '🧾 صف رسیدهای کارت‌به‌کارت (قدیمی‌ترین اول). قبل از تأیید، مبلغ و شماره کارت مقصد روی رسید را با سفارش تطبیق دهید؛ عکس رسید در پنل مدیریت سایت قابل مشاهده است.',
+        '🧾 صف رسیدهای کارت‌به‌کارت (قدیمی‌ترین اول). رسید متنی فقط ادعای پرداخت است؛ قبل از تأیید حتماً شماره پیگیری و مبلغ را با صورت‌حساب بانک تطبیق دهید. جزئیات کامل در پنل مدیریت سایت است.',
         { inline_keyboard: buttons }, callbackId);
     }
     if (data === 'adm_orders') {

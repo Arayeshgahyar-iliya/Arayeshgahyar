@@ -9,7 +9,6 @@ import {
 import {
   createPaymentForOrderGroup,
   getPayableGroup,
-  hasLiveGatewayAttempt,
   isPaymentConfigured,
   sendTelegramMessage,
 } from '../../payments';
@@ -59,7 +58,8 @@ import {
 } from './shared';
 import type { WebhookContext } from './shared';
 import { generateUniqueCode } from '../../codes';
-import { validateName, validateAddress, validateFreeText, validateSearch, validateDiscountInput, validateCode, validateReceiptText, normalizeFa } from './guard';
+import { validateName, validateAddress, validateFreeText, validateSearch, validateDiscountInput, validateCode } from './guard';
+import { submitTextReceiptClaim } from '../../textReceipt';
 
 export async function handleTextMessage(ctx: WebhookContext): Promise<Response> {
   const { c, msg, from, telegramUserId, chatId, tgUser, state, customerName } = ctx;
@@ -97,7 +97,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       );
     }
 
-    if (/^e[pcahdsmb]_/.test(payload)) {
+    if (/^e[pcahdsmbu]_/.test(payload)) {
       // Signed entry context: route by where the user actually clicked,
       // like a real payment gateway. Forged/tampered/expired is rejected.
       const entry = await verifyBotEntry(c.env.SESSION_PEPPER, payload);
@@ -111,6 +111,10 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       const head = `📍 ورود از ${ENTRY_SOURCE_FA[entry.source]}`;
       if (entry.source === 'direct' || entry.source === 'bot') {
         return reply(c, chatId, `${head}\n${MAIN_MENU_TEXT}`, await mainMenuFor(c, telegramUserId), undefined, { fresh: true });
+      }
+      if (entry.source === 'support') {
+        await setState(c, telegramUserId, { step: 'awaiting_support', entrySource: entry.source });
+        return reply(c, chatId, `${head}\n✍️ پیام پشتیبانی خود را همین‌جا بنویسید و بفرستید (متن، عکس یا فایل)؛ کد پیگیری تیکت بلافاصله نمایش داده می‌شود.`, { inline_keyboard: [[{ text: '❌ انصراف', style: 'danger', callback_data: 'menu' }], returnRow] }, undefined, { fresh: true });
       }
       if (entry.source === 'channel' && !entry.targetId) {
         return reply(c, chatId, `${head}\n🛍️ به فروشگاه آرایشگاه‌یار خوش آمدید؛ محصول را انتخاب کنید و مراحل خرید مستقیم همین‌جا یکی‌یکی انجام می‌شود.`, { inline_keyboard: [
@@ -191,6 +195,10 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
         [{ text: '👁️ جزئیات محصول در ربات', style: 'primary', callback_data: `p:${product.id}` }],
         homeRow,
       ] }, undefined, { fresh: true });
+    }
+    if (payload === 'support') {
+      await setState(c, telegramUserId, { step: 'awaiting_support', entrySource: 'support' });
+      return reply(c, chatId, '✍️ پیام پشتیبانی خود را همین‌جا بنویسید و بفرستید (متن، عکس یا فایل)؛ کد پیگیری تیکت بلافاصله نمایش داده می‌شود.', { inline_keyboard: [[{ text: '❌ انصراف', style: 'danger', callback_data: 'menu' }]] }, undefined, { fresh: true });
     }
     if (payload.startsWith('product_')) {
       // Fast pay path from the website: product_<id>_<qty> lands directly
@@ -583,10 +591,11 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     }
     const mv = validateFreeText(text, 2, 1000, 'پیام'); if (!mv.ok) return reply(c, chatId, mv.message, mainMenu(c));
     const result = await sendAppointmentMessage(c, appt, userId, 'customer', mv.value);
-    return reply(c, chatId, result.ok
-      ? `💬 پیام شما برای ${appt.barber_name} ثبت و ارسال شد. پاسخ او همین‌جا و در مینی‌اپ می‌آید.`
-      : (result.message ?? 'ارسال پیام انجام نشد.'),
-      { inline_keyboard: [[{ text: '🗓️ نوبت‌های من', callback_data: 'appointments' }], homeRow] });
+    const apptMarkup = { inline_keyboard: [[{ text: '🗓️ نوبت‌های من', callback_data: 'appointments' }], homeRow] };
+    return result.ok
+      ? confirmationReply(c, chatId,
+          `💬 پیام شما برای ${appt.barber_name} ثبت و ارسال شد. پاسخ او همین‌جا و در مینی‌اپ می‌آید.`, apptMarkup)
+      : reply(c, chatId, result.message ?? 'ارسال پیام انجام نشد.', apptMarkup);
   }
   if (state.step === 'awaiting_discount' && text && !text.startsWith('/')) {
     const attemptIds = [`tg:${telegramUserId}`];
@@ -683,7 +692,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
   if (state.step === 'awaiting_support' && text) {
     const tv = validateFreeText(text, 5, 2000, 'پیام پشتیبانی');
     if (!tv.ok) return reply(c, chatId, tv.message, undefined, undefined, { fresh: true });
-    if (!(await checkRateLimit(c, 'support_dup', `${telegramUserId}:${tv.value.slice(0, 120)}`, 2, 3600))) {
+    if (!(await checkRateLimit(c, 'support_dup', `${telegramUserId}:${tv.value.slice(0, 120)}`, 1, 3600))) {
       return reply(c, chatId, 'این پیام تکراری است و قبلاً ثبت شده است.', mainMenu(c), undefined, { fresh: true });
     }
     if (!(await checkRateLimit(c, 'support_ticket', telegramUserId, 5, 3600))) {
@@ -704,7 +713,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       )
       .run();
     await setState(c, telegramUserId, {});
-    const card = await cachedCardSettings(c.env.DB);
+    const card = await cachedCardSettings(c.env.DB, c.env);
     if (card.telegramAdminChatId) {
       await sendTelegramMessage(
         c.env,
@@ -754,113 +763,37 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     });
   }
   if (state.step === 'awaiting_receipt' && state.groupId && text && !text.startsWith('/')) {
-    const rv = validateReceiptText(text);
-    if (!rv.ok) return reply(c, chatId, rv.message, mainMenu(c), undefined, { fresh: true });
-    if (!(await checkRateLimit(c, 'telegram_receipt', telegramUserId, 5, 3600))) {
-      return reply(c, chatId, 'تعداد رسیدهای ارسالی زیاد است؛ کمی بعد دوباره تلاش کنید.', mainMenu(c), undefined, { fresh: true });
+    // Text receipt = payment CLAIM for manual review, never proof and
+    // never auto-approved. Strict parse (tracking + exact amount +
+    // paid-at + payer card last-4), peppered-hash uniqueness, risk
+    // score and the owner/authorized-manager queue do the rest.
+    if (!(await checkRateLimit(c, 'telegram_text_receipt', telegramUserId, 5, 3600))) {
+      return reply(c, chatId, 'تعداد رسیدهای متنی زیاد است؛ کمی بعد دوباره تلاش کنید یا عکس رسید را بفرستید.', mainMenu(c), undefined, { fresh: true });
     }
-    // Text receipt (legacy parity) with duplicate protection by hash.
-    const normalized = text.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
-      .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
-      .replace(/\s+/g, ' ')
-      .trim()
-      .toLowerCase();
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normalized));
-    const hash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
-    const uniqueId = `text:${hash}`;
-    const owned = await c.env.DB.prepare(
-      `SELECT g.total_amount, g.payment_status,
-              (SELECT order_code FROM store_orders WHERE order_group_id = g.id LIMIT 1) AS order_code
-         FROM order_groups g
-        WHERE g.id = ?
-          AND EXISTS (SELECT 1 FROM store_orders o
-                       WHERE o.order_group_id = g.id AND o.telegram_user_id = ?
-                         AND o.deleted_at IS NULL)`
-    )
-      .bind(state.groupId, telegramUserId)
-      .first<{ total_amount: number; payment_status: string; order_code: string }>();
-    if (!owned || owned.payment_status === 'paid') {
-      return reply(c, chatId, 'این سفارش قبلاً پرداخت شده یا یافت نشد.', mainMenu(c));
-    }
-    const payableText = await getPayableGroup(c.env.DB, state.groupId);
-    if (!payableText?.payable) {
-      await setState(c, telegramUserId, {});
-      return reply(c, chatId, 'مهلت پرداخت این سفارش گذشته یا سفارش لغو شده است.', mainMenu(c));
-    }
-    const pendingText = await c.env.DB.prepare(
-      `SELECT id FROM payment_receipts WHERE order_group_id = ? AND status = 'pending' LIMIT 1`
-    )
-      .bind(state.groupId)
-      .first();
-    if (pendingText) {
-      return reply(c, chatId, 'یک رسید برای این سفارش در انتظار بررسی است.', mainMenu(c));
-    }
-    if (await hasLiveGatewayAttempt(c.env.DB, state.groupId)) {
-      return reply(c, chatId, 'پرداخت درگاهی این سفارش در حال انجام است؛ رسید هم‌زمان پذیرفته نمی‌شود.', mainMenu(c));
-    }
-    const duplicate = await c.env.DB.prepare(
-      `SELECT id FROM payment_receipts WHERE file_unique_id = ?`
-    ).bind(uniqueId).first();
-    if (duplicate) {
-      return reply(c, chatId, 'این متن رسید قبلاً ثبت شده است؛ رسید جدید را ارسال کنید.', mainMenu(c));
-    }
-    const receiptId = newUlid();
-    const receiptNow = nowUtcIso();
-    try {
-      const receiptBatch = await c.env.DB.batch([
-      c.env.DB.prepare(
-        `INSERT INTO payment_receipts
-           (id, order_group_id, telegram_user_id, file_id, file_unique_id, status,
-            receipt_type, receipt_text, created_at)
-         SELECT ?, ?, ?, '', ?, 'pending', 'text', ?, ?
-         WHERE NOT EXISTS (SELECT 1 FROM payment_attempts pa WHERE pa.order_group_id = ? AND pa.status = 'pending' AND pa.created_at >= datetime('now','-30 minutes'))
-           AND NOT EXISTS (SELECT 1 FROM payment_receipts pr WHERE pr.order_group_id = ? AND pr.status = 'pending')`
-      ).bind(receiptId, state.groupId, telegramUserId, uniqueId, text.slice(0, 1000), receiptNow, state.groupId, state.groupId),
-      c.env.DB.prepare(
-        `UPDATE order_groups SET payment_status = 'pending' WHERE id = ? AND payment_status = 'unpaid' AND EXISTS (SELECT 1 FROM payment_receipts WHERE id = ?)`
-      ).bind(state.groupId, receiptId),
-      c.env.DB.prepare(
-        `UPDATE store_orders SET payment_status = 'pending', updated_at = ?
-          WHERE order_group_id = ? AND payment_status = 'unpaid' AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM payment_receipts WHERE id = ?)`
-        ).bind(receiptNow, state.groupId, receiptId),
-      ]);
-      if (receiptBatch[0].meta.changes !== 1) {
-        return reply(c, chatId, 'پرداخت دیگری برای این سفارش در حال انجام است؛ رسید هم‌زمان پذیرفته نمی‌شود.', mainMenu(c));
-      }
-    } catch {
-      const dup = await c.env.DB.prepare(
-        `SELECT id FROM payment_receipts WHERE file_unique_id = ?`
-      ).bind(uniqueId).first().catch(() => null);
-      if (dup) {
-        return reply(c, chatId, 'این متن رسید قبلاً ثبت شده است؛ رسید جدید را ارسال کنید.', mainMenu(c));
-      }
-      const pendingNow = await c.env.DB.prepare(
-        `SELECT id FROM payment_receipts WHERE order_group_id = ? AND status = 'pending' LIMIT 1`
-      ).bind(state.groupId).first().catch(() => null);
-      if (pendingNow) return reply(c, chatId, 'یک رسید برای این سفارش در انتظار بررسی است.', mainMenu(c));
-      throw new Error('receipt_insert_failed');
+    const card = await cachedCardSettings(c.env.DB, c.env);
+    const result = await submitTextReceiptClaim(c.env.DB, c.env.SESSION_PEPPER, {
+      groupId: state.groupId,
+      telegramUserId,
+      rawText: text,
+      destinationCardLast4: card.cardNumber ? card.cardNumber.slice(-4) : undefined,
+    });
+    if (!result.ok) {
+      return reply(c, chatId, `${result.message}\nبرای انصراف /cancel را بزنید.`,
+        { inline_keyboard: [[{ text: '❌ انصراف از پرداخت', style: 'danger', callback_data: 'menu' }]] },
+        undefined, { fresh: true });
     }
     await setState(c, telegramUserId, {});
-    const card = await cachedCardSettings(c.env.DB);
     if (card.telegramAdminChatId) {
-      await sendTelegramMessage(
-        c.env,
-        card.telegramAdminChatId,
-        `رسید متنی جدید\nسفارش: ${owned.order_code}\nمبلغ: ${faNum(owned.total_amount)} تومان\nمتن رسید: ${text.slice(0, 500)}`,
-        {
-          inline_keyboard: [[
-            { text: 'تأیید پرداخت', callback_data: `adm_ok:${receiptId}` },
-            { text: 'رد رسید', callback_data: `adm_no:${receiptId}` },
-          ]],
-        }
-      );
+      await sendTelegramMessage(c.env, card.telegramAdminChatId,
+        `🧾 رسید متنی تازه برای سفارش ${result.orderCode} ثبت شد (پیگیری ${result.maskedTracking}، امتیاز خطر ${faNum(result.riskScore)} از ۱۰۰). پرداخت هنوز تأیید نشده است؛ با صورت‌حساب بانک تطبیق دهید و بعد تأیید کنید.`,
+        { inline_keyboard: [[
+          { text: '✅ تأیید پرداخت', style: 'success', callback_data: `adm_ok:${result.receiptId}` },
+          { text: '⛔ رد رسید', style: 'danger', callback_data: `adm_no:${result.receiptId}` },
+        ]] }).catch(() => false);
     }
-    return confirmationReply(
-      c,
-      chatId,
-      `رسید متنی شما برای سفارش ${owned.order_code} ثبت شد و در انتظار بررسی است. 🧾`,
-      mainMenu(c)
-    );
+    return confirmationReply(c, chatId,
+      `✅ تأیید شد؛ رسید متنی سفارش ${result.orderCode} برای بررسی ثبت شد.\nپرداخت هنوز تأیید نشده است؛ پس از تطبیق با حساب بانکی نتیجه همین‌جا اطلاع داده می‌شود. شماره پیگیری شما ${result.maskedTracking} است.`,
+      mainMenu(c));
   }
   if (state.step === 'awaiting_details' && (state.productId || state.mode === 'cart')) {
     const dtv = validateFreeText(text, 5, 1000, 'جزئیات خدمت');

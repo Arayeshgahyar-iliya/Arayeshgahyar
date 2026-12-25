@@ -161,7 +161,7 @@ export function AccountProfileSection({
                 </label>
                 <input
                   id="profile-phone"
-                  type="tel"
+                  type="tel" name="tel" autoComplete="tel" inputMode="tel"
                   required
                   dir="ltr"
                   value={profilePhone}
@@ -293,7 +293,7 @@ export function AccountProfileSection({
                       </label>
                       <input
                         id="new-email-input"
-                        type="email"
+                        type="email" name="email" autoComplete="email"
                         required
                         dir="ltr"
                         value={newEmailInput}

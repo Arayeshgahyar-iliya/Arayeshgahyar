@@ -6,6 +6,7 @@ import { PlatformLogo } from '../components/PlatformLogo';
 import { ProductImage } from '../components/ProductImage';
 import { SafeImage } from '../components/SafeImage';
 import { StatusAlert } from '../components/StatusAlert';
+import { useToast } from '../components/Toast';
 import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
 import { apiFetch, type BotProtectionPayload, type DeliveryMethod, type UserAddressItem } from '../lib/api';
@@ -35,6 +36,9 @@ export default function ProductDetailPage() {
 
   const [selectedThumbIndex, setSelectedThumbIndex] = useState(0);
   const [addingCart, setAddingCart] = useState(false);
+  const [favoriteBusy, setFavoriteBusy] = useState(false);
+  const [favorited, setFavorited] = useState(false);
+  const toast = useToast();
   const [cartError, setCartError] = useState<string | null>(null);
 
   const [orderOpen, setOrderOpen] = useState(false);
@@ -375,6 +379,25 @@ export default function ProductDetailPage() {
                 </div>
               </div>
 
+              {(() => { const subtotal = product.price * ordQty; const shipping = subtotal >= 1_500_000 ? 0 : 65_000; const remain = Math.max(0, 1_500_000 - subtotal); return (
+                <div className="rounded-xl border border-outline-variant bg-surface-container-low p-3 grid gap-1.5 text-sm" aria-live="polite">
+                  <p className="flex justify-between gap-2"><span>جمع {toFaDigits(ordQty)} عدد</span><b className="tabular-nums">{formatToman(subtotal)}</b></p>
+                  <p className="flex justify-between gap-2"><span>هزینه ارسال</span><b>{shipping === 0 ? 'رایگان 🎉' : formatToman(shipping)}</b></p>
+                  {remain > 0 && <><p className="text-on-surface-variant">تا ارسال رایگان: {formatToman(remain)}</p>
+                  <div className="h-2 rounded-full bg-surface overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${Math.min(100, subtotal / 15_000)}%` }} /></div></>}
+                  <p className="flex justify-between gap-2 border-t border-outline-variant pt-1.5"><span>مبلغ نهایی پیش از تخفیف</span><b className="text-primary tabular-nums">{formatToman(subtotal + shipping)}</b></p>
+                </div>); })()}
+              <button type="button" disabled={favoriteBusy} aria-pressed={favorited} onClick={async () => {
+                if (favoriteBusy) return;
+                setFavoriteBusy(true);
+                try {
+                  const { apiFetch } = await import('../lib/api');
+                  await apiFetch('/api/v1/my/favorite-products', { method: 'POST', body: JSON.stringify({ productId: product.dbId || product.id }) });
+                  setCartError(null); setFavorited(true);
+                  toast('success', '❤️ به علاقه‌مندی‌ها اضافه شد؛ در حساب و ربات هم دیده می‌شود.');
+                } catch (e) { setCartError(e instanceof Error ? e.message : 'برای علاقه‌مندی ابتدا وارد حساب شوید.'); }
+                finally { setFavoriteBusy(false); }
+              }} className="min-h-[48px] px-6 rounded-xl border border-outline text-pearl font-label text-label-md disabled:opacity-50">{favoriteBusy ? '⏳ در حال افزودن…' : favorited ? '❤️ در علاقه‌مندی‌های شما' : '🤍 افزودن به علاقه‌مندی'}</button>
               {cartError && (
                 <StatusAlert variant="error" message={cartError} onDismiss={() => setCartError(null)} />
               )}
@@ -633,7 +656,7 @@ export default function ProductDetailPage() {
                       </label>
                       <input
                         id="ord-phone"
-                        type="tel"
+                        type="tel" name="tel" autoComplete="tel" inputMode="tel"
                         required
                         dir="ltr"
                         value={ordPhone}

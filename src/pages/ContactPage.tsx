@@ -281,8 +281,8 @@ export default function ContactPage() {
                   </label>
                   <input
                     id="c-phone"
-                    type="tel"
-                    inputMode="numeric"
+                    type="tel" name="tel" autoComplete="tel" inputMode="tel"
+                    
                     required
                     dir="ltr"
                     placeholder="09170000000"

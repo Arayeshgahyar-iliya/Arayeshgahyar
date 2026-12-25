@@ -19,7 +19,7 @@ export function parsePermissions(raw: string | null | undefined): SupportPermiss
 }
 
 export async function ownerTelegramId(c: AppContext): Promise<string> {
-  const card = await cachedCardSettings(c.env.DB);
+  const card = await cachedCardSettings(c.env.DB, c.env);
   return card.telegramAdminChatId ?? '';
 }
 

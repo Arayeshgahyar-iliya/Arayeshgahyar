@@ -160,9 +160,9 @@ export function invalidateBotCaches(): void {
   categoryCache = null;
 }
 
-export async function cachedCardSettings(db: AppContext['env']['DB']) {
+export async function cachedCardSettings(db: AppContext['env']['DB'], env?: AppContext['env']) {
   if (cardCache && cardCache.db === db && Date.now() - cardCache.at < 15_000) return cardCache.value;
-  const value = await getCardPaymentSettings(db);
+  const value = await getCardPaymentSettings(db, env);
   cardCache = { at: Date.now(), db, value };
   return value;
 }
@@ -423,7 +423,7 @@ export async function cardPaymentInstructions(
   totalToman: number,
   orderCode: string
 ): Promise<{ text: string; markup: ReplyMarkup } | null> {
-  const card = await cachedCardSettings(c.env.DB);
+  const card = await cachedCardSettings(c.env.DB, c.env);
   if (!card.enabled) return null;
   const text = [
     `💳 پرداخت کارت‌به‌کارت سفارش ${orderCode}`,
@@ -432,7 +432,7 @@ export async function cardPaymentInstructions(
     card.cardHolderName ? `به نام: ${card.cardHolderName}` : '',
     card.cardBankName ? `بانک: ${card.cardBankName}` : '',
     '',
-    `پس از واریز، عکس رسید را همین‌جا بفرستید تا پرداخت بررسی و سفارش تأیید شود. موجودی تا ${faNum(card.expiryMinutes)} دقیقه برای شما رزرو است؛ پس از آن سفارش پرداخت‌نشده لغو می‌شود.`,
+    `پس از واریز، عکس رسید را همین‌جا بفرستید؛ یا رسید متنی را دقیقاً با شماره پیگیری، مبلغ، تاریخ و ساعت واریز و چهار رقم آخر کارت خودتان بفرستید. رسید متنی فقط برای بررسی ثبت می‌شود و پرداخت را خودکار تأیید نمی‌کند. موجودی تا ${faNum(card.expiryMinutes)} دقیقه برای شما رزرو است؛ پس از آن سفارش پرداخت‌نشده لغو می‌شود.`,
   ]
     .filter(Boolean)
     .join('\n');

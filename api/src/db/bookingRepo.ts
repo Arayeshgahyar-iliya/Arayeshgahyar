@@ -228,6 +228,33 @@ export async function bookTimeSlotAtomic(
   }
 
   if (insertResult.meta.changes !== 1 || claimResult.meta.changes !== 1) {
+    // Mismatched batch outcome: never leave an orphan behind. If the
+    // appointment landed but the slot claim did not, delete exactly
+    // that appointment (by its own id only). If the slot was claimed
+    // but no appointment landed, release exactly that slot. Both are
+    // guarded so a concurrent legitimate booking is never touched.
+    if (insertResult.meta.changes === 1) {
+      await db
+        .prepare(`DELETE FROM appointments WHERE id = ?`)
+        .bind(appointmentId)
+        .run()
+        .catch(() => undefined);
+    }
+    if (claimResult.meta.changes === 1 && insertResult.meta.changes !== 1) {
+      await db
+        .prepare(
+          `UPDATE time_slots
+              SET status = 'available', held_until = NULL,
+                  held_by_user_id = NULL, held_by_guest_id = NULL, updated_at = ?
+            WHERE id = ? AND status = 'booked'
+              AND NOT EXISTS (SELECT 1 FROM appointments
+                               WHERE slot_id = time_slots.id AND deleted_at IS NULL
+                                 AND status IN ('pending', 'approved', 'upcoming', 'completed'))`
+        )
+        .bind(nowUtcIso(), input.slotId)
+        .run()
+        .catch(() => undefined);
+    }
     return {
       ok: false,
       code: 'SLOT_UNAVAILABLE',

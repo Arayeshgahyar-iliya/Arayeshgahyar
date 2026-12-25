@@ -12,7 +12,7 @@ import { reply, cachedCardSettings } from './shared';
 
 /** The single bot owner (registered numeric id), never a manager/support. */
 export async function isBotAdmin(c: AppContext, telegramUserId: string): Promise<boolean> {
-  const card = await cachedCardSettings(c.env.DB);
+  const card = await cachedCardSettings(c.env.DB, c.env);
   return Boolean(card.telegramAdminChatId) && card.telegramAdminChatId === telegramUserId;
 }
 export const isBotOwnerAccount = isBotAdmin;
@@ -182,7 +182,7 @@ export async function checkChannelMembership(
     ).bind(nowUtcIso(), telegramUserId).run().catch(() => undefined);
     // Tell the owner once an hour; do not spam them for every blocked user.
     if (await checkRateLimit(c, 'telegram_channel_access_alert', 'owner', 1, 3600)) {
-      const card = await cachedCardSettings(c.env.DB);
+      const card = await cachedCardSettings(c.env.DB, c.env);
       if (card.telegramAdminChatId) {
         await sendTelegramMessage(c.env, card.telegramAdminChatId,
           '⚠️ ربات نمی‌تواند عضویت کانال @arayeshgahyar را بررسی کند و برای امنیت، ورود کاربران موقتاً بسته است.\n' +
@@ -236,7 +236,7 @@ export async function ownerPanelText(c: AppContext): Promise<string> {
     c.env.DB.prepare(`SELECT COUNT(*) AS n FROM support_tickets WHERE status = 'open'`).first<{ n: number }>(),
     c.env.DB.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(total_amount), 0) AS total FROM order_groups WHERE payment_status = 'paid'`).first<{ n: number; total: number }>(),
     c.env.DB.prepare(`SELECT COUNT(*) AS n FROM telegram_support_admins WHERE is_active = 1`).first<{ n: number }>().catch(() => ({ n: 0 })),
-    cachedCardSettings(c.env.DB),
+    cachedCardSettings(c.env.DB, c.env),
   ]);
   const fa = (n: number) => n.toLocaleString('fa-IR');
   return [

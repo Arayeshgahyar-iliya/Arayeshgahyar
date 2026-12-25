@@ -47,6 +47,7 @@ export default function StorePage() {
   const gridTopRef = useRef<HTMLDivElement | null>(null);
 
   const [addingId, setAddingId] = useState<string | null>(null);
+  const [compareIds, setCompareIds] = useState<string[]>([]);
   const [cartNotice, setCartNotice] = useState<string | null>(null);
 
   const [orderingProduct, setOrderingProduct] = useState<Product | null>(null);
@@ -714,7 +715,7 @@ export default function StorePage() {
                                 type="button"
                                 disabled={outOfStock || addingId === product.id}
                                 onClick={() => void handleAddToCart(product)}
-                                className="btn-cta-emerald flex-1 min-w-0 min-h-[40px] px-1 rounded-lg font-label text-[12px] sm:text-label-sm flex items-center justify-center text-center disabled:opacity-50"
+                                className="btn-cta-emerald flex-1 min-w-0 min-h-[44px] px-1 rounded-lg font-label text-[12px] sm:text-label-sm flex items-center justify-center text-center disabled:opacity-50"
                               >
                                 <span className="truncate">
                                   {outOfStock
@@ -727,11 +728,16 @@ export default function StorePage() {
                               <button type="button" onClick={() => void handleAddToCart(product)}
                                 aria-label={telegramLabel}
                                 title={telegramLabel}
-                                className="btn-cta-telegram w-9 h-10 sm:w-10 shrink-0 rounded-lg flex items-center justify-center"
+                                className="btn-cta-telegram w-11 h-11 shrink-0 rounded-lg flex items-center justify-center"
                               >
                                 <PlatformLogo platform="telegram" size="xs" />
                               </button>
                             </div>
+                            <button type="button" aria-pressed={compareIds.includes(product.id)}
+                              onClick={() => setCompareIds((prev) => prev.includes(product.id) ? prev.filter((x) => x !== product.id) : [...prev.slice(-2), product.id])}
+                              className="min-h-[44px] rounded-lg border border-outline font-label text-label-sm flex items-center justify-center">
+                              {compareIds.includes(product.id) ? '✅ در مقایسه' : '⚖️ مقایسه'}
+                            </button>
                             <button
                               type="button"
                               disabled={outOfStock}
@@ -741,7 +747,7 @@ export default function StorePage() {
                                 setOrdError(null);
                                 setCreatedOrderCode(null);
                               }}
-                              className="min-h-[36px] rounded-lg text-[#34d399] font-label text-label-sm flex items-center justify-center hover:bg-[#10b981]/12 disabled:opacity-50 whitespace-nowrap"
+                              className="min-h-[44px] rounded-lg text-[#34d399] font-label text-label-sm flex items-center justify-center hover:bg-[#10b981]/12 disabled:opacity-50 whitespace-nowrap"
                             >
                               سفارش سریع
                             </button>
@@ -751,6 +757,20 @@ export default function StorePage() {
                     })}
                   </section>
 
+                  {compareIds.length > 1 && (
+                    <section aria-label="مقایسه محصولات" className="rounded-2xl border border-primary/40 bg-surface-container p-4 overflow-x-auto">
+                      <h2 className="font-title text-title-md text-pearl mb-3">⚖️ مقایسه محصولات</h2>
+                      <table className="w-full min-w-[520px] text-sm">
+                        <thead><tr><th className="text-right p-2">ویژگی</th>{compareIds.map((id) => { const p = products.find((x) => x.id === id); return <th key={id} className="text-right p-2">{p?.name}</th>; })}</tr></thead>
+                        <tbody>
+                          <tr><td className="p-2 text-on-surface-variant">قیمت</td>{compareIds.map((id) => { const p = products.find((x) => x.id === id); return <td key={id} className="p-2 text-primary font-bold">{p ? formatToman(p.price) : '—'}</td>; })}</tr>
+                          <tr><td className="p-2 text-on-surface-variant">دسته</td>{compareIds.map((id) => { const p = products.find((x) => x.id === id); return <td key={id} className="p-2">{p?.category ?? '—'}</td>; })}</tr>
+                          <tr><td className="p-2 text-on-surface-variant">موجودی</td>{compareIds.map((id) => { const p = products.find((x) => x.id === id); return <td key={id} className="p-2">{(p?.stockQty ?? 0) > 0 ? '✅ موجود' : '❌ ناموجود'}</td>; })}</tr>
+                          <tr><td className="p-2 text-on-surface-variant">فروشنده</td>{compareIds.map((id) => { const p = products.find((x) => x.id === id); return <td key={id} className="p-2">{p?.sellerName ?? '—'}</td>; })}</tr>
+                        </tbody>
+                      </table>
+                    </section>
+                  )}
                   <PaginationControls
                     currentPage={safePage}
                     totalPages={totalPages}
@@ -818,7 +838,7 @@ export default function StorePage() {
                     <input
                       type="text"
                       required
-                      value={ordName}
+                      value={ordName} name="name" autoComplete="shipping name"
                       onChange={(e) => setOrdName(e.target.value)}
                       placeholder="نام خریدار"
                       className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
@@ -827,7 +847,7 @@ export default function StorePage() {
                       type="tel"
                       required
                       dir="ltr"
-                      value={ordPhone}
+                      value={ordPhone} name="tel" autoComplete="shipping tel" inputMode="tel"
                       onChange={(e) => setOrdPhone(e.target.value)}
                       placeholder="09171234567"
                       className="min-h-[42px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
@@ -888,7 +908,7 @@ export default function StorePage() {
                   <input
                     type="text"
                     required={ordMethod === 'city_courier'}
-                    value={ordAddr}
+                    value={ordAddr} name="street-address" autoComplete="shipping street-address"
                     onChange={(e) => setOrdAddr(e.target.value)}
                     placeholder="آدرس کامل در شیراز"
                     className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"

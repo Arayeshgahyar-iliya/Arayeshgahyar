@@ -680,7 +680,7 @@ export default function BookingPage() {
                           </label>
                           <input
                             id="cust-phone"
-                            type="tel"
+                            type="tel" name="tel" autoComplete="tel" inputMode="tel"
                             required
                             dir="ltr"
                             value={custPhone}
