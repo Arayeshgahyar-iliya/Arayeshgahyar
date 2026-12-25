@@ -10,6 +10,8 @@ import { useApp } from '../context/AppContext';
 import {
   BARBER_CATEGORIES,
   classifyBarberAllCategories,
+  SERVICE_FILTER_OPTIONS,
+  matchesServiceFilter,
   type BarberCategoryId,
 } from '../lib/barberCategories';
 import { createFastTileLayer, FAST_MAP_OPTIONS, type MapStyleMode } from '../lib/mapTiles';
@@ -50,8 +52,8 @@ function buildPinHtml(name: string, ratingFa: string, isActive: boolean): string
   const safeRating = escapeHtml((ratingFa || '').trim());
   return `<div class="ay-pin-wrap${isActive ? ' is-active' : ''}" title="${safeName}">`
     + `<span class="ay-pin-pill"><span class="ay-pin-name">${safeName}</span>`
-    + (safeRating ? `<span class="ay-pin-rating">⭐ ${safeRating}</span>` : '')
-    + `</span><span class="ay-pin-drop"><span>✂️</span></span></div>`;
+    + (safeRating ? `<span class="ay-pin-rating">★ ${safeRating}</span>` : '')
+    + `</span><span class="ay-pin-drop"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 7.9 20 19M8.1 16.1 20 5"/></svg></span></div>`;
 }
 
 function buildClusterHtml(count: number): string {
@@ -187,7 +189,7 @@ export function SalonsPage() {
         );
       const matchesNh = neighborhood === 'all' || salon.neighborhood === neighborhood;
       const matchesSvc =
-        serviceFilter === 'all' || (salon.services || []).some((s) => s.name === serviceFilter);
+        serviceFilter === 'all' || (salon.services || []).some((s) => matchesServiceFilter(s.name, serviceFilter));
       const matchesPrice = (salon.basePrice ?? 0) <= maxPrice;
       const matchesRating = (salon.rating ?? 0) >= minRating;
       const matchesOpen = !onlyOpen || salon.isOpen;
@@ -736,10 +738,9 @@ export function SalonsPage() {
               className="min-h-[44px] bg-surface-container border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary"
             >
               <option value="all">همه خدمات</option>
-              <option value="اصلاح سر">اصلاح سر</option>
-              <option value="اصلاح ریش">اصلاح ریش</option>
-              <option value="پاکسازی پوست">پاکسازی پوست</option>
-              <option value="رنگ مو">رنگ مو</option>
+              {SERVICE_FILTER_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value}>{opt.label}</option>
+              ))}
             </select>
           </div>
 
@@ -929,8 +930,9 @@ export function SalonsPage() {
                                 lng: salon.lng,
                               })
                             }
-                            className="shrink-0 min-h-[44px] px-2.5 rounded-xl bg-surface-container-low border border-outline text-secondary hover:text-primary hover:border-primary inline-flex items-center justify-center font-label text-label-md whitespace-nowrap"
+                            className="shrink-0 min-h-[44px] px-2.5 rounded-xl bg-surface-container-low border border-outline text-secondary hover:text-primary hover:border-primary inline-flex items-center justify-center gap-1 font-label text-label-md whitespace-nowrap"
                           >
+                            <span className="material-symbols-outlined text-[19px]" aria-hidden="true">near_me</span>
                             مسیریابی
                           </button>
                         </div>
@@ -1067,9 +1069,12 @@ export function SalonsPage() {
                         <SafeImage src={selectedSalon.image} alt={selectedSalon.name} width={64} height={64}
                           className="w-16 h-16 rounded-2xl object-cover shrink-0 border border-outline" />
                         <span className="min-w-0">
-                          <span className="block font-title text-title-md text-pearl truncate">💈 {selectedSalon.name}</span>
+                          <span className="block font-title text-title-md text-pearl truncate">{selectedSalon.name}</span>
                           <span className="block font-body text-body-md text-on-surface-variant">
-                            ⭐ {selectedSalon.ratingFa} · 📍 {selectedSalon.neighborhood} • از {formatToman(selectedSalon.basePrice)}
+                            <span className="inline-flex items-center gap-1"><span className="material-symbols-outlined text-[17px] text-gold-verified" aria-hidden="true">star</span>{selectedSalon.ratingFa}</span>
+                            {' · '}
+                            <span className="inline-flex items-center gap-1"><span className="material-symbols-outlined text-[17px] text-primary" aria-hidden="true">location_on</span>{selectedSalon.neighborhood}</span>
+                            {' • از '}{formatToman(selectedSalon.basePrice)}
                           </span>
                         </span>
                       </Link>
@@ -1089,13 +1094,14 @@ export function SalonsPage() {
                           <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                             near_me
                           </span>
-                          <span>🧭 مسیریابی</span>
+                          <span>مسیریابی</span>
                         </button>
                         <Link
                           to={buildSalonDetailUrl(selectedSalon.id)}
                           className="min-h-[44px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center whitespace-nowrap"
                         >
-                          📅 رزرو نوبت
+                          <span className="material-symbols-outlined text-[19px]" aria-hidden="true">calendar_month</span>
+                          رزرو نوبت
                         </Link>
                       </div>
                     </div>
@@ -1156,10 +1162,9 @@ export function SalonsPage() {
                 className="min-h-[48px] bg-surface-container-low border border-outline-variant rounded-xl text-on-surface font-body text-body-md"
               >
                 <option value="all">همه خدمات</option>
-                <option value="اصلاح سر">اصلاح سر</option>
-                <option value="اصلاح ریش">اصلاح ریش</option>
-                <option value="پاکسازی پوست">پاکسازی پوست</option>
-                <option value="رنگ مو">رنگ مو</option>
+                {SERVICE_FILTER_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>{opt.label}</option>
+                ))}
               </select>
               <label className="inline-flex items-center gap-2 min-h-[48px]">
                 <input

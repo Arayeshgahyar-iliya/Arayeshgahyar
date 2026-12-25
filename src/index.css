@@ -1132,6 +1132,22 @@ html[data-theme="light"] header.ay-shell-header {
   outline: none;
   box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-primary);
 }
+/* Header cart: same clear frame as the hamburger in both themes,
+   gold-tinted so it reads as the shop action; glyph a touch larger. */
+.ay-cart-btn {
+  background-color: var(--color-surface-container-low);
+  border: 2px solid color-mix(in srgb, var(--color-gold-verified) 72%, var(--color-outline));
+  box-shadow: 0 1px 6px color-mix(in srgb, var(--color-gold-verified) 24%, transparent);
+}
+.ay-cart-btn:hover {
+  background-color: var(--color-surface-container);
+  border-color: var(--color-gold-verified);
+}
+.ay-cart-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-gold-verified);
+}
+.ay-cart-btn svg { width: clamp(34px, 9dvw, 38px); height: clamp(34px, 9dvw, 38px); }
 
 /* Prominent search: filled, tall, one clear tap target everywhere. */
 .ay-search-trigger {
@@ -1422,10 +1438,13 @@ html, body { max-width: 100%; overflow-x: clip; }
    never eat the icon-side space, or the placeholder slides under the
    magnifier (RTL: icon sits at the right/start). Restore the exact
    icon-side padding the markup asked for, at every width. */
-input[class~="pr-10"] { padding-right: 2.75rem; }
-input[class~="pr-11"] { padding-right: 3rem; }
-input[class~="pl-12"] { padding-left: 3.25rem; }
-input[class~="pl-14"] { padding-left: 3.75rem; }
+/* Specificity must beat the fluid rule above (#main-content ID), or
+   its padding-inline silently wins and the placeholder stays under
+   the magnifier — that was the actual bug. */
+#main-content input[class~="pr-10"], [role="dialog"] input[class~="pr-10"], input[class~="pr-10"] { padding-right: 2.9rem; }
+#main-content input[class~="pr-11"], [role="dialog"] input[class~="pr-11"], input[class~="pr-11"] { padding-right: 3.15rem; }
+#main-content input[class~="pl-12"], [role="dialog"] input[class~="pl-12"], input[class~="pl-12"] { padding-left: 3.4rem; }
+#main-content input[class~="pl-14"], [role="dialog"] input[class~="pl-14"], input[class~="pl-14"] { padding-left: 3.9rem; }
 /* Global search sheet: icon and field sit in one flex row, so the
    field itself needs no inline padding or forced full width. */
 .ay-search-field input { width: auto; padding-inline: 0; }

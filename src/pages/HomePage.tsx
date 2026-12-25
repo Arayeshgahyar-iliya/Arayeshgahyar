@@ -9,6 +9,7 @@ import { StatusAlert } from '../components/StatusAlert';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
+import { SERVICE_FILTER_OPTIONS, matchesServiceFilter } from '../lib/barberCategories';
 
 type HomeShowcaseTab = 'salons' | 'store' | 'trust';
 
@@ -96,7 +97,7 @@ export function HomePage() {
         if (!womenEnabled && (s.genderTarget || 'men') === 'women') return false;
         const matchesNh = filteredNeighborhood === 'all' || s.neighborhood === filteredNeighborhood;
         const matchesSvc =
-          filteredService === 'all' || (s.services || []).some((sv) => sv.name === filteredService);
+          filteredService === 'all' || (s.services || []).some((sv) => matchesServiceFilter(sv.name, filteredService));
         return matchesNh && matchesSvc;
       }),
     [salons, womenEnabled, filteredNeighborhood, filteredService]
@@ -201,7 +202,7 @@ export function HomePage() {
                       aria-label="انتخاب محله در شیراز"
                       className="w-full min-w-0 min-h-[48px] px-2.5 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface font-body text-body-sm sm:text-body-md focus:border-gold-verified focus:outline-none truncate"
                     >
-                      <option value="all">همه محله‌های شیراز</option>
+                      <option value="all">همه محله‌ها</option>
                       {neighborhoodOptions.map((nh) => (
                         <option key={nh} value={nh}>
                           {nh}
@@ -217,12 +218,10 @@ export function HomePage() {
                       aria-label="انتخاب نوع خدمت"
                       className="w-full min-w-0 min-h-[48px] px-2.5 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface font-body text-body-sm sm:text-body-md focus:border-gold-verified focus:outline-none truncate"
                     >
-                      <option value="all">همه خدمات آرایشی</option>
-                      <option value="اصلاح سر">اصلاح سر — از ۱۸۰٬۰۰۰ تومان</option>
-                      <option value="اصلاح ریش">اصلاح ریش — از ۹۰٬۰۰۰ تومان</option>
-                      <option value="اصلاح سر و ریش">اصلاح سر و ریش — از ۲۵۰٬۰۰۰ تومان</option>
-                      <option value="رنگ مو">رنگ مو — از ۶۰۰٬۰۰۰ تومان</option>
-                      <option value="پاکسازی پوست">پاکسازی پوست — از ۴۵۰٬۰۰۰ تومان</option>
+                      <option value="all">همه خدمات</option>
+                      {SERVICE_FILTER_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>{opt.label}</option>
+                      ))}
                     </select>
                   </div>
 

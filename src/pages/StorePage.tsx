@@ -38,6 +38,8 @@ export default function StorePage() {
   const [search, setSearch] = useState('');
   const [supplyFilter, setSupplyFilter] = useState<'all' | 'warehouse' | 'partner'>('all');
   const [categoryFilter, setCategoryFilter] = useState('all');
+  const [categoryOpen, setCategoryOpen] = useState(false);
+  const categoryRef = useRef<HTMLDivElement | null>(null);
   const [sellerFilter, setSellerFilter] = useState('all');
   const [onlyInStock, setOnlyInStock] = useState(false);
   const [onlyDiscounted, setOnlyDiscounted] = useState(false);
@@ -47,6 +49,17 @@ export default function StorePage() {
   const [sortBy, setSortBy] = useState<'popular' | 'price-asc' | 'price-desc' | 'discount'>('popular');
   const [currentPage, setCurrentPage] = useState(1);
   const gridTopRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!categoryOpen) return;
+    const onPointer = (e: MouseEvent) => {
+      if (categoryRef.current && !categoryRef.current.contains(e.target as Node)) setCategoryOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setCategoryOpen(false); };
+    document.addEventListener('mousedown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onPointer); document.removeEventListener('keydown', onKey); };
+  }, [categoryOpen]);
 
   const [addingId, setAddingId] = useState<string | null>(null);
   const [compareIds, setCompareIds] = useState<string[]>([]);
@@ -531,47 +544,50 @@ export default function StorePage() {
               )}
             </section>
 
-            {/* Dynamic Managed Category Strip */}
-            <section className="ay-rail flex overflow-x-auto pb-1 gap-1.5 -mx-3 px-3 sm:mx-0 sm:px-0">
+            {/* Product categories: one beautiful in-site dropdown. */}
+            <div ref={categoryRef} className="relative">
               <button
                 type="button"
-                aria-pressed={categoryFilter === 'all'}
-                onClick={() => setCategoryFilter('all')}
-                className={`shrink-0 min-h-[44px] px-3.5 py-1.5 rounded-full border flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-[0.97] transition-transform ${
-                  categoryFilter === 'all'
-                    ? 'bg-primary/14 border-primary/60 text-primary'
-                    : 'bg-surface-container/65 border-outline-variant/60 hover:border-primary/50 text-pearl'
-                }`}
+                onClick={() => setCategoryOpen((v) => !v)}
+                aria-haspopup="listbox"
+                aria-expanded={categoryOpen}
+                aria-label="انتخاب دسته‌بندی کالا"
+                className="w-full min-h-[48px] px-3.5 rounded-2xl bg-surface-container border border-outline text-pearl font-label text-label-md flex items-center justify-between gap-2 hover:border-primary focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary active:scale-[0.99] transition-transform"
               >
-                <span className="font-label text-label-sm">همه دسته‌ها</span>
-                <span className="font-body text-[11px] opacity-75 tabular-nums">
-                  ({toFaDigits(products.length)})
+                <span className="inline-flex items-center gap-2 min-w-0">
+                  <span className="material-symbols-outlined text-[19px] text-primary shrink-0" aria-hidden="true">category</span>
+                  <span className="truncate">دسته‌بندی: {categoryFilter === 'all' ? 'همه دسته‌ها' : availableCategories.find((c) => c.id === categoryFilter)?.label || categoryFilter}</span>
+                  <span className="font-body text-[11px] opacity-75 tabular-nums shrink-0">({toFaDigits(categoryFilter === 'all' ? products.length : availableCategories.find((c) => c.id === categoryFilter)?.count ?? 0)})</span>
                 </span>
+                <span className={`material-symbols-outlined text-[20px] shrink-0 transition-transform ${categoryOpen ? 'rotate-180' : ''}`} aria-hidden="true">expand_more</span>
               </button>
-              {availableCategories.map((cat) => {
-                const active = categoryFilter === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setCategoryFilter(active ? 'all' : cat.id)}
-                    className={`shrink-0 min-h-[44px] px-3.5 py-1.5 rounded-full border flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-[0.97] transition-transform ${
-                      active
-                        ? 'bg-primary/14 border-primary/60 text-primary'
-                        : 'bg-surface-container/65 border-outline-variant/60 hover:border-primary/50 text-pearl'
-                    }`}
-                  >
-                    <span className="font-label text-label-sm">{cat.shortLabel}</span>
-                    {cat.count > 0 && (
-                      <span className="font-body text-[11px] opacity-75 tabular-nums">
-                        ({toFaDigits(cat.count)})
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </section>
+              {categoryOpen && (
+                <div role="listbox" aria-label="دسته‌بندی کالا" className="absolute inset-x-0 top-[calc(100%+0.4rem)] z-40 max-h-[min(22rem,60dvh)] overflow-y-auto rounded-2xl border border-outline bg-surface-container-low shadow-2xl p-1.5">
+                  {[{ id: 'all', label: 'همه دسته‌ها', count: products.length }, ...availableCategories].map((cat) => {
+                    const active = categoryFilter === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onClick={() => { setCategoryFilter(cat.id); setCategoryOpen(false); }}
+                        className={`w-full min-h-[48px] px-3 rounded-xl font-label text-label-md flex items-center justify-between gap-2 text-right ${active ? 'bg-primary text-on-primary' : 'text-pearl hover:bg-surface-container'}`}
+                      >
+                        <span className="inline-flex items-center gap-2 min-w-0">
+                          <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">{cat.id === 'all' ? 'grid_view' : 'category'}</span>
+                          <span className="truncate">{cat.label}</span>
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 shrink-0">
+                          <span className="font-body text-[11px] opacity-75 tabular-nums">({toFaDigits(cat.count)})</span>
+                          {active && <span className="material-symbols-outlined text-[19px]" aria-hidden="true">check</span>}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
 
             {/* Supply Source Tabs: Warehouse vs Partner */}
             <section aria-label="منبع تأمین کالا" className="ay-rail flex items-center gap-1.5 overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0">

@@ -5,6 +5,10 @@ export type BarberCategoryId =
   | 'color'
   | 'keratin'
   | 'skin'
+  | 'styling'
+  | 'brows'
+  | 'nails'
+  | 'massage'
   | 'kids'
   | 'general';
 
@@ -50,7 +54,31 @@ export const BARBER_CATEGORIES: BarberCategoryMeta[] = [
     id: 'skin',
     label: 'پوست و فیشیال',
     icon: 'spa',
-    keywords: ['پوست', 'فیشیال', 'پاکسازی', 'ماسک', 'ابرو', 'مژه', 'ناخن', 'مانیکور', 'پدیکور'],
+    keywords: ['پوست', 'فیشیال', 'پاکسازی', 'ماسک صورت', 'جوانسازی', 'لایه‌برداری', 'هیدرودرمی'],
+  },
+  {
+    id: 'styling',
+    label: 'سشوار و حالت‌دهی',
+    icon: 'brush',
+    keywords: ['سشوار', 'حالت‌دهی', 'براشینگ', 'استایلینگ', 'فر موقت', 'بافت مو'],
+  },
+  {
+    id: 'brows',
+    label: 'ابرو و مژه',
+    icon: 'visibility',
+    keywords: ['ابرو', 'مژه', 'لیفت ابرو', 'لمینت', 'اکستنشن مژه'],
+  },
+  {
+    id: 'nails',
+    label: 'ناخن و مانیکور',
+    icon: 'pan_tool',
+    keywords: ['ناخن', 'مانیکور', 'پدیکور', 'ژلیش', 'کاشت ناخن'],
+  },
+  {
+    id: 'massage',
+    label: 'ماساژ و ریلکسی',
+    icon: 'self_improvement',
+    keywords: ['ماساژ', 'ریلکسی', 'اسکراب بدن', 'حمام سنتی'],
   },
   {
     id: 'kids',
@@ -80,7 +108,11 @@ export function classifyBarberCategory(specialty: string | null | undefined): Ba
     'keratin',
     'color',
     'kids',
+    'nails',
+    'brows',
+    'massage',
     'skin',
+    'styling',
     'beard',
     'haircut',
   ];
@@ -106,4 +138,41 @@ export function classifyBarberAllCategories(specialty: string | null | undefined
     }
   }
   return matched.length > 0 ? matched : ['general'];
+}
+
+/** Service filter options shown on home + salons. Matching is by
+ * keyword inside the salon's real service names, so a salon that
+ * named its service freely still appears under the right filter. */
+export interface ServiceFilterOption { value: string; label: string; keywords: string[] }
+export const SERVICE_FILTER_OPTIONS: ServiceFilterOption[] = [
+  { value: 'اصلاح سر', label: 'اصلاح سر', keywords: ['اصلاح سر', 'کوتاهی مو', 'هیرکات', 'اصلاح مو'] },
+  { value: 'فید', label: 'فید و سایه', keywords: ['فید', 'سایه'] },
+  { value: 'اصلاح ریش', label: 'اصلاح ریش', keywords: ['اصلاح ریش', 'ریش'] },
+  { value: 'اصلاح سر و ریش', label: 'اصلاح سر و ریش', keywords: ['سر و ریش'] },
+  { value: 'آنکادر', label: 'آنکادر و خط‌اندازی', keywords: ['آنکادر', 'خط‌اندازی', 'خط اندازی'] },
+  { value: 'سشوار', label: 'سشوار و حالت‌دهی', keywords: ['سشوار', 'حالت‌دهی', 'براشینگ', 'استایل'] },
+  { value: 'رنگ مو', label: 'رنگ مو', keywords: ['رنگ مو', 'رنگ'] },
+  { value: 'مش و هایلایت', label: 'مش و هایلایت', keywords: ['مش', 'هایلایت', 'لایت'] },
+  { value: 'دکلره و بالیاژ', label: 'دکلره و بالیاژ', keywords: ['دکلره', 'بالیاژ', 'آمبره'] },
+  { value: 'کراتین', label: 'کراتین و صافی', keywords: ['کراتین', 'صافی', 'ریباندینگ'] },
+  { value: 'احیای مو', label: 'احیا و تراپی مو', keywords: ['احیا', 'تراپی', 'پروتئین', 'بوتاکس مو', 'ماسک مو'] },
+  { value: 'پاکسازی پوست', label: 'پاکسازی پوست', keywords: ['پاکسازی', 'پوست'] },
+  { value: 'فیشیال', label: 'فیشیال و جوانسازی', keywords: ['فیشیال', 'جوانسازی', 'هیدرودرمی'] },
+  { value: 'ابرو و مژه', label: 'ابرو و مژه', keywords: ['ابرو', 'مژه'] },
+  { value: 'ناخن', label: 'ناخن و مانیکور', keywords: ['ناخن', 'مانیکور', 'پدیکور', 'ژلیش'] },
+  { value: 'گریم داماد', label: 'گریم داماد', keywords: ['داماد', 'گریم'] },
+  { value: 'میکاپ و شینیون', label: 'میکاپ و شینیون', keywords: ['میکاپ', 'شینیون', 'عروس'] },
+  { value: 'اصلاح کودک', label: 'اصلاح کودک', keywords: ['کودک', 'بچگانه', 'نوجوان'] },
+  { value: 'ماساژ', label: 'ماساژ و ریلکسی', keywords: ['ماساژ', 'ریلکسی'] },
+  { value: 'شست‌وشوی مو', label: 'شست‌وشو و ماسک مو', keywords: ['شست‌وشو', 'شستشو', 'ماسک مو'] },
+];
+
+export function matchesServiceFilter(serviceName: string | null | undefined, filter: string): boolean {
+  if (!filter || filter === 'all') return true;
+  const name = String(serviceName || '').trim();
+  if (!name) return false;
+  if (name === filter) return true;
+  const option = SERVICE_FILTER_OPTIONS.find((o) => o.value === filter);
+  const keywords = option ? option.keywords : [filter];
+  return keywords.some((kw) => name.includes(kw));
 }

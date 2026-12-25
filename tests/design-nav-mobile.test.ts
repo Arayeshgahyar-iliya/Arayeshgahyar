@@ -26,7 +26,7 @@ test('mobile: buttons complete, wrap, touch target, no page overflow', () => {
   assert.match(css, /white-space: normal/);
   assert.match(css, /scroll-snap-type/);
   const layoutSrc = readFileSync(new URL('../src/components/Layout.tsx', import.meta.url), 'utf8');
-  assert.match(layoutSrc, /name="cart" className="w-8 h-8"/);
+  assert.match(layoutSrc, /name="cart" className="w-9 h-9"/);
 });
 
 test('login default, register link, password rules and consent', async () => {
