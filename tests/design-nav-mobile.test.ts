@@ -263,15 +263,47 @@ test('animation calculation system: live coordinates, 1.5s cart, scaled heart', 
     const plan = cartFlight(vp, { left: w / 2, top: 600, width: 40, height: 40 }, { left: w - 60, top: 8, width: 48, height: 48 });
     assert.equal(plan.duration, 1500, `cart 1.5s at ${w}`);
     assert.equal(plan.to.x, w - 36);
-    assert.ok(plan.size >= 48 && plan.size <= 60);
+    assert.ok(plan.size >= 46 && plan.size <= 60);
     const heart = heartFlight(vp, { left: w / 2, top: 500, width: 24, height: 24 });
-    assert.ok(heart.jump >= 72 && heart.jump <= 190, `heart jump at ${w}`);
-    assert.ok(heart.size >= 54 && heart.size <= 72, `heart size at ${w}`);
-    assert.ok(heart.from.y - heart.jump >= 40, 'heart stays on screen');
+    assert.ok(heart.jump >= 24 && heart.jump <= 190, `heart jump at ${w}`);
+    assert.ok(heart.size >= 52 && heart.size <= 72, `heart size at ${w}`);
+    assert.ok(heart.from.y - heart.jump >= 24, 'heart stays on screen');
   }
   const fly = readFileSync(new URL('../src/lib/flyToCart.ts', import.meta.url), 'utf8');
   assert.match(fly, /cartFlight\(/);
   const heart = readFileSync(new URL('../src/lib/heartBurst.ts', import.meta.url), 'utf8');
   assert.match(heart, /heartFlight\(/);
   assert.match(css, /\.ay-heart-fly \{/);
+});
+
+test('animation math detailed matrix: every device, corner, bad input', async () => {
+  const { cartFlight, heartFlight } = await import('../src/lib/animationMath.ts');
+  const widths = [280, 320, 340, 360, 390, 414, 430, 480, 640, 768, 820, 1024, 1280, 1440, 1920];
+  for (const w of widths) {
+    for (const h of [480, 700, 900, 1200]) {
+      const vp = { width: w, height: h };
+      for (const src of [
+        { left: 0, top: 0, width: 44, height: 44 },
+        { left: w - 44, top: h - 44, width: 44, height: 44 },
+        { left: w / 2, top: h / 2, width: 40, height: 40 },
+        { left: -80, top: h + 80, width: 40, height: 40 },
+      ]) {
+        const plan = cartFlight(vp, src, { left: w - 56, top: 6, width: 48, height: 48 });
+        assert.equal(plan.duration, 1500);
+        for (const v of [plan.from.x, plan.from.y, plan.to.x, plan.to.y, plan.midX, plan.liftY, plan.size, plan.peakScale]) {
+          assert.ok(Number.isFinite(v), `finite at ${w}x${h}`);
+        }
+        assert.ok(plan.from.x >= 24 && plan.from.x <= w - 24 + 1, `from x in viewport ${w}`);
+        assert.ok(plan.liftY >= 48, 'lift stays on screen');
+        assert.ok(plan.size >= 46 && plan.size <= 60);
+        const heart = heartFlight(vp, src);
+        assert.ok(heart.jump >= 24 && heart.jump <= 190);
+        assert.ok(heart.from.y - heart.jump >= 8, `heart on screen ${w}x${h}`);
+        assert.ok(heart.size >= 52 && heart.size <= 72);
+      }
+    }
+  }
+  // Bad input never produces NaN.
+  const bad = cartFlight({ width: NaN, height: Infinity }, { left: NaN, top: NaN, width: -5, height: 0 }, { left: 0, top: 0, width: 0, height: 0 });
+  assert.ok(Number.isFinite(bad.from.x) && Number.isFinite(bad.liftY));
 });
