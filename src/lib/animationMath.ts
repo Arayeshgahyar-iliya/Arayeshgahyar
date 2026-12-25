@@ -54,14 +54,14 @@ export function heartFlight(viewport: ViewportLike, source: RectLike) {
   // Jump and heart size scale with the device, always clearly visible,
   // and never fly off the top of the screen (smaller jump near the top).
   const jump = Math.min(
-    clamp(minSide * 0.34, 100, 190),
+    clamp(minSide * 0.2, 56, 96),
     Math.max(24, from.y - 24),
   );
   return {
-    duration: 1400,
+    duration: 850,
     from,
     jump,
-    size: Math.round(clamp(Math.min(vp.width * 0.16, minSide * 0.18), 52, 72)),
-    peakScale: clamp(1 + minSide / 800, 1.24, 1.5),
+    size: Math.round(clamp(Math.min(vp.width * 0.11, minSide * 0.13), 40, 52)),
+    peakScale: clamp(1 + minSide / 3000, 1.08, 1.18),
   };
 }

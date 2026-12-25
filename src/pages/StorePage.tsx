@@ -50,7 +50,10 @@ export default function StorePage() {
     featureFlags,
     siteSettings,
     authUser,
+    cart,
     addToCart,
+    updateCartQty,
+    removeFromCart,
     openCartDrawer,
     checkoutCart,
     openLegalModal,
@@ -84,13 +87,9 @@ export default function StorePage() {
   }, [categoryOpen]);
 
   const [addingId, setAddingId] = useState<string | null>(null);
-  const [addedId, setAddedId] = useState<string | null>(null);
-  const addedTimerRef = useRef<number | null>(null);
+  const [cartAnim, setCartAnim] = useState<{ id: string; direction: 'add' | 'remove' } | null>(null);
+  const [optimisticQty, setOptimisticQty] = useState<Record<string, number>>({});
   const [cartNotice, setCartNotice] = useState<string | null>(null);
-
-  useEffect(() => () => {
-    if (addedTimerRef.current) window.clearTimeout(addedTimerRef.current);
-  }, []);
 
   const [orderingProduct, setOrderingProduct] = useState<Product | null>(null);
   const [ordName, setOrdName] = useState('');
@@ -283,27 +282,40 @@ export default function StorePage() {
     setCurrentPage(1);
   };
 
+  const cartQtyOf = (product: Product) =>
+    optimisticQty[product.id] ??
+    cart.items.find((i) => i.productId === (product.dbId || product.id) || i.productId === product.id || i.slug === product.slug)?.quantity ?? 0;
+
   const handleAddToCart = async (
     product: Product,
     source: HTMLElement | null = null,
     openDrawerAfter = false,
   ) => {
+    if (addingId) return;
     setCartNotice(null);
+    const qty = cartQtyOf(product);
+    const removing = !openDrawerAfter && qty > 0;
     setAddingId(product.id);
+    setCartAnim({ id: product.id, direction: removing ? 'remove' : 'add' });
+    // Optimistic toggle like global stores: state flips on the click itself,
+    // animation starts immediately, server confirms in parallel.
+    setOptimisticQty((prev) => ({ ...prev, [product.id]: removing ? qty - 1 : qty + 1 }));
     try {
-      await addToCart(product.dbId || product.id, 1);
-      if (openDrawerAfter) {
-        openCartDrawer();
+      const fly = openDrawerAfter ? Promise.resolve() : flyCartIconToHeader(source, removing ? 'remove' : 'add');
+      if (removing) {
+        if (qty > 1) await updateCartQty(product.dbId || product.id, qty - 1);
+        else await removeFromCart(product.dbId || product.id);
       } else {
-        await flyCartIconToHeader(source);
-        setAddedId(product.id);
-        if (addedTimerRef.current) window.clearTimeout(addedTimerRef.current);
-        addedTimerRef.current = window.setTimeout(() => setAddedId(null), 1900);
+        await addToCart(product.dbId || product.id, 1);
+        if (openDrawerAfter) openCartDrawer();
       }
+      await fly;
     } catch (err) {
-      setCartNotice(err instanceof Error ? err.message : 'افزودن کالا به سبد ناموفق بود؛ دوباره تلاش کنید.');
+      setCartNotice(err instanceof Error ? err.message : 'به‌روزرسانی سبد ناموفق بود؛ دوباره تلاش کنید.');
     } finally {
       setAddingId(null);
+      setCartAnim(null);
+      setOptimisticQty((prev) => { const next = { ...prev }; delete next[product.id]; return next; });
     }
   };
 
@@ -674,11 +686,11 @@ export default function StorePage() {
                 </div>
               )}
               {bootstrapLoading && products.length === 0 ? (
-                <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4">
+                <section className="ay-product-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-4">
                   {[1, 2, 3, 4].map((n) => (
                     <div
                       key={n}
-                      className="h-[300px] sm:h-80 rounded-xl bg-surface-container border border-outline-variant animate-pulse"
+                      className="h-[340px] sm:h-[420px] rounded-xl bg-surface-container border border-outline-variant animate-pulse"
                     />
                   ))}
                 </section>
@@ -696,10 +708,14 @@ export default function StorePage() {
                 </section>
               ) : filteredProducts.length > 0 ? (
                 <>
-                  <section className="ay-store-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-4 items-stretch">
+                  <section className="ay-product-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-4 items-stretch">
                     {pagedProducts.map((product) => {
                       const isWarehouse = product.supplyType === 'warehouse';
                       const outOfStock = (product.stockQty ?? 0) <= 0;
+                      const inCart = cartQtyOf(product) > 0;
+                      const animHere = cartAnim?.id === product.id ? cartAnim.direction : null;
+                      const iconGone = animHere === 'add' ? false : animHere === 'remove' ? true : inCart;
+                      const busyHere = addingId === product.id;
                       return (
                         <article
                           key={product.id}
@@ -714,7 +730,7 @@ export default function StorePage() {
                                 src={product.cardImage || product.image}
                                 alt={product.name}
                                 focal={product.imageFocal}
-                                className="ay-store-card-img aspect-[4/3] sm:aspect-[16/11] w-full border-b border-outline-variant"
+                                className="ay-store-card-img aspect-square sm:aspect-[4/3] w-full border-b border-outline-variant"
                               />
                               <span
                                 className={`absolute top-2 right-2 max-w-[calc(100%-16px)] truncate px-2 py-0.5 rounded-md font-label text-[11px] backdrop-blur-md border ${
@@ -791,21 +807,22 @@ export default function StorePage() {
                             <button
                               type="button"
                               data-product-action="cart"
-                              disabled={outOfStock || addingId === product.id}
+                              disabled={(outOfStock && !inCart) || addingId === product.id}
                               aria-busy={addingId === product.id}
+                              aria-pressed={inCart}
                               onClick={(event) => void handleAddToCart(product, event.currentTarget)}
-                              className={`${addedId === product.id ? 'ay-cart-success ay-cart-added' : 'btn-cta-emerald'} ay-add-cart-btn w-full min-w-0 min-h-[48px] rounded-xl font-label font-bold flex items-center justify-center gap-1.5 text-center disabled:opacity-50 active:scale-[0.98] transition`}
+                              className={`${busyHere ? 'ay-cart-busy' : inCart ? 'ay-cart-success ay-cart-added' : 'btn-cta-primary'} ay-add-cart-btn w-full min-w-0 min-h-[48px] rounded-xl font-label font-bold flex items-center justify-center gap-1.5 text-center disabled:opacity-50 active:scale-[0.98] transition`}
                             >
-                              <span data-cart-icon className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,.45)]" aria-hidden="true">
-                                <span className="material-symbols-outlined text-[23px] leading-none">{addedId === product.id ? 'check_circle' : 'shopping_bag'}</span>
+                              <span data-cart-icon className={`ay-cart-icon-slot h-[30px] w-[30px] shrink-0 rounded-full border border-white/30 bg-white/20 ${iconGone ? 'ay-cart-icon-gone' : ''}`} aria-hidden="true">
+                                <span className="material-symbols-outlined text-[23px] leading-none">shopping_bag</span>
                               </span>
                               <span className="ay-add-cart-label" aria-live="polite">
                                 {outOfStock
                                   ? 'ناموجود'
-                                  : addingId === product.id
-                                    ? 'در حال افزودن…'
-                                    : addedId === product.id
-                                      ? 'اضافه شد'
+                                  : busyHere
+                                    ? animHere === 'remove' ? 'در حال کم‌کردن…' : 'در حال افزودن…'
+                                    : inCart
+                                      ? 'در سبد است؛ حذف شود'
                                       : 'افزودن به سبد'}
                               </span>
                             </button>
