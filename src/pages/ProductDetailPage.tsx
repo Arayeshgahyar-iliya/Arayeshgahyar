@@ -14,6 +14,7 @@ import { buildTelegramStartUrl, resolveSiteLogo } from '../lib/telegram';
 import { IranProvinceCityFields } from '../components/IranProvinceCityFields';
 import { composeIranAddress, isValidIranProvinceCity, isValidPostalCode, normalizePostalCode, parseIranProvinceCity } from '../../shared/iranAddress';
 import { loadFavoriteIds, saveFavoriteIds } from '../lib/shopMemory';
+import { flyCartIconToHeader } from '../lib/flyToCart';
 
 export default function ProductDetailPage() {
   const { id } = useParams<{ id?: string }>();
@@ -196,15 +197,22 @@ export default function ProductDetailPage() {
   const mainImage = galleryItems[selectedThumbIndex]?.src || product.image;
   const brand = product.specs.find((spec) => /برند|brand/i.test(spec.label))?.value;
 
-  const handleAddToCart = async () => {
+  const handleAddToCart = async (
+    source: HTMLElement | null = null,
+    openDrawerAfter = false,
+  ) => {
     if (addingCart) return;
     setCartError(null);
     setAddingCart(true);
     try {
       await addToCart(product.dbId || product.id, ordQty);
-      setCartAdded(true);
-      window.setTimeout(() => setCartAdded(false), 1400);
-      openCartDrawer();
+      if (openDrawerAfter) {
+        openCartDrawer();
+      } else {
+        await flyCartIconToHeader(source);
+        setCartAdded(true);
+        window.setTimeout(() => setCartAdded(false), 1900);
+      }
     } catch (err) {
       setCartError(err instanceof Error ? err.message : 'افزودن کالا به سبد ناموفق بود؛ دوباره تلاش کنید.');
     } finally {
@@ -327,7 +335,7 @@ export default function ProductDetailPage() {
                 full
                 eager
                 fetchPriority="high"
-                className="aspect-square sm:aspect-[4/3] lg:aspect-[5/4] max-h-[min(72dvh,640px)] w-full rounded-2xl border border-outline-variant shadow-[0_18px_44px_-24px_rgba(0,60,110,0.45)]"
+                className="mx-auto w-fit max-w-full overflow-hidden rounded-2xl shadow-[0_18px_44px_-24px_rgba(0,60,110,0.45)]"
               />
               {Boolean(product.discountPercent && product.discountPercent > 0) && (
                 <span className="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-primary text-on-primary font-label text-label-sm tabular-nums">
@@ -434,10 +442,12 @@ export default function ProductDetailPage() {
                 type="button"
                 disabled={outOfStock || addingCart}
                 aria-busy={addingCart}
-                onClick={() => void handleAddToCart()}
-                className={`btn-cta-primary ay-cart-cta ${cartAdded ? 'ay-cart-added' : ''} w-full min-h-[56px] px-3 rounded-2xl font-label text-label-lg flex items-center justify-center gap-2 disabled:opacity-50`}
+                onClick={(event) => void handleAddToCart(event.currentTarget)}
+                className={`${cartAdded ? 'ay-cart-success ay-cart-added' : 'btn-cta-primary'} ay-cart-cta w-full min-h-[56px] px-3 rounded-2xl font-label text-label-lg flex items-center justify-center gap-2 disabled:opacity-50`}
               >
-                <span className="material-symbols-outlined ay-cart-icon" aria-hidden="true">{cartAdded ? 'check_circle' : 'shopping_bag'}</span>
+                <span data-cart-icon className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,.45)]" aria-hidden="true">
+                  <span className="material-symbols-outlined ay-cart-icon text-[27px] leading-none">{cartAdded ? 'check_circle' : 'shopping_bag'}</span>
+                </span>
                 <span>{outOfStock ? 'ناموجود' : addingCart ? 'در حال افزودن…' : cartAdded ? 'به سبد خرید اضافه شد' : 'افزودن به سبد خرید'}</span>
               </button>
               <div className="grid grid-cols-2 gap-2">
@@ -446,7 +456,7 @@ export default function ProductDetailPage() {
                   disabled={outOfStock || addingCart}
                   aria-busy={addingCart}
                   aria-label="ثبت اطلاعات در سایت و پرداخت در ربات تلگرام"
-                  onClick={() => void handleAddToCart()}
+                  onClick={(event) => void handleAddToCart(event.currentTarget, true)}
                   className="min-h-[48px] border border-outline text-pearl hover:border-primary px-2 rounded-xl font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1.5 text-center leading-snug disabled:opacity-50 active:scale-[0.98] transition-transform"
                 >
                   <PlatformLogo platform="telegram" size="sm" />
@@ -470,13 +480,14 @@ export default function ProductDetailPage() {
                   // Browser memory already saved it; server sync retries next time.
                 } finally { setFavoriteBusy(false); }
               }} className={`ay-heart-btn ${heartBurst ? 'ay-heart-pop' : ''} min-h-[48px] px-2 rounded-xl border font-label text-label-sm sm:text-label-md disabled:opacity-50 active:scale-[0.98] transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 ${favorited ? 'border-[#fb2c55]/60 bg-[#fb2c55]/10 text-[#fb2c55]' : 'border-outline text-pearl'}`}>
-                {heartBurst > 0 && favorited && (
-                  <span key={heartBurst} className="ay-heart-burst" aria-hidden="true">
-                    <span className="material-symbols-outlined text-[44px]">favorite</span>
-                  </span>
-                )}
                 <span className="ay-heart-icon" aria-hidden="true">
-                  <span className="material-symbols-outlined text-[21px]" style={favorited ? { fontVariationSettings: "'FILL' 1" } : undefined}>favorite</span>
+                  {heartBurst > 0 && favorited && (
+                    <span key={heartBurst} className="ay-heart-burst">
+                      <span className="ay-heart-burst-outline material-symbols-outlined">favorite</span>
+                      <span className="ay-heart-burst-fill material-symbols-outlined">favorite</span>
+                    </span>
+                  )}
+                  <span className="ay-heart-base material-symbols-outlined text-[23px]" style={favorited ? { fontVariationSettings: "'FILL' 1" } : undefined}>favorite</span>
                 </span>
                 <span>{favorited ? 'در علاقه‌مندی‌ها' : 'علاقه‌مندی'}</span>
               </button>
@@ -665,10 +676,11 @@ export default function ProductDetailPage() {
             type="button"
             disabled={outOfStock || addingCart}
             aria-busy={addingCart}
-            onClick={() => void handleAddToCart()}
-            className={`btn-cta-primary ay-cart-cta ${cartAdded ? 'ay-cart-added' : ''} flex-1 min-h-[52px] px-3 rounded-2xl font-label text-label-lg flex items-center justify-center gap-2 disabled:opacity-50`}
+            onClick={(event) => void handleAddToCart(event.currentTarget)}
+            className={`${cartAdded ? 'ay-cart-success ay-cart-added' : 'btn-cta-primary'} ay-cart-cta flex-1 min-h-[52px] px-3 rounded-2xl font-label text-label-lg flex items-center justify-center gap-2 disabled:opacity-50`}
           >
-            {outOfStock ? 'ناموجود' : addingCart ? 'در حال افزودن…' : 'افزودن به سبد'}
+            <span data-cart-icon className="material-symbols-outlined text-[25px] leading-none" aria-hidden="true">{cartAdded ? 'check_circle' : 'shopping_bag'}</span>
+            <span aria-live="polite">{outOfStock ? 'ناموجود' : addingCart ? 'در حال افزودن…' : cartAdded ? 'اضافه شد' : 'افزودن به سبد'}</span>
           </button>
         </div>
 

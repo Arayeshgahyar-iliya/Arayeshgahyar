@@ -95,13 +95,14 @@ export function SalonsPage() {
       setGenderTab('men');
     }
   }, [womenEnabled, genderTab]);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
   const [neighborhood, setNeighborhood] = useState(initialNeighborhood);
   const [serviceFilter, setServiceFilter] = useState(initialService);
   const [barberCategory, setBarberCategory] = useState<'all' | BarberCategoryId>('all');
   const [maxPrice, setMaxPrice] = useState(600000);
 
   useEffect(() => {
+    setSearchQuery(searchParams.get('q') || '');
     setNeighborhood(searchParams.get('neighborhood') || 'all');
     setServiceFilter(searchParams.get('service') || 'all');
   }, [searchParams]);

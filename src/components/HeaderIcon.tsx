@@ -7,9 +7,10 @@ export type HeaderIconName =
 
 const PATHS: Record<HeaderIconName, React.ReactNode> = {
   cart: (<>
-    <path d="M3 4h2.2l2.1 11.2a1.8 1.8 0 0 0 1.77 1.45h7.9a1.8 1.8 0 0 0 1.76-1.38L20.2 8H6" />
-    <circle cx="9.6" cy="20" r="1.35" fill="currentColor" stroke="none" />
-    <circle cx="17.4" cy="20" r="1.35" fill="currentColor" stroke="none" />
+    <path d="M6.1 8h13.2l-1.25 7.15a2.05 2.05 0 0 1-2.02 1.7H9.15a2.05 2.05 0 0 1-2.01-1.6L5.05 5.05A1.55 1.55 0 0 0 3.53 3.8H2.8" fill="currentColor" fillOpacity="0.14" />
+    <path d="M9.45 10.1v4.45M12.85 10.1v4.45M16.25 10.1v4.45" strokeWidth="1.35" opacity="0.72" />
+    <circle cx="9.35" cy="20.15" r="1.45" fill="currentColor" stroke="none" />
+    <circle cx="17.15" cy="20.15" r="1.45" fill="currentColor" stroke="none" />
   </>),
   search: (<>
     <circle cx="11" cy="11" r="6.5" />

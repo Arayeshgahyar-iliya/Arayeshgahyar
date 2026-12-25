@@ -63,15 +63,40 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
   useLayoutEffect(() => {
     const rail = railRef.current;
     if (!rail) return;
-    const measure = () => {
+    const measure = (scrollRail: boolean) => {
       const el = rail.querySelector<HTMLElement>('[data-nav-active="true"]');
       if (!el) { setIndicator(null); return; }
       setIndicator({ left: el.offsetLeft, width: el.offsetWidth });
-      el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      if (!scrollRail) return;
+      // Scroll only the horizontal rail itself. Never scrollIntoView here:
+      // on mobile the browser chrome resizing during a fast scroll fired
+      // resize, and scrollIntoView dragged the whole page back to the top.
+      const railRect = rail.getBoundingClientRect();
+      const elRect = el.getBoundingClientRect();
+      const delta = elRect.left - railRect.left - (rail.clientWidth - elRect.width) / 2;
+      if (Math.abs(delta) > 4) {
+        rail.scrollBy({
+          left: delta,
+          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+        });
+      }
     };
-    measure();
-    window.addEventListener('resize', measure);
-    return () => window.removeEventListener('resize', measure);
+    measure(true);
+    let lastWidth = window.innerWidth;
+    let frame = 0;
+    const onResize = () => {
+      // Height-only resizes are the mobile URL bar showing/hiding while
+      // scrolling; ignore them so the page never jumps.
+      if (window.innerWidth === lastWidth) return;
+      lastWidth = window.innerWidth;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => measure(false));
+    };
+    window.addEventListener('resize', onResize);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('resize', onResize);
+    };
   }, [pathname, pendingNav]);
   const {
     authUser,
@@ -312,6 +337,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 type="button"
                 onClick={openCartDrawer}
                 aria-label="باز کردن سبد خرید"
+                data-cart-target="header"
                 className="ay-icon-btn ay-cart-btn relative w-12 h-12 shrink-0"
               >
 <HeaderIcon name="cart" className="w-9 h-9" />
@@ -373,7 +399,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             </button>
         </div>
         <nav aria-label="دسته‌بندی‌های اصلی">
-          <div ref={railRef} className="ay-rail ay-nav-rail ay-shell-pad relative max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg flex items-center gap-1 overflow-x-auto">
+          <div ref={railRef} className="ay-rail ay-nav-rail ay-shell-pad relative max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg flex items-center lg:justify-center gap-1 overflow-x-auto">
             {indicator && (
               <span aria-hidden="true" className="ay-nav-indicator" style={{ transform: `translateX(${indicator.left}px)`, width: indicator.width }} />
             )}

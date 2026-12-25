@@ -24,7 +24,8 @@ test('official Atomic Mail logo file and articles icon', () => {
 test('mobile: buttons complete, wrap, touch target, no page overflow', () => {
   assert.match(css, /Mobile completeness pass/);
   assert.match(css, /white-space: normal/);
-  assert.match(css, /scroll-snap-type/);
+  assert.doesNotMatch(css, /scroll-snap-type/);
+  assert.match(css, /overscroll-behavior-x: contain/);
   const layoutSrc = readFileSync(new URL('../src/components/Layout.tsx', import.meta.url), 'utf8');
   assert.match(layoutSrc, /name="cart" className="w-9 h-9"/);
 });

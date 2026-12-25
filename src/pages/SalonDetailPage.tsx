@@ -9,6 +9,7 @@ import { formatToman, IMAGES, toFaDigits } from '../data/mockData';
 import { apiFetch, type SavedSalonItem } from '../lib/api';
 import { buildBookingUrl, buildProductDetailUrl } from '../lib/routes';
 import { resolveSiteLogo } from '../lib/telegram';
+import { flyCartIconToHeader } from '../lib/flyToCart';
 
 const WEEKDAY_LABELS = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
 
@@ -32,7 +33,6 @@ export function SalonDetailPage() {
     featureFlags,
     authUser,
     addToCart,
-    openCartDrawer,
     openNavigation,
     siteSettings,
   } = useApp();
@@ -537,13 +537,14 @@ export function SalonDetailPage() {
                             type="button"
                             disabled={prod.stockQty === 0 || addingProductId === prod.id}
                             aria-busy={addingProductId === prod.id}
-                            onClick={async () => {
+                            onClick={async (event) => {
+                              const source = event.currentTarget;
                               if (addingProductId === prod.id) return;
                               setCartError(null);
                               setAddingProductId(prod.id);
                               try {
                                 await addToCart(prod.dbId || prod.id, 1);
-                                openCartDrawer();
+                                await flyCartIconToHeader(source);
                               } catch (err) {
                                 setCartError(
                                   err instanceof Error
@@ -556,7 +557,7 @@ export function SalonDetailPage() {
                             }}
                             className="btn-cta-emerald w-full min-h-[44px] rounded-xl font-label text-label-sm flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-[0.98] transition-transform"
                           >
-                            <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                            <span data-cart-icon className="material-symbols-outlined text-title-md" aria-hidden="true">
                               add_shopping_cart
                             </span>
                             <span>

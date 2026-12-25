@@ -109,7 +109,8 @@ test('header cart framed like hamburger, map emoji-free, store category dropdown
   const css = read('src/index.css');
   assert.match(read('src/components/Layout.tsx'), /ay-icon-btn ay-cart-btn/);
   assert.match(css, /\.ay-cart-btn \{[^}]*border: 2px solid/);
-  assert.match(css, /\.ay-cart-btn svg \{ width: clamp\(34px/);
+  assert.match(css, /\.ay-icon-btn\.ay-cart-btn svg \{ width: clamp\(39px/);
+  assert.match(css, /\.ay-cart-btn \{[\s\S]*?linear-gradient\(145deg, #f4da88[\s\S]*?border: 2px solid var\(--color-gold-verified\)/);
   const salons = read('src/pages/SalonsPage.tsx');
   assert.doesNotMatch(salons, /🧭|📍|💈|⭐|📅|✂️/);
   assert.match(salons, /near_me/);
@@ -121,8 +122,12 @@ test('header cart framed like hamburger, map emoji-free, store category dropdown
 
 test('home dropdown labels short and service categories expanded', () => {
   const home = read('src/pages/HomePage.tsx');
-  assert.match(home, /<option value="all">همه محله‌ها<\/option>/);
-  assert.match(home, /<option value="all">همه خدمات<\/option>/);
+  assert.match(home, /\{ value: 'all', label: 'همه محله‌ها' \}/);
+  assert.match(home, /\{ value: 'all', label: 'همه خدمات' \}/);
+  assert.match(home, /aria-label="جستجوی آرایشگاه"/);
+  assert.match(home, /function HomeFilterDropdown/);
+  assert.match(home, /role="listbox"/);
+  assert.doesNotMatch(home, /<select[\s\S]*?همه محله‌ها/);
   assert.doesNotMatch(home, /همه محله‌های شیراز|همه خدمات آرایشی/);
   const cats = read('src/lib/barberCategories.ts');
   for (const id of ['styling', 'brows', 'nails', 'massage']) assert.match(cats, new RegExp(`id: '${id}'`));
@@ -140,4 +145,67 @@ test('home CTAs attractive, showcase tabs one line, dropdown chevron unified', (
   assert.match(css, /select \{[^}]*appearance: none;/);
   assert.match(css, /background-position: left 0\.7rem center;/);
   assert.match(css, /#main-content select, \[role="dialog"\] select, select\.ay-input \{ padding-left: 2\.3rem; \}/);
+});
+
+test('mobile product card actions stack by colour priority', () => {
+  const store = read('src/pages/StorePage.tsx');
+  const cart = store.indexOf('data-product-action="cart"');
+  const payment = store.indexOf('data-product-action="telegram-payment"');
+  const quick = store.indexOf('data-product-action="quick-order"');
+  assert.ok(cart > 0 && cart < payment && payment < quick, 'cart, then telegram payment, then quick order');
+  const actions = store.slice(cart, quick + 900);
+  assert.doesNotMatch(actions, /grid-cols-2/);
+  assert.match(actions, /btn-cta-emerald'\} w-full[^"]*min-h-\[48px\][^"]*font-bold/);
+  assert.match(actions, /btn-cta-telegram w-full[^"]*min-h-\[46px\]/);
+  assert.match(actions, /w-full[^"]*min-h-\[44px\][^"]*border-outline-variant bg-surface-container-low text-on-surface-variant/);
+  assert.doesNotMatch(actions, /border-\[#10b981\][^"]*bg-\[#10b981\]/);
+  assert.match(actions, /h-\[30px\] w-\[30px\][\s\S]*?rounded-full[\s\S]*?text-\[23px\]/);
+  const detail = read('src/pages/ProductDetailPage.tsx');
+  assert.match(detail, /ay-heart-burst-outline/);
+  assert.match(detail, /ay-heart-burst-fill/);
+  assert.match(detail, /ay-cart-icon text-\[27px\]/);
+  const css = read('src/index.css');
+  assert.match(css, /@keyframes ay-heart-fill \{[^}]*clip-path: inset\(100% 0 0 0\)/s);
+  assert.match(css, /66%, 100% \{ clip-path: inset\(0 0 0 0\); \}/);
+  assert.match(css, /100% \{ opacity: 0; transform: translate\(-50%, -50%\) scale\(\.5\); \}/);
+  const fly = read('src/lib/flyToCart.ts');
+  assert.match(fly, /prefers-reduced-motion: reduce/);
+  assert.match(fly, /data-cart-target="header"/);
+  assert.match(fly, /viewportWidth >= 768/);
+  assert.match(fly, /clamp\(distance \* 0\.34, 128, 248\)/);
+  assert.match(fly, /duration, easing/);
+  assert.match(css, /--ay-heart-jump: -168px/);
+  assert.match(fly, /ay-cart-target-pulse/);
+  assert.match(read('src/components/Layout.tsx'), /data-cart-target="header"/);
+  assert.match(store, /flyCartIconToHeader\(source\)/);
+  assert.match(store, /ay-cart-success ay-cart-added/);
+  assert.match(detail, /flyCartIconToHeader\(source\)/);
+  assert.match(css, /\.ay-fly-cart \{[\s\S]*?#f97316/);
+  assert.match(css, /\.ay-cart-success \{[\s\S]*?#fb923c/);
+  assert.match(css, /\.ay-heart-burst, \.ay-fly-cart \{ display: none !important; \}/);
+  assert.match(store, /function CategoryIcon/);
+  assert.match(store, /<CategoryIcon \/>/);
+  assert.match(store, /<CategoryIcon active=\{active\} compact \/>/);
+  assert.doesNotMatch(store, />category<\/span>/);
+  assert.match(store, /data-no-card-link className="relative z-\[2\] cursor-default select-text"/);
+  assert.match(css, /\.ay-support-btn \{[\s\S]*?radial-gradient[\s\S]*?#9333ea[\s\S]*?#4c1d95/);
+  assert.match(read('src/pages/SalonsPage.tsx'), /searchParams\.get\('q'\)/);
+  const migration = read('migrations/0036_current_product_names_specs.sql');
+  for (const name of ['پیش‌بند اصلاح هاوایی مدل 03', 'قیچی اصلاح کوبالت مدل XZ', 'ماشین اصلاح وال Vapor Edition', 'واکس مو ردوان مدل S020', 'سشوار حرفه‌ای فیلیپس BHD274']) {
+    assert.match(migration, new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+  }
+  assert.match(store, /line-clamp-2 break-words min-h-\[48px\] sm:min-h-\[56px\]/);
+  assert.match(store, /font-title font-bold text-\[15px\][^"]*sm:text-\[19px\]/);
+  assert.doesNotMatch(store, /line-clamp-3 break-words min-h-\[60px\]/);
+  const layout = read('src/components/Layout.tsx');
+  assert.doesNotMatch(layout, /el\.scrollIntoView/);
+  assert.match(layout, /window\.innerWidth === lastWidth/);
+  assert.match(layout, /rail\.scrollBy/);
+  assert.match(read('src/App.tsx'), /if \(pageChanged\) window\.scrollTo/);
+  assert.doesNotMatch(css, /scroll-snap-type/);
+  assert.match(read('src/components/useDialogFocus.ts'), /preventScroll: true/);
+  assert.match(read('src/pages/ProductDetailPage.tsx'), /mx-auto w-fit max-w-full overflow-hidden rounded-2xl/);
+  assert.match(read('src/components/ProductImage.tsx'), /relative mx-auto block h-auto/);
+  assert.match(layout, /lg:justify-center/);
+  assert.match(css, /transition: transform 460ms/);
 });
