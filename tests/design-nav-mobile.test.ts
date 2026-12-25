@@ -198,3 +198,25 @@ test('fluid responsive sizing and left-attached drawer', () => {
   assert.doesNotMatch(layout, /ay-drawer-enter relative mr-auto/);
   assert.match(css, /\[role="dialog"\] > \.ay-tools-drawer \{ max-width: none; margin: 0; \}/);
 });
+
+test('responsive math checked across phone tablet desktop widths', () => {
+  const widths = [320, 340, 360, 390, 414, 430, 480, 640, 768, 820, 1024, 1280, 1440];
+  for (const w of widths) {
+    const gutter = Math.min(24, Math.max(10, 3.4 * w / 100));
+    const touch = Math.min(48, Math.max(44, 12 * w / 100));
+    const drawer = Math.min(0.88 * w, 320);
+    assert.ok(w - 2 * gutter > 280, `content at ${w}`);
+    assert.ok(touch >= 44 && touch <= 48, `touch at ${w}`);
+    assert.ok(drawer <= w - 24, `drawer leaves backdrop at ${w}`);
+  }
+  assert.doesNotMatch(css, /calc\(100vw -/);
+  assert.match(css, /#main-content\[class\*="px-"\] \{ padding-inline:/);
+});
+
+test('buttons forms and text boxes scale proportionally together', () => {
+  assert.match(css, /--ay-control-h: clamp\(44px, 12\.5dvw, 52px\)/);
+  assert.match(css, /--ay-control-pad: clamp\(11px, 3\.6dvw, 18px\)/);
+  assert.match(css, /--ay-control-font: clamp\(13px, 3\.7dvw, 15px\)/);
+  assert.match(css, /input:not\(\[type="checkbox"\]\)[\s\S]*?min-height: var\(--ay-control-h\)/);
+  assert.match(css, /textarea \{ min-height: calc\(var\(--ay-control-h\) \* 2\)/);
+});

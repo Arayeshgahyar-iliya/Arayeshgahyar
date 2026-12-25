@@ -783,7 +783,7 @@ img, video, canvas, svg { max-width: 100%; }
    backdrop itself stay full-bleed; only centered panels are capped, so
    sheets/menus sit truly centered or edge-to-edge on phones. */
 [role="dialog"] > div:not([class~="w-full"]):not([class~="absolute"]) {
-  max-width: calc(100vw - 24px);
+  max-width: calc(100dvw - 24px);
 }
 [role="dialog"] > div { max-height: 100dvh; }
 
@@ -1037,7 +1037,7 @@ img, video, canvas, svg { max-width: 100%; }
   #main-content img:not([class*="h-"]), #main-content video:not([class*="h-"]), #main-content canvas:not([class*="h-"]) { height: auto; }
   /* Dialogs/sheets fit with breathing room */
   [role="dialog"] { padding-inline: 0; }
-  [role="dialog"] > div:not([class~="absolute"]):not([class~="w-full"]) { max-width: calc(100vw - 20px); margin-inline: auto; }
+  [role="dialog"] > div:not([class~="absolute"]):not([class~="w-full"]) { max-width: calc(100dvw - 20px); margin-inline: auto; }
   /* Panel/tab rails scroll horizontally with snap, active visible */
   .ay-rail, [class*="overflow-x-auto"] { scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
   .ay-nav-link { scroll-snap-align: center; }
@@ -1337,7 +1337,7 @@ html, body { max-width: 100%; overflow-x: clip; }
 .ay-search-trigger { height: var(--ay-touch-lg); }
 #main-content { min-width: 0; }
 @media (max-width: 767px) {
-  #main-content { padding-inline: calc(var(--ay-page-gutter) + var(--ay-safe-right)) calc(var(--ay-page-gutter) + var(--ay-safe-left)); }
+  #main-content[class*="px-"] { padding-inline: calc(var(--ay-page-gutter) + var(--ay-safe-right)) calc(var(--ay-page-gutter) + var(--ay-safe-left)); }
   #main-content button, #main-content a[class*="min-h-"] { min-height: var(--ay-touch); }
   .ay-btn, .ay-chip, .ay-input { min-height: var(--ay-touch); }
   .ay-bottom-bar { padding-inline: var(--ay-safe-right) var(--ay-safe-left); }
@@ -1351,4 +1351,39 @@ html, body { max-width: 100%; overflow-x: clip; }
   max-height: 100dvh;
   padding: calc(1rem + env(safe-area-inset-top, 0px)) calc(1rem + var(--ay-safe-right)) calc(1rem + env(safe-area-inset-bottom, 0px)) calc(1rem + var(--ay-safe-left));
   box-shadow: 24px 0 48px -24px rgba(0,0,0,.55);
+}
+
+/* Proportional controls: buttons, forms and text boxes scale together
+   with the viewport — height, padding and type move as one system, so
+   the site keeps its proportions instead of merely getting narrower. */
+:root {
+  --ay-control-h: clamp(44px, 12.5dvw, 52px);
+  --ay-control-pad: clamp(11px, 3.6dvw, 18px);
+  --ay-control-font: clamp(13px, 3.7dvw, 15px);
+  --ay-control-radius: clamp(11px, 3.4dvw, 16px);
+}
+@media (max-width: 1023px) {
+  #main-content :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea),
+  [role="dialog"] :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), select, textarea) {
+    width: 100%;
+    max-width: 100%;
+    min-height: var(--ay-control-h);
+    padding-inline: var(--ay-control-pad);
+    border-radius: var(--ay-control-radius);
+    font-size: var(--ay-control-font);
+    line-height: 1.55;
+  }
+  #main-content textarea, [role="dialog"] textarea { min-height: calc(var(--ay-control-h) * 2); padding-block: calc(var(--ay-control-pad) * .7); }
+  #main-content :where(button, a[class*="min-h-"]), [role="dialog"] :where(button, a[class*="min-h-"]) {
+    min-height: var(--ay-control-h);
+    padding-inline: var(--ay-control-pad);
+    border-radius: var(--ay-control-radius);
+    font-size: var(--ay-control-font);
+    line-height: 1.45;
+  }
+  #main-content label, [role="dialog"] label { font-size: clamp(12.5px, 3.5dvw, 14px); line-height: 1.55; }
+}
+@media (max-width: 640px) {
+  /* iOS focus zoom guard wins over the fluid type scale. */
+  #main-content :where(input, select, textarea), [role="dialog"] :where(input, select, textarea) { font-size: 16px !important; }
 }

@@ -35,7 +35,7 @@ test('product and salon cards are compact and image-clickable', () => {
 test('responsive CSS caps panels, buttons and dialogs on mobile', () => {
   const css = read('src/index.css');
   assert.match(css, /\.ay-rail/);
-  assert.match(css, /max-width: calc\(100vw - 24px\)/);
+  assert.match(css, /max-width: calc\(100dvw - 24px\)/);
   assert.match(css, /@media \(max-width: 767px\)/);
   assert.match(css, /overflow-wrap: break-word/);
 });
