@@ -352,6 +352,12 @@ test('account panel: every section visible in one simple menu', () => {
   assert.ok(src.includes('border-rose-500/60 bg-rose-500/12 text-rose-600'));
 });
 
+test('header shows the logged-in name beside the account button', () => {
+  assert.ok(layout.includes('max-w-[64px] min-[400px]:max-w-[96px] min-[640px]:max-w-[140px] lg:max-w-[180px] truncate'));
+  assert.ok(layout.includes('حساب من'));
+  assert.ok(layout.includes('title={authUser ? authUser.full_name : undefined}'));
+});
+
 test('mobile header stays frozen while scrolling', () => {
   assert.match(css, /\.ay-shell-header \{[^}]*position: sticky;[^}]*top: 0;[^}]*z-index: 40;/s);
   assert.match(layout, /ay-shell-header sticky top-0 z-40/);
