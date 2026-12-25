@@ -185,7 +185,7 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(detail, /cartToggle\.toggle\(product, source, ordQty, openDrawerAfter\)/);
   assert.match(css, /\.ay-fly-cart \{[\s\S]*?#19b8d6/);
   assert.match(css, /\.ay-cart-success \{[\s\S]*?#19b8d6/);
-  assert.match(css, /\.ay-heart-burst, \.ay-fly-cart \{ display: none !important; \}/);
+  assert.doesNotMatch(css, /\.ay-fly-cart \{ display: none/);
   assert.match(store, /function CategoryIcon/);
   assert.match(store, /<CategoryIcon \/>/);
   assert.match(store, /<CategoryIcon active=\{active\} compact \/>/);
@@ -250,6 +250,32 @@ test('add-to-cart colour catches the eye and salon cards are full-width on phone
   assert.match(home, /w-full h-44 min-\[400px\]:h-52/);
   const salons = read('src/pages/SalonsPage.tsx');
   assert.match(salons, /ay-salon-card[^"]*flex flex-col sm:flex-row/);
-  assert.match(salons, /w-full h-44 min-\[400px\]:h-52 sm:w-52/);
+  assert.match(salons, /w-full h-44 min-\[400px\]:h-52 sm:w-56 lg:w-64/);
   assert.match(css, /#main-content\.ay-salons-main \{ padding-inline: 8px !important; \}/);
+});
+
+test('desktop cart flight cannot silently no-op; salon cards equal on desktop; details chevron unified', () => {
+  const fly = read('src/lib/flyToCart.ts');
+  assert.match(fly, /querySelectorAll<HTMLElement>\('\[data-cart-target="header"\]'\)/);
+  assert.match(fly, /r\.width > 0 && r\.height > 0/);
+  assert.match(fly, /z-index:2147483000/);
+  assert.match(fly, /position:fixed/);
+  assert.doesNotMatch(fly, /if \(window\.matchMedia.*\) return;/);
+  assert.match(fly, /reducedMotion[\s\S]*?duration: 650/);
+  const home = read('src/pages/HomePage.tsx');
+  assert.match(home, /auto-rows-fr/);
+  assert.match(home, /ay-salon-card h-full md:h-\[424px\]/);
+  const salons = read('src/pages/SalonsPage.tsx');
+  assert.match(salons, /ay-salon-card sm:h-\[216px\] lg:h-\[224px\]/);
+  assert.match(salons, /sm:w-56 lg:w-64 sm:h-full/);
+  const detail = read('src/pages/ProductDetailPage.tsx');
+  assert.match(detail, /material-symbols-outlined text-\[20px\][^>]*>expand_more<\/span>/);
+  assert.doesNotMatch(detail, />\^<\/span>/);
+});
+
+test('favorite button label is one complete line on phones', () => {
+  const detail = read('src/pages/ProductDetailPage.tsx');
+  assert.match(detail, /ay-favorite-btn min-w-0/);
+  assert.match(detail, /<span className="whitespace-nowrap">\{favorited \? 'در علاقه‌مندی‌ها' : 'علاقه‌مندی'\}<\/span>/);
+  assert.match(read('src/index.css'), /\.ay-favorite-btn \{ padding-inline: \.5rem !important; white-space: nowrap; \}/);
 });

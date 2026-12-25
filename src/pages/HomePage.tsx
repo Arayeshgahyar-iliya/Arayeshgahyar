@@ -644,7 +644,7 @@ export function HomePage() {
                   {[1, 2, 3].map((n) => (
                     <div
                       key={n}
-                      className="h-[360px] md:h-[380px] rounded-2xl bg-surface-container border border-outline-variant animate-pulse"
+                      className="h-[360px] md:h-[424px] rounded-2xl bg-surface-container border border-outline-variant animate-pulse"
                     />
                   ))}
                 </div>
@@ -682,11 +682,11 @@ export function HomePage() {
                   </button>
                 </div>
               ) : (
-                <div className="ay-salon-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 lg:gap-gutter-lg items-stretch">
+                <div className="ay-salon-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 auto-rows-fr gap-3.5 lg:gap-gutter-lg items-stretch">
                   {pagedSalons.map((salon) => (
                     <article
                       key={salon.id}
-                      className="ay-salon-card bg-surface-container border border-outline-variant rounded-2xl overflow-hidden flex flex-col justify-between transition-transform duration-card-hover ease-card-hover hover:-translate-y-1 hover:border-primary/50"
+                      className="ay-salon-card h-full md:h-[424px] bg-surface-container border border-outline-variant rounded-2xl overflow-hidden flex flex-col justify-between transition-transform duration-card-hover ease-card-hover hover:-translate-y-1 hover:border-primary/50"
                     >
                       <Link to={`/salon/${salon.id}`} aria-label={`مشاهده ${salon.name}`} className="relative w-full h-44 min-[400px]:h-52 md:h-40 shrink-0 bg-surface-container-low overflow-hidden block">
                         <div className="relative h-full bg-surface-container-low overflow-hidden">
@@ -709,7 +709,7 @@ export function HomePage() {
                       <div className="flex-1 min-w-0 flex flex-col justify-between">
                         <div className="p-4 md:p-gutter-lg flex flex-col gap-1.5">
                           <div className="flex items-start justify-between gap-2">
-                            <h2 className="font-title text-[18px] md:text-title-lg text-pearl leading-7 line-clamp-2 min-w-0"><Link to={`/salon/${salon.id}`} className="hover:text-primary">{salon.name}</Link></h2>
+                            <h2 className="font-title text-[18px] md:text-title-lg text-pearl leading-7 line-clamp-2 min-w-0 md:min-h-[56px]"><Link to={`/salon/${salon.id}`} className="hover:text-primary">{salon.name}</Link></h2>
                             <span className="font-label text-label-md text-pearl tabular-nums inline-flex items-center gap-1 shrink-0">
                               <span className="material-symbols-outlined text-label-md text-gold-verified" aria-hidden="true">
                                 star
