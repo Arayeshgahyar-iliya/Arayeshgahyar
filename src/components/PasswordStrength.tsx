@@ -43,8 +43,11 @@ export function PasswordStrength({
         </div>
       )}
       {password && (
-        <p className={`font-label text-label-sm ${a.valid ? 'text-success' : 'text-on-surface-variant'}`}>
-          {a.valid ? '✓ ' : ''}{a.message}
+        <p className={`font-label text-label-sm flex items-center gap-1.5 ${a.valid ? 'text-success' : 'text-on-surface-variant'}`}>
+          {a.valid && (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="w-[18px] h-[18px] shrink-0" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8.5 12.2 2.4 2.4 4.6-5" /></svg>
+          )}
+          <span>{a.message}</span>
         </p>
       )}
       {guide && (
@@ -55,7 +58,11 @@ export function PasswordStrength({
                 key={tip.text}
                 className={`font-label text-label-sm flex items-center gap-1.5 ${tip.done ? 'text-success' : 'text-on-surface-variant'}`}
               >
-                <span aria-hidden="true">{tip.done ? '✓' : '○'}</span>
+                {tip.done ? (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="w-[18px] h-[18px] shrink-0" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="m8.5 12.2 2.4 2.4 4.6-5" /></svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-[18px] h-[18px] shrink-0 opacity-70" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /></svg>
+                )}
                 {tip.text}
               </li>
             ))}

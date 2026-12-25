@@ -807,8 +807,8 @@ export function AccountPage() {
       setTotpCopied(false);
       setTotpConfirmCode('');
       setFeedback(res.emailOtpAutoEnabled
-        ? 'برنامه کدساز فعال شد و سوئیچ OTP کد ایمیل هم خودکار روشن شد.'
-        : 'برنامه کدساز فعال شد. برای روشن‌شدن خودکار سوئیچ OTP، ایمیل حساب را تأیید کنید.');
+        ? 'برنامه کدساز فعال شد و کد تأیید ایمیل هم خودکار روشن شد.'
+        : 'برنامه کدساز فعال شد. برای روشن‌شدن خودکار کد تأیید ایمیل، ایمیل حساب را تأیید کنید.');
       await refreshAuth();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'تأیید کد انجام نشد.');
@@ -878,10 +878,10 @@ export function AccountPage() {
         method: 'POST',
         body: JSON.stringify({ enabled: nextEnabled }),
       });
-      setFeedback(nextEnabled ? 'سوئیچ OTP کد ایمیل روشن شد.' : 'سوئیچ OTP کد ایمیل خاموش شد؛ برنامه کدساز همچنان فعال است.');
+      setFeedback(nextEnabled ? 'کد تأیید ایمیل روشن شد.' : 'کد تأیید ایمیل خاموش شد؛ برنامه کدساز همچنان فعال است.');
       await refreshAuth();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'تغییر سوئیچ OTP انجام نشد.');
+      setErrorMsg(err instanceof Error ? err.message : 'تغییر کد تأیید ایمیل انجام نشد.');
     } finally {
       setTwoFaBusy(false);
     }
@@ -1256,7 +1256,7 @@ export function AccountPage() {
               setFeedback(null);
               setErrorMsg(null);
             }}
-            placeholder="جستجوی حساب… سفارش، نشانی، رمز"
+            placeholder="جست‌وجوی حساب… سفارش، نشانی، رمز"
           />
         )}
 

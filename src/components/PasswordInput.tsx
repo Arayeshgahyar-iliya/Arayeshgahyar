@@ -32,9 +32,11 @@ export function PasswordInput({
           title={visible ? 'مخفی کردن رمز عبور (نقطه‌ای)' : 'نمایش حروف رمز عبور'}
           className="absolute left-1.5 w-11 h-11 rounded-md flex items-center justify-center text-on-surface-variant hover:text-primary hover:bg-surface-container transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
-          <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-            {visible ? 'visibility' : 'visibility_off'}
-          </span>
+          {visible ? (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z" /><circle cx="12" cy="12" r="3.2" /></svg>
+          ) : (
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="w-6 h-6" aria-hidden="true"><path d="M3 3l18 18" /><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17.6 17.6 0 0 1-2.7 3.1M6.6 7.2A16.9 16.9 0 0 0 2.5 12S6 18 12 18c1.5 0 2.9-.4 4.1-1" /><path d="M9.9 9.9a3.2 3.2 0 0 0 4.2 4.2" /></svg>
+          )}
         </button>
       </div>
       {showStrengthHint && (

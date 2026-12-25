@@ -74,7 +74,7 @@ function HomeFilterDropdown({
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder={label.includes('محله') ? 'جستجوی محله…' : 'جستجوی خدمت…'}
+              placeholder={label.includes('محله') ? 'جست‌وجوی محله…' : 'جست‌وجوی خدمت…'}
               aria-label={label.includes('محله') ? 'جستجوی محله' : 'جستجوی خدمت'}
               className="w-full min-h-[44px] pr-9 pl-2.5 rounded-xl bg-surface-container border border-outline-variant text-on-surface placeholder:text-on-surface-variant font-body text-body-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />

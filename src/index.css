@@ -1936,3 +1936,28 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
   .ay-owner-console #main-content > *, .ay-owner-console #main-content section { min-width: 0; max-width: 100%; }
   .ay-owner-console img, .ay-owner-console button { max-width: 100%; }
 }
+
+/* Two-factor activation: same eye-catching site cyan-blue with a gold
+   rim as add-to-cart, full width on phones. */
+.ay-2fa-activate-btn {
+  background-image:
+    radial-gradient(130% 170% at 14% -30%, rgba(255,255,255,.5) 0%, rgba(255,255,255,0) 46%),
+    linear-gradient(135deg, #19e6e6 0%, #06b6d4 36%, #0284c7 72%, #075985 100%);
+  color: #ffffff;
+  border: 1.5px solid rgba(244,218,136,.95);
+  box-shadow: 0 12px 28px -10px rgba(2,132,199,.95), 0 0 24px -8px rgba(25,230,230,.85), inset 0 1px 0 rgba(255,255,255,.65);
+  text-shadow: 0 1px 3px rgba(3,32,43,.45);
+}
+html[data-theme="light"] .ay-2fa-activate-btn {
+  background-image:
+    radial-gradient(130% 170% at 14% -30%, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 46%),
+    linear-gradient(135deg, #06c8d8 0%, #0891b2 38%, #0369a1 74%, #0c4a6e 100%);
+  border-color: rgba(212,175,55,.95);
+}
+/* Persian password placeholders must never clip their first letters:
+   the field is LTR for typing, the hint stays RTL and right-aligned. */
+input[type="password"]::placeholder {
+  direction: rtl;
+  text-align: right;
+  text-overflow: ellipsis;
+}

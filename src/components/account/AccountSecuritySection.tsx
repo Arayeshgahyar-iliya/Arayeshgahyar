@@ -108,16 +108,16 @@ function RecoveryCodesMenu({ codes }: { codes: string[] }) {
     }
   };
   return (
-    <div className="rounded-xl bg-primary/10 border border-primary/40 overflow-hidden">
+    <div className="rounded-2xl border border-outline-variant bg-surface-container overflow-hidden">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="w-full min-h-[52px] px-3.5 flex items-center gap-2.5 text-right"
+        className="w-full min-h-[52px] px-4 flex items-center gap-2.5 text-right hover:bg-surface-container-low active:scale-[0.99] transition-transform"
       >
         <span className="material-symbols-outlined text-[22px] text-primary shrink-0" aria-hidden="true">key</span>
         <span className="flex-1 min-w-0">
-          <span className="block font-label text-label-md font-bold text-pearl">کدهای پشتیبان</span>
+          <span className="block font-title text-title-md text-pearl">کدهای پشتیبان</span>
           <span className="block font-label text-[11.5px] text-on-surface-variant">
             {open ? 'برای پنهان‌کردن دوباره بزنید' : 'برای دیدن و کپی‌کردن بزنید؛ فقط همین حالا نشان داده می‌شوند'}
           </span>
@@ -125,7 +125,7 @@ function RecoveryCodesMenu({ codes }: { codes: string[] }) {
         <span className={`material-symbols-outlined text-[22px] text-primary shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true">expand_more</span>
       </button>
       {open && (
-        <div className="px-3.5 pb-3.5 flex flex-col gap-2.5">
+        <div className="ay-details-panel flex flex-col gap-2.5 p-3.5 sm:p-4 pt-3 border-t border-outline-variant">
           <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-1.5" dir="ltr">
             {codes.map((rc) => (
               <button
@@ -433,7 +433,7 @@ export function AccountSecuritySection({
               <button
                 type="submit"
                 disabled={savingAction || (pwChangeMode === 'email_otp' && pwChangeOtpCode.length !== 6)}
-                className="btn-press self-start min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
+                className="ay-2fa-activate-btn btn-press w-full sm:w-auto min-h-[50px] px-6 rounded-2xl font-label text-label-md font-bold disabled:opacity-60"
               >
                 {savingAction ? 'در حال ثبت...' : 'به‌روزرسانی رمز عبور'}
               </button>
@@ -531,48 +531,51 @@ export function AccountSecuritySection({
                 on each row, danger action isolated at the bottom. */}
             <div className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-3">
               <h2 className="font-title text-title-md text-pearl">ورود دو مرحله‌ای</h2>
-              <SettingsGroup title="روش‌های تأیید">
-                <SettingsRow
-                  label="برنامه کدساز"
-                  iconNode={<AuthenticatorIcon />}
-                  value={authUser.totp_enabled ? 'فعال' : 'غیرفعال'}
-                  active={Boolean(authUser.totp_enabled)}
-                />
-                <div className={`ay-settings-row !min-h-[52px] !px-3.5 !py-2.5 gap-2.5 text-[14px] leading-snug ${authUser.otp_2fa_enabled ? '!bg-primary/12 text-primary font-bold shadow-[inset_3px_0_0_var(--color-primary,#19e6e6)]' : 'text-pearl'}`}>
-                  <span className={`material-symbols-outlined text-[20px] shrink-0 ${authUser.otp_2fa_enabled ? 'text-primary' : 'text-on-surface-variant'}`} aria-hidden="true">mail</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">سوئیچ OTP کد ایمیل</span>
-                    <span className="block truncate font-label text-[11px] font-normal text-on-surface-variant">
-                      {authUser.totp_enabled
-                        ? 'همراه برنامه کدساز خودکار فعال است'
-                        : authUser.email_verified_at
-                          ? 'با فعال‌کردن برنامه کدساز خودکار روشن می‌شود'
-                          : 'اول ایمیل حساب را تأیید کنید'}
-                    </span>
-                  </span>
-                  <span className={`ay-settings-value !mr-0 text-[12.5px] ${authUser.otp_2fa_enabled ? '!text-primary' : ''}`}>
-                    {authUser.otp_2fa_enabled ? 'فعال' : 'غیرفعال'}
-                  </span>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-checked={Boolean(authUser.otp_2fa_enabled)}
-                    aria-label="سوئیچ OTP کد ایمیل برای ورود دو مرحله‌ای"
-                    disabled={twoFaBusy || (!authUser.otp_2fa_enabled && !authUser.email_verified_at)}
-                    onClick={() => void handleToggleEmailOtp2FA(!authUser.otp_2fa_enabled)}
-                    className={`relative h-8 w-14 shrink-0 rounded-full border transition-colors disabled:opacity-50 ${authUser.otp_2fa_enabled ? 'border-primary bg-primary' : 'border-outline bg-surface-container-low'}`}
-                  >
-                    <span className={`absolute top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-white shadow transition-all ${authUser.otp_2fa_enabled ? 'right-1' : 'right-7'}`} aria-hidden="true" />
-                  </button>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5" role="group" aria-label="روش‌های تأیید ورود دو مرحله‌ای">
+                <div className={`rounded-2xl border p-3.5 flex flex-col gap-2 ${authUser.totp_enabled ? 'border-primary/60 bg-primary/10' : 'border-outline-variant bg-surface-container-low'}`}>
+                  <div className="flex items-center gap-2.5">
+                    <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${authUser.totp_enabled ? 'bg-primary/20 text-primary' : 'bg-surface-container text-on-surface-variant'}`} aria-hidden="true"><AuthenticatorIcon /></span>
+                    <span className="flex-1 min-w-0 font-title text-[15px] text-pearl">برنامه کدساز</span>
+                    <span className={`px-2.5 py-1 rounded-full font-label text-[11.5px] font-bold shrink-0 ${authUser.totp_enabled ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface-variant border border-outline-variant'}`}>{authUser.totp_enabled ? 'فعال' : 'غیرفعال'}</span>
+                  </div>
+                  <p className="font-body text-[12.5px] leading-6 text-on-surface-variant">قوی‌ترین روش؛ کد در برنامه روی گوشی شما ساخته می‌شود.</p>
                 </div>
-              </SettingsGroup>
+                <div className={`rounded-2xl border p-3.5 flex flex-col gap-2 ${authUser.otp_2fa_enabled ? 'border-primary/60 bg-primary/10' : 'border-outline-variant bg-surface-container-low'}`}>
+                  <div className="flex items-center gap-2.5">
+                    <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${authUser.otp_2fa_enabled ? 'bg-primary/20 text-primary' : 'bg-surface-container text-on-surface-variant'}`} aria-hidden="true"><span className="material-symbols-outlined text-[22px]">mail</span></span>
+                    <span className="flex-1 min-w-0 font-title text-[15px] text-pearl">کد تأیید ایمیل</span>
+                    <span className={`px-2.5 py-1 rounded-full font-label text-[11.5px] font-bold shrink-0 ${authUser.otp_2fa_enabled ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface-variant border border-outline-variant'}`}>{authUser.otp_2fa_enabled ? 'فعال' : 'غیرفعال'}</span>
+                  </div>
+                  <p className="font-body text-[12.5px] leading-6 text-on-surface-variant">
+                    {authUser.totp_enabled
+                      ? 'همراه برنامه کدساز خودکار فعال است؛ هنگام ورود هرکدام را انتخاب کنید.'
+                      : authUser.email_verified_at
+                        ? 'کد به ایمیل حساب ارسال می‌شود؛ با فعال‌کردن برنامه کدساز هم خودکار روشن می‌شود.'
+                        : 'اول ایمیل حساب را تأیید کنید تا این روش فعال شود.'}
+                  </p>
+                  <div className="flex items-center justify-between gap-2 mt-auto pt-1">
+                    <span className="font-label text-label-sm text-on-surface-variant">{authUser.otp_2fa_enabled ? 'روشن است' : 'خاموش است'}</span>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(authUser.otp_2fa_enabled)}
+                      aria-label="کد تأیید ایمیل برای ورود دو مرحله‌ای"
+                      disabled={twoFaBusy || (!authUser.otp_2fa_enabled && !authUser.email_verified_at)}
+                      onClick={() => void handleToggleEmailOtp2FA(!authUser.otp_2fa_enabled)}
+                      className={`relative h-8 w-14 shrink-0 rounded-full border transition-colors disabled:opacity-50 ${authUser.otp_2fa_enabled ? 'border-primary bg-primary' : 'border-outline bg-surface-container'}`}
+                    >
+                      <span className={`absolute top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-white shadow transition-all ${authUser.otp_2fa_enabled ? 'right-1' : 'right-7'}`} aria-hidden="true" />
+                    </button>
+                  </div>
+                </div>
+              </div>
               <p className="font-body text-body-sm text-on-surface-variant">
-                برنامه کدساز قوی‌ترین روش است. با فعال‌کردن آن، سوئیچ OTP کد ایمیل هم خودکار روشن می‌شود و هنگام ورود می‌توانید هرکدام را انتخاب کنید.
+                برنامه کدساز قوی‌ترین روش است. با فعال‌کردن آن، کد تأیید ایمیل هم خودکار روشن می‌شود و هنگام ورود می‌توانید هرکدام را انتخاب کنید.
               </p>
               {totpSetupData && (
                 <form onSubmit={handleEnable2FA} className="flex flex-col gap-3.5">
                   <p className="font-body text-body-sm text-on-surface-variant">
-                    این کد تصویری را با برنامه کدساز دوعاملی روی گوشی (مانند گوگل آتنتیکیتر) اسکن کنید تا حساب شما خودکار اضافه شود:
+                    این کد تصویری را با برنامه کدساز دو عاملی روی گوشی (مانند گوگل آتنتیکیتور) اسکن کنید تا حساب شما خودکار اضافه شود:
                   </p>
 
                   {totpQrDataUrl && (
@@ -667,7 +670,7 @@ export function AccountSecuritySection({
                   type="button"
                   disabled={twoFaBusy}
                   onClick={() => void handleStart2FA()}
-                  className="btn-press self-start min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
+                  className="ay-2fa-activate-btn btn-press w-full sm:w-auto min-h-[50px] px-6 rounded-2xl font-label text-label-md font-bold disabled:opacity-60"
                 >
                   {twoFaBusy ? 'در حال آماده‌سازی…' : 'فعال‌کردن برنامه کدساز'}
                 </button>
@@ -693,9 +696,9 @@ export function AccountSecuritySection({
                     <button
                       type="submit"
                       disabled={twoFaBusy || emailOtp2faCode.length !== 6}
-                      className="btn-press self-start min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
+                      className="ay-2fa-activate-btn btn-press w-full sm:w-auto min-h-[50px] px-6 rounded-2xl font-label text-label-md font-bold disabled:opacity-60"
                     >
-                      {twoFaBusy ? 'در حال فعال‌کردن…' : 'فعال‌کردن کد ایمیل'}
+                      {twoFaBusy ? 'در حال فعال‌کردن…' : 'فعال‌کردن کد تأیید ایمیل'}
                     </button>
                   </form>
                 ) : null
@@ -953,7 +956,7 @@ export function AccountSecuritySection({
                   autoComplete="current-password"
                   value={deletePassword}
                   onChange={(e) => setDeletePassword(e.target.value)}
-                  placeholder="رمز عبور فعلی (اگر رمز ندارید خالی بگذارید)"
+                  placeholder="رمز عبور فعلی"
                   inputClassName="min-h-[48px] rounded-xl"
                 />
                 <button

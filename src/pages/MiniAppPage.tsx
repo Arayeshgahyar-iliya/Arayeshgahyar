@@ -330,7 +330,7 @@ export default function MiniAppPage() {
         </div>}
 
         {tab === 'shop' && <>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="🔍 جستجوی محصول…" aria-label="جستجوی محصول"
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="🔍 جست‌وجوی محصول…" aria-label="جستجوی محصول"
             className={`${input} min-h-[48px] rounded-2xl`} />
           {paymentIntent && (
             <div className="mt-3 rounded-2xl border border-primary/40 bg-primary/10 p-3 flex flex-wrap items-center gap-2">

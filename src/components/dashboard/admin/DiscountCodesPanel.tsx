@@ -872,7 +872,7 @@ export function DiscountCodesPanel() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="جستجو در کد و مناسبت…"
+            placeholder="جست‌وجو در کد و مناسبت…"
             aria-label="جستجو در کد و مناسبت"
             className="ay-input pr-11"
           />
