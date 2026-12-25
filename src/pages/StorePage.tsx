@@ -62,7 +62,6 @@ export default function StorePage() {
   }, [categoryOpen]);
 
   const [addingId, setAddingId] = useState<string | null>(null);
-  const [compareIds, setCompareIds] = useState<string[]>([]);
   const [cartNotice, setCartNotice] = useState<string | null>(null);
 
   const [orderingProduct, setOrderingProduct] = useState<Product | null>(null);
@@ -665,10 +664,11 @@ export default function StorePage() {
                       return (
                         <article
                           key={product.id}
-                          className={`bg-surface-container border rounded-xl overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1 hover:border-primary/50 ${
+                          className={`relative bg-surface-container border rounded-xl overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1 hover:border-primary/50 ${
                             isWarehouse ? 'border-primary/45' : 'border-outline-variant'
                           }`}
                         >
+                          <Link to={`/product/${product.id}`} aria-label={`مشاهده جزئیات ${product.name}`} className="absolute inset-0 z-[1] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" />
                           <div>
                             <Link to={`/product/${product.id}`} className="group block relative">
                               <ProductImage
@@ -708,7 +708,7 @@ export default function StorePage() {
                               <Link
                                 to={`/product/${product.id}`}
                                 title={product.name}
-                                className="font-title text-[13px] leading-5 sm:text-title-md text-pearl hover:text-primary transition-colors line-clamp-2 break-words min-h-[40px]"
+                                className="font-title text-[13px] leading-5 sm:text-title-md sm:leading-7 text-pearl hover:text-primary transition-colors line-clamp-3 break-words min-h-[60px] sm:min-h-[84px]"
                               >
                                 {product.name}
                               </Link>
@@ -737,37 +737,24 @@ export default function StorePage() {
                               </p>
                             </div>
                           </div>
-                          <div className="p-2.5 pt-0 sm:p-3.5 sm:pt-0 flex flex-col gap-1.5">
-                            <div className="flex items-center gap-1.5">
-                              <button
-                                type="button"
-                                disabled={outOfStock || addingId === product.id}
-                                aria-busy={addingId === product.id}
-                                onClick={() => void handleAddToCart(product)}
-                                className="btn-cta-emerald flex-1 min-w-0 min-h-[44px] px-1 rounded-xl font-label text-[12px] sm:text-label-sm flex items-center justify-center text-center disabled:opacity-50 active:scale-[0.98] transition-transform"
-                              >
-                                <span className="truncate">
-                                  {outOfStock
-                                    ? 'ناموجود'
-                                    : addingId === product.id
-                                      ? 'در حال افزودن…'
-                                      : 'افزودن به سبد'}
-                                </span>
-                              </button>
-                              <button type="button" onClick={() => void handleAddToCart(product)}
-                                aria-label={telegramLabel}
-                                title={telegramLabel}
-                                className="btn-cta-telegram w-11 h-11 shrink-0 rounded-xl flex items-center justify-center active:scale-[0.96] transition-transform"
-                              >
-                                <PlatformLogo platform="telegram" size="xs" />
-                              </button>
-                            </div>
+                          <div className="relative z-[2] p-2.5 pt-0 sm:p-3.5 sm:pt-0 flex flex-col gap-1.5">
+                            <button
+                              type="button"
+                              disabled={outOfStock || addingId === product.id}
+                              aria-busy={addingId === product.id}
+                              onClick={() => void handleAddToCart(product)}
+                              className="btn-cta-emerald w-full min-w-0 min-h-[48px] px-2 rounded-xl font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1.5 text-center disabled:opacity-50 active:scale-[0.98] transition-transform"
+                            >
+                              <span className="material-symbols-outlined text-[19px] shrink-0" aria-hidden="true">shopping_bag</span>
+                              <span className="truncate">
+                                {outOfStock
+                                  ? 'ناموجود'
+                                  : addingId === product.id
+                                    ? 'در حال افزودن…'
+                                    : 'افزودن به سبد'}
+                              </span>
+                            </button>
                             <div className="grid grid-cols-2 gap-1.5">
-                              <button type="button" aria-pressed={compareIds.includes(product.id)}
-                                onClick={() => setCompareIds((prev) => prev.includes(product.id) ? prev.filter((x) => x !== product.id) : [...prev.slice(-2), product.id])}
-                                className={`min-h-[44px] rounded-xl border font-label text-label-sm flex items-center justify-center whitespace-nowrap active:scale-[0.97] transition-transform ${compareIds.includes(product.id) ? 'border-primary text-primary bg-primary/10' : 'border-outline text-on-surface-variant'}`}>
-                                {compareIds.includes(product.id) ? 'در مقایسه ✓' : 'مقایسه'}
-                              </button>
                               <button
                                 type="button"
                                 disabled={outOfStock}
@@ -776,10 +763,24 @@ export default function StorePage() {
                                   setOrdQty(1);
                                   setOrdError(null);
                                   setCreatedOrderCode(null);
+                                  setTelegramPayload(null);
                                 }}
-                                className="min-h-[44px] rounded-xl text-[#34d399] font-label text-label-sm flex items-center justify-center hover:bg-[#10b981]/12 disabled:opacity-50 whitespace-nowrap active:scale-[0.97] transition-transform"
+                                className="min-h-[48px] px-1.5 rounded-xl border border-[#10b981]/55 bg-[#10b981]/10 text-[#34d399] font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1 disabled:opacity-50 whitespace-nowrap active:scale-[0.97] transition-transform"
                               >
-                                سفارش سریع
+                                <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">bolt</span>
+                                <span>سفارش سریع</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={outOfStock || addingId === product.id}
+                                aria-busy={addingId === product.id}
+                                aria-label={`پرداخت ${product.name} در ربات تلگرام`}
+                                title={telegramLabel}
+                                onClick={() => void handleAddToCart(product)}
+                                className="btn-cta-telegram min-h-[48px] px-1.5 rounded-xl font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1.5 disabled:opacity-50 whitespace-nowrap active:scale-[0.97] transition-transform"
+                              >
+                                <span>پرداخت</span>
+                                <PlatformLogo platform="telegram" size="xs" />
                               </button>
                             </div>
                           </div>
@@ -788,26 +789,6 @@ export default function StorePage() {
                     })}
                   </section>
 
-                  {compareIds.length > 1 && (
-                    <section aria-label="مقایسه محصولات" className="rounded-2xl border border-primary/40 bg-surface-container p-4 overflow-x-auto">
-                      <div className="flex items-center justify-between gap-2 mb-3">
-                    <h2 className="font-title text-title-md text-pearl">مقایسه محصولات</h2>
-                    <button type="button" onClick={() => setCompareIds([])}
-                      className="min-h-[44px] px-2 font-label text-label-sm text-error hover:underline underline-offset-4 whitespace-nowrap">
-                      حذف همه از مقایسه
-                    </button>
-                  </div>
-                      <table className="w-full min-w-[520px] text-sm">
-                        <thead><tr><th className="text-right p-2">ویژگی</th>{compareIds.map((id) => { const p = products.find((x) => x.id === id); return <th key={id} className="text-right p-2">{p?.name}</th>; })}</tr></thead>
-                        <tbody>
-                          <tr><td className="p-2 text-on-surface-variant">قیمت</td>{compareIds.map((id) => { const p = products.find((x) => x.id === id); return <td key={id} className="p-2 text-primary font-bold">{p ? formatToman(p.price) : '—'}</td>; })}</tr>
-                          <tr><td className="p-2 text-on-surface-variant">دسته</td>{compareIds.map((id) => { const p = products.find((x) => x.id === id); return <td key={id} className="p-2">{p?.category ?? '—'}</td>; })}</tr>
-                          <tr><td className="p-2 text-on-surface-variant">موجودی</td>{compareIds.map((id) => { const p = products.find((x) => x.id === id); return <td key={id} className="p-2">{(p?.stockQty ?? 0) > 0 ? '✅ موجود' : '❌ ناموجود'}</td>; })}</tr>
-                          <tr><td className="p-2 text-on-surface-variant">فروشنده</td>{compareIds.map((id) => { const p = products.find((x) => x.id === id); return <td key={id} className="p-2">{p?.sellerName ?? '—'}</td>; })}</tr>
-                        </tbody>
-                      </table>
-                    </section>
-                  )}
                   <PaginationControls
                     currentPage={safePage}
                     totalPages={totalPages}
@@ -846,7 +827,7 @@ export default function StorePage() {
             <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto bg-surface-container border border-outline rounded-t-3xl sm:rounded-2xl p-4 sm:p-gutter-lg pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-gutter-lg flex flex-col gap-3.5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-title text-title-lg text-pearl">
-                  {createdOrderCode ? 'سفارش شما ثبت شد' : 'ثبت سفارش این کالا'}
+                  {createdOrderCode ? 'سفارش شما ثبت شد' : 'سفارش سریع این کالا'}
                 </h2>
                 <button
                   type="button"
@@ -862,11 +843,12 @@ export default function StorePage() {
 
               {!createdOrderCode ? (
                 <form onSubmit={handleQuickOrderSubmit} className="flex flex-col gap-3">
-                  <div className="bg-surface-container-low border border-outline-variant rounded-lg p-3 flex items-center justify-between gap-2">
-                    <span className="font-title text-title-sm text-pearl">{orderingProduct.name}</span>
-                    <span className="font-label text-label-md text-primary tabular-nums shrink-0">
-                      {formatToman(orderingProduct.price * ordQty)}
-                    </span>
+                  <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-2.5 flex items-center gap-3">
+                    <ProductImage src={orderingProduct.cardImage || orderingProduct.image} alt={orderingProduct.name} focal={orderingProduct.imageFocal} className="w-16 h-16 shrink-0 rounded-xl border border-outline-variant" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-title text-title-sm text-pearl leading-6 line-clamp-2 break-words">{orderingProduct.name}</p>
+                      <p className="font-label text-label-sm text-on-surface-variant tabular-nums">قیمت هر عدد: {formatToman(orderingProduct.price)}</p>
+                    </div>
                   </div>
                   {ordError && (
                     <StatusAlert variant="error" message={ordError} onDismiss={() => setOrdError(null)} />
@@ -893,35 +875,22 @@ export default function StorePage() {
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <input
-                      type="number"
-                      min={1}
-                      max={Math.max(1, orderingProduct.stockQty || 1)}
-                      dir="ltr"
-                      value={ordQty}
-                      onChange={(e) =>
-                        setOrdQty(
-                          Math.max(
-                            1,
-                            Math.min(orderingProduct.stockQty || 50, Number(e.target.value) || 1)
-                          )
-                        )
-                      }
-                      aria-label="تعداد"
-                      className="min-h-[48px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
-                    />
-                    <select
-                      value={ordMethod}
-                      onChange={(e) => setOrdMethod(e.target.value as DeliveryMethod)}
-                      className="min-h-[48px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                    >
-                      <option value="city_courier">پیک شهری شیراز</option>
-                      <option value="salon_pickup">
-                        {orderingProduct.supplyType === 'warehouse'
-                          ? 'تحویل حضوری در دفتر مرکزی شیراز'
-                          : 'تحویل حضوری در سالن'}
-                      </option>
-                    </select>
+                    <div className="flex flex-col gap-1.5">
+                      <span className="font-label text-label-sm text-on-surface">تعداد</span>
+                      <div className="flex items-center rounded-xl border border-outline-variant bg-surface-container-low overflow-hidden min-h-[48px]">
+                        <button type="button" aria-label="افزایش تعداد" disabled={ordQty >= Math.max(1, orderingProduct.stockQty || 1)} onClick={() => setOrdQty((q) => Math.min(Math.max(1, orderingProduct.stockQty || 1), q + 1))} className="w-11 h-12 flex items-center justify-center text-primary text-title-lg disabled:opacity-40">+</button>
+                        <span className="flex-1 text-center font-label text-label-lg text-pearl tabular-nums" aria-live="polite">{toFaDigits(ordQty)}</span>
+                        <button type="button" aria-label="کاهش تعداد" disabled={ordQty <= 1} onClick={() => setOrdQty((q) => Math.max(1, q - 1))} className="w-11 h-12 flex items-center justify-center text-primary text-title-lg disabled:opacity-40">−</button>
+                      </div>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <span className="font-label text-label-sm text-on-surface">روش تحویل</span>
+                      <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="روش تحویل">
+                        {([['city_courier','پیک شهری'],['salon_pickup','تحویل حضوری']] as const).map(([value,label]) => (
+                          <button key={value} type="button" aria-pressed={ordMethod === value} onClick={() => setOrdMethod(value)} className={`min-h-[48px] px-1.5 rounded-xl border font-label text-label-sm whitespace-nowrap active:scale-[0.98] transition-transform ${ordMethod === value ? 'border-primary bg-primary/12 text-primary' : 'border-outline-variant bg-surface-container-low text-on-surface-variant'}`}>{label}</button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                   {authUser && savedAddresses.length > 0 && ordMethod === 'city_courier' && (
                     <div className="flex flex-col gap-1.5">
@@ -960,15 +929,15 @@ export default function StorePage() {
                       onProvinceChange={setOrdProvince} onCityChange={setOrdCity}
                       selectClassName="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface focus:border-primary focus:outline-none" />
                   )}
-                  <input
+                  {ordMethod === 'city_courier' && (<input
                     type="text"
-                    required={ordMethod === 'city_courier'}
+                    required
                     value={ordAddr} name="street-address" autoComplete="shipping street-address"
                     onChange={(e) => setOrdAddr(e.target.value)}
                       onInput={(e) => setOrdAddr((e.target as HTMLInputElement).value)}
                     placeholder="خیابان، کوچه، پلاک و واحد"
                     className="min-h-[48px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                  />
+                  />)}
                                     {ordMethod === 'city_courier' && (
                     <div className="flex flex-col gap-1">
                       <label htmlFor="store-postal" className="font-label text-label-sm text-on-surface">کد پستی (اختیاری)</label>
@@ -980,7 +949,14 @@ export default function StorePage() {
                         className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums" />
                     </div>
                   )}
-<div className="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface-variant flex items-center justify-between gap-2">
+{(() => { const subtotal = orderingProduct.price * ordQty; const shipping = ordMethod === 'salon_pickup' || subtotal >= 1_500_000 ? 0 : 150_000; const remain = Math.max(0, 1_500_000 - subtotal); return (
+                    <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-3 grid gap-1.5 text-sm" aria-live="polite">
+                      <p className="flex justify-between gap-2"><span>جمع {toFaDigits(ordQty)} عدد</span><b className="tabular-nums">{formatToman(subtotal)}</b></p>
+                      <p className="flex justify-between gap-2"><span>هزینه ارسال</span><b>{shipping === 0 ? 'رایگان' : formatToman(shipping)}</b></p>
+                      {ordMethod === 'city_courier' && remain > 0 && <><p className="text-on-surface-variant">تا ارسال رایگان: {formatToman(remain)}</p><div className="h-2 rounded-full bg-surface overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${Math.min(100, subtotal / 15_000)}%` }} /></div></>}
+                      <p className="flex justify-between gap-2 border-t border-outline-variant pt-1.5"><span>مبلغ نهایی</span><b className="text-primary tabular-nums">{formatToman(subtotal + shipping)}</b></p>
+                    </div>); })()}
+                  <div className="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface-variant flex items-center justify-between gap-2">
                     <span>
                       {securityConfig.onlinePaymentEnabled
                         ? 'پرداخت از طریق درگاه آنلاین'
@@ -1003,7 +979,7 @@ export default function StorePage() {
                   >
                     {ordLoading
                       ? 'در حال ثبت سفارش…'
-                      : `ثبت سفارش · ${toFaDigits(ordQty)} عدد · ${formatToman(orderingProduct.price * ordQty)}`}
+                      : `ثبت سفارش سریع · ${formatToman(orderingProduct.price * ordQty + (ordMethod === 'salon_pickup' || orderingProduct.price * ordQty >= 1_500_000 ? 0 : 150_000))}`}
                   </button>
                 </form>
               ) : (
@@ -1025,7 +1001,7 @@ export default function StorePage() {
                     className="btn-cta-telegram w-full min-h-[46px] py-2.5 px-4 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug"
                   >
                     <PlatformLogo platform="telegram" size="xs" />
-                    <span>{telegramLabel}</span>
+                    <span>پرداخت</span>
                   </a>
                   <div className="flex items-center gap-2 pt-1 w-full">
                     <Link

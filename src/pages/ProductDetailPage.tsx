@@ -13,6 +13,7 @@ import { apiFetch, type BotProtectionPayload, type DeliveryMethod, type UserAddr
 import { buildTelegramStartUrl, resolveSiteLogo } from '../lib/telegram';
 import { IranProvinceCityFields } from '../components/IranProvinceCityFields';
 import { composeIranAddress, isValidIranProvinceCity, isValidPostalCode, normalizePostalCode, parseIranProvinceCity } from '../../shared/iranAddress';
+import { loadFavoriteIds, saveFavoriteIds } from '../lib/shopMemory';
 
 export default function ProductDetailPage() {
   const { id } = useParams<{ id?: string }>();
@@ -40,8 +41,11 @@ export default function ProductDetailPage() {
   const [addingCart, setAddingCart] = useState(false);
   const [favoriteBusy, setFavoriteBusy] = useState(false);
   const [favorited, setFavorited] = useState(false);
+  const [heartBurst, setHeartBurst] = useState(0);
   const toast = useToast();
   const [cartError, setCartError] = useState<string | null>(null);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [cartAdded, setCartAdded] = useState(false);
 
   const [orderOpen, setOrderOpen] = useState(false);
   const [ordName, setOrdName] = useState('');
@@ -94,6 +98,10 @@ export default function ProductDetailPage() {
   }, [authUser, orderOpen]);
 
   useEffect(() => {
+    if (product) {
+      const ids = loadFavoriteIds();
+      setFavorited(ids.includes(product.dbId || product.id) || ids.includes(product.id));
+    }
     setSelectedThumbIndex(0);
     setOrderOpen(false);
     setOrderCode(null);
@@ -194,6 +202,8 @@ export default function ProductDetailPage() {
     setAddingCart(true);
     try {
       await addToCart(product.dbId || product.id, ordQty);
+      setCartAdded(true);
+      window.setTimeout(() => setCartAdded(false), 1400);
       openCartDrawer();
     } catch (err) {
       setCartError(err instanceof Error ? err.message : 'افزودن کالا به سبد ناموفق بود؛ دوباره تلاش کنید.');
@@ -272,6 +282,40 @@ export default function ProductDetailPage() {
           <span className="text-pearl truncate min-w-0">{product.name}</span>
         </nav>
 
+        <div className="flex flex-col gap-2 min-w-0">
+            <div className="flex flex-col gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-1 rounded-full bg-primary/12 border border-primary/35 text-primary font-label text-label-sm">
+                  {product.category}
+                </span>
+                {brand && (
+                  <span className="px-2.5 py-1 rounded-full bg-gold-verified/12 border border-gold-verified/40 text-gold-verified font-label text-label-sm">
+                    برند: {brand}
+                  </span>
+                )}
+                {product.sku && (
+                  <span dir="ltr" className="font-label text-label-sm text-on-surface-variant tabular-nums">
+                    {product.sku}
+                  </span>
+                )}
+              </div>
+              <h1 className="font-headline text-[26px] leading-10 sm:text-headline-lg md:text-[38px] md:leading-[52px] text-pearl text-pretty tracking-tight">
+                {product.name}
+              </h1>
+              <span
+                className={`inline-flex items-center gap-1.5 font-label text-label-md ${
+                  outOfStock ? 'text-error' : 'text-success'
+                }`}
+              >
+                <span className={`w-2 h-2 rounded-full ${outOfStock ? 'bg-error' : 'bg-success'}`} aria-hidden="true" />
+                {outOfStock
+                  ? 'در حال حاضر ناموجود است'
+                  : `${product.supplyType === 'warehouse' ? 'موجود در انبار مرکزی' : 'موجود در سالن همکار'} — ${toFaDigits(product.stockQty ?? 0)} عدد`}
+              </span>
+            </div>
+
+        </div>
+
         {/* Product detail: gallery + buy panel */}
         <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4 md:gap-gutter-lg lg:gap-gutter-xl items-start">
           {/* Gallery */}
@@ -283,7 +327,7 @@ export default function ProductDetailPage() {
                 full
                 eager
                 fetchPriority="high"
-                className="aspect-[4/3] sm:aspect-[3/2] lg:aspect-[4/3] w-full rounded-2xl border border-outline-variant shadow-[0_18px_44px_-24px_rgba(0,60,110,0.45)]"
+                className="aspect-square sm:aspect-[4/3] lg:aspect-[5/4] max-h-[min(72dvh,640px)] w-full rounded-2xl border border-outline-variant shadow-[0_18px_44px_-24px_rgba(0,60,110,0.45)]"
               />
               {Boolean(product.discountPercent && product.discountPercent > 0) && (
                 <span className="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-primary text-on-primary font-label text-label-sm tabular-nums">
@@ -329,44 +373,13 @@ export default function ProductDetailPage() {
 
           {/* Info + buy panel */}
           <div className="md:col-span-1 lg:col-span-6 flex flex-col gap-4 min-w-0">
-            <div className="flex flex-col gap-2.5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="px-2.5 py-1 rounded-full bg-primary/12 border border-primary/35 text-primary font-label text-label-sm">
-                  {product.category}
-                </span>
-                {brand && (
-                  <span className="px-2.5 py-1 rounded-full bg-gold-verified/12 border border-gold-verified/40 text-gold-verified font-label text-label-sm">
-                    برند: {brand}
-                  </span>
-                )}
-                {product.sku && (
-                  <span dir="ltr" className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                    {product.sku}
-                  </span>
-                )}
-              </div>
-              <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl text-pretty">
-                {product.name}
-              </h1>
-              <span
-                className={`inline-flex items-center gap-1.5 font-label text-label-md ${
-                  outOfStock ? 'text-error' : 'text-success'
-                }`}
-              >
-                <span className={`w-2 h-2 rounded-full ${outOfStock ? 'bg-error' : 'bg-success'}`} aria-hidden="true" />
-                {outOfStock
-                  ? 'در حال حاضر ناموجود است'
-                  : `${product.supplyType === 'warehouse' ? 'موجود در انبار مرکزی' : 'موجود در سالن همکار'} — ${toFaDigits(product.stockQty ?? 0)} عدد`}
-              </span>
-            </div>
-
             {/* Price + quantity + actions */}
             <div className="rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/12 via-surface-container to-surface-container p-3.5 sm:p-5 flex flex-col gap-3.5">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div className="flex flex-col gap-0.5">
-                  <span className="font-label text-label-sm text-on-surface-variant">قیمت نهایی</span>
+                  <span className="font-label text-label-md text-on-surface-variant">قیمت نهایی کالا</span>
                   <span className="flex flex-wrap items-baseline gap-2.5">
-                    <span className="font-display text-headline-md text-primary tabular-nums">
+                    <span className="font-display text-[30px] leading-10 sm:text-headline-lg text-primary tabular-nums">
                       {formatToman(product.price)}
                     </span>
                     {Boolean(product.originalPrice && product.originalPrice > product.price) && (
@@ -404,10 +417,10 @@ export default function ProductDetailPage() {
                 </div>
               </div>
 
-              {(() => { const subtotal = product.price * ordQty; const shipping = subtotal >= 1_500_000 ? 0 : 65_000; const remain = Math.max(0, 1_500_000 - subtotal); return (
+              {(() => { const subtotal = product.price * ordQty; const shipping = subtotal >= 1_500_000 ? 0 : 150_000; const remain = Math.max(0, 1_500_000 - subtotal); return (
                 <div className="rounded-xl border border-outline-variant bg-surface-container-low p-3 grid gap-1.5 text-sm" aria-live="polite">
                   <p className="flex justify-between gap-2"><span>جمع {toFaDigits(ordQty)} عدد</span><b className="tabular-nums">{formatToman(subtotal)}</b></p>
-                  <p className="flex justify-between gap-2"><span>هزینه ارسال</span><b>{shipping === 0 ? 'رایگان' : formatToman(shipping)}</b></p>
+                  <p className="flex justify-between gap-2 font-label text-label-md"><span className="text-pearl">هزینه ارسال ثابت</span><b className="tabular-nums">{shipping === 0 ? 'رایگان' : formatToman(150_000)}</b></p>
                   {remain > 0 && <><p className="text-on-surface-variant">تا ارسال رایگان: {formatToman(remain)}</p>
                   <div className="h-2 rounded-full bg-surface overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${Math.min(100, subtotal / 15_000)}%` }} /></div></>}
                   <p className="flex justify-between gap-2 border-t border-outline-variant pt-1.5"><span>مبلغ نهایی پیش از تخفیف</span><b className="text-primary tabular-nums">{formatToman(subtotal + shipping)}</b></p>
@@ -422,10 +435,10 @@ export default function ProductDetailPage() {
                 disabled={outOfStock || addingCart}
                 aria-busy={addingCart}
                 onClick={() => void handleAddToCart()}
-                className="btn-cta-primary w-full min-h-[52px] px-3 rounded-2xl font-label text-label-lg flex items-center justify-center gap-2 disabled:opacity-50 active:scale-[0.98] transition-transform"
+                className={`btn-cta-primary ay-cart-cta ${cartAdded ? 'ay-cart-added' : ''} w-full min-h-[56px] px-3 rounded-2xl font-label text-label-lg flex items-center justify-center gap-2 disabled:opacity-50`}
               >
-                <span className="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
-                <span>{outOfStock ? 'ناموجود' : addingCart ? 'در حال افزودن…' : 'افزودن به سبد خرید'}</span>
+                <span className="material-symbols-outlined ay-cart-icon" aria-hidden="true">{cartAdded ? 'check_circle' : 'shopping_bag'}</span>
+                <span>{outOfStock ? 'ناموجود' : addingCart ? 'در حال افزودن…' : cartAdded ? 'به سبد خرید اضافه شد' : 'افزودن به سبد خرید'}</span>
               </button>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -437,19 +450,36 @@ export default function ProductDetailPage() {
                   className="min-h-[48px] border border-outline text-pearl hover:border-primary px-2 rounded-xl font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1.5 text-center leading-snug disabled:opacity-50 active:scale-[0.98] transition-transform"
                 >
                   <PlatformLogo platform="telegram" size="sm" />
-                  <span>پرداخت در ربات</span>
+                  <span>پرداخت</span>
                 </button>
-                <button type="button" disabled={favoriteBusy} aria-busy={favoriteBusy} aria-pressed={favorited} aria-label={favorited ? 'این کالا در علاقه‌مندی‌های شماست' : 'افزودن این کالا به علاقه‌مندی‌ها'} onClick={async () => {
-                if (favoriteBusy) return;
+                <button type="button" disabled={favoriteBusy} aria-busy={favoriteBusy} aria-pressed={favorited} aria-label={favorited ? 'حذف این کالا از علاقه‌مندی‌ها' : 'افزودن این کالا به علاقه‌مندی‌ها'} onClick={async () => {
+                if (favoriteBusy || !product) return;
+                const next = !favorited;
+                const key = product.dbId || product.id;
+                const ids = loadFavoriteIds().filter((x) => x !== key && x !== product.id);
+                saveFavoriteIds(next ? [...ids, key] : ids);
+                setFavorited(next);
+                if (next) setHeartBurst((v) => v + 1);
+                toast('success', next ? 'به علاقه‌مندی‌ها اضافه شد و برای برگشت بعدی ذخیره شد.' : 'از علاقه‌مندی‌ها حذف شد.');
+                if (!authUser) return;
                 setFavoriteBusy(true);
                 try {
                   const { apiFetch } = await import('../lib/api');
-                  await apiFetch('/api/v1/my/favorite-products', { method: 'POST', body: JSON.stringify({ productId: product.dbId || product.id }) });
-                  setCartError(null); setFavorited(true);
-                  toast('success', 'به علاقه‌مندی‌ها اضافه شد.');
-                } catch (e) { setCartError(e instanceof Error ? e.message : 'برای علاقه‌مندی ابتدا وارد حساب شوید.'); }
-                finally { setFavoriteBusy(false); }
-              }} className="min-h-[48px] px-2 rounded-xl border border-outline text-pearl font-label text-label-sm sm:text-label-md disabled:opacity-50 active:scale-[0.98] transition-transform whitespace-nowrap">{favoriteBusy ? 'در حال افزودن…' : favorited ? 'در علاقه‌مندی‌ها ✓' : 'علاقه‌مندی'}</button>
+                  await apiFetch('/api/v1/my/favorite-products', { method: next ? 'POST' : 'DELETE', body: JSON.stringify({ productId: key }) });
+                } catch {
+                  // Browser memory already saved it; server sync retries next time.
+                } finally { setFavoriteBusy(false); }
+              }} className={`ay-heart-btn ${heartBurst ? 'ay-heart-pop' : ''} min-h-[48px] px-2 rounded-xl border font-label text-label-sm sm:text-label-md disabled:opacity-50 active:scale-[0.98] transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 ${favorited ? 'border-[#fb2c55]/60 bg-[#fb2c55]/10 text-[#fb2c55]' : 'border-outline text-pearl'}`}>
+                {heartBurst > 0 && favorited && (
+                  <span key={heartBurst} className="ay-heart-burst" aria-hidden="true">
+                    <span className="material-symbols-outlined text-[44px]">favorite</span>
+                  </span>
+                )}
+                <span className="ay-heart-icon" aria-hidden="true">
+                  <span className="material-symbols-outlined text-[21px]" style={favorited ? { fontVariationSettings: "'FILL' 1" } : undefined}>favorite</span>
+                </span>
+                <span>{favorited ? 'در علاقه‌مندی‌ها' : 'علاقه‌مندی'}</span>
+              </button>
               </div>
               <button
                 type="button"
@@ -465,6 +495,13 @@ export default function ProductDetailPage() {
               </button>
             </div>
 
+            <div className="rounded-2xl border border-outline-variant bg-surface-container overflow-hidden">
+              <button type="button" aria-expanded={detailsOpen} aria-controls="product-extra-details" onClick={() => setDetailsOpen((v) => !v)} className="w-full min-h-[52px] px-4 flex items-center justify-between gap-3 font-title text-title-md text-pearl hover:bg-surface-container-low active:scale-[0.99] transition-transform">
+                <span>توضیحات و مشخصات بیشتر</span>
+                <span aria-hidden="true" className={`text-title-lg leading-none transition-transform duration-300 ${detailsOpen ? 'rotate-180' : ''}`}>^</span>
+              </button>
+              {detailsOpen && (
+                <div id="product-extra-details" className="ay-details-panel flex flex-col gap-4 p-3.5 sm:p-4 pt-1 border-t border-outline-variant">
             {/* Seller */}
             <div className="rounded-2xl border border-outline-variant bg-surface-container p-3.5 flex flex-row items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
@@ -532,8 +569,7 @@ export default function ProductDetailPage() {
             <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-4 flex flex-col gap-2">
               <h2 className="font-title text-title-md text-pearl">ارسال و ضمانت</h2>
               <p className="font-body text-body-md text-on-surface-variant leading-7">
-                اصالت و تاریخ انقضای کالاها پیش از عرضه بررسی می‌شود. ارسال با پیک شهری در شیراز یا تحویل حضوری
-                بدون هزینه ارسال در دفتر مرکزی/سالن انتخابی ممکن است.
+                هزینه ارسال ثابت ۱۵۰٬۰۰۰ تومان است و برای خریدهای بالای ۱٬۵۰۰٬۰۰۰ تومان رایگان می‌شود. تحویل حضوری در دفتر مرکزی/سالن انتخابی بدون هزینه ارسال است.
               </p>
               <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
                 <span className="font-label text-label-sm text-on-surface-variant">
@@ -551,6 +587,9 @@ export default function ProductDetailPage() {
               </div>
             </div>
 
+                </div>
+              )}
+            </div>
             </div>
         </section>
 
@@ -570,8 +609,9 @@ export default function ProductDetailPage() {
               {relatedProducts.map((rel) => (
                 <article
                   key={rel.id}
-                  className="bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1 hover:border-primary/50"
+                  className="relative bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1 hover:border-primary/50"
                 >
+                  <Link to={`/product/${rel.id}`} aria-label={`مشاهده جزئیات ${rel.name}`} className="absolute inset-0 z-[1] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" />
                   <div>
                     <Link to={`/product/${rel.id}`} className="group block relative">
                       <ProductImage
@@ -588,7 +628,7 @@ export default function ProductDetailPage() {
                     </Link>
                     <div className="p-2.5 sm:p-gutter-md flex flex-col gap-1">
                       <span className="font-label text-[11px] sm:text-label-sm text-on-surface-variant truncate">{rel.category}</span>
-                      <h3 className="font-title text-[13px] leading-5 sm:text-title-md text-pearl line-clamp-2 min-h-[40px]">{rel.name}</h3>
+                      <h3 className="font-title text-[13px] leading-5 sm:text-title-md sm:leading-7 text-pearl line-clamp-3 break-words min-h-[60px] sm:min-h-[84px]">{rel.name}</h3>
                       <span className="font-label text-[14px] sm:text-label-lg text-primary tabular-nums whitespace-nowrap">
                         {formatToman(rel.price)}
                       </span>
@@ -597,7 +637,7 @@ export default function ProductDetailPage() {
                       </span>
                     </div>
                   </div>
-                  <div className="p-2.5 pt-0 sm:p-gutter-md sm:pt-0">
+                  <div className="relative z-[2] p-2.5 pt-0 sm:p-gutter-md sm:pt-0">
                     <Link
                       to={`/product/${rel.id}`}
                       className="w-full min-h-[44px] rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm flex items-center justify-center hover:border-primary active:scale-[0.98] transition-transform"
@@ -626,7 +666,7 @@ export default function ProductDetailPage() {
             disabled={outOfStock || addingCart}
             aria-busy={addingCart}
             onClick={() => void handleAddToCart()}
-            className="btn-cta-primary flex-1 min-h-[52px] px-3 rounded-2xl font-label text-label-lg flex items-center justify-center disabled:opacity-50 active:scale-[0.98] transition-transform"
+            className={`btn-cta-primary ay-cart-cta ${cartAdded ? 'ay-cart-added' : ''} flex-1 min-h-[52px] px-3 rounded-2xl font-label text-label-lg flex items-center justify-center gap-2 disabled:opacity-50`}
           >
             {outOfStock ? 'ناموجود' : addingCart ? 'در حال افزودن…' : 'افزودن به سبد'}
           </button>
@@ -643,7 +683,7 @@ export default function ProductDetailPage() {
             <div className="w-full max-w-md bg-surface-container border border-outline rounded-t-3xl sm:rounded-2xl p-4 sm:p-gutter-lg pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-gutter-lg flex flex-col gap-3.5 max-h-[92dvh] overflow-y-auto">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-title text-title-lg text-pearl">
-                  {orderCode ? 'سفارش شما ثبت شد' : 'ثبت سفارش این کالا'}
+                  {orderCode ? 'سفارش شما ثبت شد' : 'سفارش سریع این کالا'}
                 </h2>
                 <button
                   type="button"
@@ -659,11 +699,12 @@ export default function ProductDetailPage() {
 
               {!orderCode ? (
                 <form onSubmit={handleOrderSubmit} className="flex flex-col gap-3">
-                  <div className="bg-surface-container-low border border-outline-variant rounded-xl p-3 flex items-center justify-between gap-2">
-                    <span className="font-title text-title-sm text-pearl">{product.name}</span>
-                    <span className="font-label text-label-md text-primary tabular-nums shrink-0">
-                      {formatToman(product.price * ordQty)}
-                    </span>
+                  <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-2.5 flex items-center gap-3">
+                    <ProductImage src={product.cardImage || product.image} alt={product.name} focal={product.imageFocal} className="w-16 h-16 shrink-0 rounded-xl border border-outline-variant" />
+                    <div className="min-w-0 flex-1">
+                      <p className="font-title text-title-sm text-pearl leading-6 line-clamp-2 break-words">{product.name}</p>
+                      <p className="font-label text-label-sm text-on-surface-variant tabular-nums">قیمت هر عدد: {formatToman(product.price)}</p>
+                    </div>
                   </div>
                   {ordError && (
                     <StatusAlert variant="error" message={ordError} onDismiss={() => setOrdError(null)} />
@@ -709,21 +750,11 @@ export default function ProductDetailPage() {
                       <label htmlFor="ord-qty" className="font-label text-label-sm text-on-surface">
                         تعداد
                       </label>
-                      <input
-                        id="ord-qty"
-                        type="number"
-                        min={1}
-                        max={Math.max(1, product.stockQty || 1)}
-                        dir="ltr"
-                        value={ordQty}
-                        onChange={(e) =>
-                          setOrdQty(
-                            Math.max(1, Math.min(product.stockQty || 50, Number(e.target.value) || 1))
-                          )
-                        }
-                        aria-label="تعداد"
-                        className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
-                      />
+                      <div className="flex items-center rounded-xl border border-outline-variant bg-surface-container-low overflow-hidden min-h-[48px]">
+                        <button type="button" aria-label="افزایش تعداد" disabled={ordQty >= Math.max(1, product.stockQty || 1)} onClick={() => setOrdQty((q) => Math.min(Math.max(1, product.stockQty || 1), q + 1))} className="w-11 h-12 flex items-center justify-center text-primary text-title-lg disabled:opacity-40">+</button>
+                        <span className="flex-1 text-center font-label text-label-lg text-pearl tabular-nums" aria-live="polite">{toFaDigits(ordQty)}</span>
+                        <button type="button" aria-label="کاهش تعداد" disabled={ordQty <= 1} onClick={() => setOrdQty((q) => Math.max(1, q - 1))} className="w-11 h-12 flex items-center justify-center text-primary text-title-lg disabled:opacity-40">−</button>
+                      </div>
                     </div>
                     <div className="flex flex-col gap-1">
                       <label htmlFor="ord-method" className="font-label text-label-sm text-on-surface">
@@ -816,7 +847,14 @@ export default function ProductDetailPage() {
                         className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums focus:border-primary focus:outline-none" />
                     </div>
                   )}
-<div className="p-2.5 rounded-xl bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface-variant flex items-center justify-between gap-2">
+{(() => { const subtotal = product.price * ordQty; const shipping = ordMethod === 'salon_pickup' || subtotal >= 1_500_000 ? 0 : 150_000; const remain = Math.max(0, 1_500_000 - subtotal); return (
+                    <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-3 grid gap-1.5 text-sm" aria-live="polite">
+                      <p className="flex justify-between gap-2"><span>جمع {toFaDigits(ordQty)} عدد</span><b className="tabular-nums">{formatToman(subtotal)}</b></p>
+                      <p className="flex justify-between gap-2"><span>هزینه ارسال</span><b>{shipping === 0 ? 'رایگان' : formatToman(shipping)}</b></p>
+                      {ordMethod === 'city_courier' && remain > 0 && <><p className="text-on-surface-variant">تا ارسال رایگان: {formatToman(remain)}</p><div className="h-2 rounded-full bg-surface overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${Math.min(100, subtotal / 15_000)}%` }} /></div></>}
+                      <p className="flex justify-between gap-2 border-t border-outline-variant pt-1.5"><span>مبلغ نهایی</span><b className="text-primary tabular-nums">{formatToman(subtotal + shipping)}</b></p>
+                    </div>); })()}
+                  <div className="p-2.5 rounded-xl bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface-variant flex items-center justify-between gap-2">
                     <span>
                       {securityConfig.onlinePaymentEnabled
                         ? 'پرداخت آنلاین از درگاه رسمی'
@@ -839,7 +877,7 @@ export default function ProductDetailPage() {
                   >
                     {ordLoading
                       ? 'در حال ثبت سفارش…'
-                      : `ثبت سفارش · ${toFaDigits(ordQty)} عدد · ${formatToman(product.price * ordQty)}`}
+                      : `ثبت سفارش سریع · ${formatToman(product.price * ordQty + (ordMethod === 'salon_pickup' || product.price * ordQty >= 1_500_000 ? 0 : 150_000))}`}
                   </button>
                 </form>
               ) : (
@@ -857,7 +895,7 @@ export default function ProductDetailPage() {
                     className="btn-cta-telegram w-full min-h-[46px] px-4 py-2.5 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug"
                   >
                     <PlatformLogo platform="telegram" size="xs" />
-                    <span>{siteSettings.appearance.storeTelegramPaymentLabel || 'پرداخت محصول در ربات تلگرام'}</span>
+                    <span>پرداخت</span>
                   </a>
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full pt-1">
                     <Link

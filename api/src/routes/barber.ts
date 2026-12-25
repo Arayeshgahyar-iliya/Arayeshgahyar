@@ -9,6 +9,7 @@ import {
 import { readJsonBody, requireSalonPortalAccess, writeAuditLog } from '../security';
 import { maybeReleaseDiscountForCanceledGroup } from '../discounts';
 import type { AppContext, AppVariables, Env } from '../types';
+import { normalizeProductName, productNameError } from '../../../shared/productName';
 
 type OrderStage = 'pending' | 'confirmed' | 'preparing' | 'shipped' | 'delivered' | 'canceled';
 const VALID_ORDER_STAGES: OrderStage[] = ['pending', 'confirmed', 'preparing', 'shipped', 'delivered', 'canceled'];
@@ -393,7 +394,7 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     if (!ctx.isSalonManager) return forbiddenManagerResponse(c);
 
     const body = await readJsonBody(c);
-    const name = String(body?.name ?? '').trim();
+    const name = normalizeProductName(body?.name);
     const durationMins = Math.max(5, Math.min(480, Math.floor(Number(body?.durationMins ?? 45))));
     const price = Math.max(0, Math.floor(Number(body?.price ?? 150000)));
     if (name.length < 2) {
@@ -765,9 +766,8 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const stockQty = Math.max(0, Math.floor(Number(body?.stockQty ?? 10)));
     const description = String(body?.description ?? 'محصول عرضه‌شده توسط آرایشگاه همکار').trim();
 
-    if (name.length < 2) {
-      return c.json({ error: 'invalid_name', message: 'نام محصول معتبر نیست.' }, 400);
-    }
+    const nameError = productNameError(name);
+    if (nameError) return c.json({ error: 'invalid_name', message: nameError }, 400);
 
     const id = newUlid();
     const slug = `partner-${id.toLowerCase().slice(-8)}`;
@@ -817,14 +817,19 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     const prodId = c.req.param('id') ?? '';
     const existing = await c.env.DB.prepare(
-      `SELECT id, price FROM products WHERE id = ? AND seller_salon_id = ? AND deleted_at IS NULL`
+      `SELECT id, name, price FROM products WHERE id = ? AND seller_salon_id = ? AND deleted_at IS NULL`
     )
       .bind(prodId, ctx.salonId)
-      .first<{ id: string; price: number }>();
+      .first<{ id: string; name: string; price: number }>();
 
     if (!existing) return c.json({ error: 'not_found', message: 'محصول یافت نشد.' }, 404);
 
     const body = await readJsonBody(c);
+    const requestedName = typeof body?.name === 'string' ? normalizeProductName(body.name) : null;
+    if (requestedName !== null && requestedName !== normalizeProductName(existing.name)) {
+      const nameError = productNameError(requestedName);
+      if (nameError) return c.json({ error: 'invalid_name', message: nameError }, 400);
+    }
     const nextPrice =
       typeof body?.price === 'number' && Number.isFinite(body.price) ? Math.max(10_000, Math.floor(body.price)) : existing.price;
 
@@ -861,7 +866,7 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
        WHERE id = ? AND seller_salon_id = ?`
     )
       .bind(
-        typeof body?.name === 'string' && body.name.trim() ? body.name.trim() : null,
+        requestedName || null,
         typeof body?.category === 'string' && body.category.trim() ? body.category.trim() : null,
         null, // SKU immutable after creation
         nextPrice,

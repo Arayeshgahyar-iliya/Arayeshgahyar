@@ -137,7 +137,7 @@ test('telegram bot: catalog from site DB, order in shared tables, duplicate upda
   };
   const ordered = await webhook(env, addressPayload);
   assert.match(String(ordered.data.text), /سفارش شما ثبت شد/);
-  assert.match(String(ordered.data.text), /۴۶۵٬۰۰۰|465/); // 2x200k + 65k shipping
+  assert.match(String(ordered.data.text), /۵۵۰٬۰۰۰|550/); // 2x200k + 150k shipping
 
   const order = sqlite
     .prepare(`SELECT channel, telegram_user_id, quantity, unit_price, total_price, payment_status
@@ -201,8 +201,8 @@ test('shared payment: bot order gets gateway link, callback verifies once agains
       message: { from, chat, text: 'فارس، شیراز، معالی‌آباد، خیابان خلبانان، پلاک ۵، کد پستی ۷۱۸۷۶۵۴۳۲۱' },
     });
     assert.match(JSON.stringify(ordered.data), /StartPay\/S0000/);
-    // 200,000 Toman product + 65,000 shipping = 265,000 Toman -> 2,650,000 Rial.
-    assert.equal(gatewayCalls[0]?.body.amount, 2_650_000);
+    // 200,000 Toman product + 150,000 shipping = 350,000 Toman -> 3,500,000 Rial.
+    assert.equal(gatewayCalls[0]?.body.amount, 3_500_000);
     assert.equal(gatewayCalls[0]?.body.currency, 'IRR');
 
     const callback = await apiApp.fetch(
@@ -213,7 +213,7 @@ test('shared payment: bot order gets gateway link, callback verifies once agains
     );
     assert.equal(callback.status, 302);
     assert.match(callback.headers.get('location') ?? '', /payment=success/);
-    assert.equal(gatewayCalls[1]?.body.amount, 2_650_000);
+    assert.equal(gatewayCalls[1]?.body.amount, 3_500_000);
 
     const order = sqlite
       .prepare(`SELECT payment_status, zarinpal_ref_id FROM store_orders`)

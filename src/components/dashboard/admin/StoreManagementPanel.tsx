@@ -484,8 +484,8 @@ export function StoreManagementPanel({
     setErrorMsg(null);
 
     const parsedPrice = Number(newPrice);
-    if (!newName.trim() || newName.trim().length < 2) {
-      setErrorMsg('لطفاً نام محصول (حداقل ۲ حرف) را وارد کنید.');
+    if (!newName.trim() || newName.trim().length < 2 || newName.trim().length > 60) {
+      setErrorMsg('نام محصول باید بین ۲ تا ۶۰ نویسه باشد؛ جزئیات بیشتر را در توضیحات بنویسید.');
       return;
     }
     if (!Number.isFinite(parsedPrice) || parsedPrice < 10000) {

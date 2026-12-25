@@ -18,6 +18,7 @@ import {
   type SiteSettings,
 } from '../lib/api';
 import { DEFAULT_THEME_COLORS, applyThemeColors, mergeThemeColors } from '../lib/themeColors';
+import { loadCartSnapshot, saveCartSnapshot } from '../lib/shopMemory';
 
 export interface NavigationTarget {
   salon: string;
@@ -216,6 +217,7 @@ interface AppContextValue {
   logout: () => Promise<void>;
 
   cart: CartState;
+  cartSavedAt: number;
   cartDrawerOpen: boolean;
   openCartDrawer: () => void;
   closeCartDrawer: () => void;
@@ -303,7 +305,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [authLoading, setAuthLoading] = useState(true);
   const [needsOwnerSetup, setNeedsOwnerSetup] = useState(false);
 
-  const [cart, setCart] = useState<CartState>(EMPTY_CART);
+  const [cartSnapshot] = useState(loadCartSnapshot);
+  const [cart, setCartState] = useState<CartState>(() => cartSnapshot?.cart ?? EMPTY_CART);
+  const [cartSavedAt, setCartSavedAt] = useState<number>(() => cartSnapshot?.savedAt ?? 0);
+  const setCart = useCallback((next: CartState) => {
+    setCartState(next);
+    setCartSavedAt(saveCartSnapshot(next));
+  }, []);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -383,11 +391,36 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const refreshCart = useCallback(async () => {
     try {
       const data = await apiFetch<CartState>('/api/v1/cart');
+      if (data.items.length === 0) {
+        // Abandoned cart: restore the remembered picks instead of
+        // presenting an empty cart when the server session expired.
+        const remembered = loadCartSnapshot();
+        if (remembered) {
+          let restored: CartState | null = null;
+          for (const item of remembered.cart.items) {
+            try {
+              restored = await apiFetch<CartState>('/api/v1/cart/items', {
+                method: 'POST',
+                body: JSON.stringify({ productId: item.productId, quantity: item.quantity }),
+              });
+            } catch {
+              // A sold-out/removed pick is skipped, the rest still return.
+            }
+          }
+          if (restored && restored.items.length > 0) {
+            setCart(restored);
+            return;
+          }
+          setCartState(remembered.cart);
+          return;
+        }
+      }
       setCart(data);
     } catch {
-      setCart(EMPTY_CART);
+      // Keep the remembered cart on screen; a network hiccup must not
+      // make a returning shopper think their picks were emptied.
     }
-  }, []);
+  }, [setCart]);
 
   const refreshNotifications = useCallback(async () => {
     try {
@@ -464,7 +497,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({ productId, quantity }),
     });
     setCart(updated);
-  }, []);
+  }, [setCart]);
 
   const updateCartQty = useCallback(async (productId: string, quantity: number) => {
     const updated = await apiFetch<CartState>(`/api/v1/cart/items/${encodeURIComponent(productId)}`, {
@@ -472,14 +505,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       body: JSON.stringify({ quantity }),
     });
     setCart(updated);
-  }, []);
+  }, [setCart]);
 
   const removeFromCart = useCallback(async (productId: string) => {
     const updated = await apiFetch<CartState>(`/api/v1/cart/items/${encodeURIComponent(productId)}`, {
       method: 'DELETE',
     });
     setCart(updated);
-  }, []);
+  }, [setCart]);
 
   const checkoutInFlight = useRef<Promise<unknown> | null>(null);
   const checkoutKey = useRef<string | null>(null);
@@ -526,13 +559,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           })() }),
         });
         checkoutKey.current = null;
+        setCart(EMPTY_CART);
         await Promise.all([refreshCart(), refreshBootstrap()]);
         return result;
       })();
       checkoutInFlight.current = run;
       try { return await run; } finally { checkoutInFlight.current = null; }
     },
-    [refreshBootstrap, refreshCart]
+    [refreshBootstrap, refreshCart, setCart]
   );
 
   const markNotificationRead = useCallback(async (id: string) => {
@@ -648,6 +682,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         hasPermission,
         logout,
         cart,
+        cartSavedAt,
         cartDrawerOpen,
         openCartDrawer,
         closeCartDrawer,

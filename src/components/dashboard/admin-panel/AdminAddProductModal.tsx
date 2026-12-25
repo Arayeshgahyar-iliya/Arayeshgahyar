@@ -62,11 +62,14 @@ export function AdminAddProductModal({
         <input
           type="text"
           required
-          placeholder="نام کالا"
+          minLength={2}
+          maxLength={60}
+          placeholder="نام کوتاه کالا (حداکثر ۶۰ نویسه)"
           value={newProdName}
           onChange={(e) => setNewProdName(e.target.value)}
           className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
         />
+        <p className="font-body text-[11px] leading-5 text-on-surface-variant">نام کوتاه و روشن بنویسید تا در سایت و ربات خوانا بماند؛ جزئیات بیشتر در توضیحات.</p>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <input
             type="number"

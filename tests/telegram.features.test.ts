@@ -148,12 +148,12 @@ test('cart: multi-item add/inc/dec, search, categories, favorites, checkout tota
   assert.match(String(prov.data.text), /استان فارس/);
   const ordered = await msg(env, 'شیراز، قصردشت، پلاک ۱، کد پستی ۷۱۳۴۸۱۳۴۵۶');
   assert.match(String(ordered.data.text), /سفارش شما ثبت شد/);
-  assert.match(String(ordered.data.text), /۱٬۱۶۵٬۰۰۰/);
+  assert.match(String(ordered.data.text), /۱٬۲۵۰٬۰۰۰/);
   const group = sqlite.prepare(
     `SELECT subtotal_amount, shipping_fee, total_amount, delivery_address FROM order_groups`
   ).get() as Record<string, unknown>;
   assert.equal(group.subtotal_amount, 1100000);
-  assert.equal(group.shipping_fee, 65000);
+  assert.equal(group.shipping_fee, 150000);
   assert.match(String(group.delivery_address), /استان فارس/);
   const orderCount = sqlite.prepare(`SELECT COUNT(*) AS n FROM store_orders`).get() as { n: number };
   assert.equal(orderCount.n, 2);

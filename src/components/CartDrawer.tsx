@@ -175,7 +175,7 @@ export function CartDrawer() {
   const shippingPreview =
     deliveryMethod === 'salon_pickup' || cart.subtotal === 0 || cart.subtotal >= 1_500_000
       ? 0
-      : 65_000;
+      : 150_000;
   const totalPreview = appliedDiscount
     ? appliedDiscount.totalAmount
     : cart.subtotal + shippingPreview;

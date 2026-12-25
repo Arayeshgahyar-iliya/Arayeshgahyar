@@ -18,6 +18,7 @@ import {
 } from '../../security';
 import { maybeReleaseDiscountForCanceledGroup } from '../../discounts';
 import type { AppContext } from '../../types';
+import { normalizeProductName, productNameError } from '../../../../shared/productName';
 import { invalidateBotCaches } from '../telegram/shared';
 import type { AdminRouter } from './shared';
 
@@ -48,7 +49,7 @@ export function registerAdminStoreRoutes(router: AdminRouter): void {
     const user = c.get('authUser')!;
     await ensureProductCatalogEnhancements(c.env.DB);
     const body = await readJsonBody(c);
-    const name = String(body?.name ?? '').trim();
+    const name = normalizeProductName(body?.name);
     const category = String(body?.category ?? 'مراقبت مو و ریش').trim().slice(0, 80);
     const priceRaw = Number(body?.price ?? 0);
     const price = Number.isFinite(priceRaw) ? Math.max(10_000, Math.min(10_000_000_000, Math.floor(priceRaw))) : 0;
@@ -81,7 +82,8 @@ export function registerAdminStoreRoutes(router: AdminRouter): void {
       ? String(body?.deliveryType)
       : 'physical';
 
-    if (name.length < 2) return c.json({ error: 'invalid_name', message: 'نام محصول معتبر نیست.' }, 400);
+    const nameError = productNameError(name);
+    if (nameError) return c.json({ error: 'invalid_name', message: nameError }, 400);
 
     let sellerName = 'انبار مرکزی آرایشگاه‌یار';
     let resolvedSalonId: string | null = null;
@@ -147,10 +149,16 @@ export function registerAdminStoreRoutes(router: AdminRouter): void {
     await ensureProductCatalogEnhancements(c.env.DB);
     const id = c.req.param('id') ?? '';
     const body = await readJsonBody(c);
-    const prod = await c.env.DB.prepare(`SELECT id, price, supply_type FROM products WHERE id = ? OR slug = ?`)
+    const prod = await c.env.DB.prepare(`SELECT id, name, price, supply_type FROM products WHERE id = ? OR slug = ?`)
       .bind(id, id)
-      .first<{ id: string; price: number; supply_type: string }>();
+      .first<{ id: string; name: string; price: number; supply_type: string }>();
     if (!prod) return c.json({ error: 'not_found' }, 404);
+    const requestedName = typeof body?.name === 'string' ? normalizeProductName(body.name) : null;
+    // Existing long names keep working; only a new/changed name must be short.
+    if (requestedName !== null && requestedName !== normalizeProductName(prod.name)) {
+      const nameError = productNameError(requestedName);
+      if (nameError) return c.json({ error: 'invalid_name', message: nameError }, 400);
+    }
 
     const nextPrice =
       typeof body?.price === 'number' && Number.isFinite(body.price)
@@ -215,7 +223,7 @@ export function registerAdminStoreRoutes(router: AdminRouter): void {
          WHERE id = ?`
       )
         .bind(
-          typeof body?.name === 'string' && body.name.trim().length >= 2 ? body.name.trim() : null,
+          requestedName && requestedName.length >= 2 ? requestedName : null,
           nextCategory,
           nextDescription,
           hasSearchKeywords ? 1 : 0,
@@ -247,7 +255,7 @@ export function registerAdminStoreRoutes(router: AdminRouter): void {
          WHERE id = ?`
       )
         .bind(
-          typeof body?.name === 'string' && body.name.trim().length >= 2 ? body.name.trim() : null,
+          requestedName && requestedName.length >= 2 ? requestedName : null,
           nextCategory,
           nextDescription,
           hasSearchKeywords ? 1 : 0,
