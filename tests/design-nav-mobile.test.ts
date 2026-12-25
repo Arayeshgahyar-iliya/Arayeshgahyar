@@ -235,7 +235,7 @@ test('cart icons, calm stable fly animation, drawer hierarchy, full add label', 
   assert.match(css, /\.ay-icon-btn \{[^}]*padding: 0 !important/);
   assert.match(css, /ay-cart-btn svg \{ width: clamp\(36px/);
   // Calm flight, clone always removed, icon restored, promise settles.
-  assert.match(fly, /1600 : 1500, 1900/);
+  assert.match(fly, /cartFlight/);
   assert.match(fly, /Promise\.race/);
   assert.match(fly, /flyer\?\.remove\(\)/);
   assert.match(fly, /icon\.style\.transform = prev\.transform/);
@@ -254,4 +254,24 @@ test('abandoned cart reminder shows at most twice', () => {
   assert.match(layout, /ay-cart-reminder/);
   assert.match(layout, /count >= 2/);
   assert.match(layout, /cartReminderShow/);
+});
+
+test('animation calculation system: live coordinates, 1.5s cart, scaled heart', async () => {
+  const { cartFlight, heartFlight } = await import('../src/lib/animationMath.ts');
+  for (const w of [320, 360, 390, 430, 768, 1024, 1440, 1920]) {
+    const vp = { width: w, height: Math.round(w * 1.8) };
+    const plan = cartFlight(vp, { left: w / 2, top: 600, width: 40, height: 40 }, { left: w - 60, top: 8, width: 48, height: 48 });
+    assert.equal(plan.duration, 1500, `cart 1.5s at ${w}`);
+    assert.equal(plan.to.x, w - 36);
+    assert.ok(plan.size >= 48 && plan.size <= 60);
+    const heart = heartFlight(vp, { left: w / 2, top: 500, width: 24, height: 24 });
+    assert.ok(heart.jump >= 72 && heart.jump <= 190, `heart jump at ${w}`);
+    assert.ok(heart.size >= 54 && heart.size <= 72, `heart size at ${w}`);
+    assert.ok(heart.from.y - heart.jump >= 40, 'heart stays on screen');
+  }
+  const fly = readFileSync(new URL('../src/lib/flyToCart.ts', import.meta.url), 'utf8');
+  assert.match(fly, /cartFlight\(/);
+  const heart = readFileSync(new URL('../src/lib/heartBurst.ts', import.meta.url), 'utf8');
+  assert.match(heart, /heartFlight\(/);
+  assert.match(css, /\.ay-heart-fly \{/);
 });
