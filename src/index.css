@@ -210,49 +210,6 @@ input, select, textarea {
   box-shadow: 0 0 0 2px #06090e, 0 0 0 4px rgba(229, 193, 88, 0.72);
 }
 
-/* Primary gradient CTA shimmer sweep (safe: applied strictly to gradient primary buttons) */
-:where(button:not(:disabled), a)[class*="from-primary"],
-.btn-cta-primary,
-.btn-cta-gold,
-.btn-cta-emerald,
-.btn-cta-telegram,
-.btn-cta-indigo {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-}
-
-:where(button:not(:disabled), a)[class*="from-primary"]::before,
-.btn-cta-primary::before,
-.btn-cta-gold::before,
-.btn-cta-emerald::before,
-.btn-cta-telegram::before,
-.btn-cta-indigo::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(
-    110deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.28) 48%,
-    transparent 76%
-  );
-  transform: translateX(125%);
-  transition: transform 620ms cubic-bezier(0.22, 1, 0.36, 1);
-  pointer-events: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  :where(button:not(:disabled), a)[class*="from-primary"]:hover::before,
-  .btn-cta-primary:hover::before,
-  .btn-cta-gold:hover::before,
-  .btn-cta-emerald:hover::before,
-  .btn-cta-telegram:hover::before,
-  .btn-cta-indigo:hover::before {
-    transform: translateX(-125%);
-  }
-}
 
 /* Theme preset tokens for primary booking CTAs */
 :root,
@@ -469,12 +426,8 @@ input, select, textarea {
   .btn-cta-emerald::before,
   .btn-cta-telegram::before,
   .btn-cta-indigo::before,
-  .animate-spin,
-  .animate-pulse {
-    transition: none !important;
-    animation: none !important;
-    transform: none !important;
-  }
+  .animate-spin { animation-duration: 1.6s !important; }
+  .animate-pulse { animation: none !important; opacity: .75; }
 }
 
 .material-symbols-outlined {
@@ -625,11 +578,13 @@ html.icons-loaded .material-symbols-outlined {
 
 /* Touch targets inside panels/account: never below 44px tall on any device,
    even where older markup still carries min-h-[34px..42px] utilities. */
-#main-content button,
-#main-content input,
-#main-content select,
-#main-content a[class*="min-h-"] {
-  min-height: 44px;
+@layer base {
+  #main-content button,
+  #main-content input,
+  #main-content select,
+  #main-content a[class*="min-h-"] {
+    min-height: 44px;
+  }
 }
 
 /* Fixed mobile bottom bars must clear the iPhone home indicator
@@ -661,9 +616,9 @@ html[data-theme="light"] {
   --ay-on-button: #ffffff;
   --ay-button-deep: #00486e;
   --color-surface: #dfe9f3;
-  --color-surface-container-low: #f1f5fa;
-  --color-surface-container: #ffffff;
-  --color-surface-container-high: #cfd9e4;
+  --color-surface-container-low: #eef4fa;
+  --color-surface-container: #f7fafc;
+  --color-surface-container-high: #ffffff;
   --color-on-surface: #12263a;
   --color-on-surface-variant: #4c5f72;
   --color-primary: #005a8f;
@@ -834,7 +789,7 @@ img, video, canvas, svg { max-width: 100%; }
 
 @media (max-width: 767px) {
   /* Natural buttons: no giant stretched padding on phones */
-  .ay-btn { min-height: 44px; padding-inline: 14px; font-size: 13px; border-radius: 10px; }
+  .ay-btn { min-height: 48px; padding-inline: 16px; font-size: 13.5px; border-radius: 12px; }
   .ay-btn-lg { min-height: 46px; padding-inline: 18px; font-size: 14px; }
   .ay-btn-sm { min-height: 44px; padding-inline: 11px; }
   .ay-card { padding: 12px; border-radius: 14px; }
@@ -949,7 +904,9 @@ img, video, canvas, svg { max-width: 100%; }
   @keyframes ay-slide-in { from { opacity: .4; transform: translateY(28px); } to { opacity: 1; transform: none; } }
 }
 /* Padding-sized buttons with all six states; primary is 48px. */
-:where(button, a[class*="min-h-"]) { padding-inline: max(1rem, .75em); }
+@layer base {
+  :where(button, a[class*="min-h-"]) { padding-inline: max(1rem, .75em); }
+}
 :where(button):disabled { cursor: not-allowed; filter: saturate(.55); }
 :where(button:not(:disabled)):active { transform: scale(.972); }
 @media (hover: hover) and (pointer: fine) {
@@ -1024,18 +981,18 @@ img, video, canvas, svg { max-width: 100%; }
     position: absolute; bottom: .1rem; left: 0; height: 3.5px; border-radius: 9999px;
     background: linear-gradient(90deg, var(--color-primary), var(--color-gold-verified));
     box-shadow: 0 2px 10px color-mix(in srgb, var(--color-primary) 65%, transparent);
-    transition: transform 380ms cubic-bezier(.22,1,.36,1), width 380ms cubic-bezier(.22,1,.36,1);
+    transition: transform 260ms cubic-bezier(.22,1,.36,1), width 260ms cubic-bezier(.22,1,.36,1);
     pointer-events: none; z-index: 2;
   }
 
   /* Mobile bottom bar: active item gets a filled pill, not just colour */
-  .ay-bottom-link { position: relative; border-radius: 14px; margin: .35rem .25rem;
+  .ay-bottom-link { position: relative; border-radius: 14px; margin: 0 .15rem; min-height: 56px;
     transition: color 180ms ease, background-color 180ms ease, transform 120ms cubic-bezier(0,0,.2,1); }
   .ay-bottom-link:active { transform: scale(.94); }
   .ay-bottom-link.text-primary { background-color: color-mix(in srgb, var(--color-primary) 16%, transparent); font-weight: 700; }
 
   /* Page change feels like moving: short fade + rise, spatial continuity */
-  .ay-page-enter { animation: ay-page-in 320ms cubic-bezier(0,0,.2,1) both; }
+  .ay-page-enter { animation: ay-page-in 200ms cubic-bezier(0,0,.2,1) both; }
 }
 @keyframes ay-page-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 
@@ -1043,7 +1000,7 @@ img, video, canvas, svg { max-width: 100%; }
    related text grouped by spacing instead of borders everywhere. */
 #main-content h1 { letter-spacing: -0.02em; }
 #main-content h2 { letter-spacing: -0.015em; }
-#main-content p { line-height: 1.9; }
+#main-content p { line-height: 1.75; }
 #main-content section { scroll-margin-top: 9rem; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1071,18 +1028,16 @@ img, video, canvas, svg { max-width: 100%; }
   #main-content button > *, #main-content a[class*="min-h-"] > * { min-width: 0; }
   #main-content .material-symbols-outlined { flex-shrink: 0; }
   /* Button rows wrap instead of squeezing/cutting */
-  #main-content :where(.flex):has(> button), #main-content :where(.flex):has(> a[class*="min-h-"]) {
-    flex-wrap: wrap;
-  }
+  #main-content :where(.flex-wrap) { flex-wrap: wrap; }
   /* Grid children can shrink; no column forces overflow */
   #main-content [class*="grid"] > * { min-width: 0; }
   /* Wide tables scroll inside their own box, never the page */
-  #main-content table { display: block; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  #main-content .ay-table-wrap, #main-content [class*="overflow-x-auto"] { overflow-x: auto; -webkit-overflow-scrolling: touch; }
   #main-content :where(div, section, article, aside, form) { max-width: 100%; }
-  #main-content img, #main-content video, #main-content canvas { height: auto; }
+  #main-content img:not([class*="h-"]), #main-content video:not([class*="h-"]), #main-content canvas:not([class*="h-"]) { height: auto; }
   /* Dialogs/sheets fit with breathing room */
   [role="dialog"] { padding-inline: 0; }
-  [role="dialog"] > div:not([class~="absolute"]) { max-width: calc(100vw - 20px); margin-inline: auto; }
+  [role="dialog"] > div:not([class~="absolute"]):not([class~="w-full"]) { max-width: calc(100vw - 20px); margin-inline: auto; }
   /* Panel/tab rails scroll horizontally with snap, active visible */
   .ay-rail, [class*="overflow-x-auto"] { scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
   .ay-nav-link { scroll-snap-align: center; }

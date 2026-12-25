@@ -232,7 +232,7 @@ export function HomePage() {
               <div className="flex flex-wrap items-center gap-2.5">
                 <Link
                   to="/booking"
-                  className="btn-cta-gold inline-flex items-center justify-center text-center min-h-[44px] px-5 py-2.5 rounded-xl font-label"
+                  className="inline-flex items-center justify-center text-center min-h-[48px] px-5 py-2.5 rounded-xl border border-outline text-pearl font-label hover:border-primary"
                 >
                   <span className="font-label text-label-lg">
                     {appearance.heroPrimaryCtaLabel || 'رزرو آنلاین نوبت'}
@@ -335,7 +335,7 @@ export function HomePage() {
 
           {/* 4-Card Quick Page Launchers (Prevents excessive vertical scroll by opening dedicated pages directly) */}
           {appearance.showQuickLaunchers !== false && (
-            <div className="grid grid-cols-4 lg:grid-cols-4 gap-2 sm:gap-3 mt-4 lg:mt-6">
+            <div className="hidden lg:grid grid-cols-4 gap-3 mt-6">
               <Link
                 to="/salons"
                 className="bg-surface-container/65 border border-outline-variant/65 hover:border-gold-verified/55 hover:bg-surface-container rounded-xl p-2.5 sm:p-4 flex flex-col items-center text-center sm:items-start sm:text-start gap-1 transition-colors min-w-0"
@@ -404,9 +404,9 @@ export function HomePage() {
               <button
                 type="button"
                 onClick={() => setActiveShowcase('salons')}
-                className={`min-h-[40px] px-3.5 py-2 rounded-full font-label text-label-sm sm:text-label-md inline-flex items-center whitespace-nowrap shrink-0 ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-full font-label text-label-sm sm:text-label-md inline-flex items-center whitespace-nowrap shrink-0 ${
                   activeShowcase === 'salons'
-                    ? 'btn-cta-gold shadow-sm'
+                    ? 'btn-cta-primary shadow-sm'
                     : 'bg-surface-container/70 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
                 }`}
               >
@@ -417,9 +417,9 @@ export function HomePage() {
                 <button
                   type="button"
                   onClick={() => setActiveShowcase('store')}
-                  className={`min-h-[40px] px-3.5 py-2 rounded-full font-label text-label-sm sm:text-label-md inline-flex items-center whitespace-nowrap shrink-0 ${
+                  className={`min-h-[44px] px-3.5 py-2 rounded-full font-label text-label-sm sm:text-label-md inline-flex items-center whitespace-nowrap shrink-0 ${
                     activeShowcase === 'store'
-                      ? 'btn-cta-emerald shadow-sm'
+                      ? 'btn-cta-primary shadow-sm'
                       : 'bg-surface-container/70 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
                   }`}
                 >
@@ -430,7 +430,7 @@ export function HomePage() {
               <button
                 type="button"
                 onClick={() => setActiveShowcase('trust')}
-                className={`min-h-[40px] px-3.5 py-2 rounded-full font-label text-label-sm sm:text-label-md inline-flex items-center whitespace-nowrap shrink-0 ${
+                className={`min-h-[44px] px-3.5 py-2 rounded-full font-label text-label-sm sm:text-label-md inline-flex items-center whitespace-nowrap shrink-0 ${
                   activeShowcase === 'trust'
                     ? 'btn-cta-primary shadow-sm'
                     : 'bg-surface-container/70 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
@@ -691,7 +691,7 @@ export function HomePage() {
                           type="button"
                           disabled={outOfStock || addingProductId === product.id}
                           onClick={() => void handleQuickAddCart(product.dbId || product.id)}
-                          className="btn-cta-emerald flex-1 min-w-0 min-h-[40px] px-1 rounded-lg font-label text-[12px] sm:text-label-sm flex items-center justify-center whitespace-nowrap disabled:opacity-50"
+                          className="btn-cta-primary flex-1 min-w-0 min-h-[44px] px-1 rounded-lg font-label text-[12px] sm:text-label-sm flex items-center justify-center whitespace-nowrap disabled:opacity-50"
                         >
                           <span className="truncate">
                             {outOfStock
@@ -703,10 +703,12 @@ export function HomePage() {
                         </button>
                         <button
                           type="button"
+                          disabled={outOfStock || addingProductId === product.id}
+                          aria-busy={addingProductId === product.id}
                           onClick={() => void handleQuickAddCart(product.dbId || product.id)}
                           aria-label="ثبت اطلاعات در سایت و پرداخت در ربات"
                           title="ثبت اطلاعات در سایت و پرداخت در ربات"
-                          className="btn-cta-telegram w-9 h-10 sm:w-10 shrink-0 rounded-lg flex items-center justify-center"
+                          className="btn-cta-telegram w-11 h-11 shrink-0 rounded-lg flex items-center justify-center"
                         >
                           <PlatformLogo platform="telegram" size="xs" />
                         </button>

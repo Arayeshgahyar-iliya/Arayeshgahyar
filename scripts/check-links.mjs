@@ -344,7 +344,11 @@ function checkFile(file) {
       report(file, m.index, text, `Malformed social URL "${url}"`);
     }
   }
-  // 7) supportEmail-style literals: the public contact mailbox must stay set.
+  // 7) Tuple nav arrays: ['label', '/path', ...] (GlobalSearch PAGES etc.)
+  for (const m of text.matchAll(/\[\s*'[^'\n]*'\s*,\s*'((?:\/[A-Za-z0-9_\-./?=&%]*)|#cart)'/g)) {
+    checkTarget(file, m.index, text, m[1]);
+  }
+  // 8) supportEmail-style literals: the public contact mailbox must stay set.
   for (const m of text.matchAll(/supportEmail:\s*'([^']*)'/g)) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m[1])) {
       report(file, m.index, text, `Invalid supportEmail default "${m[1]}"`);
@@ -432,6 +436,20 @@ function checkRobots() {
 for (const file of walk(SRC)) {
   if (file === path.join(SRC, 'lib', 'routes.ts')) continue; // manifest itself
   checkFile(file);
+}
+// Backend-built site links (bot buttons, payment return): `${origin}/path`
+// and literal site-origin URLs in api/ must match a real page route.
+for (const file of walk(path.join(ROOT, 'api', 'src'))) {
+  const text = fs.readFileSync(file, 'utf8');
+  for (const m of text.matchAll(/\$\{origin\}(\/[A-Za-z0-9_\-./?=&%${}]*)/g)) {
+    let target = m[1].replace(/\$\{[^}]*\}/g, ':param');
+    if (target.includes('${')) { const before = target.split('${')[0]; target = before.endsWith('/') ? `${before}:param` : before; }
+    checkTarget(file, m.index, text, target || '/');
+  }
+  for (const m of text.matchAll(/https:\/\/arayeshgahyar\.ir(\/[A-Za-z0-9_\-./?=&%]*)/g)) {
+    if (m[1].startsWith('/api/')) continue;
+    checkTarget(file, m.index, text, m[1]);
+  }
 }
 checkSitemap();
 checkIndexHtml();

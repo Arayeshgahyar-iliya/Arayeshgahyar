@@ -486,7 +486,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
     if (data === 'owner_card') {
       const origin = (c.env.APP_ORIGIN || 'https://arayeshgahyar.ir').replace(/\/$/, '');
       return reply(c, chatId, '💳 تنظیمات کارت و پرداخت فقط در پنل مالک سایت تغییر می‌کند؛ مدیر و پشتیبان به آن دسترسی ندارند.', {
-        inline_keyboard: [[{ text: '👑 باز کردن پنل مالک سایت', url: `${origin}/owner/store` }], homeRow],
+        inline_keyboard: [[{ text: '👑 باز کردن پنل مالک سایت', url: `${origin}/ay-console-9f4k/orders?tab=receipts` }], homeRow],
       }, callbackId);
     }
     await auditSupportAction(c, telegramUserId, 'OWNER_PANEL_OPENED', 'پنل مالک ربات باز شد', { sensitive: true });

@@ -65,6 +65,10 @@ export default function BarberPanelPage() {
     [setSearchParams]
   );
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  useEffect(() => {
+    const fromUrl = searchParams.get('tab');
+    setActiveTabState(ALL_TABS.some((tab) => tab.id === fromUrl) ? (fromUrl as PanelTab) : 'appointments');
+  }, [searchParams]);
 
   // Services drafts + new service form
   const [serviceDrafts, setServiceDrafts] = useState<Record<string, { name: string; mins: string; price: string }>>({});

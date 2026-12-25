@@ -25,7 +25,7 @@ export function OtpCodeInput({ id, value, onChange, onComplete, disabled }: {
   };
 
   return (
-    <div dir="ltr" className="flex gap-2 justify-center" role="group" aria-label="کد تأیید ۶ رقمی">
+    <div dir="ltr" className="flex gap-1.5 min-[400px]:gap-2 justify-center" role="group" aria-label="کد تأیید ۶ رقمی">
       {Array.from({ length: 6 }, (_, i) => (
         <input
           key={i}
@@ -59,7 +59,7 @@ export function OtpCodeInput({ id, value, onChange, onComplete, disabled }: {
               .replace(/ /g, '').slice(0, 6);
             setValue(next, i + 1);
           }}
-          className={`w-11 h-14 sm:w-12 text-center rounded-2xl border bg-surface-container-low text-pearl font-title text-[22px] tabular-nums outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/30 disabled:opacity-50 ${value[i] ? 'border-primary/70' : 'border-outline'}`}
+          className={`w-9 h-12 min-[400px]:w-11 min-[400px]:h-14 sm:w-12 text-center rounded-2xl border bg-surface-container-low text-pearl font-title text-[22px] tabular-nums outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/30 disabled:opacity-50 ${value[i] ? 'border-primary/70' : 'border-outline'}`}
         />
       ))}
     </div>

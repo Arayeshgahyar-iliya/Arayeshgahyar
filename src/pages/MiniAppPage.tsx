@@ -311,7 +311,7 @@ export default function MiniAppPage() {
           <h2 className="font-bold text-lg">📣 عضویت در کانال رسمی</h2>
           <p className="text-sm leading-7">{channelMsg || 'برای استفاده از مینی‌اپ ابتدا در کانال رسمی آرایشگاه‌یار عضو شوید؛ عضویت واقعاً از تلگرام بررسی می‌شود.'}</p>
           <a href="https://t.me/arayeshgahyar" className={primaryBtn}>📣 عضویت در کانال رسمی</a>
-          <button onClick={() => void authenticate(true)} className="min-h-[52px] rounded-full bg-emerald-500 text-white font-bold">✅ عضو شدم، بررسی کن</button>
+          <button onClick={() => void authenticate(true)} className="min-h-[52px] rounded-full border border-outline text-pearl font-bold">✅ عضو شدم، بررسی کن</button>
         </div>}
         {tab === 'shop' && selectedProduct && <div className={`${card} mb-4 grid gap-2`}>
           <p className="text-sm text-on-surface-variant">🛍️ محصول انتخابی شما</p>

@@ -440,7 +440,7 @@ export default function ProductDetailPage() {
                   type="button"
                   disabled={outOfStock || addingCart}
                   onClick={() => void handleAddToCart()}
-                  className="btn-cta-primary min-h-[46px] px-3 rounded-xl font-label text-label-md flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="btn-cta-primary min-h-[48px] px-3 rounded-xl font-label text-label-md flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   <span className="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
                   <span>{outOfStock ? 'ناموجود' : addingCart ? 'در حال افزودن...' : 'افزودن به سبد خرید'}</span>
@@ -449,7 +449,7 @@ export default function ProductDetailPage() {
                   type="button"
                   disabled={outOfStock || addingCart}
                   onClick={() => void handleAddToCart()}
-                  className="btn-cta-telegram min-h-[46px] px-3 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug disabled:opacity-50"
+                  className="min-h-[48px] border border-outline text-pearl hover:border-primary px-3 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug disabled:opacity-50"
                 >
                   <PlatformLogo platform="telegram" size="sm" />
                   <span>ثبت اطلاعات در سایت و پرداخت در ربات</span>

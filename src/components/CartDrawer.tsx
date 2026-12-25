@@ -254,7 +254,7 @@ export function CartDrawer() {
         onClick={closeCartDrawer}
         className="absolute inset-0 bg-surface/80 backdrop-blur-sm"
       />
-      <aside className="relative w-full max-w-md bg-surface-container-low border-r border-outline h-full flex flex-col z-10">
+      <aside className="relative w-full max-w-md bg-surface-container-high border-r border-outline h-full flex flex-col z-10">
         <div className="px-gutter-lg py-4 border-b border-outline-variant flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-primary text-title-lg" aria-hidden="true">
@@ -271,7 +271,7 @@ export function CartDrawer() {
               closeCartDrawer();
             }}
             aria-label="بستن سبد خرید"
-            className="w-11 h-11 rounded-full bg-surface-container border border-outline-variant text-secondary hover:text-primary flex items-center justify-center"
+            className="w-11 h-11 rounded-full bg-surface-container-low border border-outline-variant text-secondary hover:text-primary flex items-center justify-center"
           >
             <span className="material-symbols-outlined" aria-hidden="true">
               close
@@ -355,7 +355,7 @@ export function CartDrawer() {
                 {cart.items.map((item) => (
                   <div
                     key={item.productId}
-                    className="bg-surface-container border border-outline-variant rounded-lg p-3 flex flex-wrap items-center gap-3"
+                    className="bg-surface-container-low border border-outline-variant rounded-lg p-3 flex flex-wrap items-center gap-3"
                   >
                     <ProductImage
                       src={item.image}
@@ -434,7 +434,7 @@ export function CartDrawer() {
                 ))}
               </div>
 
-              <div className="bg-surface-container border border-outline-variant rounded-lg p-3 flex flex-col gap-3">
+              <div className="bg-surface-container-low border border-outline-variant rounded-lg p-3 flex flex-col gap-3">
                 <div className="flex items-center gap-2">
                   <span className="material-symbols-outlined text-primary" aria-hidden="true">
                     redeem
@@ -506,7 +506,7 @@ export function CartDrawer() {
                 )}
               </div>
 
-              <div className="bg-surface-container border border-outline-variant rounded-lg p-3 flex flex-col gap-2 text-body-md">
+              <div className="bg-surface-container-low border border-outline-variant rounded-lg p-3 flex flex-col gap-2 text-body-md">
                 <div className="flex items-center justify-between text-on-surface-variant">
                   <span>جمع کالاها</span>
                   <span className="tabular-nums">
@@ -548,7 +548,7 @@ export function CartDrawer() {
               </div>
 
               {!authUser ? (
-                <div className="bg-surface-container border border-[#e5c158]/45 rounded-2xl p-4 flex flex-col gap-3">
+                <div className="bg-surface-container-low border border-[#e5c158]/45 rounded-2xl p-4 flex flex-col gap-3">
                   <div className="flex items-start gap-2.5">
                     <span className="material-symbols-outlined text-title-md text-[#f0d680] shrink-0 mt-0.5" aria-hidden="true">
                       account_circle
@@ -604,7 +604,7 @@ export function CartDrawer() {
                       onChange={(e) => setCustomerName(e.target.value)}
                       onInput={(e) => setCustomerName((e.target as HTMLInputElement).value)}
                       placeholder="مثلاً علی رضایی"
-                      className="min-h-[42px] px-3 bg-surface-container border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                      className="min-h-[42px] px-3 bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                     />
                   </div>
                   <div className="flex flex-col gap-1">
@@ -620,7 +620,7 @@ export function CartDrawer() {
                       onChange={(e) => setCustomerPhone(e.target.value)}
                       onInput={(e) => setCustomerPhone((e.target as HTMLInputElement).value)}
                       placeholder="09171234567"
-                      className="min-h-[42px] px-3 text-right bg-surface-container border border-outline rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                      className="min-h-[42px] px-3 text-right bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
                     />
                     <span className="font-label text-label-sm text-on-surface-variant">
                       برای هماهنگی ارسال با ۱۱ رقم و شروع با ۰۹ وارد کنید.
@@ -633,7 +633,7 @@ export function CartDrawer() {
                       className={`min-h-[40px] px-2 rounded-lg border font-label text-label-sm ${
                         deliveryMethod === 'city_courier'
                           ? 'bg-primary/15 border-primary text-primary'
-                          : 'bg-surface-container border-outline-variant text-pearl'
+                          : 'bg-surface-container-low border-outline-variant text-pearl'
                       }`}
                     >
                       پیک شهری شیراز
@@ -644,7 +644,7 @@ export function CartDrawer() {
                       className={`min-h-[40px] px-2 rounded-lg border font-label text-label-sm ${
                         deliveryMethod === 'salon_pickup'
                           ? 'bg-primary/15 border-primary text-primary'
-                          : 'bg-surface-container border-outline-variant text-pearl'
+                          : 'bg-surface-container-low border-outline-variant text-pearl'
                       }`}
                     >
                       تحویل حضوری
@@ -666,7 +666,7 @@ export function CartDrawer() {
                               const parsed = parseIranProvinceCity(addr.full_address);
                               if (parsed) { setDeliveryProvince(parsed.province); setDeliveryCity(parsed.city); }
                             }}
-                            className="min-h-[36px] px-3 rounded-lg bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary"
+                            className="min-h-[36px] px-3 rounded-lg bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary"
                           >
                             {addr.title} · {addr.neighborhood}
                           </button>
@@ -684,7 +684,7 @@ export function CartDrawer() {
                       onChange={(e) => setCustomerEmail(e.target.value)}
                       onInput={(e) => setCustomerEmail((e.target as HTMLInputElement).value)}
                       placeholder="name@example.com"
-                      className="min-h-[44px] px-3 text-right bg-surface-container border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                      className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                     />
                   </div>
                   {deliveryMethod === 'city_courier' && (
@@ -694,7 +694,7 @@ export function CartDrawer() {
                       city={deliveryCity}
                       onProvinceChange={setDeliveryProvince}
                       onCityChange={setDeliveryCity}
-                      selectClassName="w-full min-h-[44px] px-3 bg-surface-container border border-outline rounded-md text-on-surface focus:border-primary focus:outline-none"
+                      selectClassName="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline rounded-md text-on-surface focus:border-primary focus:outline-none"
                     />
                   )}
                   <div className="flex flex-col gap-1">
@@ -715,7 +715,7 @@ export function CartDrawer() {
                           ? 'مثلاً ساعت مراجعه یا نام تحویل‌گیرنده'
                           : 'خیابان، کوچه، پلاک و واحد'
                       }
-                      className="p-3 bg-surface-container border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                      className="p-3 bg-surface-container-low border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                     />
                     <span className="font-label text-label-sm text-on-surface-variant">
                       {deliveryMethod === 'salon_pickup'
@@ -735,11 +735,11 @@ export function CartDrawer() {
                         onChange={(e) => setDeliveryPostalCode(e.target.value)}
                         onInput={(e) => setDeliveryPostalCode((e.target as HTMLInputElement).value)}
                         placeholder="1234567890"
-                        className="min-h-[44px] px-3 text-right bg-surface-container border border-outline rounded-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
+                        className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline rounded-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
                       />
                     </div>
                   )}
-                  <div className="p-2.5 rounded-lg bg-surface-container border border-outline-variant font-label text-label-sm text-on-surface-variant flex items-center justify-between gap-2">
+                  <div className="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface-variant flex items-center justify-between gap-2">
                     <span>
                       {securityConfig.onlinePaymentEnabled
                         ? 'پرداخت آنلاین از درگاه رسمی'
