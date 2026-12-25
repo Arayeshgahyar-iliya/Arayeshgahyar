@@ -10,6 +10,7 @@ import { PlatformLogo } from './PlatformLogo';
 import { ProductImage } from './ProductImage';
 import { useDialogFocus } from './useDialogFocus';
 import { IranProvinceCityFields } from './IranProvinceCityFields';
+import { ConfirmDialog } from './ConfirmDialog';
 import { composeIranAddress, isValidIranProvinceCity, isValidPostalCode, normalizePostalCode, parseIranProvinceCity } from '../../shared/iranAddress';
 
 export function CartDrawer() {
@@ -19,6 +20,7 @@ export function CartDrawer() {
     closeCartDrawer,
     updateCartQty,
     removeFromCart,
+    clearCart,
     checkoutCart,
     authUser,
     featureFlags,
@@ -38,6 +40,8 @@ export function CartDrawer() {
   const [submitting, setSubmitting] = useState(false);
   const [acceptedPaymentTerms, setAcceptedPaymentTerms] = useState(false);
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
+  const [confirmClearCart, setConfirmClearCart] = useState(false);
+  const [clearingCart, setClearingCart] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [botPayload, setBotPayload] = useState<BotProtectionPayload>({});
   const [botResetKey, setBotResetKey] = useState(0);
@@ -264,6 +268,18 @@ export function CartDrawer() {
               سبد خرید ({toFaDigits(cart.items.reduce((s, i) => s + i.quantity, 0))})
             </h2>
           </div>
+          {cart.items.length > 0 && !successInfo && (
+            <button
+              type="button"
+              disabled={clearingCart}
+              onClick={() => setConfirmClearCart(true)}
+              aria-label="خالی‌کردن تمام سبد خرید"
+              className="btn-press ms-auto min-h-[44px] px-3 sm:px-4 rounded-full border border-error/45 bg-error/10 text-error font-label text-[12.5px] sm:text-label-sm font-bold inline-flex items-center gap-1.5 whitespace-nowrap hover:bg-error/18 disabled:opacity-60"
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-[18px] h-[18px] shrink-0" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" /></svg>
+              {clearingCart ? 'در حال خالی‌کردن…' : 'خالی‌کردن سبد'}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => {
@@ -799,6 +815,33 @@ export function CartDrawer() {
           )}
         </div>
       </aside>
+      {confirmClearCart && (
+        <ConfirmDialog
+          title="همه محصولات سبد خرید حذف شوند؟"
+          body="با خالی‌کردن سبد، تمام محصولات و تعدادهای انتخاب‌شده حذف می‌شوند و مبلغ سبد صفر می‌شود. سفارش‌های قبلی شما تغییری نمی‌کنند."
+          confirmLabel="بله، تمام سبد را خالی کن"
+          cancelLabel="سبد خرید بماند"
+          busy={clearingCart}
+          onCancel={() => setConfirmClearCart(false)}
+          onConfirm={() => {
+            void (async () => {
+              setClearingCart(true);
+              setErrorMsg(null);
+              try {
+                await clearCart();
+                setAppliedDiscount(null);
+                setDiscountInput('');
+                setConfirmClearCart(false);
+              } catch (err) {
+                setErrorMsg(err instanceof Error ? err.message : 'خالی‌کردن سبد انجام نشد.');
+                setConfirmClearCart(false);
+              } finally {
+                setClearingCart(false);
+              }
+            })();
+          }}
+        />
+      )}
     </div>
   );
 }

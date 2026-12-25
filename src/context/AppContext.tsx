@@ -225,6 +225,7 @@ interface AppContextValue {
   addToCart: (productId: string, quantity?: number) => Promise<void>;
   updateCartQty: (productId: string, quantity: number) => Promise<void>;
   removeFromCart: (productId: string) => Promise<void>;
+  clearCart: () => Promise<void>;
   checkoutCart: (
     payload: {
       customerName: string;
@@ -514,6 +515,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCart(updated);
   }, [setCart]);
 
+  const clearCart = useCallback(async () => {
+    const updated = await apiFetch<CartState>('/api/v1/cart', { method: 'DELETE' });
+    setCart(updated);
+  }, [setCart]);
+
   const checkoutInFlight = useRef<Promise<unknown> | null>(null);
   const checkoutKey = useRef<string | null>(null);
   const checkoutCart = useCallback(
@@ -690,6 +696,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         addToCart,
         updateCartQty,
         removeFromCart,
+        clearCart,
         checkoutCart,
         notifications,
         unreadNotificationCount,

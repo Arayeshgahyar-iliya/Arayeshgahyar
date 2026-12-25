@@ -1353,6 +1353,30 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
   });
 
 
+  router.delete('/cart', async (c: AppContext) => {
+    if (!(await checkRateLimit(c, 'cart_write', getClientIp(c), 60, 600))) {
+      return c.json({ error: 'rate_limited' }, 429);
+    }
+    const user = c.get('authUser');
+    if (user) {
+      const cart = await c.env.DB.prepare(`SELECT id FROM carts WHERE user_id = ?`)
+        .bind(user.id).first<{ id: string }>();
+      if (cart) {
+        await c.env.DB.batch([
+          c.env.DB.prepare(`DELETE FROM cart_items WHERE cart_id = ?`).bind(cart.id),
+          c.env.DB.prepare(`UPDATE carts SET updated_at = ? WHERE id = ?`).bind(nowUtcIso(), cart.id),
+        ]);
+      }
+    } else {
+      const guestId = await ensureOrReadGuestSession(c, false);
+      if (guestId) {
+        await c.env.DB.prepare(`UPDATE guest_sessions SET cart_json = '[]', updated_at = ? WHERE id = ?`)
+          .bind(nowUtcIso(), guestId).run();
+      }
+    }
+    return c.json(await buildCartResponse(c));
+  });
+
   // Validate a discount code against the CURRENT server-side cart. Nothing
   // is reserved here; capacity is claimed atomically at checkout. Amounts
   // from the client are ignored entirely.

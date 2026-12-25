@@ -1183,6 +1183,11 @@ button > .material-symbols-outlined, a > .material-symbols-outlined { margin-blo
 
 /* --- Shell: quiet sticky header, search is the hero --- */
 .ay-shell-header {
+  /* Frozen header on mobile and desktop: explicit here so a layered
+     global rule can never silently defeat the Tailwind sticky utility. */
+  position: sticky;
+  top: 0;
+  z-index: 40;
   background-color: color-mix(in srgb, var(--color-surface) 97%, transparent);
   border-bottom: 1px solid var(--ay-hairline);
 }
