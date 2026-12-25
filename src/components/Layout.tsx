@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { toFaDigits } from '../data/mockData';
@@ -10,6 +10,8 @@ import { PlatformLogo, type PlatformId } from './PlatformLogo';
 import { SafeImage } from './SafeImage';
 import { ThemeToggle } from './ThemeToggle';
 import { SupportFab } from './SupportFab';
+import { ArticlesIcon } from './ArticlesIcon';
+import { HeaderIcon } from './HeaderIcon';
 import { glowStyle } from '../lib/glow';
 
 // Heavy overlays load on first open, never with the homepage: cart drawer
@@ -46,6 +48,26 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
     return () => { alive = false; };
   }, []);
   const { pathname } = useLocation();
+  // Immediate click feedback: the tapped menu item lights up at once
+  // (pending), then the sliding indicator settles under the active item
+  // when the route lands, so looking up always shows where you are.
+  const [pendingNav, setPendingNav] = useState<string | null>(null);
+  const railRef = useRef<HTMLDivElement | null>(null);
+  const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
+  useEffect(() => { setPendingNav(null); }, [pathname]);
+  useLayoutEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+    const measure = () => {
+      const el = rail.querySelector<HTMLElement>('[data-nav-active="true"]');
+      if (!el) { setIndicator(null); return; }
+      setIndicator({ left: el.offsetLeft, width: el.offsetWidth });
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [pathname, pendingNav]);
   const {
     authUser,
     siteSettings,
@@ -289,7 +311,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           <div className="hidden md:block flex-1 min-w-0 max-w-xl mx-1">
             <button type="button" onClick={() => setSearchOpen(true)} aria-label="جستجوی سراسری سایت"
               className="flex w-full min-w-0 items-center gap-2 h-11 px-3.5 rounded-xl bg-surface-container border border-outline text-right hover:border-primary transition-colors">
-              <span className="material-symbols-outlined text-title-md text-primary shrink-0" aria-hidden="true">search</span>
+              <HeaderIcon name="search" className="w-6 h-6 text-primary" />
               <span className="truncate font-label text-label-md text-on-surface-variant">جستجوی سالن، خدمت یا محصول…</span>
             </button>
           </div>
@@ -301,9 +323,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 aria-label="باز کردن سبد خرید"
                 className="relative inline-flex items-center justify-center w-10 h-10 min-[400px]:w-11 min-[400px]:h-11 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary hover:bg-surface-container-high transition-colors shrink-0"
               >
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  shopping_cart
-                </span>
+<HeaderIcon name="cart" className="w-6 h-6" />
                 {cartCount > 0 && (
                   <span className="absolute -top-1.5 -left-1.5 min-w-[20px] h-5 px-1 rounded-full bg-primary text-on-primary font-label text-label-sm flex items-center justify-center tabular-nums">
                     {toFaDigits(cartCount)}
@@ -326,7 +346,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               className="btn-auth-header relative inline-flex items-center justify-center gap-1 min-[400px]:gap-1.5 min-h-[40px] sm:min-h-[44px] ps-2 pe-2.5 min-[400px]:ps-2.5 min-[400px]:pe-3 sm:px-4 py-1.5 rounded-full font-label text-[12.5px] min-[400px]:text-[13px] sm:text-label-md font-semibold whitespace-nowrap shrink-0"
             >
               <span className="hidden min-[360px]:inline-flex items-center justify-center w-6 h-6 rounded-full bg-black/15 shrink-0" aria-hidden="true">
-                <span className="material-symbols-outlined text-[17px] leading-none">person</span>
+                <HeaderIcon name="person" className="w-[18px] h-[18px]" />
               </span>
               {authUser ? (
                 <span className="max-w-[44px] min-[400px]:max-w-[64px] min-[480px]:max-w-[110px] truncate">{authUser.full_name}</span>
@@ -356,59 +376,72 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               aria-label="باز کردن منوی موبایل"
               className="lg:hidden inline-flex items-center justify-center w-10 h-10 min-[400px]:w-11 min-[400px]:h-11 shrink-0 rounded-xl bg-surface-container border border-outline-variant text-pearl hover:border-primary transition-colors"
             >
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                menu
-              </span>
+              <HeaderIcon name="menu" className="w-7 h-7" />
             </button>
           </div>
         </div>
         <div className="md:hidden max-w-7xl mx-auto px-3 pb-2.5">
           <button type="button" onClick={() => setSearchOpen(true)} aria-label="جستجوی سراسری سایت"
               className="flex w-full min-w-0 items-center gap-2 h-11 px-3.5 rounded-xl bg-surface-container border border-outline text-right hover:border-primary transition-colors">
-              <span className="material-symbols-outlined text-title-md text-primary shrink-0" aria-hidden="true">search</span>
+              <HeaderIcon name="search" className="w-6 h-6 text-primary" />
               <span className="truncate font-label text-label-md text-on-surface-variant">جستجوی سالن، خدمت یا محصول…</span>
             </button>
         </div>
         <nav aria-label="دسته‌بندی‌های اصلی" className="border-t border-outline-variant/60">
-          <div className="ay-rail max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg flex items-center gap-1 overflow-x-auto">
+          <div ref={railRef} className="ay-rail ay-nav-rail relative max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg flex items-center gap-1 overflow-x-auto">
+            {indicator && (
+              <span aria-hidden="true" className="ay-nav-indicator" style={{ transform: `translateX(${indicator.left}px)`, width: indicator.width }} />
+            )}
             {navItems.map((item) => {
               const active = item.match(pathname);
               return (
                 <Link
                   key={item.to}
                   to={item.to}
+                  data-nav-active={active || pendingNav === item.to ? 'true' : undefined}
+                  onClick={() => setPendingNav(item.to)}
                   aria-current={active ? 'page' : undefined}
-                  className={`min-h-[40px] px-3 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 font-label text-label-sm border-b-2 ${
-                    active
-                      ? 'border-primary text-primary font-semibold'
-                      : 'border-transparent text-on-surface-variant hover:text-pearl'
+                  className={`ay-nav-link min-h-[44px] px-3.5 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 font-label text-label-md rounded-t-xl ${
+                    active || pendingNav === item.to
+                      ? 'ay-nav-link-active text-primary font-bold'
+                      : 'text-on-surface-variant hover:text-pearl'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{item.icon}</span>
+                  {item.icon === 'home' ? <HeaderIcon name="home" className="w-5 h-5" />
+                    : item.icon === 'storefront' ? <HeaderIcon name="store" className="w-5 h-5" />
+                    : item.icon === 'shopping_bag' ? <HeaderIcon name="bag" className="w-5 h-5" />
+                    : item.icon === 'add_business' ? <HeaderIcon name="partner" className="w-5 h-5" />
+                    : item.icon === 'info' ? <HeaderIcon name="info" className="w-5 h-5" />
+                    : item.icon === 'support_agent' ? <HeaderIcon name="support" className="w-5 h-5" />
+                    : <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{item.icon}</span>}
                   {item.label}
                 </Link>
               );
             })}
             <Link
               to="/booking"
-              className={`min-h-[40px] px-3 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 font-label text-label-sm border-b-2 ${
-                pathname.startsWith('/booking')
-                  ? 'border-gold-verified text-gold-verified font-semibold'
-                  : 'border-transparent text-gold-verified'
+              data-nav-active={pathname.startsWith('/booking') || pendingNav === '/booking' ? 'true' : undefined}
+              onClick={() => setPendingNav('/booking')}
+              aria-current={pathname.startsWith('/booking') ? 'page' : undefined}
+              className={`ay-nav-link min-h-[44px] px-3.5 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 font-label text-label-md rounded-t-xl text-gold-verified ${
+                pathname.startsWith('/booking') || pendingNav === '/booking' ? 'ay-nav-link-active ay-nav-link-gold font-bold' : ''
               }`}
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">calendar_month</span>
+              <HeaderIcon name="calendar" className="w-5 h-5" />
               رزرو نوبت
             </Link>
             <Link
               to="/articles"
-              className={`min-h-[40px] px-3 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 font-label text-label-sm border-b-2 ${
-                pathname.startsWith('/articles')
-                  ? 'border-primary text-primary font-semibold'
-                  : 'border-transparent text-on-surface-variant hover:text-pearl'
+              data-nav-active={pathname.startsWith('/articles') || pendingNav === '/articles' ? 'true' : undefined}
+              onClick={() => setPendingNav('/articles')}
+              aria-current={pathname.startsWith('/articles') ? 'page' : undefined}
+              className={`ay-nav-link min-h-[44px] px-3.5 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 font-label text-label-md rounded-t-xl ${
+                pathname.startsWith('/articles') || pendingNav === '/articles'
+                  ? 'ay-nav-link-active text-primary font-bold'
+                  : 'text-on-surface-variant hover:text-pearl'
               }`}
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">article</span>
+              <ArticlesIcon className="w-5 h-5" />
               مقاله‌ها
             </Link>
           </div>
@@ -443,9 +476,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   aria-label="بستن منو"
                   className="w-11 h-11 rounded-full bg-surface-container border border-outline-variant flex items-center justify-center text-secondary hover:text-primary"
                 >
-                  <span className="material-symbols-outlined" aria-hidden="true">
-                    close
-                  </span>
+<HeaderIcon name="close" className="w-6 h-6" />
                 </button>
               </div>
               <nav className="flex flex-col gap-gutter-sm">
@@ -527,7 +558,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       )}
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col relative z-10">{children}</div>
+      <div key={pathname} className="ay-page-enter flex-1 flex flex-col relative z-10">{children}</div>
 
       {/* Footer — public links only (zero unauthenticated admin/barber links) */}
       <footer id="footer" className="bg-surface-container-low border-t border-outline-variant pt-8 pb-6 lg:pt-12 lg:pb-10 relative z-10">
@@ -710,42 +741,36 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           <div className="grid grid-cols-4 h-14">
             <Link
               to="/"
-              className={`flex flex-col items-center justify-center gap-1 ${
+              className={`ay-bottom-link flex flex-col items-center justify-center gap-1 ${
                 pathname === '/' ? 'text-primary' : 'text-on-surface-variant hover:text-pearl'
               }`}
             >
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                home
-              </span>
+              <HeaderIcon name="home" className="w-6 h-6" />
               <span className="font-label text-label-sm">خانه</span>
             </Link>
             <Link
               to="/salons"
-              className={`flex flex-col items-center justify-center gap-1 ${
+              className={`ay-bottom-link flex flex-col items-center justify-center gap-1 ${
                 pathname.startsWith('/salon') ? 'text-primary' : 'text-on-surface-variant hover:text-pearl'
               }`}
             >
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                storefront
-              </span>
+              <HeaderIcon name="store" className="w-6 h-6" />
               <span className="font-label text-label-sm">آرایشگاه‌ها</span>
             </Link>
             <Link
               to={storeEnabled ? '/store' : '/booking'}
-              className={`flex flex-col items-center justify-center gap-1 ${
+              className={`ay-bottom-link flex flex-col items-center justify-center gap-1 ${
                 pathname.startsWith('/store') || pathname.startsWith('/product')
                   ? 'text-primary'
                   : 'text-on-surface-variant hover:text-pearl'
               }`}
             >
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                {storeEnabled ? 'shopping_bag' : 'calendar_month'}
-              </span>
+<HeaderIcon name={storeEnabled ? 'bag' : 'calendar'} className="w-6 h-6" />
               <span className="font-label text-label-sm">{storeEnabled ? 'فروشگاه' : 'رزرو'}</span>
             </Link>
             <Link
               to={authUser ? '/account' : '/login'}
-              className={`flex flex-col items-center justify-center gap-1 ${
+              className={`ay-bottom-link flex flex-col items-center justify-center gap-1 ${
                 pathname.startsWith('/login') ||
                 pathname.startsWith('/register') ||
                 pathname.startsWith('/signup') ||
@@ -755,9 +780,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   : 'text-on-surface-variant hover:text-pearl'
               }`}
             >
-              <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
-                person
-              </span>
+              <HeaderIcon name="person" className="w-6 h-6" />
               <span className="font-label text-label-sm">{authUser ? 'حساب' : 'ورود'}</span>
             </Link>
           </div>

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { fetchBotEntryUrl, resolveTelegramBotUrl } from '../lib/telegram';
+import { HeaderIcon } from './HeaderIcon';
 
 /**
  * Floating support button (frozen on every page, Digikala-style logic):
@@ -51,9 +52,7 @@ export function SupportFab() {
             onClick={() => setOpen(false)}
             className="flex min-h-[44px] items-center gap-2.5 px-3 rounded-xl font-label text-label-md text-pearl hover:bg-surface-container"
           >
-            <span className="material-symbols-outlined text-primary" aria-hidden="true">
-              support_agent
-            </span>
+            <HeaderIcon name="support" className="w-6 h-6" />
             پشتیبانی و تماس با ما
           </Link>
           {botUrl && (
@@ -65,9 +64,7 @@ export function SupportFab() {
               onClick={async (e) => { e.preventDefault(); setOpen(false); window.open(await fetchBotEntryUrl(siteSettings, 'direct'), '_blank', 'noopener,noreferrer'); }}
               className="flex min-h-[44px] items-center gap-2.5 px-3 rounded-xl font-label text-label-md text-pearl hover:bg-surface-container"
             >
-              <span className="material-symbols-outlined text-primary" aria-hidden="true">
-                send
-              </span>
+<HeaderIcon name="send" className="w-6 h-6 text-primary" />
               پشتیبانی در ربات تلگرام
             </a>
           )}
@@ -77,9 +74,7 @@ export function SupportFab() {
             onClick={() => setOpen(false)}
             className="flex min-h-[44px] items-center gap-2.5 px-3 rounded-xl font-label text-label-md text-pearl hover:bg-surface-container"
           >
-            <span className="material-symbols-outlined text-primary" aria-hidden="true">
-              rate_review
-            </span>
+<HeaderIcon name="review" className="w-6 h-6 text-primary" />
             ثبت نظر یا شکایت
           </Link>
         </div>
@@ -92,9 +87,7 @@ export function SupportFab() {
         aria-label="پشتیبانی"
         className="btn-cta-primary inline-flex h-11 items-center gap-1.5 rounded-full px-4 font-label text-label-md shadow-xl"
       >
-        <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-          support_agent
-        </span>
+        <HeaderIcon name="support" className="w-6 h-6" />
         پشتیبانی
       </button>
     </div>

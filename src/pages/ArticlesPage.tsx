@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Layout } from '../components/Layout';
+import { ArticlesIcon } from '../components/ArticlesIcon';
 import { EmptyState, LoadingState } from '../components/ui';
 import { apiFetch, formatJalaliDate } from '../lib/api';
 import { ROUTES } from '../lib/routes';
@@ -108,7 +109,7 @@ export function ArticlesPage() {
     <Layout>
       <main id="main-content" className="w-full max-w-4xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-6 sm:py-10 flex flex-col gap-6">
         <header>
-          <h1 className="font-headline text-headline-md sm:text-headline-lg text-pearl">مقاله‌ها و راهنماها</h1>
+          <h1 className="font-headline text-headline-md sm:text-headline-lg text-pearl flex items-center gap-3"><span className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-primary/14 border border-primary/35 text-primary"><ArticlesIcon className="w-7 h-7" /></span>مقاله‌ها و راهنماها</h1>
           <p className="font-body text-body-md text-on-surface-variant mt-2">
             راهنماهای کاربردی انتخاب آرایشگاه، رزرو نوبت و مراقبت مو و پوست.
           </p>

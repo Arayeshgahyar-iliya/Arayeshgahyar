@@ -85,10 +85,12 @@ export function PlatformLogo({ platform, size = 'md', className = '' }: Platform
   }
 
   if (platform === 'email') {
-    // Atomic Mail mark (the site's mailbox is @atomicmail.io, not Gmail):
-    // green atom symbol on black, redrawn as inline SVG in the brand colors
-    // from Atomic Mail's press kit (#0DF189 on #000000) so it needs no
-    // external file or CDN and always loads in Iran.
+    // Official Atomic Mail mark, redrawn exactly from its press kit
+    // (atomicmail.io/press-kit, Black_Green): a thick incomplete green
+    // ring with a five-pointed asterisk inside, on black. Inline SVG in
+    // the brand green #0DF189 so it needs no external file or CDN and
+    // always loads in Iran. This is not a generic atom symbol.
+    const gradId = `atomic-grad-${uid}`;
     return (
       <svg
         viewBox="0 0 24 24"
@@ -96,14 +98,29 @@ export function PlatformLogo({ platform, size = 'md', className = '' }: Platform
         aria-hidden="true"
         className={`${sizeClass} shrink-0 ${className}`}
       >
+        <defs>
+          <linearGradient id={gradId} x1="4" y1="3" x2="20" y2="21" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#22FFAF" />
+            <stop offset="55%" stopColor="#0DF189" />
+            <stop offset="100%" stopColor="#05B96B" />
+          </linearGradient>
+        </defs>
         <rect x="0.5" y="0.5" width="23" height="23" rx="6" fill="#000000" />
-        <g stroke="#0DF189" strokeWidth="1.45">
-          <ellipse cx="12" cy="12" rx="7.6" ry="3.1" />
-          <ellipse cx="12" cy="12" rx="7.6" ry="3.1" transform="rotate(60 12 12)" />
-          <ellipse cx="12" cy="12" rx="7.6" ry="3.1" transform="rotate(120 12 12)" />
+        {/* Thick open ring: gap at upper-right, round caps */}
+        <path
+          d="M17.9 5.1A8.6 8.6 0 1 0 20.4 10.2"
+          stroke={`url(#${gradId})`}
+          strokeWidth="2.9"
+          strokeLinecap="round"
+        />
+        {/* Five-pointed asterisk */}
+        <g stroke={`url(#${gradId})`} strokeWidth="2.15" strokeLinecap="round">
+          <path d="M12 7.6v4.4" />
+          <path d="M12 12l4.18 1.36" />
+          <path d="M12 12l2.59 3.56" />
+          <path d="M12 12l-2.59 3.56" />
+          <path d="M12 12l-4.18 1.36" />
         </g>
-        <circle cx="12" cy="12" r="1.9" fill="#0DF189" />
-        <circle cx="18.9" cy="9.4" r="1.25" fill="#0DF189" />
       </svg>
     );
   }
