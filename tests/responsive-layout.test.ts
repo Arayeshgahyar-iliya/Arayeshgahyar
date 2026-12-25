@@ -121,8 +121,12 @@ test('header cart framed like hamburger, map emoji-free, store category dropdown
 
 test('home dropdown labels short and service categories expanded', () => {
   const home = read('src/pages/HomePage.tsx');
-  assert.match(home, /<option value="all">همه محله‌ها<\/option>/);
-  assert.match(home, /<option value="all">همه خدمات<\/option>/);
+  assert.match(home, /\{ value: 'all', label: 'همه محله‌ها' \}/);
+  assert.match(home, /\{ value: 'all', label: 'همه خدمات' \}/);
+  assert.match(home, /aria-label="جستجوی آرایشگاه"/);
+  assert.match(home, /function HomeFilterDropdown/);
+  assert.match(home, /role="listbox"/);
+  assert.doesNotMatch(home, /<select[\s\S]*?همه محله‌ها/);
   assert.doesNotMatch(home, /همه محله‌های شیراز|همه خدمات آرایشی/);
   const cats = read('src/lib/barberCategories.ts');
   for (const id of ['styling', 'brows', 'nails', 'massage']) assert.match(cats, new RegExp(`id: '${id}'`));
@@ -180,4 +184,6 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(store, /<CategoryIcon active=\{active\} compact \/>/);
   assert.doesNotMatch(store, />category<\/span>/);
   assert.match(store, /data-no-card-link className="relative z-\[2\] cursor-default select-text"/);
+  assert.match(css, /\.ay-support-btn \{[\s\S]*?radial-gradient[\s\S]*?#9333ea[\s\S]*?#4c1d95/);
+  assert.match(read('src/pages/SalonsPage.tsx'), /searchParams\.get\('q'\)/);
 });

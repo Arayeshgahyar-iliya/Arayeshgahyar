@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Layout } from '../components/Layout';
 import { PaginationControls } from '../components/PaginationControls';
@@ -10,6 +10,101 @@ import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
 import { SERVICE_FILTER_OPTIONS, matchesServiceFilter } from '../lib/barberCategories';
+import { matchesSearch } from '../lib/search';
+
+interface HomeFilterOption { value: string; label: string }
+
+function HomeFilterDropdown({
+  label,
+  icon,
+  value,
+  options,
+  open,
+  onToggle,
+  onChange,
+}: {
+  label: string;
+  icon: string;
+  value: string;
+  options: HomeFilterOption[];
+  open: boolean;
+  onToggle: () => void;
+  onChange: (value: string) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const selected = options.find((option) => option.value === value) ?? options[0];
+  const visibleOptions = query.trim()
+    ? options.filter((option) => matchesSearch(query, [option.label]))
+    : options;
+
+  useEffect(() => {
+    if (!open) setQuery('');
+  }, [open]);
+
+  return (
+    <div className="relative min-w-0">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={label}
+        onClick={onToggle}
+        className={`w-full min-w-0 min-h-[48px] px-2.5 rounded-xl border text-on-surface font-body text-body-sm sm:text-body-md flex items-center justify-between gap-1.5 active:scale-[0.99] transition ${
+          open
+            ? 'bg-surface-container border-gold-verified ring-1 ring-gold-verified'
+            : 'bg-surface-container-low border-outline-variant hover:border-primary'
+        }`}
+      >
+        <span className="inline-flex items-center gap-1.5 min-w-0">
+          <span className="material-symbols-outlined text-[19px] text-primary shrink-0" aria-hidden="true">{icon}</span>
+          <span className="truncate">{selected?.label}</span>
+        </span>
+        <span className={`material-symbols-outlined text-[20px] shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true">expand_more</span>
+      </button>
+      {open && (
+        <div
+          role="listbox"
+          aria-label={label}
+          className="absolute inset-x-0 top-[calc(100%+0.4rem)] z-50 rounded-2xl border border-outline bg-surface-container-low shadow-2xl p-1.5"
+        >
+          <div className="relative mb-1.5">
+            <span className="material-symbols-outlined text-primary text-[19px] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+            <input
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={label.includes('محله') ? 'جستجوی محله…' : 'جستجوی خدمت…'}
+              aria-label={label.includes('محله') ? 'جستجوی محله' : 'جستجوی خدمت'}
+              className="w-full min-h-[44px] pr-9 pl-2.5 rounded-xl bg-surface-container border border-outline-variant text-on-surface placeholder:text-on-surface-variant font-body text-body-sm focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+          </div>
+          <div className="max-h-[min(18rem,52dvh)] overflow-y-auto overscroll-contain">
+            {visibleOptions.length > 0 ? visibleOptions.map((option) => {
+              const active = option.value === value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="option"
+                  aria-selected={active}
+                  onClick={() => onChange(option.value)}
+                  className={`w-full min-h-[44px] px-2.5 rounded-xl font-label text-label-sm sm:text-label-md flex items-center justify-between gap-2 text-right ${
+                    active ? 'bg-primary text-on-primary' : 'text-pearl hover:bg-surface-container'
+                  }`}
+                >
+                  <span className="truncate">{option.label}</span>
+                  {active && <span className="material-symbols-outlined text-[19px] shrink-0" aria-hidden="true">check</span>}
+                </button>
+              );
+            }) : (
+              <p className="px-3 py-4 text-center font-body text-body-sm text-on-surface-variant">گزینه‌ای پیدا نشد.</p>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 type HomeShowcaseTab = 'salons' | 'store' | 'trust';
 
@@ -55,10 +150,30 @@ export function HomePage() {
     refreshBootstrap,
   } = useApp();
 
+  const [salonQuery, setSalonQuery] = useState('');
   const [neighborhood, setNeighborhood] = useState('all');
   const [service, setService] = useState('all');
+  const [filteredQuery, setFilteredQuery] = useState('');
   const [filteredNeighborhood, setFilteredNeighborhood] = useState('all');
   const [filteredService, setFilteredService] = useState('all');
+  const [openHomeFilter, setOpenHomeFilter] = useState<'neighborhood' | 'service' | null>(null);
+  const homeSearchRef = useRef<HTMLFormElement | null>(null);
+
+  useEffect(() => {
+    if (!openHomeFilter) return;
+    const onPointer = (event: PointerEvent) => {
+      if (!homeSearchRef.current?.contains(event.target as Node)) setOpenHomeFilter(null);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenHomeFilter(null);
+    };
+    document.addEventListener('pointerdown', onPointer);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onPointer);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [openHomeFilter]);
 
   const [activeShowcase, setActiveShowcase] = useState<HomeShowcaseTab>('salons');
   const [salonPage, setSalonPage] = useState(1);
@@ -98,9 +213,18 @@ export function HomePage() {
         const matchesNh = filteredNeighborhood === 'all' || s.neighborhood === filteredNeighborhood;
         const matchesSvc =
           filteredService === 'all' || (s.services || []).some((sv) => matchesServiceFilter(sv.name, filteredService));
-        return matchesNh && matchesSvc;
+        const matchesQuery =
+          !filteredQuery.trim() ||
+          matchesSearch(filteredQuery, [
+            s.name,
+            s.neighborhood,
+            s.address,
+            ...(s.services || []).map((sv) => sv.name),
+          ]) ||
+          (s.barbers || []).some((barber) => matchesSearch(filteredQuery, [barber.name, barber.specialty]));
+        return matchesNh && matchesSvc && matchesQuery;
       }),
-    [salons, womenEnabled, filteredNeighborhood, filteredService]
+    [salons, womenEnabled, filteredNeighborhood, filteredService, filteredQuery]
   );
 
   const salonsPerPage = 3;
@@ -120,6 +244,7 @@ export function HomePage() {
   );
 
   const salonsSearchParams = new URLSearchParams();
+  if (salonQuery.trim()) salonsSearchParams.set('q', salonQuery.trim());
   if (neighborhood !== 'all') salonsSearchParams.set('neighborhood', neighborhood);
   if (service !== 'all') salonsSearchParams.set('service', service);
   const salonsHref = salonsSearchParams.toString()
@@ -131,6 +256,8 @@ export function HomePage() {
 
   const handleQuickSearch = (e: React.FormEvent) => {
     e.preventDefault();
+    setOpenHomeFilter(null);
+    setFilteredQuery(salonQuery);
     setFilteredNeighborhood(neighborhood);
     setFilteredService(service);
     setSalonPage(1);
@@ -191,45 +318,56 @@ export function HomePage() {
               {/* Glassmorphic Quick Search Bar */}
               {appearance.showHeroQuickSearch !== false && (
                 <form
+                  ref={homeSearchRef}
                   onSubmit={handleQuickSearch}
                   aria-label="جست‌وجوی سریع آرایشگاه"
-                  className="bg-surface-container/75 backdrop-blur-md border border-outline/75 rounded-2xl p-2.5 grid grid-cols-2 sm:grid-cols-12 gap-2 shadow-lg"
+                  className="relative z-30 bg-surface-container/75 backdrop-blur-md border border-outline/75 rounded-2xl p-2.5 grid grid-cols-2 sm:grid-cols-12 gap-2 shadow-lg"
                 >
+                  <div className="col-span-2 sm:col-span-12 relative min-w-0">
+                    <span className="material-symbols-outlined text-primary text-[22px] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true">search</span>
+                    <input
+                      type="search"
+                      value={salonQuery}
+                      onChange={(event) => setSalonQuery(event.target.value)}
+                      placeholder="نام آرایشگاه، محله یا خدمت…"
+                      aria-label="جستجوی آرایشگاه"
+                      className="w-full min-w-0 min-h-[52px] pr-11 pl-3 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface placeholder:text-on-surface-variant font-body text-body-md focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
+                    />
+                  </div>
                   <div className="sm:col-span-5 min-w-0">
-                    <select
+                    <HomeFilterDropdown
+                      label="انتخاب محله در شیراز"
+                      icon="location_on"
                       value={neighborhood}
-                      onChange={(e) => setNeighborhood(e.target.value)}
-                      aria-label="انتخاب محله در شیراز"
-                      className="w-full min-w-0 min-h-[48px] px-2.5 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface font-body text-body-sm sm:text-body-md focus:border-gold-verified focus:outline-none truncate"
-                    >
-                      <option value="all">همه محله‌ها</option>
-                      {neighborhoodOptions.map((nh) => (
-                        <option key={nh} value={nh}>
-                          {nh}
-                        </option>
-                      ))}
-                    </select>
+                      options={[
+                        { value: 'all', label: 'همه محله‌ها' },
+                        ...neighborhoodOptions.map((nh) => ({ value: nh, label: nh })),
+                      ]}
+                      open={openHomeFilter === 'neighborhood'}
+                      onToggle={() => setOpenHomeFilter((current) => current === 'neighborhood' ? null : 'neighborhood')}
+                      onChange={(value) => { setNeighborhood(value); setOpenHomeFilter(null); }}
+                    />
                   </div>
-
                   <div className="sm:col-span-4 min-w-0">
-                    <select
+                    <HomeFilterDropdown
+                      label="انتخاب نوع خدمت"
+                      icon="content_cut"
                       value={service}
-                      onChange={(e) => setService(e.target.value)}
-                      aria-label="انتخاب نوع خدمت"
-                      className="w-full min-w-0 min-h-[48px] px-2.5 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface font-body text-body-sm sm:text-body-md focus:border-gold-verified focus:outline-none truncate"
-                    >
-                      <option value="all">همه خدمات</option>
-                      {SERVICE_FILTER_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>{opt.label}</option>
-                      ))}
-                    </select>
+                      options={[
+                        { value: 'all', label: 'همه خدمات' },
+                        ...SERVICE_FILTER_OPTIONS.map((opt) => ({ value: opt.value, label: opt.label })),
+                      ]}
+                      open={openHomeFilter === 'service'}
+                      onToggle={() => setOpenHomeFilter((current) => current === 'service' ? null : 'service')}
+                      onChange={(value) => { setService(value); setOpenHomeFilter(null); }}
+                    />
                   </div>
-
                   <div className="col-span-2 sm:col-span-3">
                     <button
                       type="submit"
-                      className="btn-cta-primary w-full min-h-[48px] px-4 rounded-xl font-label flex items-center justify-center whitespace-nowrap active:scale-[0.98] transition-transform"
+                      className="btn-cta-primary w-full min-h-[48px] px-4 rounded-xl font-label flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-[0.98] transition-transform"
                     >
+                      <span className="material-symbols-outlined text-[20px]" aria-hidden="true">search</span>
                       <span className="font-label text-label-lg">نمایش آرایشگاه‌ها</span>
                     </button>
                   </div>

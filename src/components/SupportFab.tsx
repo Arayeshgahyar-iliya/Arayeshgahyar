@@ -110,9 +110,9 @@ export function SupportFab() {
         aria-label={authUser ? "پشتیبانی" : "ورود برای پشتیبانی"}
         className="ay-support-btn inline-flex h-12 min-h-[48px] items-center gap-2 rounded-full ps-2 pe-4 font-label text-label-md font-bold"
       >
-        <span className="relative w-8 h-8 rounded-full bg-white/22 flex items-center justify-center shrink-0">
-          <HeaderIcon name="support" className="w-5 h-5" />
-          <span className="absolute -bottom-0.5 -left-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#7c3aed]" aria-hidden="true" />
+        <span className="relative w-8 h-8 rounded-full border border-white/45 bg-gradient-to-br from-white/40 via-white/18 to-fuchsia-300/25 shadow-[inset_0_1px_0_rgba(255,255,255,.65),0_5px_14px_-6px_rgba(76,29,149,.9)] flex items-center justify-center shrink-0">
+          <HeaderIcon name="support" className="w-5 h-5 drop-shadow-[0_1px_3px_rgba(76,29,149,.65)]" />
+          <span className="absolute -bottom-0.5 -left-0.5 w-2.5 h-2.5 rounded-full bg-emerald-300 border-2 border-[#6d28d9] shadow-[0_0_8px_rgba(110,231,183,.95)]" aria-hidden="true" />
         </span>
         <span>پشتیبانی</span>
       </button>
