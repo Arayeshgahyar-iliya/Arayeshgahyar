@@ -44,6 +44,22 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
   const [announcementDismissed, setAnnouncementDismissed] = useState<string | null>(() => {
     try { return window.localStorage.getItem('ay-announcement-dismissed'); } catch { return null; }
   });
+  // Truly frozen top bar: sticky silently failed on the owner's browser
+  // (overflow-x clip on html breaks it in some engines), so the
+  // announcement + header live in a fixed frame and a measured spacer
+  // keeps page content from sliding underneath it.
+  const topBarRef = useRef<HTMLDivElement | null>(null);
+  const [topBarHeight, setTopBarHeight] = useState(0);
+  useLayoutEffect(() => {
+    const el = topBarRef.current;
+    if (!el) return;
+    const measure = () => setTopBarHeight(el.offsetHeight);
+    measure();
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    observer?.observe(el);
+    window.addEventListener('resize', measure);
+    return () => { observer?.disconnect(); window.removeEventListener('resize', measure); };
+  }, []);
   // Internal links managed in the SEO panel, shown in the footer.
   const [seoLinks, setSeoLinks] = useState<SeoInternalLink[]>([]);
   useEffect(() => {
@@ -305,6 +321,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
         <div aria-hidden="true" style={glowStyle(appearance.glowColor, appearance.glowIntensity, appearance.glowSize)} className="ay-golden-glow pointer-events-none absolute inset-x-0 top-0 z-0" />
       )}
 
+      <div ref={topBarRef} className="ay-fixed-top">
       {siteSettings.showAnnouncement && siteSettings.announcementText &&
         announcementDismissed !== siteSettings.announcementText && (
         <div
@@ -326,8 +343,8 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
         </div>
       )}
 
-      {/* Sticky Glassmorphic Navbar */}
-      <header className="ay-shell-header sticky top-0 z-40 w-full">
+      {/* Frozen header: always visible while scrolling, phone and desktop. */}
+      <header className="ay-shell-header w-full">
         <div className="max-w-7xl mx-auto px-2 min-[400px]:px-3 sm:px-gutter-md md:px-gutter-lg h-12 sm:h-14 flex items-center gap-1 sm:gap-3">
           <Link
             to="/"
@@ -475,6 +492,8 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           </div>
         </nav>
       </header>
+      </div>
+      <div aria-hidden="true" style={{ height: topBarHeight }} />
 
       {/* Tools menu (hamburger): extra tools live here on mobile and
           desktop, grouped like a settings screen — titled groups,

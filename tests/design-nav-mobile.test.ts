@@ -369,8 +369,8 @@ test('header shows the logged-in name beside the account button', () => {
 });
 
 test('mobile header stays frozen while scrolling', () => {
-  assert.match(css, /\.ay-shell-header \{[^}]*position: sticky;[^}]*top: 0;[^}]*z-index: 40;/s);
-  assert.match(layout, /ay-shell-header sticky top-0 z-40/);
+  assert.match(css, /\.ay-fixed-top \{[^}]*position: fixed;[^}]*top: 0;[^}]*z-index: 40;/s);
+  assert.match(layout, /className=\"ay-fixed-top\"/);
 });
 
 test('clear cart: exact consequence, server endpoint, responsive button', () => {
