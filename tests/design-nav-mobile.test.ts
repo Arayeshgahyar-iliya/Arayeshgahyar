@@ -337,3 +337,13 @@ test('mobile header stays frozen while scrolling', () => {
   assert.match(css, /\.ay-shell-header \{[^}]*position: sticky;[^}]*top: 0;[^}]*z-index: 40;/s);
   assert.match(layout, /ay-shell-header sticky top-0 z-40/);
 });
+
+test('clear cart: exact consequence, server endpoint, responsive button', () => {
+  const drawer = readFileSync(new URL('../src/components/CartDrawer.tsx', import.meta.url), 'utf8');
+  const pub = readFileSync(new URL('../api/src/routes/public.ts', import.meta.url), 'utf8');
+  assert.ok(drawer.includes('خالی‌کردن سبد'));
+  assert.ok(drawer.includes('همه محصولات سبد خرید حذف شوند؟'));
+  assert.ok(drawer.includes('بله، تمام سبد را خالی کن'));
+  assert.ok(drawer.includes('سبد خرید بماند'));
+  assert.ok(pub.includes("router.delete('/cart'"));
+});
