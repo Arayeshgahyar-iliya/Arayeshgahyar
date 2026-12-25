@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
+import { HeaderIcon } from '../components/HeaderIcon';
 import { PlatformLogo } from '../components/PlatformLogo';
 import { ProductImage } from '../components/ProductImage';
 import { SafeImage } from '../components/SafeImage';
@@ -443,12 +444,12 @@ export default function ProductDetailPage() {
                 disabled={outOfStock || addingCart}
                 aria-busy={addingCart}
                 onClick={(event) => void handleAddToCart(event.currentTarget)}
-                className={`${cartAdded ? 'ay-cart-success ay-cart-added' : 'btn-cta-primary'} ay-cart-cta w-full min-h-[56px] px-3 rounded-2xl font-label text-label-lg flex items-center justify-center gap-2 disabled:opacity-50`}
+                className={`${cartAdded ? 'ay-cart-success ay-cart-added' : 'btn-cta-primary'} ay-cart-cta ay-add-cart-btn w-full min-h-[56px] rounded-2xl font-label font-bold text-label-lg flex items-center justify-center gap-2 disabled:opacity-50`}
               >
                 <span data-cart-icon className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,.45)]" aria-hidden="true">
                   <span className="material-symbols-outlined ay-cart-icon text-[27px] leading-none">{cartAdded ? 'check_circle' : 'shopping_bag'}</span>
                 </span>
-                <span>{outOfStock ? 'ناموجود' : addingCart ? 'در حال افزودن…' : cartAdded ? 'به سبد خرید اضافه شد' : 'افزودن به سبد خرید'}</span>
+                <span className="ay-add-cart-label" style={{ fontSize: 16 }}>{outOfStock ? 'ناموجود' : addingCart ? 'در حال افزودن…' : cartAdded ? 'به سبد خرید اضافه شد' : 'افزودن به سبد خرید'}</span>
               </button>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -500,9 +501,10 @@ export default function ProductDetailPage() {
                   setOrderCode(null);
                   setOrdError(null);
                 }}
-                className="min-h-[44px] px-4 font-label text-label-md text-primary hover:underline underline-offset-4 flex items-center justify-center disabled:opacity-50"
+                className="min-h-[48px] px-4 rounded-xl border border-gold-verified/45 bg-gold-verified/10 font-label font-bold text-label-md text-pearl hover:border-gold-verified flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                سفارش سریع بدون سبد خرید
+                <HeaderIcon name="bolt" className="w-[22px] h-[22px] shrink-0 text-gold-verified" />
+                <span>سفارش سریع بدون سبد خرید</span>
               </button>
             </div>
 
@@ -677,10 +679,10 @@ export default function ProductDetailPage() {
             disabled={outOfStock || addingCart}
             aria-busy={addingCart}
             onClick={(event) => void handleAddToCart(event.currentTarget)}
-            className={`${cartAdded ? 'ay-cart-success ay-cart-added' : 'btn-cta-primary'} ay-cart-cta flex-1 min-h-[52px] px-3 rounded-2xl font-label text-label-lg flex items-center justify-center gap-2 disabled:opacity-50`}
+            className={`${cartAdded ? 'ay-cart-success ay-cart-added' : 'btn-cta-primary'} ay-cart-cta ay-add-cart-btn flex-1 min-w-0 min-h-[52px] rounded-2xl font-label font-bold flex items-center justify-center gap-1.5 disabled:opacity-50`}
           >
             <span data-cart-icon className="material-symbols-outlined text-[25px] leading-none" aria-hidden="true">{cartAdded ? 'check_circle' : 'shopping_bag'}</span>
-            <span aria-live="polite">{outOfStock ? 'ناموجود' : addingCart ? 'در حال افزودن…' : cartAdded ? 'اضافه شد' : 'افزودن به سبد'}</span>
+            <span className="ay-add-cart-label" aria-live="polite">{outOfStock ? 'ناموجود' : addingCart ? 'در حال افزودن…' : cartAdded ? 'اضافه شد' : 'افزودن به سبد'}</span>
           </button>
         </div>
 

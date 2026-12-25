@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
+import { HeaderIcon } from '../components/HeaderIcon';
 import { PaginationControls } from '../components/PaginationControls';
 import { PlatformLogo } from '../components/PlatformLogo';
 import { StatusAlert } from '../components/StatusAlert';
@@ -794,12 +795,12 @@ export default function StorePage() {
                               disabled={outOfStock || addingId === product.id}
                               aria-busy={addingId === product.id}
                               onClick={(event) => void handleAddToCart(product, event.currentTarget)}
-                              className={`${addedId === product.id ? 'ay-cart-success ay-cart-added' : 'btn-cta-emerald'} w-full min-w-0 min-h-[48px] px-2 rounded-xl font-label font-bold text-label-md flex items-center justify-center gap-1.5 text-center disabled:opacity-50 active:scale-[0.98] transition`}
+                              className={`${addedId === product.id ? 'ay-cart-success ay-cart-added' : 'btn-cta-emerald'} ay-add-cart-btn w-full min-w-0 min-h-[48px] rounded-xl font-label font-bold flex items-center justify-center gap-1.5 text-center disabled:opacity-50 active:scale-[0.98] transition`}
                             >
                               <span data-cart-icon className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,.45)]" aria-hidden="true">
                                 <span className="material-symbols-outlined text-[23px] leading-none">{addedId === product.id ? 'check_circle' : 'shopping_bag'}</span>
                               </span>
-                              <span className="truncate" aria-live="polite">
+                              <span className="ay-add-cart-label" aria-live="polite">
                                 {outOfStock
                                   ? 'ناموجود'
                                   : addingId === product.id
@@ -835,7 +836,7 @@ export default function StorePage() {
                               }}
                               className="w-full min-w-0 min-h-[44px] px-2 rounded-xl border border-outline-variant bg-surface-container-low text-on-surface-variant hover:text-pearl hover:border-outline font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1 text-center disabled:opacity-50 active:scale-[0.98] transition"
                             >
-                              <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">bolt</span>
+                              <HeaderIcon name="bolt" className="w-[22px] h-[22px] shrink-0 text-gold-verified" />
                               <span>سفارش سریع</span>
                             </button>
                           </div>

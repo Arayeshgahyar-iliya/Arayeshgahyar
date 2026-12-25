@@ -109,7 +109,7 @@ test('header cart framed like hamburger, map emoji-free, store category dropdown
   const css = read('src/index.css');
   assert.match(read('src/components/Layout.tsx'), /ay-icon-btn ay-cart-btn/);
   assert.match(css, /\.ay-cart-btn \{[^}]*border: 2px solid/);
-  assert.match(css, /\.ay-icon-btn\.ay-cart-btn svg \{ width: clamp\(39px/);
+  assert.match(css, /\.ay-icon-btn\.ay-cart-btn svg \{ width: clamp\(36px/);
   assert.match(css, /\.ay-cart-btn \{[\s\S]*?linear-gradient\(145deg, #f4da88[\s\S]*?border: 2px solid var\(--color-gold-verified\)/);
   const salons = read('src/pages/SalonsPage.tsx');
   assert.doesNotMatch(salons, /🧭|📍|💈|⭐|📅|✂️/);
@@ -155,7 +155,7 @@ test('mobile product card actions stack by colour priority', () => {
   assert.ok(cart > 0 && cart < payment && payment < quick, 'cart, then telegram payment, then quick order');
   const actions = store.slice(cart, quick + 900);
   assert.doesNotMatch(actions, /grid-cols-2/);
-  assert.match(actions, /btn-cta-emerald'\} w-full[^"]*min-h-\[48px\][^"]*font-bold/);
+  assert.match(actions, /btn-cta-emerald'\} ay-add-cart-btn w-full[^"]*min-h-\[48px\][^"]*font-bold/);
   assert.match(actions, /btn-cta-telegram w-full[^"]*min-h-\[46px\]/);
   assert.match(actions, /w-full[^"]*min-h-\[44px\][^"]*border-outline-variant bg-surface-container-low text-on-surface-variant/);
   assert.doesNotMatch(actions, /border-\[#10b981\][^"]*bg-\[#10b981\]/);
@@ -180,15 +180,15 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(store, /flyCartIconToHeader\(source\)/);
   assert.match(store, /ay-cart-success ay-cart-added/);
   assert.match(detail, /flyCartIconToHeader\(source\)/);
-  assert.match(css, /\.ay-fly-cart \{[\s\S]*?#f97316/);
-  assert.match(css, /\.ay-cart-success \{[\s\S]*?#fb923c/);
+  assert.match(css, /\.ay-fly-cart \{[\s\S]*?#19b8d6/);
+  assert.match(css, /\.ay-cart-success \{[\s\S]*?#19b8d6/);
   assert.match(css, /\.ay-heart-burst, \.ay-fly-cart \{ display: none !important; \}/);
   assert.match(store, /function CategoryIcon/);
   assert.match(store, /<CategoryIcon \/>/);
   assert.match(store, /<CategoryIcon active=\{active\} compact \/>/);
   assert.doesNotMatch(store, />category<\/span>/);
   assert.match(store, /data-no-card-link className="relative z-\[2\] cursor-default select-text"/);
-  assert.match(css, /\.ay-support-btn \{[\s\S]*?radial-gradient[\s\S]*?#9333ea[\s\S]*?#4c1d95/);
+  assert.match(css, /\.ay-support-btn \{[\s\S]*?radial-gradient[\s\S]*?#d8b4fe[\s\S]*?#9b7ed9/);
   assert.match(read('src/pages/SalonsPage.tsx'), /searchParams\.get\('q'\)/);
   const migration = read('migrations/0036_current_product_names_specs.sql');
   for (const name of ['پیش‌بند اصلاح هاوایی مدل 03', 'قیچی اصلاح کوبالت مدل XZ', 'ماشین اصلاح وال Vapor Edition', 'واکس مو ردوان مدل S020', 'سشوار حرفه‌ای فیلیپس BHD274']) {
@@ -207,5 +207,5 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(read('src/pages/ProductDetailPage.tsx'), /mx-auto w-fit max-w-full overflow-hidden rounded-2xl/);
   assert.match(read('src/components/ProductImage.tsx'), /relative mx-auto block h-auto/);
   assert.match(layout, /lg:justify-center/);
-  assert.match(css, /transition: transform 460ms/);
+  assert.match(css, /transition: transform 380ms/);
 });

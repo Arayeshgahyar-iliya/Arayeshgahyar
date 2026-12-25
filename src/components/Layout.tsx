@@ -129,8 +129,29 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
   const [pageLoadedAt] = useState(() => Date.now());
   const [cartReminderDismissed, setCartReminderDismissed] = useState(false);
+  const [cartReminderShow, setCartReminderShow] = useState(false);
+  const cartReminderCountedRef = useRef('');
   const storeEnabled = featureFlags.store !== false;
   const cartCount = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+  // Abandoned-cart reminder: at most twice per cart, ever (persisted),
+  // so it never nags on every visit.
+  useEffect(() => {
+    const eligible = storeEnabled && cart.items.length > 0 && cartSavedAt > 0 && cartSavedAt < pageLoadedAt - 1000;
+    if (!eligible) return;
+    const signature = cart.items.map((i) => `${i.productId}:${i.quantity}`).join('|');
+    if (cartReminderCountedRef.current === signature) return;
+    cartReminderCountedRef.current = signature;
+    try {
+      const key = 'ay-cart-reminder';
+      const saved = JSON.parse(localStorage.getItem(key) || '{}') as { sig?: string; count?: number };
+      const count = saved.sig === signature ? (saved.count || 0) : 0;
+      if (count >= 2) { setCartReminderShow(false); return; }
+      localStorage.setItem(key, JSON.stringify({ sig: signature, count: count + 1 }));
+      setCartReminderShow(true);
+    } catch {
+      setCartReminderShow(true);
+    }
+  }, [storeEnabled, cart.items, cartSavedAt, pageLoadedAt]);
   const appearance = siteSettings.appearance;
   const siteLogoUrl = resolveSiteLogo(siteSettings);
   const showLogo = !appearance.hideSiteLogo;
@@ -401,7 +422,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
         <nav aria-label="دسته‌بندی‌های اصلی">
           <div ref={railRef} className="ay-rail ay-nav-rail ay-shell-pad relative max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg flex items-center lg:justify-center gap-1 overflow-x-auto">
             {indicator && (
-              <span aria-hidden="true" className="ay-nav-indicator" style={{ transform: `translateX(${indicator.left}px)`, width: indicator.width }} />
+              <span aria-hidden="true" className="ay-nav-indicator" style={{ transform: `translateX(${indicator.left}px) scaleX(${indicator.width / 100})` }} />
             )}
             {navItems.map((item) => {
               const active = item.match(pathname);
@@ -819,7 +840,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
         </nav>
       )}
 
-      {storeEnabled && !cartDrawerOpen && !cartReminderDismissed && cart.items.length > 0 && cartSavedAt > 0 && cartSavedAt < pageLoadedAt - 1000 && (
+      {storeEnabled && cartReminderShow && !cartDrawerOpen && !cartReminderDismissed && cart.items.length > 0 && (
         <div role="status" className="ay-details-panel fixed z-40 inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[380px] rounded-3xl border border-primary/45 bg-surface-container-high/95 backdrop-blur-md shadow-2xl p-3.5 flex flex-col gap-2.5">
           <div className="flex items-start gap-2.5">
             <span className="material-symbols-outlined text-primary text-[26px] shrink-0" aria-hidden="true">shopping_bag</span>
