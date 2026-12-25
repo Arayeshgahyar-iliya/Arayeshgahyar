@@ -1023,10 +1023,11 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
     for (const rc of recoveryCodes) {
       const hash = await hashWithPepper(rc.trim().toUpperCase(), c.env.SESSION_PEPPER);
+      const codeEnc = await encryptSecret(rc, encKey);
       stmts.push(
         c.env.DB.prepare(
-          `INSERT INTO totp_recovery_codes (id, user_id, code_hash) VALUES (?, ?, ?)`
-        ).bind(newUlid(), user.id, hash)
+          `INSERT INTO totp_recovery_codes (id, user_id, code_hash, code_enc) VALUES (?, ?, ?, ?)`
+        ).bind(newUlid(), user.id, hash, codeEnc)
       );
     }
     await c.env.DB.batch(stmts);
@@ -1040,6 +1041,88 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     });
 
     return c.json({ ok: true, recoveryCodes, emailOtpEnabled: emailOtpAutoEnabled || row.otp_2fa_enabled === 1, emailOtpAutoEnabled });
+  });
+
+  // View backup codes with used/unused state. Codes are stored
+  // AES-256-GCM encrypted beside their hash; showing them requires the
+  // account password again, and verification still uses only the hash.
+  router.post('/2fa/recovery-codes/view', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const allowed = await checkRateLimit(c, '2fa_recovery_view', user.id, 8, 600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تلاش بیش از حد مجاز.' }, 429);
+    const body = await readJsonBody(c);
+    const password = String(body?.password ?? '');
+    const row = await c.env.DB.prepare(`SELECT password_hash FROM users WHERE id = ?`)
+      .bind(user.id).first<{ password_hash: string | null }>();
+    if (!row?.password_hash || !(await verifyPassword(password, row.password_hash, c.env.SESSION_PEPPER))) {
+      return c.json({ error: 'invalid_password', message: 'رمز عبور فعلی نادرست است.' }, 401);
+    }
+    const encKey = c.env.TOTP_ENCRYPTION_KEY || c.env.SESSION_PEPPER;
+    const rows = await c.env.DB.prepare(
+      `SELECT code_enc, used_at FROM totp_recovery_codes WHERE user_id = ? ORDER BY created_at, id`
+    ).bind(user.id).all<{ code_enc: string | null; used_at: string | null }>();
+    const codes = [];
+    for (const r of rows.results || []) {
+      let code: string | null = null;
+      if (r.code_enc) {
+        try { code = await decryptSecret(r.code_enc, encKey); } catch { code = null; }
+      }
+      codes.push({ code, used: Boolean(r.used_at) });
+    }
+    return c.json({ ok: true, codes });
+  });
+
+  // Regenerate a fresh set of backup codes automatically. Requires the
+  // password plus a current second-factor code, like disabling 2FA.
+  router.post('/2fa/recovery-codes/regenerate', requireAuth(), async (c: AppContext) => {
+    const user = c.get('authUser')!;
+    const allowed = await checkRateLimit(c, '2fa_recovery_regen', user.id, 5, 900);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تلاش بیش از حد مجاز.' }, 429);
+    const body = await readJsonBody(c);
+    const password = String(body?.password ?? '');
+    const code = normalizeDigits(String(body?.code ?? '')).replace(/\s+/g, '').toUpperCase();
+    const row = await c.env.DB.prepare(
+      `SELECT password_hash, totp_secret_enc, totp_enabled, otp_2fa_enabled, email, full_name FROM users WHERE id = ?`
+    ).bind(user.id).first<{ password_hash: string | null; totp_secret_enc: string | null; totp_enabled: number; otp_2fa_enabled: number; email: string | null; full_name: string }>();
+    if (!row?.password_hash || !(await verifyPassword(password, row.password_hash, c.env.SESSION_PEPPER))) {
+      return c.json({ error: 'invalid_password', message: 'رمز عبور فعلی نادرست است.' }, 401);
+    }
+    if (row.totp_enabled !== 1 && row.otp_2fa_enabled !== 1) {
+      return c.json({ error: '2fa_not_enabled', message: 'ورود دو مرحله‌ای فعال نیست.' }, 400);
+    }
+    let codeOk = false;
+    if (row.otp_2fa_enabled === 1 && /^\d{6}$/.test(code)) {
+      codeOk = await consumeEmailOtp2fa(c, {
+        id: user.id, email: row.email, full_name: row.full_name,
+        totp_enabled: row.totp_enabled, otp_2fa_enabled: row.otp_2fa_enabled,
+      }, 'login', code);
+    }
+    if (!codeOk && row.totp_secret_enc && /^\d{6}$/.test(code)) {
+      const encKey = c.env.TOTP_ENCRYPTION_KEY || c.env.SESSION_PEPPER;
+      const secret = await decryptSecret(row.totp_secret_enc, encKey);
+      codeOk = await verifyTotpCode(secret, code);
+    }
+    if (!codeOk) {
+      return c.json({ error: 'invalid_totp', message: 'کد فعلی برنامه کدساز یا کد تأیید ایمیل را وارد کنید.' }, 401);
+    }
+    const encKey = c.env.TOTP_ENCRYPTION_KEY || c.env.SESSION_PEPPER;
+    const recoveryCodes = generateRecoveryCodes(8);
+    const stmts = [c.env.DB.prepare(`DELETE FROM totp_recovery_codes WHERE user_id = ?`).bind(user.id)];
+    for (const rc of recoveryCodes) {
+      const hash = await hashWithPepper(rc.trim().toUpperCase(), c.env.SESSION_PEPPER);
+      const codeEnc = await encryptSecret(rc, encKey);
+      stmts.push(
+        c.env.DB.prepare(
+          `INSERT INTO totp_recovery_codes (id, user_id, code_hash, code_enc) VALUES (?, ?, ?, ?)`
+        ).bind(newUlid(), user.id, hash, codeEnc)
+      );
+    }
+    await c.env.DB.batch(stmts);
+    await writeAuditLog(c, {
+      actorUserId: user.id, actorRole: user.role,
+      action: '2FA_RECOVERY_REGENERATED', targetType: 'users', targetId: user.id,
+    });
+    return c.json({ ok: true, codes: recoveryCodes.map((code) => ({ code, used: false })) });
   });
 
   router.post('/2fa/disable', requireAuth(), async (c: AppContext) => {

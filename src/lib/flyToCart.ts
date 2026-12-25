@@ -101,19 +101,18 @@ export function flyCartIconToHeader(
     'position:fixed', 'left:0', 'top:0', 'z-index:2147483000',
     `width:${size}px`, `height:${size}px`,
     'border-radius:999px', 'display:grid', 'place-items:center',
-    'pointer-events:none', 'color:#06202b', 'opacity:0.01',
+    'pointer-events:none', 'color:#ffffff', 'opacity:0.01',
     `transform:translate3d(${start.x}px,${start.y}px,0) translate(-50%,-50%) scale(.72)`,
-    'background:radial-gradient(circle at 32% 28%, #f4da88 0%, #e5c158 34%, #19b8d6 78%, #0e7ea8 100%)',
-    'border:1px solid rgba(244,218,136,.9)',
-    'box-shadow:0 0 0 5px rgba(25,230,230,.16),0 14px 34px -8px rgba(14,126,168,.8),0 0 28px rgba(229,193,88,.55)',
+    'background:#0d7d8c',
+    'border:1px solid rgba(25,230,230,.35)',
+    'box-shadow:0 10px 24px -12px rgba(13,125,140,.85)',
     'will-change:transform,opacity',
   ].join(';');
+  // The flying icon is the shopping-bag icon from beside the button.
   flyer.innerHTML =
-    '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    '<path d="M6.1 8h13.2l-1.25 7.15a2.05 2.05 0 0 1-2.02 1.7H9.15a2.05 2.05 0 0 1-2.01-1.6L5.05 5.05A1.55 1.55 0 0 0 3.53 3.8H2.8" fill="currentColor" fill-opacity="0.18"/>' +
-    '<path d="M9.45 10.1v4.45M12.85 10.1v4.45M16.25 10.1v4.45" stroke-width="1.35" opacity="0.75"/>' +
-    '<circle cx="9.35" cy="20.15" r="1.45" fill="currentColor" stroke="none"/>' +
-    '<circle cx="17.15" cy="20.15" r="1.45" fill="currentColor" stroke="none"/></svg>';
+    '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M5.5 8h13l-1.05 11.1a1.8 1.8 0 0 1-1.79 1.65H8.34a1.8 1.8 0 0 1-1.79-1.65L5.5 8Z" fill="currentColor" fill-opacity="0.16"/>' +
+    '<path d="M8.8 10.2V6.9a3.2 3.2 0 0 1 6.4 0v3.3"/></svg>';
   document.body.appendChild(flyer);
   activeFlyer = flyer;
   activeIcon = icon;

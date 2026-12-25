@@ -905,32 +905,25 @@ img, video, canvas, svg { max-width: 100%; }
     position: fixed; left: 0; top: 0; z-index: 90;
     width: 48px; height: 48px; border-radius: 999px;
     display: grid; place-items: center; pointer-events: none;
-    color: #06202b;
-    background: radial-gradient(circle at 32% 28%, #f4da88 0%, #e5c158 34%, #19b8d6 78%, #0e7ea8 100%);
-    border: 1px solid rgba(244, 218, 136, .9);
-    box-shadow:
-      0 0 0 5px rgba(25, 230, 230, .16),
-      0 14px 34px -8px rgba(14, 126, 168, .8),
-      0 0 28px rgba(229, 193, 88, .55),
-      inset 0 1px 0 rgba(255, 255, 255, .55);
+    color: #ffffff;
+    background: #0d7d8c;
+    border: 1px solid rgba(25, 230, 230, .35);
+    box-shadow: 0 10px 24px -12px rgba(13, 125, 140, .85);
     will-change: transform, opacity;
   }
-  .ay-fly-cart svg { width: 30px; height: 30px; filter: drop-shadow(0 2px 5px rgba(6, 32, 43, .35)); }
+  .ay-fly-cart svg { width: 26px; height: 26px; }
   .ay-cart-success {
-    background-image: linear-gradient(135deg, #19b8d6, #0e7ea8 55%, #0a5f83) !important;
-    background-color: #0e7ea8 !important;
+    background-image: none !important;
+    background-color: #0a3d5c !important;
     color: #ffffff !important;
-    border: 1px solid rgba(229, 193, 88, .85) !important;
-    box-shadow:
-      0 12px 30px -12px rgba(14, 126, 168, .9),
-      0 0 24px -6px rgba(25, 230, 230, .55),
-      inset 0 1px 0 rgba(255, 255, 255, .5) !important;
+    border: 1px solid rgba(25, 230, 230, .3) !important;
+    box-shadow: 0 6px 16px -10px rgba(10, 61, 92, .8) !important;
   }
   .ay-cart-target-pulse { animation: ay-cart-target-pulse 640ms cubic-bezier(.34,1.56,.64,1); }
   /* Cart button colour by moment: idle = site blue, busy = gold,
      in-cart = deep blue with gold edge (remove), flying return = muted. */
-  .ay-cart-busy { background-image: linear-gradient(135deg, #f4da88, #e5c158) !important; background-color: #e5c158 !important; color: #3a2b00 !important; border: 1px solid rgba(244,218,136,.9) !important; }
-  .ay-fly-cart-return { background: radial-gradient(circle at 32% 28%, #bfeef7 0%, #19b8d6 55%, #0a5f83 100%); border-color: rgba(25,230,230,.8); }
+  .ay-cart-busy { background-image: none !important; background-color: #c9a94e !important; color: #2e2403 !important; border: 1px solid rgba(201,169,78,.5) !important; box-shadow: none !important; }
+  .ay-fly-cart-return { background: #0a3d5c; border-color: rgba(25,230,230,.35); }
   /* Icon beside the label: rises away when added, drops back when removed. */
   .ay-cart-icon-slot { display: inline-flex; align-items: center; justify-content: center; overflow: hidden; transition: width 420ms cubic-bezier(.22,1,.36,1), opacity 320ms ease, transform 420ms cubic-bezier(.22,1,.36,1), margin 420ms ease; }
   .ay-cart-icon-gone { width: 0 !important; opacity: 0; transform: translateY(-22px) scale(.7); margin-inline: -3px; pointer-events: none; }
@@ -1655,54 +1648,33 @@ html[data-theme="light"] select {
   .ay-product-grid { gap: 8px; }
 }
 
-/* Add-to-cart is the one action that must catch the eye first: the
-   site's own vivid cyan (#19e6e6) flowing into deep blue, a clear gold
-   rim and a warm cyan-gold glow, so it outranks every other button on
-   the card in both themes while staying inside the brand. Busy stays
-   gold, in-cart stays deep blue, so the three moments read instantly. */
+/* Add-to-cart: chic, minimal, harmonious. One flat site-blue surface,
+   a hairline edge and a single soft shadow — no gold rim, no glow,
+   no gloss. Busy stays muted gold, in-cart stays deep navy. */
 .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-busy) {
-  background-image:
-    radial-gradient(130% 170% at 14% -30%, rgba(255,255,255,.5) 0%, rgba(255,255,255,0) 46%),
-    linear-gradient(135deg, #19e6e6 0%, #06b6d4 34%, #0284c7 68%, #075985 100%) !important;
-  background-color: #0284c7 !important;
+  background-image: none !important;
+  background-color: #0d7d8c !important;
   color: #ffffff !important;
-  border: 1.5px solid rgba(244, 218, 136, .95) !important;
-  box-shadow:
-    0 12px 30px -10px rgba(2, 132, 199, 1),
-    0 0 0 1px rgba(25, 230, 230, .35),
-    0 0 28px -6px rgba(25, 230, 230, .9),
-    0 6px 22px -8px rgba(229, 193, 88, .65),
-    inset 0 1px 0 rgba(255,255,255,.65),
-    inset 0 -10px 20px rgba(7, 89, 133, .45) !important;
-  text-shadow: 0 1px 3px rgba(3, 32, 43, .45);
+  border: 1px solid rgba(25, 230, 230, .28) !important;
+  box-shadow: 0 6px 16px -10px rgba(13, 125, 140, .8) !important;
+  text-shadow: none;
+  letter-spacing: 0;
 }
 .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-busy):hover:not(:disabled) {
-  filter: brightness(1.12) saturate(1.08);
-  box-shadow:
-    0 16px 36px -10px rgba(2, 132, 199, 1),
-    0 0 0 1px rgba(25, 230, 230, .5),
-    0 0 38px -4px rgba(25, 230, 230, 1),
-    0 8px 26px -8px rgba(229, 193, 88, .8),
-    inset 0 1px 0 rgba(255,255,255,.7),
-    inset 0 -10px 20px rgba(7, 89, 133, .4) !important;
+  background-color: #0a6b79 !important;
+  box-shadow: 0 8px 18px -10px rgba(13, 125, 140, .85) !important;
 }
 .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-busy):active:not(:disabled) {
-  filter: brightness(1.04);
+  background-color: #085a66 !important;
 }
-.ay-add-cart-btn .ay-cart-icon-slot { color: #ffffff; filter: drop-shadow(0 1px 3px rgba(3,32,43,.5)); }
+.ay-add-cart-btn .ay-cart-icon-slot { color: #ffffff; filter: none; }
 html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-busy) {
-  /* Same brand flow, a shade deeper so it still pops on the light page. */
-  background-image:
-    radial-gradient(130% 170% at 14% -30%, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 46%),
-    linear-gradient(135deg, #06c8d8 0%, #0891b2 36%, #0369a1 72%, #0c4a6e 100%) !important;
-  border-color: rgba(212, 175, 55, .95) !important;
-  box-shadow:
-    0 12px 28px -10px rgba(3, 105, 161, .95),
-    0 0 0 1px rgba(6, 182, 212, .4),
-    0 0 24px -6px rgba(6, 182, 212, .85),
-    0 6px 20px -8px rgba(212, 175, 55, .6),
-    inset 0 1px 0 rgba(255,255,255,.65),
-    inset 0 -10px 20px rgba(12, 74, 110, .45) !important;
+  background-color: #005a8f !important;
+  border-color: rgba(0, 90, 143, .25) !important;
+  box-shadow: 0 6px 16px -10px rgba(0, 90, 143, .7) !important;
+}
+html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-busy):hover:not(:disabled) {
+  background-color: #004e7d !important;
 }
 /* Salon cards on phones: full-width, no wasted side margin. */
 @media (max-width: 639px) {
@@ -1961,4 +1933,33 @@ input[type="password"]::placeholder {
 }
 @media (prefers-reduced-motion: reduce) {
   .ay-header-nav, .ay-mobile-dock { transition: none !important; }
+}
+
+/* Small chic crescent switch for the email-code 2FA option. */
+.ay-crescent-switch {
+  position: relative; width: 2.75rem; height: 1.5rem; flex: none;
+  border-radius: 999px; border: 1px solid var(--color-outline);
+  background: var(--color-surface-container);
+  transition: background .25s ease, border-color .25s ease;
+}
+.ay-crescent-switch:disabled { opacity: .5; }
+.ay-crescent-switch.is-on {
+  border-color: rgb(25 230 230 / .65);
+  background: linear-gradient(120deg, #0e7490, #155e9c);
+  box-shadow: 0 4px 14px -6px rgb(25 230 230 / .55);
+}
+.ay-crescent-knob {
+  position: absolute; top: 50%; right: .1875rem;
+  width: 1.125rem; height: 1.125rem; border-radius: 999px;
+  transform: translateY(-50%);
+  background: transparent;
+  box-shadow: inset -5px 2px 0 0 #cbd5e1;
+  transition: right .25s ease, box-shadow .25s ease;
+}
+.ay-crescent-switch.is-on .ay-crescent-knob {
+  right: calc(100% - 1.3125rem);
+  box-shadow: inset -5px 2px 0 0 #f4da88;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ay-crescent-switch, .ay-crescent-knob { transition: none; }
 }

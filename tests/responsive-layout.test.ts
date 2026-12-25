@@ -220,8 +220,8 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(read('src/lib/useCartToggle.ts'), /flyCartIconToHeader\(source, removing \? 'remove' : 'add'\)/);
   assert.match(store, /ay-cart-success ay-cart-added/);
   assert.match(detail, /cartToggle\.toggle\(product, source, ordQty, openDrawerAfter\)/);
-  assert.match(css, /\.ay-fly-cart \{[\s\S]*?#19b8d6/);
-  assert.match(css, /\.ay-cart-success \{[\s\S]*?#19b8d6/);
+  assert.match(css, /\.ay-fly-cart \{[\s\S]*?#0d7d8c/);
+  assert.match(css, /\.ay-cart-success \{[\s\S]*?#0a3d5c/);
   assert.doesNotMatch(css, /\.ay-fly-cart \{ display: none/);
   assert.match(store, /function CategoryIcon/);
   assert.match(store, /<CategoryIcon \/>/);
@@ -299,9 +299,9 @@ test('return flight survives the add flight finishing and lands beside the label
   assert.match(read('src/pages/ProductDetailPage.tsx'), /const iconGone = cartAnim \? false : cartAdded;/);
 });
 
-test('add-to-cart colour catches the eye and salon cards are full-width on phones', () => {
+test('add-to-cart is chic minimal flat site blue and salon cards are full-width on phones', () => {
   const css = read('src/index.css');
-  assert.match(css, /\.ay-add-cart-btn:not\(\.ay-cart-success\):not\(\.ay-cart-busy\) \{[\s\S]*?#19e6e6[\s\S]*?#075985[\s\S]*?244, 218, 136/);
+  assert.match(css, /\.ay-add-cart-btn:not\(\.ay-cart-success\):not\(\.ay-cart-busy\) \{[\s\S]*?background-image: none !important;[\s\S]*?background-color: #0d7d8c !important;/);
   const home = read('src/pages/HomePage.tsx');
   assert.match(home, /ay-salon-card[^"]*flex flex-col/);
   assert.match(home, /w-full h-44 min-\[400px\]:h-52/);

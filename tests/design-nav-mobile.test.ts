@@ -241,7 +241,7 @@ test('cart icons, calm stable fly animation, drawer hierarchy, full add label', 
   assert.match(fly, /restoreIcon\(icon\);/);
   // Blue/gold identity, no orange.
   assert.doesNotMatch(css, /#f97316|249, 115, 22/);
-  assert.match(css, /ay-fly-cart \{[\s\S]*?#19b8d6/);
+  assert.match(css, /ay-fly-cart \{[\s\S]*?#0d7d8c/);
   // Drawer hierarchy + full add-to-cart label on mobile.
   assert.match(drawer, /ay-cart-drawer/);
   assert.match(css, /\.ay-cart-total \{ font-size: 18px/);
