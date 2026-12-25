@@ -37,6 +37,7 @@ import {
   PanelSwitcherBar,
 } from '../components/dashboard/PanelIdentityBanner';
 import { PanelToolSearch } from '../components/dashboard/PanelToolSearch';
+import { PanelHeading, PanelMobileMenu, PanelStat, SettingsGroup, SettingsRow } from '../components/dashboard/PanelSettings';
 import { PORTAL_ROUTES } from '../lib/routes';
 import { resolveSiteLogo } from '../lib/telegram';
 import { AppointmentChat } from '../components/AppointmentChat';
@@ -672,7 +673,7 @@ export default function BarberPanelPage() {
                 value={selectedSalonId || salonId}
                 onChange={(e) => setSelectedSalonId(e.target.value)}
                 aria-label="انتخاب سالن فعال"
-                className="min-h-[38px] w-[104px] min-[400px]:w-[128px] sm:w-auto sm:max-w-[200px] px-1.5 sm:px-2.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-[12px] sm:text-label-sm truncate min-w-0"
+                className="min-h-[44px] w-[104px] min-[400px]:w-[128px] sm:w-auto sm:max-w-[200px] px-1.5 sm:px-2.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-[12px] sm:text-label-sm truncate min-w-0"
               >
                 {accessibleSalons.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -697,14 +698,14 @@ export default function BarberPanelPage() {
             {isVerified && <VerifiedBadge className="hidden xl:inline-flex" />}
             <Link
               to="/"
-              className="min-h-[38px] px-3 sm:px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hidden md:inline-flex items-center hover:border-[#32c48d]"
+              className="min-h-[44px] px-3 sm:px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hidden md:inline-flex items-center hover:border-[#32c48d]"
             >
               سایت
             </Link>
             <button
               type="button"
               onClick={() => void logout().then(() => navigate('/login'))}
-              className="min-h-[38px] px-2.5 sm:px-3 rounded-xl bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-2.5 sm:px-3 rounded-xl bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error whitespace-nowrap shrink-0"
             >
               خروج
             </button>
@@ -712,7 +713,7 @@ export default function BarberPanelPage() {
         </div>
       </header>
 
-      <div className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-4 sm:py-5 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-gutter-lg items-start">
+      <div className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-3 sm:py-5 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-gutter-lg items-start">
         {/* Desktop Sidebar */}
         <aside className="hidden lg:flex lg:col-span-3 flex-col gap-1.5 bg-surface-container-low border border-outline-variant rounded-xl p-3 sticky top-24">
           <div className="px-3 py-2.5 border-b border-outline-variant mb-1 flex items-center gap-2.5">
@@ -757,7 +758,7 @@ export default function BarberPanelPage() {
         </aside>
 
         {/* Main Panel Area */}
-        <main id="main-content" className="lg:col-span-9 min-w-0 flex flex-col gap-4 lg:gap-gutter-lg">
+        <main id="main-content" className="lg:col-span-9 min-w-0 flex flex-col gap-3 lg:gap-gutter-lg">
           <PanelToolSearch
             items={visibleTabs.map((tab) => ({
               id: tab.id,
@@ -771,10 +772,15 @@ export default function BarberPanelPage() {
           {isArchived && (
             <StatusAlert
               variant="warning"
-              message="این آرایشگاه هم‌اکنون در حالت بایگانی قرار دارد و در فهرست عمومی نمایش داده نمی‌شود؛ سوابق نوبت‌ها و سفارش‌ها همچنان در دسترس است."
+              message="سالن بایگانی‌شده است و در فهرست عمومی دیده نمی‌شود."
             />
           )}
 
+          {loading && data && (
+            <p role="status" aria-live="polite" className="self-start px-3 py-1.5 rounded-full bg-primary/12 border border-primary/35 font-label text-label-sm text-primary">
+              ⏳ در حال به‌روزرسانی اطلاعات پنل سالن…
+            </p>
+          )}
           {notice && (
             <StatusAlert variant="success" message={notice} onDismiss={() => setNotice(null)} />
           )}
@@ -790,7 +796,7 @@ export default function BarberPanelPage() {
                       onClick={() => void loadDashboard()}
                       className="min-h-[44px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary shrink-0"
                     >
-                      تلاش مجدد
+                      دوباره اطلاعات پنل را بگیر
                     </button>
                   )}
                 </div>
@@ -829,45 +835,31 @@ export default function BarberPanelPage() {
                 if (completed === steps.length) return null;
                 const pct = Math.round((completed / steps.length) * 100);
                 return (
-                  <section className="bg-surface-container border border-primary/40 rounded-xl p-4 sm:p-5 flex flex-col gap-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <h2 className="font-title text-title-md text-pearl">
-                          چک‌لیست تکمیل و آماده‌سازی آرایشگاه
-                        </h2>
-                        <p className="font-body text-body-sm text-on-surface-variant">
-                          با تکمیل این مراحل، صفحه سالن شما حرفه‌ای‌تر دیده می‌شود و مشتریان راحت‌تر نوبت می‌گیرند.
-                        </p>
-                      </div>
-                      <span className="font-label text-label-md text-primary tabular-nums">
-                        {toFaDigits(completed)} از {toFaDigits(steps.length)} ({toFaDigits(pct)}٪)
+                  <section className="flex flex-col gap-2" aria-label="چک‌لیست آماده‌سازی سالن">
+                    <div className="flex items-center justify-between gap-2">
+                      <h2 className="font-title text-title-sm text-pearl">آماده‌سازی سالن</h2>
+                      <span className="font-label text-label-sm text-primary tabular-nums">
+                        {toFaDigits(completed)} از {toFaDigits(steps.length)} · {toFaDigits(pct)}٪
                       </span>
                     </div>
-                    <div className="w-full h-2 rounded-full bg-surface-container-low overflow-hidden">
+                    <div className="w-full h-1.5 rounded-full bg-surface-container overflow-hidden" aria-hidden="true">
                       <div
                         className="h-full w-full bg-primary origin-right transition-transform duration-300"
                         style={{ transform: `scaleX(${Math.min(100, Math.max(0, pct)) / 100})` }}
                       />
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                    <SettingsGroup>
                       {steps.map((step) => (
-                        <button
+                        <SettingsRow
                           key={step.id}
-                          type="button"
+                          label={step.label}
+                          icon={step.done ? 'check_circle' : 'radio_button_unchecked'}
+                          value={step.done ? 'انجام‌شده' : 'مانده'}
+                          active={step.done}
                           onClick={() => setActiveTab(step.tab)}
-                          className={`min-h-[42px] px-3 rounded-xl border font-label text-label-sm flex items-center gap-2 text-right transition-colors ${
-                            step.done
-                              ? 'bg-primary/10 border-primary/35 text-primary'
-                              : 'bg-surface-container-low border-outline-variant text-pearl hover:border-primary'
-                          }`}
-                        >
-                          <span className="material-symbols-outlined text-title-sm shrink-0" aria-hidden="true">
-                            {step.done ? 'check_circle' : 'radio_button_unchecked'}
-                          </span>
-                          <span className="truncate">{step.label}</span>
-                        </button>
+                        />
                       ))}
-                    </div>
+                    </SettingsGroup>
                   </section>
                 );
               })()}
@@ -887,17 +879,13 @@ export default function BarberPanelPage() {
 
               {/* 1. Appointments & Requests */}
               {activeTab === 'appointments' && (
-                <section className="flex flex-col gap-gutter-md">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <h1 className="font-headline text-headline-md text-pearl">
-                      نوبت‌ها و درخواست‌های رزرو
-                    </h1>
-                    <span className="font-label text-label-sm text-primary tabular-nums">
-                      {toFaDigits(data.appointments.length)} نوبت · {toFaDigits(stats.pendingAppts)} در انتظار
-                    </span>
-                  </div>
+                <section className="flex flex-col gap-3">
+                  <PanelHeading
+                    title="نوبت‌ها"
+                    value={`${toFaDigits(data.appointments.length)} نوبت · ${toFaDigits(stats.pendingAppts)} در انتظار`}
+                  />
                   {data.appointments.length === 0 ? (
-                    <div className="bg-surface-container border border-outline-variant rounded-lg p-8 text-center text-on-surface-variant">
+                    <div className="bg-surface-container border border-outline-variant rounded-2xl p-6 text-center text-on-surface-variant">
                       هنوز نوبتی برای این سالن ثبت نشده است.
                     </div>
                   ) : (
@@ -934,7 +922,7 @@ export default function BarberPanelPage() {
                                   onClick={() => void handleApptStatus(req.id, 'approved')}
                                   className="flex-1 min-h-[44px] rounded-full bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
                                 >
-                                  {busyApptId === req.id ? '...' : 'تأیید نوبت'}
+                                  {busyApptId === req.id ? 'در حال تأیید نوبت…' : 'تأیید نوبت'}
                                 </button>
                                 <button
                                   type="button"
@@ -954,7 +942,7 @@ export default function BarberPanelPage() {
                                   onClick={() => void handleApptStatus(req.id, 'completed')}
                                   className="flex-1 min-h-[44px] rounded-full bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
                                 >
-                                  {busyApptId === req.id ? '...' : 'ثبت انجام نوبت'}
+                                  {busyApptId === req.id ? 'در حال ثبت انجام نوبت…' : 'ثبت انجام نوبت'}
                                 </button>
                                 <button
                                   type="button"
@@ -962,7 +950,7 @@ export default function BarberPanelPage() {
                                   onClick={() => void handleApptStatus(req.id, 'canceled')}
                                   className="min-h-[44px] px-4 rounded-full bg-surface-container-low border border-outline text-error font-label text-label-sm disabled:opacity-60"
                                 >
-                                  لغو
+                                  {busyApptId === req.id ? 'در حال لغو…' : 'لغو نوبت'}
                                 </button>
                               </>
                             )}
@@ -979,13 +967,11 @@ export default function BarberPanelPage() {
 
               {/* 2. Real Time Slots Calendar Manager */}
               {activeTab === 'slots' && (
-                <section className="flex flex-col gap-gutter-md">
-                  <h2 className="font-headline text-headline-md text-pearl">
-                    مدیریت بازه‌های زمانی نوبت‌دهی
-                  </h2>
+                <section className="flex flex-col gap-3">
+                  <PanelHeading title="بازه‌های نوبت‌دهی" value={`${toFaDigits(data.slots.length)} بازه`} />
                   <form
                     onSubmit={handleCreateSlot}
-                    className="bg-surface-container border border-outline-variant rounded-xl p-4 grid grid-cols-1 sm:grid-cols-5 gap-3 items-end"
+                    className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 grid grid-cols-2 sm:grid-cols-5 gap-2.5 items-end"
                   >
                     <div className="flex flex-col gap-1">
                       <label className="font-label text-label-sm text-on-surface-variant">آرایشگر</label>
@@ -993,7 +979,7 @@ export default function BarberPanelPage() {
                         value={slotBarberId}
                         onChange={(e) => setSlotBarberId(e.target.value)}
                         disabled={!isManager && Boolean(data.membershipRole?.barberProfileId)}
-                        className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface disabled:opacity-70"
+                        className="min-h-[48px] w-full px-3 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface disabled:opacity-70 focus:border-primary focus:outline-none"
                       >
                         {data.barbers.map((b) => (
                           <option key={b.id} value={b.id}>
@@ -1010,7 +996,7 @@ export default function BarberPanelPage() {
                         required
                         value={slotDate}
                         onChange={(e) => setSlotDate(e.target.value)}
-                        className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                        className="min-h-[48px] w-full px-3 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface focus:border-primary focus:outline-none"
                       />
                     </div>
                     <div className="flex flex-col gap-1">
@@ -1021,7 +1007,7 @@ export default function BarberPanelPage() {
                         required
                         value={slotTime}
                         onChange={(e) => setSlotTime(e.target.value)}
-                        className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                        className="min-h-[48px] w-full px-3 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface focus:border-primary focus:outline-none"
                       />
                     </div>
                     <div className="flex flex-col gap-1">
@@ -1034,29 +1020,30 @@ export default function BarberPanelPage() {
                         dir="ltr"
                         value={slotDuration}
                         onChange={(e) => setSlotDuration(Number(e.target.value) || 45)}
-                        className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
+                        className="min-h-[48px] w-full px-3 text-right bg-surface-container-low border border-outline-variant rounded-xl text-on-surface tabular-nums focus:border-primary focus:outline-none"
                       />
                     </div>
                     <button
                       type="submit"
                       disabled={creatingSlot}
-                      className="min-h-[44px] px-4 rounded-full bg-primary text-on-primary font-label text-label-md disabled:opacity-50"
+                      className="col-span-2 sm:col-span-1 min-h-[48px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-50"
                     >
-                      {creatingSlot ? 'در حال ثبت...' : 'افزودن بازه آزاد'}
+                      {creatingSlot ? 'در حال ثبت…' : 'افزودن بازه'}
                     </button>
                   </form>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <SettingsGroup title="بازه‌های ثبت‌شده">
+                    {data.slots.length === 0 && <SettingsRow label="بازه‌ای ثبت نشده است" />}
                     {data.slots.map((slot) => (
                       <div
                         key={slot.id}
-                        className="bg-surface-container border border-outline-variant rounded-lg p-3.5 flex items-center justify-between gap-2"
+                        className="ay-settings-row !px-3.5 !py-2.5 gap-2.5"
                       >
-                        <div>
-                          <p className="font-title text-title-sm text-pearl">
+                        <div className="min-w-0 flex-1">
+                          <p className="font-label text-[14px] text-pearl tabular-nums truncate">
                             {formatJalaliDateTime(slot.start_at)}
                           </p>
-                          <p className="font-label text-label-sm text-on-surface-variant">
+                          <p className="font-label text-[12px] text-on-surface-variant truncate">
                             {slot.barber_name} · تا {formatJalaliTime(slot.end_at)}
                           </p>
                         </div>
@@ -1074,22 +1061,22 @@ export default function BarberPanelPage() {
                                 slot.status === 'blocked' ? 'available' : 'blocked'
                               )
                             }
-                            className={`min-h-[44px] px-3 rounded-full border font-label text-label-sm disabled:opacity-60 ${
+                            className={`min-h-[44px] px-3 rounded-xl border font-label text-label-sm shrink-0 disabled:opacity-60 ${
                               slot.status === 'blocked'
                                 ? 'bg-error/10 border-error/40 text-error'
                                 : 'bg-surface-container-low border-outline text-pearl hover:border-primary'
                             }`}
                           >
                             {busySlotId === slot.id
-                              ? '...'
+                              ? 'در حال تغییر وضعیت بازه…'
                               : slot.status === 'blocked'
-                                ? 'آزاد کردن'
-                                : 'مسدود کردن'}
+                                ? 'آزادکردن این بازه'
+                                : 'مسدودکردن این بازه'}
                           </button>
                         )}
                       </div>
                     ))}
-                  </div>
+                  </SettingsGroup>
                 </section>
               )}
 
@@ -1146,9 +1133,9 @@ export default function BarberPanelPage() {
 
               {/* 5. Products Management (Manager Only) */}
               {activeTab === 'products' && isManager && (
-                <section className="flex flex-col gap-gutter-md">
+                <section className="flex flex-col gap-3">
                   <div className="flex items-center justify-between flex-wrap gap-3">
-                    <h2 className="font-headline text-headline-md text-pearl">مدیریت کالاهای سالن</h2>
+                    <h2 className="font-headline text-title-lg sm:text-headline-sm text-pearl">کالاهای سالن</h2>
                     <button
                       type="button"
                       onClick={() => setAddProdOpen(true)}
@@ -1215,7 +1202,7 @@ export default function BarberPanelPage() {
                                     coverUrl: prod.cover_image_key ? String(prod.cover_image_key) : undefined,
                                   })
                                 }
-                                className="min-h-[40px] px-4 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary"
+                                className="min-h-[44px] px-4 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary"
                               >
                                 ویرایش و تصاویر
                               </button>
@@ -1223,9 +1210,9 @@ export default function BarberPanelPage() {
                                 type="button"
                                 disabled={savingProduct}
                                 onClick={() => setConfirmDelete({kind:'product', id:prodId})}
-                                className="min-h-[40px] px-3 rounded-full bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error"
+                                className="min-h-[44px] px-3 rounded-full bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error"
                               >
-                                حذف
+                                حذف کالا
                               </button>
                             </div>
                           </div>
@@ -1253,26 +1240,21 @@ export default function BarberPanelPage() {
 
               {/* 7. Reviews & Complaints */}
               {activeTab === 'reviews' && (
-                <section className="flex flex-col gap-gutter-md">
-                  <h2 className="font-headline text-headline-md text-pearl">نظرات مشتریان و شکایات</h2>
-                  <div className="bg-surface-container border border-outline-variant rounded-lg p-6 flex items-center justify-between">
-                    <div>
-                      <p className="font-display text-display-lg text-pearl tabular-nums">
-                        {Number(data.salon.rating || 4.8).toFixed(1).replace('.', '٫')}
-                      </p>
-                      <span className="text-primary font-label text-label-md tabular-nums">
-                        {toFaDigits(data.reviews.length)} نظر ثبت‌شده در سامانه
-                      </span>
-                    </div>
-                    <span className="material-symbols-outlined text-display-lg text-primary" aria-hidden="true">
-                      star
-                    </span>
-                  </div>
+                <section className="flex flex-col gap-3">
+                  <PanelHeading title="نظرات و شکایات" value={`${toFaDigits(data.reviews.length)} نظر`} />
+                  <SettingsGroup>
+                    <SettingsRow
+                      label="میانگین امتیاز سالن"
+                      icon="star"
+                      value={`${Number(data.salon.rating || 4.8).toFixed(1).replace('.', '٫')} از ۵`}
+                    />
+                    <SettingsRow label="شکایت ارجاع‌شده" icon="report" value={toFaDigits(data.complaints.length)} />
+                  </SettingsGroup>
 
                   {data.reviews.map((rev) => (
                     <article
                       key={rev.id}
-                      className="bg-surface-container border border-outline-variant rounded-lg p-4 flex flex-col gap-2"
+                      className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 flex flex-col gap-2"
                     >
                       <div className="flex items-center justify-between">
                         <span className="font-title text-title-md text-pearl">{rev.author_name}</span>
@@ -1289,20 +1271,20 @@ export default function BarberPanelPage() {
                         <div className="flex flex-col sm:flex-row gap-2 pt-1">
                           <input
                             type="text"
-                            placeholder="پاسخ محترمانه به نظر مشتری..."
+                            placeholder="پاسخ به نظر…"
                             value={replyDrafts[rev.id] || ''}
                             onChange={(e) =>
                               setReplyDrafts((prev) => ({ ...prev, [rev.id]: e.target.value }))
                             }
-                            className="flex-1 min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                            className="flex-1 min-h-[48px] px-3 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface focus:border-primary focus:outline-none"
                           />
                           <button
                             type="button"
                             disabled={busyReviewId === rev.id}
                             onClick={() => void handleReplyReview(rev.id)}
-                            className="min-h-[42px] px-5 rounded-full bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
+                            className="min-h-[48px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
                           >
-                            {busyReviewId === rev.id ? '...' : 'ثبت پاسخ'}
+                            {busyReviewId === rev.id ? 'در حال ثبت پاسخ…' : 'ثبت پاسخ به نظر'}
                           </button>
                         </div>
                       )}
@@ -1311,7 +1293,7 @@ export default function BarberPanelPage() {
 
                   {data.complaints.length > 0 && (
                     <div className="flex flex-col gap-2 pt-4 border-t border-outline-variant">
-                      <h3 className="font-title text-title-md text-pearl">شکایات ارجاع‌شده به سالن</h3>
+                      <h3 className="font-title text-title-sm text-pearl">شکایات سالن</h3>
                       {data.complaints.map((cmp) => (
                         <div
                           key={cmp.id}
@@ -1333,31 +1315,17 @@ export default function BarberPanelPage() {
 
               {/* 8. Real Analytics */}
               {activeTab === 'analytics' && (
-                <section className="flex flex-col gap-gutter-md">
-                  <h2 className="font-headline text-headline-md text-pearl">آمار و گزارش واقعی سالن</h2>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-gutter-md">
-                    <div className="bg-surface-container border border-outline-variant rounded-lg p-gutter-lg">
-                      <p className="font-label text-label-md text-on-surface-variant mb-1">کل نوبت‌های ثبت‌شده</p>
-                      <p className="font-display text-headline-lg text-primary tabular-nums">
-                        {toFaDigits(stats.totalAppts)} نوبت
-                      </p>
-                      <p className="font-label text-label-sm text-on-surface-variant mt-2">
-                        {toFaDigits(stats.pendingAppts)} در انتظار تأیید
-                      </p>
-                    </div>
-                    <div className="bg-surface-container border border-outline-variant rounded-lg p-gutter-lg">
-                      <p className="font-label text-label-md text-on-surface-variant mb-1">ارزش نوبت‌های فعال</p>
-                      <p className="font-title text-title-lg text-pearl tabular-nums">
-                        {formatToman(stats.estimatedApptRevenue)}
-                      </p>
-                    </div>
-                    <div className="bg-surface-container border border-outline-variant rounded-lg p-gutter-lg">
-                      <p className="font-label text-label-md text-on-surface-variant mb-1">سهم خالص فروش کالا</p>
-                      <p className="font-title text-title-lg text-primary tabular-nums">
-                        {formatToman(stats.netOrderPayout)}
-                      </p>
-                    </div>
+                <section className="flex flex-col gap-3">
+                  <PanelHeading title="آمار سالن" />
+                  <div className="grid grid-cols-3 gap-2">
+                    <PanelStat label="کل نوبت‌ها" tone="text-primary" value={`${toFaDigits(stats.totalAppts)} نوبت`} />
+                    <PanelStat label="در انتظار تأیید" value={toFaDigits(stats.pendingAppts)} />
+                    <PanelStat label="ارزش نوبت فعال" value={formatToman(stats.estimatedApptRevenue)} />
                   </div>
+                  <SettingsGroup title="فروش">
+                    <SettingsRow label="سهم خالص فروش کالا" icon="payments" value={formatToman(stats.netOrderPayout)} />
+                    <SettingsRow label="نوبت در انتظار" icon="schedule" value={toFaDigits(stats.pendingAppts)} onClick={() => setActiveTab('appointments')} />
+                  </SettingsGroup>
                 </section>
               )}
 
@@ -1399,30 +1367,27 @@ export default function BarberPanelPage() {
 
               {/* 10. Verification Status (Manager Only) */}
               {activeTab === 'verification' && isManager && (
-                <section className="flex flex-col gap-gutter-md">
-                  <h2 className="font-headline text-headline-md text-pearl">وضعیت تأیید مرکز</h2>
-                  <div className="bg-surface-container border border-primary/50 rounded-lg p-gutter-lg flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
-                      <span className="material-symbols-outlined text-headline-lg text-primary" aria-hidden="true">
-                        verified
-                      </span>
-                      <div>
-                        <p className="font-title text-title-lg text-pearl">
-                          {isVerified
-                            ? 'نشان «آرایشگاه تأییدشده» فعال است'
-                            : 'در انتظار تکمیل بررسی و فعال‌سازی نشان'}
-                        </p>
-                        <p className="font-body text-body-md text-on-surface-variant">
-                          وضعیت پرونده سالن:{' '}
-                          {data.salon.status === 'active'
-                            ? 'فعال'
-                            : data.salon.status === 'pending'
-                              ? 'در انتظار بررسی'
-                              : 'تعلیق‌شده'}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
+                <section className="flex flex-col gap-3">
+                  <PanelHeading title="تأیید مرکز" />
+                  <SettingsGroup title="وضعیت فعلی">
+                    <SettingsRow
+                      label="نشان آرایشگاه تأییدشده"
+                      icon="verified"
+                      value={isVerified ? 'فعال' : 'در انتظار بررسی'}
+                      active={isVerified}
+                    />
+                    <SettingsRow
+                      label="وضعیت پرونده سالن"
+                      icon="storefront"
+                      value={
+                        data.salon.status === 'active'
+                          ? 'فعال'
+                          : data.salon.status === 'pending'
+                            ? 'در انتظار بررسی'
+                            : 'تعلیق‌شده'
+                      }
+                    />
+                  </SettingsGroup>
                 </section>
               )}
             </>
@@ -1462,7 +1427,7 @@ export default function BarberPanelPage() {
               placeholder="نام کالا (مثلاً اسپری حالت‌دهنده)"
               value={newProdName}
               onChange={(e) => setNewProdName(e.target.value)}
-              className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+              className="min-h-[48px] w-full px-3 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface focus:border-primary focus:outline-none"
             />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <input
@@ -1471,7 +1436,7 @@ export default function BarberPanelPage() {
                 placeholder="کد کالا (اختیاری)"
                 value={newProdSku}
                 onChange={(e) => setNewProdSku(e.target.value)}
-                className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                className="min-h-[48px] w-full px-3 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface focus:border-primary focus:outline-none"
               />
               <input
                 type="number"
@@ -1509,7 +1474,7 @@ export default function BarberPanelPage() {
               aria-label="دسته‌بندی کالا"
               value={newProdCategory}
               onChange={(e) => setNewProdCategory(e.target.value)}
-              className="min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+              className="min-h-[48px] w-full px-3 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface focus:border-primary focus:outline-none"
             >
               {STORE_CATEGORIES.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -1531,7 +1496,7 @@ export default function BarberPanelPage() {
                 onClick={() => setAddProdOpen(false)}
                 className="min-h-[44px] px-4 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-md"
               >
-                انصراف
+                کالا ثبت نشود
               </button>
               <button
                 type="submit"
@@ -1557,7 +1522,6 @@ export default function BarberPanelPage() {
         />
       )}
 
-      {/* Mobile Slide-Up Menu Drawer */}
       {mobileMenuOpen && (
         <div
           className="lg:hidden fixed inset-0 z-50 bg-surface/75 backdrop-blur-sm flex items-end"
@@ -1566,55 +1530,26 @@ export default function BarberPanelPage() {
           aria-label="فهرست کامل بخش‌های پنل سالن"
           onClick={() => setMobileMenuOpen(false)}
         >
-          <div
-            className="w-full bg-surface-container border-t border-outline rounded-t-2xl p-4 flex flex-col gap-2 max-h-[75dvh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-2 border-b border-outline-variant">
-              <span className="font-title text-title-md text-pearl">بخش‌های پنل سالن</span>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                className="min-h-[40px] px-3 rounded-full text-on-surface-variant"
-              >
-                بستن
-              </button>
-            </div>
-            {TAB_GROUPS.map((group) => {
-              const items = visibleTabs.filter((tab) => tab.group === group);
-              if (!items.length) return null;
-              return (
-                <div key={group} className="flex flex-col gap-2">
-                  <span className="ay-nav-group-title px-1">{group}</span>
-                  <div className="grid grid-cols-2 gap-2">
-                    {items.map((tab) => {
-                const active = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(tab.id);
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`min-h-[46px] px-3 rounded-lg border flex items-center gap-2 font-label text-label-sm text-right ${
-                      active
-                        ? 'bg-primary/15 border-primary/50 text-primary'
-                        : 'bg-surface-container-low border-outline-variant text-pearl'
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                      {tab.icon}
-                    </span>
-                    <span className="truncate">{tab.mobileLabel}</span>
-                  </button>
-                );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <PanelMobileMenu
+            title="بخش‌های پنل سالن"
+            onClose={() => setMobileMenuOpen(false)}
+            onLogout={() => void logout().then(() => navigate('/login'))}
+            groups={TAB_GROUPS.map((group) => ({
+              title: group,
+              items: visibleTabs
+                .filter((tab) => tab.group === group)
+                .map((tab) => ({
+                  id: tab.id,
+                  label: tab.label,
+                  icon: tab.icon,
+                  active: activeTab === tab.id,
+                  onClick: () => {
+                    setActiveTab(tab.id);
+                    setMobileMenuOpen(false);
+                  },
+                })),
+            }))}
+          />
         </div>
       )}
 
@@ -1631,8 +1566,9 @@ export default function BarberPanelPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 font-label text-[11px] ${
-                  active ? 'text-primary' : 'text-on-surface-variant'
+                aria-current={active ? 'page' : undefined}
+                className={`min-h-[52px] mx-0.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 font-label text-[11px] ${
+                  active ? 'bg-primary text-on-primary font-bold' : 'text-on-surface-variant'
                 }`}
               >
                 <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
@@ -1645,8 +1581,11 @@ export default function BarberPanelPage() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 font-label text-[11px] ${
-              mobileMenuOpen ? 'text-primary' : 'text-on-surface-variant'
+            aria-expanded={mobileMenuOpen}
+            className={`min-h-[52px] mx-0.5 rounded-2xl flex flex-col items-center justify-center gap-0.5 font-label text-[11px] ${
+              mobileMenuOpen || !quickMobileTabs.some((tab) => tab.id === activeTab)
+                ? 'bg-primary text-on-primary font-bold'
+                : 'text-on-surface-variant'
             }`}
           >
             <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
@@ -1656,7 +1595,7 @@ export default function BarberPanelPage() {
           </button>
         </div>
       </nav>
-      {confirmDelete && <ConfirmDialog title={confirmDelete.kind === 'service' ? 'حذف خدمت' : 'حذف کالا'} body={confirmDelete.kind === 'service' ? 'این خدمت از فهرست سالن حذف می‌شود و مشتری دیگر نمی‌تواند آن را رزرو کند. این کار قابل برگشت نیست.' : 'این کالا از فروشگاه سالن حذف می‌شود و مشتری دیگر نمی‌تواند آن را بخرد. این کار قابل برگشت نیست.'} confirmLabel="بله، حذف شود" cancelLabel="نه، بماند" onCancel={() => setConfirmDelete(null)} onConfirm={() => void (confirmDelete.kind === 'service' ? handleDeleteService(confirmDelete.id) : handleDeleteProduct(confirmDelete.id))} />}
+      {confirmDelete && <ConfirmDialog title={confirmDelete.kind === 'service' ? 'می‌خواهید این خدمت را حذف کنید؟' : 'می‌خواهید این کالا را حذف کنید؟'} body={confirmDelete.kind === 'service' ? 'با حذف، مشتری دیگر نمی‌تواند این خدمت را رزرو کند و حذف برگشت‌پذیر نیست.' : 'با حذف، مشتری دیگر نمی‌تواند این کالا را بخرد و حذف برگشت‌پذیر نیست.'} confirmLabel={confirmDelete.kind === 'service' ? 'حذف خدمت' : 'حذف کالا'} cancelLabel={confirmDelete.kind === 'service' ? 'خدمت بماند' : 'کالا بماند'} onCancel={() => setConfirmDelete(null)} onConfirm={() => void (confirmDelete.kind === 'service' ? handleDeleteService(confirmDelete.id) : handleDeleteProduct(confirmDelete.id))} />}
     </div>
 
   );

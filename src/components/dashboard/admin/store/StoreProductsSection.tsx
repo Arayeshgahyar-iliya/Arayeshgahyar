@@ -274,23 +274,24 @@ export function StoreProductsSection({
                         {confirmingDel && (
                           <div className="p-3 rounded-xl bg-error/10 border border-error/35 flex items-center justify-between flex-wrap gap-2">
                             <span className="font-body text-body-sm text-pearl">
-                              آیا از حذف «{String(p.name)}» از فروشگاه مطمئن هستید؟
+                              می‌خواهید «{String(p.name)}» را از فروشگاه حذف کنید؟ مشتری دیگر نمی‌تواند آن را بخرد.
                             </span>
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteProdId(null)}
-                                className="min-h-[34px] px-3 rounded-lg bg-surface-container border border-outline text-pearl font-label text-label-sm"
+                                className="min-h-[44px] px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm"
                               >
-                                انصراف
+                                محصول حذف نشود
                               </button>
                               <button
                                 type="button"
                                 disabled={busyId === `del-${pid}`}
                                 onClick={() => void handleDeleteProduct(pid)}
-                                className="min-h-[34px] px-3 rounded-lg bg-error text-on-primary font-label text-label-sm"
+                                className="min-h-[44px] px-3.5 rounded-xl bg-error text-white font-label text-label-sm disabled:opacity-60"
+                                aria-busy={busyId === `del-${pid}`}
                               >
-                                تأیید حذف
+                                {busyId === `del-${pid}` ? 'در حال حذف محصول…' : 'حذف محصول از فروشگاه'}
                               </button>
                             </div>
                           </div>

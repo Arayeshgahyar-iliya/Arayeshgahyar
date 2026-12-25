@@ -414,7 +414,7 @@ test('support entry payload opens the ticket step and creates a ticket', async (
   ).get() as { state_json: string };
   assert.match(state.state_json, /awaiting_support/);
   const sentTicket = await msg(env, 'سلام، برای سفارشم سوال دارم لطفاً راهنمایی کنید', 606001);
-  assert.match(String(sentTicket.data.text), /کد پیگیری پشتیبانی: T-/);
+  assert.match(String(sentTicket.data.text), /پیام پشتیبانی شما ثبت شد\. کد پیگیری: T-/);
   assert.equal(count(sqlite, 'SELECT COUNT(*) n FROM support_tickets'), 1);
 
   // The site entry-link endpoint also issues support payloads.

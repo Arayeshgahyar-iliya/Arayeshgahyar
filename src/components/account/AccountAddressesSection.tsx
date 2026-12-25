@@ -72,7 +72,7 @@ export function AccountAddressesSection({
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             <form
               onSubmit={handleSaveAddress}
-              className="lg:col-span-5 bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-3"
+              className="lg:col-span-5 bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-3"
             >
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-title text-title-md text-pearl">
@@ -196,7 +196,7 @@ export function AccountAddressesSection({
                   className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline rounded-xl text-on-surface tabular-nums"
                 />
               </div>
-              <label className="inline-flex items-center gap-2 min-h-[40px] cursor-pointer">
+              <label className="inline-flex items-center gap-2 min-h-[44px] cursor-pointer">
                 <input
                   type="checkbox"
                   checked={addrDefault}
@@ -258,7 +258,7 @@ export function AccountAddressesSection({
                           setAddrDefault(addr.is_default === 1);
                           onEditAddress(addr);
                         }}
-                        className="min-h-[38px] px-3 rounded-lg bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary"
+                        className="min-h-[44px] px-3 rounded-lg bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary"
                       >
                         ویرایش
                       </button>
@@ -266,7 +266,7 @@ export function AccountAddressesSection({
                         type="button"
                         disabled={busyAddressId === addr.id}
                         onClick={() => void handleDeleteAddress(addr.id)}
-                        className="min-h-[38px] px-3 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-sm disabled:opacity-50"
+                        className="min-h-[44px] px-3 rounded-lg bg-error/15 border border-error/40 text-error font-label text-label-sm disabled:opacity-50"
                       >
                         حذف
                       </button>

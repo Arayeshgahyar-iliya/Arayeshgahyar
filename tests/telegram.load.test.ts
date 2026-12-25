@@ -159,7 +159,7 @@ test('race: 100 concurrent buyers cannot oversell 10 items', async () => {
   }));
   const succeeded = results.filter((r) => String(r.data.text).includes('سفارش شما ثبت شد'));
   assert.equal(succeeded.length, 10);
-  assert.ok(succeeded.every((r) => String(r.data.text).startsWith('✅ تأیید شد')));
+  assert.ok(succeeded.every((r) => String(r.data.text).startsWith('✅ سفارش شما ثبت شد')));
   const row = sqlite.prepare(
     `SELECT (SELECT stock_qty FROM products WHERE id = 'prod-1') AS stock,
             (SELECT COUNT(*) FROM store_orders) AS orders,
@@ -198,7 +198,7 @@ test('site order claim shows selected items and site address, asks nothing again
   assert.match(text, /آدرس ثبت‌شده در سایت/);
   assert.match(text, /اطلاعات دیگری لازم نیست/);
   assert.doesNotMatch(text, /شماره تماس خود را|استان تحویل را انتخاب|نشانی.*بفرستید/);
-  assert.ok(text.startsWith('✅ تأیید شد'));
+  assert.ok(text.startsWith('🛍️ سفارش شما از سایت')); assert.doesNotMatch(text, /^✅ تأیید شد/);
 });
 
 test('legacy site product link shows product and routes identity/address to site', async () => {

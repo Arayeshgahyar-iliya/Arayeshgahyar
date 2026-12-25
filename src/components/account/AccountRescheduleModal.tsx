@@ -31,12 +31,12 @@ export function AccountRescheduleModal({
             className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-sm p-4"
             role="dialog"
             aria-modal="true"
-            aria-label="تغییر زمان نوبت"
+            aria-label="عوض‌کردن ساعت نوبت"
           >
-            <div className="w-full max-w-lg bg-surface-container border border-outline rounded-2xl p-gutter-lg flex flex-col gap-4 max-h-[88dvh] overflow-y-auto">
+            <div className="w-full max-w-lg bg-surface-container border border-outline rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-4 max-h-[88dvh] overflow-y-auto">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-title text-title-lg text-pearl">
-                  تغییر زمان نوبت {rescheduleAppt.booking_code}
+                <h2 className="font-title text-title-md text-pearl">
+                  می‌خواهید ساعت نوبت خود را عوض کنید؟
                 </h2>
                 <button
                   type="button"
@@ -47,30 +47,35 @@ export function AccountRescheduleModal({
                   <span className="material-symbols-outlined">close</span>
                 </button>
               </div>
-              <p className="font-body text-body-md text-on-surface-variant">
-                سالن: {rescheduleAppt.salon_name} · زمان فعلی: {formatJalaliDateTime(rescheduleAppt.start_at)}
+              <div className="ay-settings-group">
+                <p className="ay-settings-row">سالن<span className="ay-settings-value">{rescheduleAppt.salon_name}</span></p>
+                <p className="ay-settings-row">ساعت فعلی نوبت<span className="ay-settings-value">{formatJalaliDateTime(rescheduleAppt.start_at)}</span></p>
+                <p className="ay-settings-row">کد نوبت<span className="ay-settings-value">{rescheduleAppt.booking_code}</span></p>
+              </div>
+              <p className="font-label text-label-sm text-on-surface-variant">
+                ساعت تازه را انتخاب کنید؛ تا وقتی ثبت نکنید، ساعت فعلی نوبتتان سر جایش می‌ماند.
               </p>
 
               {loadingRescheduleSlots ? (
-                <p className="font-body text-body-md text-on-surface-variant py-6 text-center">
-                  در حال دریافت بازه‌های زمانی آزاد...
+                <p role="status" aria-live="polite" className="font-body text-body-md text-primary py-6 text-center">
+                  ⏳ در حال گرفتن ساعت‌های آزاد سالن…
                 </p>
               ) : rescheduleError ? (
                 <div className="flex flex-col items-center gap-3 py-4">
                   <p className="font-body text-body-md text-error text-center">
-                    دریافت بازه‌های آزاد ناموفق بود: {rescheduleError}
+                    گرفتن ساعت‌های آزاد انجام نشد: {rescheduleError}
                   </p>
                   <button
                     type="button"
                     onClick={() => void handleOpenReschedule(rescheduleAppt)}
                     className="min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md"
                   >
-                    تلاش مجدد
+                    دوباره ساعت‌های آزاد را بگیر
                   </button>
                 </div>
               ) : rescheduleSlots.length === 0 ? (
                 <p className="font-body text-body-md text-error py-4 text-center">
-                  در حال حاضر بازه زمانی آزاد دیگری برای این سالن ثبت نشده است.
+                  ساعت آزاد دیگری برای این سالن نیست؛ ساعت فعلی نوبتتان سر جایش می‌ماند.
                 </p>
               ) : (
                 <form onSubmit={handleConfirmReschedule} className="flex flex-col gap-3">
@@ -78,7 +83,7 @@ export function AccountRescheduleModal({
                     {rescheduleSlots.map((slot) => (
                       <label
                         key={slot.id}
-                        className={`p-3 rounded-xl border cursor-pointer flex items-center justify-between gap-2 ${
+                        className={`min-h-[52px] px-3 py-2.5 rounded-xl border cursor-pointer flex items-center justify-between gap-2 ${
                           selectedNewSlotId === slot.id
                             ? 'bg-primary/15 border-primary text-pearl'
                             : 'bg-surface-container-low border-outline-variant text-on-surface-variant'
@@ -105,14 +110,14 @@ export function AccountRescheduleModal({
                       onClick={() => setRescheduleAppt(null)}
                       className="min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
                     >
-                      انصراف
+                      ساعت فعلی بماند
                     </button>
                     <button
                       type="submit"
                       disabled={savingReschedule || !selectedNewSlotId}
-                      className="min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-50"
+                      className="min-h-[48px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-50" aria-busy={savingReschedule}
                     >
-                      {savingReschedule ? 'در حال ثبت...' : 'تأیید زمان جدید'}
+                      {savingReschedule ? 'در حال عوض‌کردن ساعت نوبت…' : 'عوض‌کردن ساعت نوبت'}
                     </button>
                   </div>
                 </form>

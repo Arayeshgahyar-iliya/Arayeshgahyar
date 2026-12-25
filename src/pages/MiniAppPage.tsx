@@ -45,7 +45,7 @@ const faDateTime = (iso: string) => {
     return new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
   } catch { return iso; }
 };
-const card = 'rounded-3xl bg-surface-container border border-outline/40 p-4';
+const card = 'rounded-3xl bg-surface-container border border-outline/40 p-3.5';
 const input = 'w-full min-h-[48px] rounded-2xl bg-surface border border-outline px-4 outline-none focus:border-primary';
 const primaryBtn = 'min-h-[48px] px-4 rounded-full bg-primary text-on-primary font-bold flex items-center justify-center disabled:opacity-50';
 const ghostBtn = 'min-h-[44px] px-4 rounded-full border border-outline flex items-center justify-center text-sm';
@@ -294,22 +294,31 @@ export default function MiniAppPage() {
 
   return (
     <main dir="rtl" className="min-h-screen bg-surface text-pearl pb-28">
-      <header className="sticky top-0 z-20 backdrop-blur bg-surface/90 border-b border-outline/40 px-4 pt-4 pb-3">
-        <div className="max-w-3xl mx-auto">
-          <p className="text-primary font-bold text-lg">✨ آرایشگاه‌یار</p>
-          <p className="text-sm text-on-surface-variant">مینی‌اپ ربات؛ پیدا کن، مقایسه کن، نوبت بگیر</p>
-          <p className="text-xs mt-1 text-on-surface-variant">
-            {tgState === 'linked' ? '✅ حساب تلگرام شما متصل است.' :
-             tgState === 'unlinked' ? '🔐 تلگرام شما شناخته شد؛ حساب سایت هنوز متصل نیست.' :
-             tgState === 'channel' ? '📣 عضویت کانال رسمی لازم است.' : tgState === 'outside' ? '📱 برای ورود خودکار، این صفحه را از داخل ربات باز کنید.' : '⏳ در حال اتصال امن به تلگرام…'}
-          </p>
+      <header className="sticky top-0 z-20 backdrop-blur bg-surface/90 border-b border-outline/40 px-3 py-2.5">
+        <div className="max-w-3xl mx-auto flex items-center gap-2 min-w-0">
+          <p className="text-primary font-bold text-base shrink-0">✨ آرایشگاه‌یار</p>
+          <span
+            role="status"
+            aria-live="polite"
+            className={`mr-auto min-w-0 truncate px-2.5 py-1 rounded-full border text-[11.5px] font-bold ${
+              tgState === 'linked'
+                ? 'border-emerald-400/50 bg-emerald-500/10 text-emerald-200'
+                : tgState === 'loading'
+                  ? 'border-primary/40 bg-primary/10 text-primary'
+                  : 'border-amber-400/50 bg-amber-500/10 text-amber-200'
+            }`}
+          >
+            {tgState === 'linked' ? '✅ حساب متصل' :
+             tgState === 'unlinked' ? '🔐 حساب سایت متصل نیست' :
+             tgState === 'channel' ? '📣 عضویت کانال لازم است' : tgState === 'outside' ? '📱 از داخل ربات باز کنید' : '⏳ در حال اتصال به تلگرام…'}
+          </span>
         </div>
       </header>
-      <section className="max-w-3xl mx-auto px-4 py-4">
-        {notice && <div role={notice.kind==='err'?'alert':'status'} className={`sticky top-[76px] z-30 mb-4 rounded-2xl border p-3 text-sm font-bold ${notice.kind==='err'?'border-red-400/60 bg-red-500/15 text-red-100':'border-emerald-400/50 bg-emerald-500/10'}`}>{notice.text}{notice.count > 1 ? ` ×${notice.count.toLocaleString('fa-IR')}` : ''}<button aria-label="بستن پیام" onClick={() => setNotice(null)} className="float-left w-11 h-11 -m-2">✕</button></div>}
+      <section className="max-w-3xl mx-auto px-3 py-3">
+        {notice && <div role={notice.kind==='err'?'alert':'status'} className={`sticky top-[52px] z-30 mb-3 rounded-2xl border p-3 text-sm font-bold ${notice.kind==='err'?'border-red-400/60 bg-red-500/15 text-red-100':'border-emerald-400/50 bg-emerald-500/10'}`}>{notice.text}{notice.count > 1 ? ` ×${notice.count.toLocaleString('fa-IR')}` : ''}<button aria-label="بستن پیام" onClick={() => setNotice(null)} className="float-left w-11 h-11 -m-2">✕</button></div>}
         {tgState === 'channel' && <div className={`${card} grid gap-3 mb-4`}>
           <h2 className="font-bold text-lg">📣 عضویت در کانال رسمی</h2>
-          <p className="text-sm leading-7">{channelMsg || 'برای استفاده از مینی‌اپ ابتدا در کانال رسمی آرایشگاه‌یار عضو شوید؛ عضویت واقعاً از تلگرام بررسی می‌شود.'}</p>
+          <p className="text-sm leading-7">{channelMsg || 'اول در کانال رسمی عضو شوید؛ بعد عضویتتان بررسی می‌شود.'}</p>
           <a href="https://t.me/arayeshgahyar" className={primaryBtn}>📣 عضویت در کانال رسمی</a>
           <button onClick={() => void authenticate(true)} className="min-h-[52px] rounded-full border border-outline text-pearl font-bold">✅ عضو شدم، بررسی کن</button>
         </div>}
@@ -321,7 +330,7 @@ export default function MiniAppPage() {
         </div>}
 
         {tab === 'shop' && <>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="🔍 جستجوی محصول یا برند"
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="🔍 جستجوی محصول…" aria-label="جستجوی محصول"
             className={`${input} min-h-[48px] rounded-2xl`} />
           {paymentIntent && (
             <div className="mt-3 rounded-2xl border border-primary/40 bg-primary/10 p-3 flex flex-wrap items-center gap-2">
@@ -331,8 +340,8 @@ export default function MiniAppPage() {
           )}
           <div className="flex gap-2 overflow-x-auto py-3">
             {['all', ...productCategories.filter(c=>c.isActive).map(c=>c.name)].map((c) => (
-              <button key={c} onClick={() => setCategory(c)}
-                className={`shrink-0 min-h-[44px] px-4 rounded-full border ${category===c?'bg-primary text-on-primary border-primary':'border-outline'}`}>
+              <button key={c} onClick={() => setCategory(c)} aria-pressed={category===c}
+                className={`shrink-0 min-h-[44px] px-3.5 rounded-full border text-sm ${category===c?'bg-primary text-on-primary border-primary font-bold':'border-outline text-on-surface-variant'}`}>
                 {c === 'all' ? '🗂️ همه' : c}</button>))}
           </div>
           {bootstrapLoading ? <div className="grid grid-cols-2 md:grid-cols-3 gap-3" aria-label="در حال دریافت محصولات">{[1,2,3,4,5,6].map((n) => <div key={n} className="ay-skeleton aspect-[3/4]" />)}</div> :
@@ -341,9 +350,13 @@ export default function MiniAppPage() {
               <div className="aspect-square"><ProductImage src={p.cardImage || p.image} alt={p.name} focal={p.imageFocal} className="aspect-square w-full" /></div>
               <div className="p-2.5 sm:p-3">
                 <h2 title={p.name} className="font-bold text-sm leading-6 min-h-12 line-clamp-3 break-words">{p.name}</h2>
-                <p className="text-primary font-bold mt-1 text-sm sm:text-base break-words">{formatToman(p.price)}</p>
-                <p className="text-xs text-on-surface-variant">{(p.stockQty ?? 1) > 0 ? '✅ موجود' : '❌ ناموجود'}</p>
-                <button disabled={(p.stockQty ?? 1) <= 0} onClick={async () => { await addToCart(p.dbId || p.id); showNotice('🧺 به سبد خرید اضافه شد.'); }}
+                <div className="mt-1 flex items-center justify-between gap-1.5 min-w-0">
+                  <p className="text-primary font-bold text-sm sm:text-base break-words min-w-0">{formatToman(p.price)}</p>
+                  <span className={`shrink-0 px-1.5 py-0.5 rounded-full text-[10.5px] font-bold ${(p.stockQty ?? 1) > 0 ? 'bg-emerald-500/12 text-emerald-300' : 'bg-red-500/12 text-red-300'}`}>
+                    {(p.stockQty ?? 1) > 0 ? 'موجود' : 'ناموجود'}
+                  </span>
+                </div>
+                <button disabled={(p.stockQty ?? 1) <= 0} onClick={async () => { await addToCart(p.dbId || p.id); showNotice('✅ محصول به سبد خرید اضافه شد.'); }}
                   className="mt-3 w-full min-w-0 min-h-[44px] px-1 rounded-full bg-primary text-on-primary font-bold text-[13px] sm:text-base disabled:opacity-40"><span className="block truncate">🧺 افزودن به سبد</span></button>
                 <button className="mt-2 w-full min-w-0 min-h-[44px] px-1 rounded-full border border-outline flex items-center justify-center text-[12.5px] sm:text-sm text-center"
                   onClick={async () => { window.location.href = await fetchBotEntryUrl(siteSettings, 'miniapp', p.dbId || p.id, 1); }}>⚡ خرید سریع در ربات</button>
@@ -360,12 +373,11 @@ export default function MiniAppPage() {
               <button className="min-h-[44px] px-3 rounded-full border border-red-400 text-red-300 text-sm" onClick={() => void removeFromCart(i.productId)}>🗑️ حذف</button>
             </div>)}
             {(() => { const subtotal = cart.totalAmount; const shipping = subtotal >= 1_500_000 ? 0 : 65_000; const remain = Math.max(0, 1_500_000 - subtotal); return <div className="grid gap-2 rounded-2xl border border-outline/40 p-3 text-sm">
-              <p>جمع کالاها: <b>{formatToman(subtotal)}</b></p>
-              <p>هزینه ارسال: <b>{shipping === 0 ? 'رایگان 🎉' : formatToman(shipping)}</b></p>
-              {remain > 0 && <><p className="text-on-surface-variant">تا ارسال رایگان: {formatToman(remain)}</p>
+              <p className="flex justify-between gap-2"><span className="text-on-surface-variant">جمع کالاها</span><b>{formatToman(subtotal)}</b></p>
+              <p className="flex justify-between gap-2"><span className="text-on-surface-variant">ارسال</span><b>{shipping === 0 ? 'رایگان 🎉' : formatToman(shipping)}</b></p>
+              {remain > 0 && <><p className="flex justify-between gap-2 text-on-surface-variant"><span>تا ارسال رایگان</span><b>{formatToman(remain)}</b></p>
               <div className="h-2 rounded-full bg-surface overflow-hidden"><div className="h-full bg-primary transition-all" style={{width: `${Math.min(100, subtotal / 15_000)}%`}} /></div></>}
-              <p>مبلغ نهایی پیش از تخفیف: <b className="text-primary">{formatToman(subtotal + shipping)}</b></p>
-              <p className="text-xs text-on-surface-variant">تخفیف، اگر معتبر باشد، در سرور از مبلغ نهایی کم می‌شود.</p>
+              <p className="flex justify-between gap-2 border-t border-outline/40 pt-2"><span>مبلغ نهایی پیش از تخفیف</span><b className="text-primary">{formatToman(subtotal + shipping)}</b></p>
             </div>; })()}
             <form onSubmit={(e) => void checkout(e)} className="grid gap-3">
             <label className="grid gap-1 text-sm">نام و نام خانوادگی
@@ -397,11 +409,13 @@ export default function MiniAppPage() {
         {tab === 'booking' && <div className="grid gap-3">
           <h2 className="font-bold text-lg">📅 رزرو نوبت</h2>
           {salons.map((s) => <article key={s.id} className={card}>
-            <h3 className="font-bold">💈 {s.name}</h3>
+            <div className="flex items-start justify-between gap-2 min-w-0">
+              <h3 className="font-bold min-w-0">💈 {s.name}</h3>
+              <span className="shrink-0 text-primary font-bold text-sm">{formatToman(s.basePrice)}</span>
+            </div>
             <p className="text-sm text-on-surface-variant mt-1">📍 {s.neighborhood} · 🕐 {s.hoursLabel}</p>
-            <p className="text-sm mt-2">شروع قیمت: {formatToman(s.basePrice)}</p>
             <button onClick={() => setSalonId(s.dbId || s.id)} className={`mt-3 w-full ${salonId === (s.dbId || s.id) ? primaryBtn : ghostBtn}`}>
-              {salonId === (s.dbId || s.id) ? '✅ انتخاب شده' : '📅 انتخاب این سالن'}</button>
+              {salonId === (s.dbId || s.id) ? '✅ این سالن انتخاب شده است' : '📅 انتخاب این سالن برای رزرو'}</button>
           </article>)}
           {!salons.length && !bootstrapLoading && <p className="py-10 text-center">سالنی برای رزرو ثبت نشده است.</p>}
           {salon && <div className={`${card} grid gap-3`}>
@@ -426,18 +440,26 @@ export default function MiniAppPage() {
 
         {tab === 'appointments' && <div className="grid gap-3">
           <h2 className="font-bold text-lg">🗓️ نوبت‌های من</h2>
-          {!authUser && <p className={card}>🔐 برای دیدن نوبت‌ها حساب را متصل کنید؛ از برگه «حساب» راهنمایی را ببینید.</p>}
+          {!authUser && <p className={card}>🔐 برای دیدن نوبت‌ها، حسابتان را از برگه «حساب» متصل کنید.</p>}
           {authUser && !upcoming.length && <p className="py-8 text-center">نوبت آینده‌ای ندارید.</p>}
           {upcoming.map((a) => <article key={a.id} className={`${card} grid gap-2`}>
-            <p className="font-bold">🎟️ {a.booking_code} — {a.salon_name}</p>
-            <p className="text-sm">✂️ {a.services_text} · 💈 آرایشگر: {a.barber_name}</p>
-            <p className="text-sm">🕐 {faDateTime(a.start_at)} · {formatToman(a.price)}</p>
-            <p className="text-sm">{APPT_FA[a.status] ?? a.status}</p>
+            <div className="flex items-start justify-between gap-2 min-w-0">
+              <p className="font-bold min-w-0">🎟️ {a.salon_name}</p>
+              <span className="shrink-0 px-2 py-0.5 rounded-full bg-primary/12 border border-primary/35 text-primary text-[11.5px] font-bold">
+                {APPT_FA[a.status] ?? a.status}
+              </span>
+            </div>
+            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-[12.5px]">
+              <div className="min-w-0"><dt className="text-on-surface-variant">کد نوبت</dt><dd className="truncate">{a.booking_code}</dd></div>
+              <div className="min-w-0"><dt className="text-on-surface-variant">آرایشگر</dt><dd className="truncate">{a.barber_name}</dd></div>
+              <div className="min-w-0"><dt className="text-on-surface-variant">خدمت</dt><dd className="truncate">{a.services_text}</dd></div>
+              <div className="min-w-0"><dt className="text-on-surface-variant">زمان و مبلغ</dt><dd>{faDateTime(a.start_at)} · {formatToman(a.price)}</dd></div>
+            </dl>
             <div className="flex flex-wrap gap-2">
               <button onClick={() => void openChat(a)} className={primaryBtn}>💬 پیام به آرایشگر</button>
               <button onClick={() => { void openChat(a); setChatText('سلام، برای جابه‌جایی این نوبت هماهنگ کنیم؟ زمان پیشنهادی من: '); }} className={ghostBtn}>🔁 درخواست جابه‌جایی</button>
-              <button onClick={() => setCancelTarget(a)} className="min-h-[44px] px-4 rounded-full border border-red-400 text-red-300 text-sm">❌ لغو نوبت</button>
             </div>
+            <button onClick={() => setCancelTarget(a)} className="min-h-[44px] w-full rounded-full border border-red-400/70 bg-red-500/10 text-red-300 text-sm font-bold">❌ لغو این نوبت</button>
             {chatAppt?.id === a.id && <div className="grid gap-2 border-t border-outline/40 pt-3">
               {chatMessages.map((m) => <div key={m.id}
                 className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${m.sender_role === 'customer' ? 'bg-primary/15 self-start' : 'bg-surface self-end border border-outline/40'}`}>
@@ -453,14 +475,19 @@ export default function MiniAppPage() {
         </div>}
 
         {tab === 'orders' && <div className="grid gap-3">
-          <h2 className="font-bold text-lg">📦 سفارش‌های من</h2><p className="text-sm text-on-surface-variant">🧾 عکس رسید واقعی JPG، PNG یا WebP را در ربات بفرستید؛ یا رسید متنی را همین‌جا ثبت کنید. رسید متنی فقط برای بررسی است و پرداخت را خودکار تأیید نمی‌کند.</p>
+          <h2 className="font-bold text-lg">📦 سفارش‌های من</h2><p className="text-sm text-on-surface-variant">🧾 رسید متنی فقط برای بررسی ثبت می‌شود؛ پرداخت را خودکار تأیید نمی‌کند.</p>
           {!authUser && <p className={card}>🔐 برای دیدن سفارش‌ها حساب را متصل کنید.</p>}
           {authUser && !orders.length && <p className="py-8 text-center">سفارشی ندارید.</p>}
           {orders.map((o) => <article key={o.id} className={card}>
-            <p className="font-bold">🧾 {o.order_code ?? o.id}</p>
+            <div className="flex items-start justify-between gap-2 min-w-0">
+              <p className="font-bold min-w-0 truncate">🧾 {o.order_code ?? o.id}</p>
+              {o.total_price != null && <span className="shrink-0 text-primary font-bold text-sm">{formatToman(o.total_price)}</span>}
+            </div>
             {o.product_name && <p className="text-sm mt-1 break-words">{o.product_name}</p>}
-            <p className="text-sm mt-1">{o.total_price != null ? formatToman(o.total_price) : ''} · {o.payment_status ?? ''} · {o.status ?? ''}</p>
-            {o.created_at && <p className="text-xs text-on-surface-variant mt-1">🕐 {faDateTime(o.created_at)}</p>}
+            <p className="text-[12.5px] text-on-surface-variant mt-1">
+              {[o.payment_status, o.status].filter(Boolean).join(' · ')}
+              {o.created_at ? ` · 🕐 ${faDateTime(o.created_at)}` : ''}
+            </p>
             {o.payment_status !== 'paid' && <div className="grid gap-2 mt-3 border-t border-outline/40 pt-3">
               <label className="text-sm font-bold" htmlFor={`receipt-${o.id}`}>✍️ رسید متنی این سفارش</label>
               <textarea id={`receipt-${o.id}`} value={receiptText[o.id] ?? ''} maxLength={600}
@@ -477,7 +504,7 @@ export default function MiniAppPage() {
 
         {tab === 'support' && <div className={`${card} grid gap-3`}>
           <h2 className="font-bold text-lg">💬 پشتیبانی</h2>
-          <p className="text-sm leading-7">پیام را همین‌جا بنویسید؛ در ربات ثبت می‌شود و پاسخ پشتیبانی در تلگرام می‌آید.</p>
+          <p className="text-sm text-on-surface-variant">پاسخ پشتیبانی در تلگرام می‌آید.</p>
           <textarea value={supportText} onChange={(e) => setSupportText(e.target.value)} maxLength={2000}
             placeholder="✍️ پیام پشتیبانی…" className="min-h-28 rounded-2xl bg-surface border border-outline p-3" />
           <button disabled={busy || supportText.trim().length < 3} onClick={() => void submitSupport()} className={primaryBtn}>
@@ -487,29 +514,29 @@ export default function MiniAppPage() {
 
         {tab === 'owner' && botRole === 'owner' && <div className={`${card} grid gap-3`}>
           <h2 className="font-bold text-lg">👑 پنل مالک ربات</h2>
-          <p className="text-sm text-on-surface-variant">این بخش فقط برای مالک است؛ مدیر و پشتیبان آن را نمی‌بینند.</p>
-          {ownerStats ? <div className="grid grid-cols-2 gap-2 text-sm">
-            <p>👥 کاربران ربات: <b>{Number(ownerStats.users).toLocaleString('fa-IR')}</b></p>
-            <p>🧾 رسید در انتظار: <b>{Number(ownerStats.pendingReceipts).toLocaleString('fa-IR')}</b></p>
-            <p>💬 تیکت باز: <b>{Number(ownerStats.openTickets).toLocaleString('fa-IR')}</b></p>
-            <p>🛡️ پشتیبان فعال: <b>{Number(ownerStats.activeSupport).toLocaleString('fa-IR')}</b></p>
-            <p>📦 سفارش پرداخت‌شده: <b>{Number(ownerStats.paidOrders).toLocaleString('fa-IR')}</b></p>
-            <p>💳 کارت‌به‌کارت: <b>{ownerStats.cardEnabled ? `فعال، پایان ${ownerStats.cardLast4}` : 'غیرفعال یا ناقص'}</b></p>
-          </div> : <p className="text-sm">⏳ در حال دریافت آمار مالک…</p>}
-          <p className="text-sm">💳 تنظیمات کارت، ساخت و لغو پشتیبان و پیام همگانی از پنل مالک در ربات و سایت انجام می‌شود.</p>
+          {ownerStats ? <div className="ay-settings-group">
+            <p className="ay-settings-group-title">وضعیت فعلی ربات</p>
+            <p className="ay-settings-row">👥 کاربران ربات<span className="ay-settings-value">{Number(ownerStats.users).toLocaleString('fa-IR')}</span></p>
+            <p className="ay-settings-row">🧾 رسید در انتظار بررسی<span className="ay-settings-value">{Number(ownerStats.pendingReceipts).toLocaleString('fa-IR')}</span></p>
+            <p className="ay-settings-row">💬 تیکت باز<span className="ay-settings-value">{Number(ownerStats.openTickets).toLocaleString('fa-IR')}</span></p>
+            <p className="ay-settings-row">🛡️ پشتیبان فعال<span className="ay-settings-value">{Number(ownerStats.activeSupport).toLocaleString('fa-IR')}</span></p>
+            <p className="ay-settings-row">📦 سفارش پرداخت‌شده<span className="ay-settings-value">{Number(ownerStats.paidOrders).toLocaleString('fa-IR')}</span></p>
+            <p className="ay-settings-row">💳 کارت‌به‌کارت<span className="ay-settings-value">{ownerStats.cardEnabled ? `فعال، پایان ${ownerStats.cardLast4}` : 'غیرفعال یا ناقص'}</span></p>
+          </div> : <p className="text-sm" role="status">⏳ در حال دریافت آمار مالک…</p>}
         </div>}
 
         {tab === 'manager' && botRole === 'support' && <div className={`${card} grid gap-3`}>
           <h2 className="font-bold text-lg">🛡️ پنل مدیر ربات (دسترسی محدود)</h2>
-          <p className="text-sm leading-7">شما مدیر ربات هستید، نه مالک. دسترسی شما فقط به بخش‌های اجازه‌داده‌شده است: {supportPerms.length ? supportPerms.join('، ') : 'بدون دسترسی فعال'}.</p>
-          <p className="text-sm">تنظیمات کارت، آمار مالک، پیام همگانی و ساخت مدیر فقط برای مالک است.</p>
+          <div className="ay-settings-group">
+            <p className="ay-settings-row">🛡️ نقش شما<span className="ay-settings-value">مدیر ربات، نه مالک</span></p>
+            <p className="ay-settings-row">دسترسی‌های فعال<span className="ay-settings-value">{supportPerms.length ? supportPerms.join('، ') : 'بدون دسترسی فعال'}</span></p>
+          </div>
           <a href={resolveTelegramBotUrl(siteSettings)} className={primaryBtn}>🤖 ادامه در پنل مدیر ربات</a>
         </div>}
 
         {tab === 'account' && <div className={`${card} grid gap-3`}>
           <h2 className="font-bold text-lg">👤 حساب من</h2>
           {authUser ? <><p>✅ {authUser.full_name}</p>
-            <p className="text-sm text-on-surface-variant">حساب شما فعال است؛ سبد، سفارش و نوبت‌ها با همان حساب ثبت می‌شود.</p>
             <div className="ay-settings-group">
               <p className="ay-settings-group-title">حساب و سفارش</p>
               <button onClick={() => setTab('appointments')} className="ay-settings-row">🗓️ نوبت‌های من
@@ -522,22 +549,22 @@ export default function MiniAppPage() {
                 <span className="ay-settings-value">تیکت تازه</span>
                 <span className="ay-settings-chevron" aria-hidden="true">‹</span></button>
             </div></>
-          : <><p className="text-sm leading-7">🔐 برای اتصال، در ربات /link را بزنید و کد اتصال حساب سایت را وارد کنید، یا آی‌دی تلگرام را در حساب سایت ثبت کنید. بعد مینی‌اپ را دوباره باز کنید.</p>
+          : <><p className="text-sm leading-7">🔐 در ربات /link را بزنید و کد اتصال را وارد کنید؛ بعد مینی‌اپ را دوباره باز کنید.</p>
             <a href={resolveTelegramBotUrl(siteSettings)} className={primaryBtn}>🤖 باز کردن ربات و اتصال حساب</a></>}
         </div>}
       </section>
       {cancelTarget && <div className="fixed inset-0 z-40 bg-black/60 flex items-end sm:items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="mini-cancel-title">
         <div className="w-full max-w-md rounded-3xl bg-surface-container border border-outline p-5 grid gap-3">
-          <h2 id="mini-cancel-title" className="font-bold text-lg">❌ لغو نوبت {cancelTarget.booking_code}</h2>
-          <p className="text-sm leading-7">این نوبت لغو و زمان آن برای دیگران آزاد می‌شود. این کار از این صفحه قابل برگشت نیست.</p>
-          <button onClick={() => void cancelAppt(cancelTarget)} className="min-h-[52px] rounded-full bg-red-500 text-white font-bold">بله، نوبت لغو شود</button>
-          <button onClick={() => setCancelTarget(null)} className={ghostBtn}>نه، نوبت بماند</button>
+          <h2 id="mini-cancel-title" className="font-bold text-lg">می‌خواهید نوبت {cancelTarget.booking_code} را لغو کنید؟</h2>
+          <p className="text-sm leading-7">با لغو، این زمان برای مشتری‌های دیگر آزاد می‌شود و از این صفحه نمی‌توانید نوبت را برگردانید.</p>
+          <button onClick={() => void cancelAppt(cancelTarget)} className="min-h-[52px] rounded-full bg-red-500 text-white font-bold">لغو نوبت و آزادکردن زمان</button>
+          <button onClick={() => setCancelTarget(null)} className={ghostBtn}>نوبت من بماند</button>
         </div>
       </div>}
       <nav className="fixed bottom-0 inset-x-0 z-20 bg-surface/95 backdrop-blur border-t border-outline/40 px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <div className={`max-w-3xl mx-auto grid gap-0.5 sm:gap-1 ${tabs.length > 6 ? 'grid-cols-7' : 'grid-cols-6'}`}>
           {tabs.map(([id,label]) => <button key={id} onClick={() => setTab(id)} aria-current={tab===id ? 'page' : undefined}
-            className={`min-w-0 min-h-[52px] rounded-2xl text-[10px] leading-tight break-words sm:text-sm font-bold px-0 ${tab===id?'bg-primary text-on-primary':'text-on-surface-variant'}`}>{label}</button>)}
+            className={`min-w-0 min-h-[54px] rounded-2xl text-[10px] leading-tight break-words sm:text-sm px-0 transition-colors ${tab===id?'bg-primary text-on-primary font-bold shadow-[0_6px_16px_-8px_var(--color-primary)]':'text-on-surface-variant font-bold'}`}>{label}</button>)}
         </div>
       </nav>
     </main>

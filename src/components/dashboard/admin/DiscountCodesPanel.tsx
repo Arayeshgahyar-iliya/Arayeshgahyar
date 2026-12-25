@@ -1010,8 +1010,8 @@ export function DiscountCodesPanel() {
                   (confirmArchiveId === row.id ? (
                     <div className="flex flex-wrap items-center gap-2 rounded-xl border border-error/40 bg-error/10 p-3">
                       <p className="font-label text-label-md text-pearl flex-1 min-w-[200px]">
-                        کد «{row.code}» بایگانی شود؟ دیگر در سبد خرید قابل استفاده نخواهد بود و سوابق
-                        مصرفش حفظ می‌شود.
+                        می‌خواهید کد «{row.code}» را بایگانی کنید؟ دیگر در سبد خرید کار نمی‌کند؛
+                        سوابق مصرفش حفظ می‌شود.
                       </p>
                       <button
                         type="button"
@@ -1019,7 +1019,7 @@ export function DiscountCodesPanel() {
                         onClick={() => void archiveCode(row)}
                         className="ay-btn ay-btn-danger min-h-[44px]"
                       >
-                        {busyId === row.id ? 'در حال بایگانی…' : 'بله، بایگانی کن'}
+                        {busyId === row.id ? 'در حال بایگانی‌کردن کد…' : 'بایگانی‌کردن این کد'}
                       </button>
                       <button
                         type="button"
@@ -1027,7 +1027,7 @@ export function DiscountCodesPanel() {
                         onClick={() => setConfirmArchiveId(null)}
                         className="ay-btn ay-btn-secondary min-h-[44px]"
                       >
-                        انصراف
+                        کد بایگانی نشود
                       </button>
                     </div>
                   ) : (
@@ -1048,7 +1048,7 @@ export function DiscountCodesPanel() {
                         aria-pressed={row.isActive}
                       >
                         {busyId === row.id
-                          ? 'در حال انجام…'
+                          ? 'در حال تغییر وضعیت کد…'
                           : row.isActive
                             ? 'غیرفعال‌کردن سریع'
                             : 'فعال‌کردن سریع'}

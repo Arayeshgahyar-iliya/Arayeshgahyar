@@ -160,7 +160,7 @@ export function PanelSwitcherBar({ currentPanel, items }: PanelSwitcherProps) {
                 <span className={`font-title text-label-md ${currentMeta.bannerTextClass}`}>
                   {currentMeta.shortLabel}
                 </span>
-                <span className="text-[11px] font-label text-pearl/75">(همین‌جا هستید)</span>
+                <span className="px-2 py-0.5 rounded-full bg-primary/15 border border-primary/40 text-[11px] font-label text-primary">بخش فعلی</span>
               </div>
               <p className="font-body text-[12px] text-on-surface-variant mt-0.5 leading-snug">
                 {currentMeta.audienceLabel}
@@ -179,7 +179,7 @@ export function PanelSwitcherBar({ currentPanel, items }: PanelSwitcherProps) {
                 className="p-2.5 rounded-xl border border-outline-variant bg-surface-container-low hover:border-primary/60 hover:bg-surface-container transition-colors flex items-start gap-2.5 text-right"
               >
                 <span className={`w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 opacity-85 ${meta.dotClass}`} aria-hidden="true" />
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <span className="font-title text-label-md text-pearl block">
                     {meta.shortLabel}
                   </span>
@@ -187,6 +187,9 @@ export function PanelSwitcherBar({ currentPanel, items }: PanelSwitcherProps) {
                     {meta.audienceLabel}
                   </span>
                 </div>
+                <span className="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0 self-center" aria-hidden="true">
+                  chevron_left
+                </span>
               </Link>
             );
           })}
@@ -206,11 +209,11 @@ export function PanelIdentityBanner({ kind, actorName }: PanelIdentityBannerProp
   const meta = PANEL_IDENTITY_META[kind];
   return (
     <div
-      className={`rounded-2xl border px-4 py-3 flex flex-wrap items-center justify-between gap-3 ${meta.bannerBgClass}`}
+      className={`rounded-2xl border px-3 py-2.5 flex items-center justify-between gap-2 ${meta.bannerBgClass}`}
     >
       <div className="flex items-center gap-3 min-w-0">
         <span
-          className={`w-10 h-10 rounded-xl border flex items-center justify-center shrink-0 ${meta.activeChipClass}`}
+          className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${meta.activeChipClass}`}
           aria-hidden="true"
         >
           <span className="material-symbols-outlined text-title-md">{meta.icon}</span>

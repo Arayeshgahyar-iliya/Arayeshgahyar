@@ -44,7 +44,7 @@ export function SupportFab() {
         <div
           role="menu"
           aria-label="راه‌های پشتیبانی"
-          className="w-56 max-w-[calc(100vw-24px)] rounded-2xl border border-outline bg-surface-container-low shadow-2xl p-1.5"
+          className="ay-support-menu w-56 max-w-[calc(100vw-24px)] p-1.5"
         >
           <Link
             to="/contact"
@@ -85,7 +85,7 @@ export function SupportFab() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="پشتیبانی"
-        className="btn-cta-primary inline-flex h-11 items-center gap-1.5 rounded-full px-4 font-label text-label-md shadow-xl"
+        className="btn-cta-primary inline-flex h-12 items-center gap-1.5 rounded-full px-4 font-label text-label-md font-bold"
       >
         <HeaderIcon name="support" className="w-6 h-6" />
         پشتیبانی

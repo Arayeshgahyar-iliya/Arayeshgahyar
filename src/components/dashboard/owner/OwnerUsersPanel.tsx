@@ -381,7 +381,7 @@ export function OwnerUsersPanel({ users, onChanged }: OwnerUsersPanelProps) {
                 <button
                   type="button"
                   onClick={() => void openUserDetail(u.id)}
-                  className="min-h-[40px] px-4 rounded-xl bg-[#e5c158]/15 border border-[#e5c158]/50 text-[#f0d680] font-label text-label-sm hover:bg-[#e5c158] hover:text-black transition-colors inline-flex items-center justify-center gap-1.5 shrink-0"
+                  className="min-h-[44px] px-4 rounded-xl bg-[#e5c158]/15 border border-[#e5c158]/50 text-[#f0d680] font-label text-label-sm hover:bg-[#e5c158] hover:text-black transition-colors inline-flex items-center justify-center gap-1.5 shrink-0"
                 >
                   <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
                     manage_accounts
@@ -509,7 +509,7 @@ export function OwnerUsersPanel({ users, onChanged }: OwnerUsersPanelProps) {
                       <button
                         type="button"
                         onClick={() => void copyTempPassword()}
-                        className="ay-btn-success min-h-[40px] px-4 rounded-xl font-label text-label-sm inline-flex items-center gap-1.5"
+                        className="ay-btn-success min-h-[44px] px-4 rounded-xl font-label text-label-sm inline-flex items-center gap-1.5"
                       >
                         <span className="material-symbols-outlined text-title-sm" aria-hidden="true">content_copy</span>
                         <span>کپی رمز</span>
@@ -547,7 +547,7 @@ export function OwnerUsersPanel({ users, onChanged }: OwnerUsersPanelProps) {
                     type="button"
                     disabled={actionBusy !== null}
                     onClick={() => void handleRevokeSessions()}
-                    className="min-h-[40px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary disabled:opacity-60"
+                    className="min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary disabled:opacity-60"
                   >
                     خروج اجباری از همه دستگاه‌ها ({toFaDigits(detail.active_sessions_count)})
                   </button>
@@ -559,23 +559,23 @@ export function OwnerUsersPanel({ users, onChanged }: OwnerUsersPanelProps) {
                           type="button"
                           disabled={actionBusy !== null}
                           onClick={() => void handleReset2fa()}
-                          className="ay-btn-danger min-h-[40px] px-4 rounded-xl font-label text-label-sm disabled:opacity-60"
+                          className="ay-btn-danger min-h-[44px] px-4 rounded-xl font-label text-label-sm disabled:opacity-60"
                         >
-                          تأیید بازنشانی دومرحله‌ای
+                          بازنشانی ورود دومرحله‌ای این کاربر
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirm2faReset(false)}
-                          className="min-h-[40px] px-3 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant font-label text-label-sm"
+                          className="min-h-[44px] px-3 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant font-label text-label-sm"
                         >
-                          انصراف
+                          ورود دومرحله‌ای بازنشانی نشود
                         </button>
                       </div>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setConfirm2faReset(true)}
-                        className="min-h-[40px] px-4 rounded-xl bg-[#e5c158]/15 border border-[#e5c158]/50 text-[#f0d680] font-label text-label-sm"
+                        className="min-h-[44px] px-4 rounded-xl bg-[#e5c158]/15 border border-[#e5c158]/50 text-[#f0d680] font-label text-label-sm"
                       >
                         بازنشانی ورود دومرحله‌ای
                       </button>
@@ -589,23 +589,23 @@ export function OwnerUsersPanel({ users, onChanged }: OwnerUsersPanelProps) {
                           type="button"
                           disabled={actionBusy !== null}
                           onClick={() => void handleToggleStatus(false)}
-                          className="ay-btn-danger min-h-[40px] px-4 rounded-xl font-label text-label-sm disabled:opacity-60"
+                          className="ay-btn-danger min-h-[44px] px-4 rounded-xl font-label text-label-sm disabled:opacity-60"
                         >
-                          تأیید مسدودسازی حساب
+                          مسدودکردن حساب این کاربر
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmSuspend(false)}
-                          className="min-h-[40px] px-3 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant font-label text-label-sm"
+                          className="min-h-[44px] px-3 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant font-label text-label-sm"
                         >
-                          انصراف
+                          حساب مسدود نشود
                         </button>
                       </div>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setConfirmSuspend(true)}
-                        className="ay-btn-danger min-h-[40px] px-4 rounded-xl font-label text-label-sm"
+                        className="ay-btn-danger min-h-[44px] px-4 rounded-xl font-label text-label-sm"
                       >
                         مسدود کردن حساب
                       </button>
@@ -615,7 +615,7 @@ export function OwnerUsersPanel({ users, onChanged }: OwnerUsersPanelProps) {
                       type="button"
                       disabled={actionBusy !== null}
                       onClick={() => void handleToggleStatus(true)}
-                      className="ay-btn-success min-h-[40px] px-4 rounded-xl font-label text-label-sm disabled:opacity-60"
+                      className="ay-btn-success min-h-[44px] px-4 rounded-xl font-label text-label-sm disabled:opacity-60"
                     >
                       فعال‌سازی دوباره حساب
                     </button>

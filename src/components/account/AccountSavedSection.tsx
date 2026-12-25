@@ -63,7 +63,7 @@ export function AccountSavedSection({
                       <div className="flex flex-wrap items-center gap-2 mt-2">
                         <Link
                           to={buildSalonDetailUrl(s.slug || s.salon_id)}
-                          className="min-h-[38px] px-3 rounded-lg bg-primary text-on-primary font-label text-label-sm inline-flex items-center"
+                          className="min-h-[44px] px-3 rounded-lg bg-primary text-on-primary font-label text-label-sm inline-flex items-center"
                         >
                           مشاهده سالن
                         </Link>
@@ -71,7 +71,7 @@ export function AccountSavedSection({
                           type="button"
                           disabled={busySavedId === s.salon_id}
                           onClick={() => void handleRemoveSavedSalon(s.salon_id)}
-                          className="min-h-[38px] px-3 rounded-lg bg-surface-container-low border border-error/40 text-error font-label text-label-sm disabled:opacity-50"
+                          className="min-h-[44px] px-3 rounded-lg bg-surface-container-low border border-error/40 text-error font-label text-label-sm disabled:opacity-50"
                         >
                           حذف
                         </button>

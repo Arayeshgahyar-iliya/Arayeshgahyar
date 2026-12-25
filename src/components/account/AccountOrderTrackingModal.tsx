@@ -30,13 +30,13 @@ export function AccountOrderTrackingModal({
             aria-modal="true"
             aria-label="پیگیری مراحل سفارش"
           >
-            <div className="w-full max-w-lg bg-surface-container border border-outline rounded-2xl p-gutter-lg flex flex-col gap-4 max-h-[88dvh] overflow-y-auto">
+            <div className="w-full max-w-lg bg-surface-container border border-outline rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-4 max-h-[88dvh] overflow-y-auto">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <span className="font-label text-label-sm text-primary" dir="ltr">
                     {trackingOrder.order_code}
                   </span>
-                  <h2 className="font-title text-title-lg text-pearl">{trackingOrder.product_name}</h2>
+                  <h2 className="font-title text-title-md text-pearl">{trackingOrder.product_name}</h2>
                 </div>
                 <button
                   type="button"
@@ -69,14 +69,14 @@ export function AccountOrderTrackingModal({
                 ) : trackingError ? (
                   <div className="flex flex-col items-start gap-2">
                     <p className="font-body text-body-sm text-error">
-                      دریافت مراحل سفارش ناموفق بود: {trackingError}
+                      گرفتن مراحل سفارش انجام نشد: {trackingError}
                     </p>
                     <button
                       type="button"
                       onClick={() => void handleOpenOrderTracking(trackingOrder)}
                       className="min-h-[44px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm"
                     >
-                      تلاش مجدد
+                      دوباره مراحل سفارش را بگیر
                     </button>
                   </div>
                 ) : trackingEvents.length === 0 ? (
@@ -118,7 +118,7 @@ export function AccountOrderTrackingModal({
                   onClick={() => setTrackingOrder(null)}
                   className="min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md"
                 >
-                  بستن
+                  بستن پیگیری سفارش
                 </button>
               </div>
             </div>

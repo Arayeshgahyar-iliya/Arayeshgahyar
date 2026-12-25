@@ -98,7 +98,7 @@ export async function showCart(c: AppContext, chatId: string, telegramUserId: st
   if (!lines.length) {
     // An emptied cart drops its applied code with it.
     await clearCartDiscount(c, telegramUserId);
-    return reply(c, chatId, 'سبد خرید شما خالی است.', {
+    return reply(c, chatId, notice ? `${notice}\nسبد خرید شما خالی است.` : '🧺 سبد خرید شما خالی است.', {
       inline_keyboard: [[{ text: 'مشاهده محصولات', callback_data: 'products' }], homeRow],
     }, callbackQueryId);
   }
@@ -124,7 +124,7 @@ export async function showCart(c: AppContext, chatId: string, telegramUserId: st
       ? [`کد تخفیف ${discount.code}${discount.occasion ? ` (${discount.occasion})` : ''}: −${faNum(discountAmount)} تومان`]
       : []),
     ...(discount?.error
-      ? [`️ کد تخفیف ${discount.code}: ${discount.error} برای ادامه، کد را حذف یا سبد را اصلاح کنید.`]
+      ? [`⚠️ کد تخفیف ${discount.code} اعمال نمی‌شود: ${discount.error} کد را حذف یا سبد را اصلاح کنید.`]
       : []),
     `قابل پرداخت: ${faNum(t.total - discountAmount)} تومان`,
   ].join('\n');
@@ -150,7 +150,7 @@ export async function showCart(c: AppContext, chatId: string, telegramUserId: st
   if (t.valid) buttons.push([{ text: 'ثبت سفارش و پرداخت', callback_data: 'checkout' }]);
   buttons.push([
     { text: 'ادامه خرید', callback_data: 'products' },
-    { text: 'خالی‌کردن سبد', callback_data: 'cartclear' },
+    { text: 'خالی‌کردن سبد خرید', callback_data: 'cartclear' },
   ]);
   buttons.push(homeRow);
   return reply(c, chatId, text, { inline_keyboard: buttons }, callbackQueryId);

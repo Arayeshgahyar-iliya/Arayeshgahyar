@@ -163,7 +163,7 @@ export function BarberServicesSection({
                         onClick={() => void handleSaveService(svc.id)}
                         className="min-h-[40px] px-4 rounded-full bg-primary/15 border border-primary/50 text-primary font-label text-label-sm hover:bg-primary hover:text-on-primary transition-colors disabled:opacity-60"
                       >
-                        {busyServiceId === svc.id ? '...' : 'ذخیره'}
+                        {busyServiceId === svc.id ? 'در حال ذخیره خدمت…' : 'ذخیره خدمت'}
                       </button>
                       <button
                         type="button"
