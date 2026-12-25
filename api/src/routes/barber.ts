@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { newUlid, nowUtcIso } from '../db/client';
+import { generateNextProductSku } from '../db/storeCatalog';
 import {
   recordOrderStatusEvent,
   resolveAuthorizedSalonContext,
@@ -266,8 +267,8 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     if ((nextStatus === 'canceled' || nextStatus === 'rejected') && appt.slot_id) {
       stmts.push(
-        c.env.DB.prepare(`UPDATE time_slots SET status = 'available', updated_at = ? WHERE id = ? AND salon_id = ? AND status = 'booked'`)
-          .bind(now, appt.slot_id, salonId)
+        c.env.DB.prepare(`UPDATE time_slots SET status = 'available', updated_at = ? WHERE id = ? AND salon_id = ? AND status = 'booked' AND EXISTS (SELECT 1 FROM appointments a WHERE a.id = ? AND a.slot_id = time_slots.id AND a.status IN ('canceled','rejected'))`)
+          .bind(now, appt.slot_id, salonId, appt.id)
       );
     }
 
@@ -770,7 +771,7 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     const id = newUlid();
     const slug = `partner-${id.toLowerCase().slice(-8)}`;
-    const sku = typeof body?.sku === 'string' && body.sku.trim() ? body.sku.trim().slice(0, 40) : `SLN-${id.slice(-6)}`;
+    const sku = await generateNextProductSku(c.env.DB);
     const commRate = settings?.default_commission_rate ?? 12;
 
     await c.env.DB.prepare(
@@ -862,7 +863,7 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       .bind(
         typeof body?.name === 'string' && body.name.trim() ? body.name.trim() : null,
         typeof body?.category === 'string' && body.category.trim() ? body.category.trim() : null,
-        typeof body?.sku === 'string' && body.sku.trim() ? body.sku.trim().slice(0, 40) : null,
+        null, // SKU immutable after creation
         nextPrice,
         discountPrice !== undefined ? 1 : 0,
         discountPrice ?? null,
@@ -996,7 +997,7 @@ export function buildBarberRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     if (nextStage === 'canceled' && order.current_stage !== 'canceled') {
       stmts.push(
         c.env.DB.prepare(
-          `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ?`
+          `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ? AND delivery_type = 'physical'`
         ).bind(order.quantity, now, order.product_id),
         c.env.DB.prepare(
           `UPDATE financial_ledger SET status = 'reversed' WHERE order_id = ?`

@@ -319,7 +319,7 @@ export function registerAdminPartnerRoutes(router: AdminRouter): void {
       ),
     ];
     if ((status === 'canceled' || status === 'rejected') && appt.slot_id) {
-      stmts.push(c.env.DB.prepare(`UPDATE time_slots SET status = 'available', updated_at = ? WHERE id = ? AND status = 'booked'`).bind(now, appt.slot_id));
+      stmts.push(c.env.DB.prepare(`UPDATE time_slots SET status = 'available', updated_at = ? WHERE id = ? AND status = 'booked' AND EXISTS (SELECT 1 FROM appointments a WHERE a.id = ? AND a.slot_id = time_slots.id AND a.status IN ('canceled','rejected'))`).bind(now, appt.slot_id, appt.id));
     }
     await c.env.DB.batch(stmts);
     return c.json({ ok: true });

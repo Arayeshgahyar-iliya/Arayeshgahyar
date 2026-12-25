@@ -19,6 +19,7 @@ import {
   type DiscountReservation,
 } from '../../discounts';
 import type { AppContext } from '../../types';
+import { generateUniqueCode } from '../../codes';
 import { linkedUserId, savedAddresses } from './account';
 import { cartLines, getCartDiscount, evaluateCartDiscount } from './cart';
 import {
@@ -31,6 +32,7 @@ import {
   effectivePrice,
   FREE_SHIPPING_FROM_TOMAN,
   reply,
+  confirmationReply,
   faNum,
   cachedCardSettings,
   IRAN_PROVINCES,
@@ -142,6 +144,7 @@ export async function beginCheckoutFlow(
   items: Array<{ name: string; quantity: number; total: number; delivery_type: string }>,
   callbackQueryId?: string
 ) {
+  state = { ...state, checkoutNonce: state.checkoutNonce ?? newUlid() };
   const subtotal = items.reduce((sum, i) => sum + i.total, 0);
   const hasPhysical = items.some((i) => i.delivery_type === 'physical');
   const hasService = items.some((i) => i.delivery_type === 'service');
@@ -249,6 +252,19 @@ export async function createBotOrder(
     products.push({ p, quantity: p.delivery_type === 'physical' ? w.quantity : 1 });
   }
 
+  // Double-click / duplicate-message guard: exactly one request may move
+  // this checkout nonce from its waiting state to processing.
+  if (state.checkoutNonce) {
+    const claim = await c.env.DB.prepare(
+      `UPDATE telegram_users SET state_json = ?, updated_at = ?
+        WHERE telegram_user_id = ? AND instr(state_json, ?) > 0
+          AND instr(state_json, '"step":"processing"') = 0`
+    ).bind(JSON.stringify({ ...state, step: 'processing', at: Date.now() }), nowUtcIso(),
+      telegramUserId, state.checkoutNonce).run();
+    if (claim.meta.changes !== 1) {
+      return reply(c, chatId, '⏳ این سفارش در حال ثبت است؛ لطفاً صبر کنید و دوباره کلیک نکنید.', mainMenu(c));
+    }
+  }
   const now = nowUtcIso();
   // Claim the applied cart code atomically BEFORE touching stock. If it
   // became invalid meanwhile, no order is created at all: the user must
@@ -282,6 +298,10 @@ export async function createBotOrder(
           userId: linkedId,
           telegramUserId,
           preciseErrors: true,
+          risk: {
+            pepper: c.env.SESSION_PEPPER,
+            phone, telegramUserId, address, recipientName: customerName,
+          },
         });
       } catch (err) {
         if (err instanceof DiscountError) {
@@ -312,14 +332,14 @@ export async function createBotOrder(
     if (dec.meta.changes !== 1) {
       for (const d of decremented) {
         await c.env.DB.prepare(
-          `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ?`
+          `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ? AND delivery_type = 'physical'`
         ).bind(d.quantity, nowUtcIso(), d.id).run().catch(() => undefined);
       }
       if (discountReservation) {
         await rollbackDiscountReservation(c.env.DB, discountReservation);
       }
       await setState(c, telegramUserId, {});
-      return reply(c, chatId, `موجودی «${p.name}» هم‌اکنون کافی نیست؛ سفارش ثبت نشد.`, mainMenu(c));
+      return reply(c, chatId, `موجودی «${p.name}» هم‌اکنون کافی نیست؛ کاربر دیگری همین لحظه آن را رزرو کرد. سفارش شما ثبت نشد و مبلغی کم نشد.`, mainMenu(c));
     }
     decremented.push({ id: p.id, quantity });
   }
@@ -346,9 +366,9 @@ export async function createBotOrder(
   const cardSettings = await cachedCardSettings(c.env.DB);
   const paymentExpiresAt = new Date(Date.now() + cardSettings.expiryMinutes * 60_000).toISOString();
   const groupId = newUlid();
-  const groupCode = `GRP-${1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000)}-${groupId.slice(-6)}`;
+  const groupCode = await generateUniqueCode(c.env.DB, 'order_groups.group_code', 'GRP');
   for (const l of lines) {
-    l.orderCode = `ORD-${1000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 9000)}-${l.orderId.slice(-6)}`;
+    l.orderCode = await generateUniqueCode(c.env.DB, 'store_orders.order_code', 'ORD');
   }
   const linked = await c.env.DB.prepare(
     `SELECT linked_user_id FROM telegram_users WHERE telegram_user_id = ?`
@@ -383,7 +403,7 @@ export async function createBotOrder(
            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'city_courier',
                      'telegram_bot', 'unpaid', 'pending', 'pending', ?, ?, ?, ?, ?)`
         ).bind(
-          l.orderId, l.orderCode, `tg:${telegramUserId}:${l.orderId}`, groupId, l.p.id, l.p.name,
+          l.orderId, l.orderCode, state.checkoutNonce ? `tgcheckout:${state.checkoutNonce}:${l.p.id}` : `tg:${telegramUserId}:${l.orderId}`, groupId, l.p.id, l.p.name,
           linked?.linked_user_id ?? null, guestSessionId, l.quantity, l.unitPrice, l.lineTotal,
           l.p.supply_type, l.commRate, l.commAmount, l.platformNet, l.sellerPayout,
           l.p.seller_salon_id, l.p.seller_name, customerName, phone, telegramUserId, address,
@@ -421,13 +441,14 @@ export async function createBotOrder(
   } catch (err) {
     for (const d of decremented) {
       await c.env.DB.prepare(
-        `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ?`
+        `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ? AND delivery_type = 'physical'`
       ).bind(d.quantity, nowUtcIso(), d.id).run().catch(() => undefined);
     }
     if (discountReservation) {
       await rollbackDiscountReservation(c.env.DB, discountReservation);
     }
-    throw err;
+    await setState(c, telegramUserId, {}).catch(() => undefined);
+    return reply(c, chatId, 'ثبت سفارش انجام نشد؛ موجودی و کد تخفیف برگردانده شد. لطفاً دوباره تلاش کنید.', mainMenu(c));
   }
 
   await writeAuditLog(c, {
@@ -467,7 +488,7 @@ export async function createBotOrder(
     const payment = await createPaymentForOrderGroup(c.env.DB, c.env, groupId, 'telegram_bot');
     if (payment.ok && payment.payUrl) {
       await setState(c, telegramUserId, {});
-      return reply(c, chatId, `${summary}\n\nبرای پرداخت روی دکمه زیر بزنید:`, {
+      return confirmationReply(c, chatId, `${summary}\n\nبرای پرداخت روی دکمه زیر بزنید:`, {
         inline_keyboard: [
           [{ text: 'پرداخت آنلاین', url: payment.payUrl }],
           [{ text: 'سفارش‌های من', callback_data: 'myorders' }],
@@ -478,10 +499,10 @@ export async function createBotOrder(
   const cardText = await cardPaymentInstructions(c, groupId, total, lines[0].orderCode);
   if (cardText) {
     await setState(c, telegramUserId, { step: 'awaiting_receipt', groupId });
-    return reply(c, chatId, `${summary}\n\n${cardText.text}`, cardText.markup);
+    return confirmationReply(c, chatId, `${summary}\n\n${cardText.text}`, cardText.markup);
   }
   await setState(c, telegramUserId, {});
-  return reply(c, chatId,
+  return confirmationReply(c, chatId,
     `${summary}\n\nپرداخت آنلاین در این ربات هنوز فعال نیست؛ کد سفارش را نگه دارید و برای هماهنگی پرداخت از بخش «تماس با ما» در سایت اقدام کنید.`,
     mainMenu(c));
 }

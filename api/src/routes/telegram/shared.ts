@@ -83,7 +83,8 @@ export interface BotState {
     | 'awaiting_ticket_reply'
     | 'awaiting_discount'
     | 'awaiting_appt_message'
-    | 'awaiting_province';
+    | 'awaiting_province'
+    | 'processing';
   productId?: string;
   quantity?: number;
   groupId?: string;
@@ -94,6 +95,10 @@ export interface BotState {
   appointmentId?: string;
   broadcastText?: string;
   broadcastNonce?: string;
+  checkoutNonce?: string;
+  /** Signed entry source (site product/cart/account/channel/search/miniapp). */
+  entrySource?: string;
+  entryTarget?: string;
   /** Epoch ms when the state was set; stale states are discarded. */
   at?: number;
 }
@@ -231,7 +236,8 @@ export async function reply(
   chatId: string,
   text: string,
   replyMarkup?: ReplyMarkup,
-  callbackQueryId?: string
+  callbackQueryId?: string,
+  options?: { fresh?: boolean }
 ) {
   replyMarkup = styleButtons(replyMarkup);
   const token = c.env.TELEGRAM_BOT_TOKEN?.trim();
@@ -251,7 +257,7 @@ export async function reply(
     }
     const target = editTargets.get(c);
     const canEdit =
-      callbackQueryId && target && !target.consumed &&
+      !options?.fresh && callbackQueryId && target && !target.consumed &&
       !(replyMarkup && 'keyboard' in replyMarkup);
     if (canEdit) {
       target.consumed = true;
@@ -280,6 +286,20 @@ export async function reply(
     text,
     ...(replyMarkup ? { reply_markup: replyMarkup } : {}),
   });
+}
+
+/** Confirmation always lands as a NEW message at the bottom of the chat
+ * (mobile users never scroll up to find an edited old message), with a
+ * clear success heading and official coloured buttons via styleButtons. */
+export function confirmationReply(
+  c: AppContext,
+  chatId: string,
+  text: string,
+  replyMarkup?: ReplyMarkup,
+  callbackQueryId?: string
+) {
+  const clean = text.replace(/^(?:✅|🧾|🚚|📦)\s*/u, '');
+  return reply(c, chatId, `✅ تأیید شد\n${clean}`, replyMarkup, callbackQueryId, { fresh: true });
 }
 
 export const REPLY_KEYBOARD_LABELS = [
@@ -322,9 +342,13 @@ export function chunkText(raw: string, max = 3800): string[] {
   return chunks;
 }
 
-export function miniAppUrl(c: AppContext, tab?: string): string {
+export function miniAppUrl(c: AppContext, tab?: string, productId?: string): string {
   const origin = (c.env.APP_ORIGIN || 'https://arayeshgahyar.ir').replace(/\/$/, '');
-  return `${origin}/miniapp${tab ? `?tab=${encodeURIComponent(tab)}` : ''}`;
+  const q = new URLSearchParams();
+  if (tab) q.set('tab', tab);
+  if (productId) q.set('product', productId);
+  const qs = q.toString();
+  return `${origin}/miniapp${qs ? `?${qs}` : ''}`;
 }
 
 export const MAIN_MENU_TEXT = [
@@ -402,7 +426,7 @@ export async function cardPaymentInstructions(
   const card = await cachedCardSettings(c.env.DB);
   if (!card.enabled) return null;
   const text = [
-    `پرداخت کارت‌به‌کارت سفارش ${orderCode}`,
+    `💳 پرداخت کارت‌به‌کارت سفارش ${orderCode}`,
     `مبلغ دقیق: ${faNum(totalToman)} تومان`,
     `شماره کارت: ${formatCardNumber(card.cardNumber)}`,
     card.cardHolderName ? `به نام: ${card.cardHolderName}` : '',
@@ -443,7 +467,7 @@ export interface WebhookContext {
   from: Record<string, unknown>;
   telegramUserId: string;
   chatId: string;
-  tgUser: { phone: string | null; state_json: string; is_blocked: number } | null;
+  tgUser: { phone: string | null; state_json: string; is_blocked: number; display_name?: string | null } | null;
   state: BotState;
   customerName: string;
 }

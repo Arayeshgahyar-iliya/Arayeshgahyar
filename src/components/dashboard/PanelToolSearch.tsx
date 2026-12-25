@@ -5,7 +5,7 @@ export type { PanelToolItem };
 
 interface PanelToolSearchProps {
   items: PanelToolItem[];
-  onSelect: (id: string) => void;
+  onSelect: (id: string, item: PanelToolItem) => void;
   placeholder?: string;
   ariaLabel?: string;
 }
@@ -67,7 +67,7 @@ export function PanelToolSearch({
   const choose = (item: PanelToolItem) => {
     setOpen(false);
     setQuery('');
-    onSelect(item.id);
+    onSelect(item.id, item);
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {

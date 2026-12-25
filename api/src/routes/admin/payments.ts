@@ -22,9 +22,12 @@ import {
   reviewPaymentReceipt,
   sendTelegramFile,
   sendTelegramMessage,
+  claimDigitalDelivery,
+  revertDigitalDelivery,
 } from '../../payments';
 import type { AppContext } from '../../types';
 import { invalidateBotCaches } from '../telegram/shared';
+import { createSupportInvite, listSupportAdmins, parsePermissions, revokeSupportAdmin } from '../telegram/support';
 import type { AdminRouter } from './shared';
 
 export function registerAdminPaymentRoutes(router: AdminRouter): void {
@@ -339,6 +342,50 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
     return c.json({ ok: true });
   });
 
+
+  // Bot managers (مدیر ربات): owner-only invite/list/revoke. Managers get
+  // only tickets/orders/receipts; card settings, stats, broadcast and
+  // creating managers stay with the single owner.
+  router.get('/telegram-managers', requireOwner(), async (c: AppContext) => {
+    const settings = await getCardPaymentSettings(c.env.DB);
+    return c.json({
+      ownerTelegramId: settings.telegramAdminChatId,
+      managers: (await listSupportAdmins(c)).map((m) => ({
+        telegramUserId: m.telegram_user_id,
+        permissions: parsePermissions(m.permissions_json),
+        isActive: m.is_active === 1,
+        createdAt: m.created_at,
+        lastActionAt: m.last_action_at,
+      })),
+    });
+  });
+
+  router.post('/telegram-managers/invite', requireOwner(), async (c: AppContext) => {
+    const settings = await getCardPaymentSettings(c.env.DB);
+    if (!settings.telegramAdminChatId) {
+      return c.json({ error: 'owner_telegram_id_missing', message: 'ابتدا شناسه عددی تلگرام مالک را در همین بخش ذخیره کنید.' }, 409);
+    }
+    const body = await readJsonBody(c);
+    const requested = Array.isArray(body?.permissions) ? body.permissions.map(String) : [];
+    const permissions = parsePermissions(JSON.stringify(requested));
+    if (!permissions.length) {
+      return c.json({ error: 'permissions_required', message: 'دست‌کم یک دسترسی محدود برای مدیر ربات انتخاب کنید.' }, 400);
+    }
+    const code = await createSupportInvite(c, settings.telegramAdminChatId, permissions);
+    return c.json({ code, permissions, expiresInMinutes: 15, instruction: `/join_support ${code}` }, 201);
+  });
+
+  router.post('/telegram-managers/revoke', requireOwner(), async (c: AppContext) => {
+    const settings = await getCardPaymentSettings(c.env.DB);
+    const body = await readJsonBody(c);
+    const target = String(body?.telegramUserId ?? '').replace(/[^\d-]/g, '').slice(0, 32);
+    if (!target || target === settings.telegramAdminChatId) {
+      return c.json({ error: 'invalid_manager', message: 'مدیر ربات معتبر نیست؛ مالک قابل لغو نیست.' }, 400);
+    }
+    const done = await revokeSupportAdmin(c, settings.telegramAdminChatId, target);
+    return done ? c.json({ ok: true }) : c.json({ error: 'not_found', message: 'مدیر فعال ربات با این شناسه یافت نشد.' }, 404);
+  });
+
   router.get('/payment-receipts', requirePermission('orders.manage'), async (c: AppContext) => {
     await expireStalePendingOrders(c.env.DB).catch(() => undefined);
     const status = c.req.query('status') ?? 'pending';
@@ -369,11 +416,30 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
       );
     }
     const receipt = await c.env.DB.prepare(
-      `SELECT file_id FROM payment_receipts WHERE id = ?`
+      `SELECT file_id, stored_filename, stored_mime FROM payment_receipts WHERE id = ?`
     )
       .bind(c.req.param('id') ?? '')
-      .first<{ file_id: string }>();
+      .first<{ file_id: string; stored_filename: string | null; stored_mime: string | null }>();
     if (!receipt) return c.json({ error: 'not_found' }, 404);
+    // Sanitized server copy first: validated content, metadata stripped,
+    // random filename. Legacy receipts fall back to the Telegram proxy.
+    if (receipt.stored_filename && ['image/jpeg','image/png','image/webp'].includes(receipt.stored_mime ?? '')) {
+      const chunks = await c.env.DB.prepare(
+        `SELECT data_b64 FROM payment_receipt_chunks WHERE receipt_id = ? ORDER BY chunk_index`
+      ).bind(c.req.param('id') ?? '').all<{ data_b64: string }>();
+      if (chunks.results.length) {
+        const parts = chunks.results.map((ch) => Uint8Array.from(atob(ch.data_b64), (x) => x.charCodeAt(0)));
+        const total = parts.reduce((n, x) => n + x.length, 0);
+        const out = new Uint8Array(total); let pos = 0;
+        for (const part of parts) { out.set(part, pos); pos += part.length; }
+        return new Response(out as BodyInit, { headers: {
+          'Content-Type': receipt.stored_mime as string,
+          'Content-Disposition': `attachment; filename="${receipt.stored_filename.replace(/[^A-Za-z0-9._-]/g, '')}"`,
+          'Content-Security-Policy': "default-src 'none'; sandbox",
+          'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff',
+        } });
+      }
+    }
     const metaRes = await fetch(
       `https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(receipt.file_id)}`
     );
@@ -390,7 +456,7 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
     // Receipts are attacker-supplied files: never serve a scriptable type
     // inline in the site origin.
     const upstreamType = (fileRes.headers.get('Content-Type') ?? '').split(';')[0].trim().toLowerCase();
-    const safeType = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(upstreamType)
+    const safeType = ['image/jpeg', 'image/png', 'image/webp'].includes(upstreamType)
       ? upstreamType
       : 'application/octet-stream';
     return new Response(fileRes.body, {
@@ -413,7 +479,7 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
       return c.json({ error: 'invalid_decision', message: 'تصمیم بررسی معتبر نیست.' }, 400);
     }
     const note = String(body?.note ?? '').trim().slice(0, 300);
-    const result = await reviewPaymentReceipt(c.env.DB, receiptId, user.id, decision, note);
+    const result = await reviewPaymentReceipt(c.env.DB, receiptId, user.id, decision, note, c.env.SESSION_PEPPER);
     if (!result.ok) {
       return c.json(
         { error: result.error, message: result.error === 'already_reviewed' ? 'این رسید قبلاً بررسی شده است.' : 'رسید یافت نشد.' },
@@ -440,31 +506,26 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
         // Digital product delivery on approval (legacy bot parity).
         let digitalDelivered = false;
         if (decision === 'approved' && result.orderGroupId) {
-          const digital = await c.env.DB.prepare(
-            `SELECT p.digital_file_id, p.digital_file_type, p.name
+          const digitals = await c.env.DB.prepare(
+            `SELECT o.id AS order_id, p.digital_file_id, p.digital_file_type, p.name
                FROM store_orders o JOIN products p ON p.id = o.product_id
               WHERE o.order_group_id = ? AND p.delivery_type = 'digital'
-                AND p.digital_file_id IS NOT NULL LIMIT 1`
+                AND p.digital_file_id IS NOT NULL AND o.deleted_at IS NULL AND o.status != 'canceled'`
           )
             .bind(result.orderGroupId)
-            .first<{ digital_file_id: string; digital_file_type: string | null; name: string }>()
-            .catch(() => null);
-          if (digital) {
-            digitalDelivered = await sendTelegramFile(
+            .all<{ order_id: string; digital_file_id: string; digital_file_type: string | null; name: string }>()
+            .catch(() => ({ results: [] as { order_id: string; digital_file_id: string; digital_file_type: string | null; name: string }[] }));
+          for (const digital of digitals.results) {
+            if (!(await claimDigitalDelivery(c.env.DB, digital.order_id))) continue;
+            const sent = await sendTelegramFile(
               c.env,
               tg.chat_id,
               digital.digital_file_id,
               digital.digital_file_type,
               `✅ پرداخت سفارش ${codes} تأیید شد. فایل «${digital.name}» تقدیم شما:`
             );
-            if (digitalDelivered) {
-              await c.env.DB.prepare(
-                `UPDATE store_orders SET status = 'delivered', updated_at = ?
-                  WHERE order_group_id = ? AND deleted_at IS NULL`
-              )
-                .bind(nowUtcIso(), result.orderGroupId)
-                .run();
-            }
+            if (sent) digitalDelivered = true;
+            else await revertDigitalDelivery(c.env.DB, digital.order_id);
           }
         }
         if (!digitalDelivered) await sendTelegramMessage(

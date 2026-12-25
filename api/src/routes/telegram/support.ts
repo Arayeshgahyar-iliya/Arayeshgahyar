@@ -51,7 +51,7 @@ export async function mainMenuFor(c: AppContext, telegramUserId: string): Promis
     ]);
   } else if (role === 'support') {
     menu.inline_keyboard.push([
-      { text: '🛡️ پنل پشتیبانی ربات', style: 'primary', callback_data: 'support_panel' },
+      { text: '🛡️ پنل مدیر ربات (دسترسی محدود)', style: 'primary', callback_data: 'support_panel' },
     ]);
   }
   return menu;
@@ -190,7 +190,7 @@ export async function redeemSupportInvite(
   await reportToOwner(
     c,
     telegramUserId,
-    `پشتیبان جدید به ربات اضافه شد. دسترسی‌ها: ${permissions.join('، ')}`
+    `مدیر جدید ربات اضافه شد. دسترسی‌ها: ${permissions.join('، ')}`
   );
   return { ok: true, permissions };
 }

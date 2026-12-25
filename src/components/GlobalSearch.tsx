@@ -30,16 +30,16 @@ const ACCOUNT: Item[] = [
 const OWNER: [string, string, string][] = [
   ['نمای کلی مالک', 'overview', 'داشبورد آمار'], ['سالن‌ها در پنل مالک', 'supervision', 'سالن تایید تعلیق'],
   ['محصولات فروشگاه در پنل مالک', 'store', 'محصول موجودی قیمت عکس'], ['کدهای تخفیف', 'discounts', 'تخفیف کوپن جشنواره'],
-  ['💳 کارت‌به‌کارت و رسیدها', 'orders?tab=receipts', 'کارت به کارت رسید پرداخت واریز شماره کارت صاحب کارت فیش تراکنش'],
-  ['سفارش‌ها و ارسال', 'orders', 'سفارش رسید ارسال پرداخت پیگیری'], ['مالی و کمیسیون', 'ledger', 'مالی کمیسیون تسویه'],
+  ['🛡️ مدیر ربات و پرداخت کارت‌به‌کارت', 'orders?tab=receipts', 'مدیر ربات مالک ربات پشتیبان ربات کارت به کارت رسید پرداخت واریز شماره کارت صاحب کارت فیش تراکنش کارت'],
+  ['سفارش‌ها و ارسال', 'orders', 'سفارش ارسال پیگیری تحویل'], ['مالی و کمیسیون', 'ledger', 'مالی کمیسیون تسویه'],
   ['کاربران و بازیابی حساب', 'users', 'کاربر رمز حساب'], ['مدیران و دسترسی‌ها', 'admins', 'مدیر مدیر کل دسترسی نقش پشتیبان مالک'],
   ['ظاهر سایت و نور بالای صفحه', 'appearance', 'ظاهر رنگ تم نور زرد لوگو'], ['مدیریت سئو', 'seo', 'سئو متا مقاله گوگل هوش مصنوعی'],
-  ['درگاه پرداخت و سرویس‌ها', 'integrations', 'پرداخت کارت به کارت درگاه تلگرام ربات ایمیل'], ['گزارش فعالیت و امنیت', 'audit', 'امنیت گزارش لاگ'],
+  ['درگاه پرداخت و سرویس‌ها', 'integrations', 'درگاه زرین پال تلگرام ربات ایمیل سرویس'], ['گزارش فعالیت و امنیت', 'audit', 'امنیت گزارش لاگ'],
 ];
 const ADMIN: [string, string, string, string][] = [
   ['نمای کلی مدیر', 'overview', 'داشبورد آمار', 'reports.view'], ['سالن‌ها در پنل مدیر', 'salons', 'سالن تایید', 'salons.manage'],
-  ['نوبت‌ها در پنل مدیر', 'bookings', 'نوبت رزرو', 'appointments.manage'], ['💳 کارت‌به‌کارت و رسیدها', 'orders?tab=receipts', 'کارت به کارت رسید پرداخت واریز فیش شماره کارت', 'orders.manage'],
-  ['سفارش‌ها و ارسال', 'orders', 'سفارش رسید ارسال پرداخت', 'orders.manage'],
+  ['نوبت‌ها در پنل مدیر', 'bookings', 'نوبت رزرو', 'appointments.manage'], ['💳 پرداخت کارت‌به‌کارت و رسیدها', 'orders?tab=receipts', 'کارت به کارت رسید پرداخت واریز فیش شماره کارت تراکنش کارت', 'orders.manage'],
+  ['سفارش‌ها و ارسال', 'orders', 'سفارش ارسال پیگیری تحویل', 'orders.manage'],
   ['محصولات فروشگاه', 'store', 'محصول موجودی قیمت عکس', 'products.edit'], ['کدهای تخفیف', 'discounts', 'تخفیف کوپن', 'discounts.manage'],
   ['مدیریت سئو', 'seo', 'سئو متا مقاله گوگل هوش مصنوعی', 'seo.manage'], ['کاربران', 'users', 'کاربر حساب رمز', 'users.manage'],
   ['شکایات و نظرات', 'complaints', 'شکایت نظر پشتیبانی', 'complaints.manage'],
@@ -50,10 +50,19 @@ const BARBER: [string, string, string][] = [
   ['سفارش‌های سالن', 'orders', 'سفارش ارسال'], ['نظرات مشتریان', 'reviews', 'نظر امتیاز'],
 ];
 
-export function GlobalSearch({ variant = 'icon' }: { variant?: 'icon' | 'bar' } = {}) {
+export function GlobalSearch({ variant = 'icon', autoOpen = false, onClose }: {
+  variant?: 'icon' | 'bar';
+  /** Layout lazy-loads this on first open and mounts it already open. */
+  autoOpen?: boolean;
+  onClose?: () => void;
+} = {}) {
   const { salons, products, authUser, hasPermission } = useApp();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
+  const [open, setOpenState] = useState(autoOpen);
+  const setOpen = (value: boolean) => {
+    setOpenState(value);
+    if (!value) onClose?.();
+  };
   const [query, setQuery] = useState('');
   const [highlight, setHighlight] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -91,9 +100,18 @@ export function GlobalSearch({ variant = 'icon' }: { variant?: 'icon' | 'bar' } 
     const words = q.split(' ').filter(Boolean);
     return items
       .map((item) => {
-        const score = matchesSearch(query, [item.label, item.hint, item.keywords])
-          ? (normalizeSearchText(item.label).startsWith(q) || normalizeSearchText(item.label).includes(q) ? 0 : 1)
-          : 99;
+        const label = normalizeSearchText(item.label);
+        const score = !matchesSearch(query, [item.label, item.hint, item.keywords])
+          ? 99
+          : label === q
+            ? 0
+            : label.startsWith(q)
+              ? 1
+              : label.includes(q) || label.replace(/\s+/g, '').includes(q.replace(/\s+/g, ''))
+                ? 2
+                : normalizeSearchText(item.keywords).includes(q)
+                  ? 3
+                  : 4;
         return { item, score };
       })
       .filter((r) => r.score < 99)

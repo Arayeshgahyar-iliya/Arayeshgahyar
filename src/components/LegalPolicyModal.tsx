@@ -43,7 +43,7 @@ export function LegalPolicyModal() {
         onClick={closeLegalModal}
         className="absolute inset-0 bg-surface/85 backdrop-blur-md"
       />
-      <div className="relative w-full max-w-3xl max-h-[88vh] rounded-xl bg-surface-container-low border border-outline shadow-2xl flex flex-col overflow-hidden">
+      <div className="relative w-full max-w-3xl max-h-[88dvh] rounded-xl bg-surface-container-low border border-outline shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
         <div className="p-4 sm:p-5 border-b border-outline-variant flex items-center justify-between gap-3">
           <div>

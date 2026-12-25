@@ -557,7 +557,7 @@ export function AdminSalonDetailModal({
       aria-modal="true"
       aria-label="پرونده جامع آرایشگاه"
     >
-      <div className="w-full max-w-4xl max-h-[94vh] overflow-y-auto bg-surface-container border border-outline rounded-2xl p-4 sm:p-6 flex flex-col gap-4 my-auto">
+      <div className="w-full max-w-4xl max-h-[94dvh] overflow-y-auto bg-surface-container border border-outline rounded-2xl p-4 sm:p-6 flex flex-col gap-4 my-auto">
         <div className="flex items-center justify-between gap-3 pb-3 border-b border-outline-variant">
           <div className="min-w-0">
             <h2 className="font-title text-title-lg text-pearl truncate">

@@ -1,4 +1,5 @@
 import { D1DatabaseLike, newUlid, nowUtcIso } from './client';
+import { generateUniqueCode } from '../codes';
 import { DbAppointment, DbSalonService } from './types';
 
 export interface BookSlotInput {
@@ -127,9 +128,7 @@ export async function bookTimeSlotAtomic(
   }
   const servicesText = servicesRes.results.map((s) => s.name).join('، ');
   const appointmentId = newUlid();
-  const randomDigits = new Uint32Array(1);
-  crypto.getRandomValues(randomDigits);
-  const bookingCode = `AY-${100000 + (randomDigits[0] % 900000)}`;
+  const bookingCode = await generateUniqueCode(db as never, 'appointments.booking_code', 'AY');
   const statusHistoryJson = JSON.stringify([{ status: 'pending', at: now }]);
   const serviceIdsJson = JSON.stringify(uniqueServiceIds);
 
@@ -150,6 +149,13 @@ export async function bookTimeSlotAtomic(
       WHERE EXISTS (
         SELECT 1 FROM time_slots
         WHERE id = ? AND salon_id = ? AND barber_id = ? AND deleted_at IS NULL AND ${claimCondition}
+      )
+      AND NOT EXISTS (
+        SELECT 1 FROM appointments a
+         WHERE a.barber_id = ? AND a.deleted_at IS NULL
+           AND a.status IN ('pending', 'approved', 'upcoming', 'completed')
+           AND datetime(a.start_at) < datetime(?, '+' || ? || ' minutes')
+           AND datetime(?) < datetime(a.start_at, '+' || a.duration_mins || ' minutes')
       )`
     )
     .bind(
@@ -179,14 +185,25 @@ export async function bookTimeSlotAtomic(
       input.barberId,
       now,
       input.customerUserId ?? '__none__',
-      input.guestSessionId ?? '__none__'
+      input.guestSessionId ?? '__none__',
+      input.barberId,
+      slotRow.start_at,
+      totalDurationMins,
+      slotRow.start_at
     );
 
   const claimSlotStmt = db
     .prepare(
       `UPDATE time_slots
        SET status = 'booked', held_until = NULL, held_by_user_id = NULL, held_by_guest_id = NULL, updated_at = ?
-       WHERE id = ? AND salon_id = ? AND barber_id = ? AND deleted_at IS NULL AND ${claimCondition}`
+       WHERE id = ? AND salon_id = ? AND barber_id = ? AND deleted_at IS NULL AND ${claimCondition}
+         AND NOT EXISTS (
+           SELECT 1 FROM appointments a
+            WHERE a.id <> ? AND a.barber_id = ? AND a.deleted_at IS NULL
+              AND a.status IN ('pending', 'approved', 'upcoming', 'completed')
+              AND datetime(a.start_at) < datetime(?, '+' || ? || ' minutes')
+              AND datetime(?) < datetime(a.start_at, '+' || a.duration_mins || ' minutes')
+         )`
     )
     .bind(
       now,
@@ -195,10 +212,20 @@ export async function bookTimeSlotAtomic(
       input.barberId,
       now,
       input.customerUserId ?? '__none__',
-      input.guestSessionId ?? '__none__'
+      input.guestSessionId ?? '__none__',
+      appointmentId,
+      input.barberId,
+      slotRow.start_at,
+      totalDurationMins,
+      slotRow.start_at
     );
 
-  const [insertResult, claimResult] = await db.batch([insertAppointmentStmt, claimSlotStmt]);
+  let insertResult; let claimResult;
+  try {
+    [insertResult, claimResult] = await db.batch([insertAppointmentStmt, claimSlotStmt]);
+  } catch {
+    return { ok: false, code: 'SLOT_UNAVAILABLE', message: 'این زمان با نوبت دیگری هم‌پوشانی دارد؛ زمان دیگری انتخاب کنید.' };
+  }
 
   if (insertResult.meta.changes !== 1 || claimResult.meta.changes !== 1) {
     return {

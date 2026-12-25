@@ -3,6 +3,7 @@ import { setCookie } from 'hono/cookie';
 import { hashWithPepper, sha256Hex, timingSafeEqualStr } from '../auth';
 import { bookTimeSlotAtomic } from '../db/bookingRepo';
 import { newUlid, nowUtcIso } from '../db/client';
+import { generateUniqueCode } from '../codes';
 import { ensureComplaintsEmailColumn, normalizeIranPhone } from '../db/complaints';
 import { ensureContactMessagesReplyColumns } from '../db/contactMessages';
 import { recordOrderStatusEvent } from '../db/salonAccess';
@@ -52,6 +53,8 @@ import {
   type DiscountReservation,
 } from '../discounts';
 import type { AppContext, AppVariables, DeliveryMethod, Env } from '../types';
+import { signBotEntry, type BotEntrySource } from '../telegramEntry';
+import { TELEGRAM_BOT_USERNAME } from '../telegramLink';
 import {
   appointmentChatRole, listAppointmentMessages, loadAppointmentChat, sendAppointmentMessage,
 } from '../appointmentMessages';
@@ -324,6 +327,41 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
   router.get('/health', async (c: AppContext) => {
     const row = await c.env.DB.prepare('SELECT 1 AS ok').first<{ ok: number }>();
     return c.json({ ok: row?.ok === 1, timestamp: nowUtcIso() });
+  });
+
+
+  // Signed bot entry link: tells the bot exactly where the user clicked
+  // (product page, cart, account, channel, search, mini-app) so it routes
+  // to the right step. Channel links are owner-only; order targets only
+  // for the order's owner. Forged contexts are rejected by the bot.
+  router.post('/telegram/entry-link', async (c: AppContext) => {
+    const allowed = await checkRateLimit(c, 'tg_entry_link', getClientIp(c), 60, 600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'درخواست‌های زیاد، کمی صبر کنید.' }, 429);
+    const body = (await readJsonBody(c)) ?? {};
+    const source = String(body.source ?? '') as BotEntrySource;
+    const sources: BotEntrySource[] = ['product', 'cart', 'account', 'channel', 'direct', 'search', 'miniapp', 'bot'];
+    if (!sources.includes(source)) return c.json({ error: 'invalid_source' }, 400);
+    const targetId = typeof body.targetId === 'string' && /^[A-Za-z0-9-]{1,26}$/.test(body.targetId) ? body.targetId : null;
+    const quantity = Math.max(1, Math.min(50, Math.floor(Number(body.quantity) || 1)));
+    const actor = c.get('authUser');
+    if (source === 'channel' && actor?.role !== 'owner') {
+      return c.json({ error: 'forbidden', message: 'لینک کانال فقط برای مالک ساخته می‌شود.' }, 403);
+    }
+    if (['product', 'search', 'miniapp', 'channel'].includes(source) && targetId) {
+      const product = await c.env.DB.prepare(
+        `SELECT id FROM products WHERE id = ? AND is_active = 1 AND deleted_at IS NULL`
+      ).bind(targetId).first();
+      if (!product) return c.json({ error: 'not_found' }, 404);
+    }
+    if ((source === 'account' || source === 'cart') && targetId) {
+      if (!actor) return c.json({ error: 'unauthorized' }, 401);
+      const group = await c.env.DB.prepare(
+        `SELECT id FROM order_groups WHERE id = ? AND customer_user_id = ?`
+      ).bind(targetId, actor.id).first();
+      if (!group && actor.role !== 'owner') return c.json({ error: 'not_found' }, 404);
+    }
+    const payload = await signBotEntry(c.env.SESSION_PEPPER, source, targetId, quantity);
+    return c.json({ ok: true, payload, url: `https://t.me/${TELEGRAM_BOT_USERNAME}?start=${payload}` });
   });
 
   // Security challenge endpoint (returns Cloudflare Turnstile config or signed fallback math+PoW challenge)
@@ -904,11 +942,15 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     if (appt.slot_id) {
       stmts.push(
         c.env.DB.prepare(
-          `UPDATE time_slots SET status = 'available', updated_at = ? WHERE id = ? AND status = 'booked'`
-        ).bind(now, appt.slot_id)
+          `UPDATE time_slots SET status = 'available', updated_at = ? WHERE id = ? AND status = 'booked'
+             AND EXISTS (SELECT 1 FROM appointments a WHERE a.id = ? AND a.slot_id = time_slots.id AND a.status = 'canceled')`
+        ).bind(now, appt.slot_id, appt.id)
       );
     }
-    await c.env.DB.batch(stmts);
+    const cancelResults = await c.env.DB.batch(stmts);
+    if (cancelResults[0].meta.changes !== 1) {
+      return c.json({ error: 'cannot_cancel', message: 'وضعیت نوبت هم‌زمان تغییر کرده است؛ دوباره بررسی کنید.' }, 409);
+    }
 
     return c.json({ ok: true });
   });
@@ -927,7 +969,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     }
 
     const appt = await c.env.DB.prepare(
-      `SELECT id, salon_id, slot_id, customer_user_id, guest_session_id, status, status_history_json
+      `SELECT id, salon_id, slot_id, customer_user_id, guest_session_id, status, status_history_json, duration_mins
        FROM appointments WHERE id = ? AND deleted_at IS NULL`
     )
       .bind(apptId)
@@ -939,6 +981,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         guest_session_id: string | null;
         status: string;
         status_history_json: string;
+        duration_mins: number;
       }>();
 
     if (!appt) return c.json({ error: 'not_found', message: 'نوبت یافت نشد.' }, 404);
@@ -973,13 +1016,20 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     // Atomically claim the new slot first so concurrent bookings cannot steal it
     const claimNew = await c.env.DB.prepare(
       `UPDATE time_slots SET status = 'booked', held_until = NULL, held_by_user_id = NULL, held_by_guest_id = NULL, updated_at = ?
-       WHERE id = ? AND salon_id = ? AND status = 'available' AND deleted_at IS NULL`
+       WHERE id = ? AND salon_id = ? AND status = 'available' AND deleted_at IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM appointments a
+            WHERE a.id <> ? AND a.barber_id = ? AND a.deleted_at IS NULL
+              AND a.status IN ('pending', 'approved', 'upcoming', 'completed')
+              AND datetime(a.start_at) < datetime(?, '+' || ? || ' minutes')
+              AND datetime(?) < datetime(a.start_at, '+' || a.duration_mins || ' minutes')
+         )`
     )
-      .bind(now, newSlot.id, appt.salon_id)
+      .bind(now, newSlot.id, appt.salon_id, appt.id, newSlot.barber_id, newSlot.start_at, appt.duration_mins, newSlot.start_at)
       .run();
 
     if (claimNew.meta.changes !== 1) {
-      return c.json({ error: 'slot_unavailable', message: 'این زمان هم‌زمان رزرو شد.' }, 409);
+      return c.json({ error: 'slot_unavailable', message: 'این زمان هم‌زمان رزرو شد یا با نوبت دیگری هم‌پوشانی دارد؛ زمان دیگری انتخاب کنید.' }, 409);
     }
 
     let history: unknown[] = [];
@@ -994,17 +1044,26 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       c.env.DB.prepare(
         `UPDATE appointments
          SET slot_id = ?, barber_id = ?, barber_name = ?, start_at = ?, status_history_json = ?, updated_at = ?
-         WHERE id = ?`
-      ).bind(newSlot.id, newSlot.barber_id, newSlot.barber_name, newSlot.start_at, JSON.stringify(history), now, appt.id),
+         WHERE id = ? AND status IN ('pending','approved','upcoming') AND slot_id IS ?`
+      ).bind(newSlot.id, newSlot.barber_id, newSlot.barber_name, newSlot.start_at, JSON.stringify(history), now, appt.id, appt.slot_id),
     ];
     if (appt.slot_id) {
       stmts.push(
         c.env.DB.prepare(
-          `UPDATE time_slots SET status = 'available', updated_at = ? WHERE id = ? AND status = 'booked'`
-        ).bind(now, appt.slot_id)
+          `UPDATE time_slots SET status = 'available', updated_at = ? WHERE id = ? AND status = 'booked'
+             AND EXISTS (SELECT 1 FROM appointments a WHERE a.id = ? AND a.slot_id = ?)`
+        ).bind(now, appt.slot_id, appt.id, newSlot.id)
       );
     }
-    await c.env.DB.batch(stmts);
+    try {
+      const rescheduleResults = await c.env.DB.batch(stmts);
+      if (rescheduleResults[0].meta.changes !== 1) throw new Error('appointment_changed');
+    } catch {
+      await c.env.DB.prepare(
+        `UPDATE time_slots SET status = 'available', updated_at = ? WHERE id = ? AND status = 'booked'`
+      ).bind(nowUtcIso(), newSlot.id).run().catch(() => undefined);
+      return c.json({ error: 'slot_unavailable', message: 'این زمان با نوبت دیگری هم‌پوشانی دارد؛ زمان دیگری انتخاب کنید.' }, 409);
+    }
 
     return c.json({ ok: true, startAt: newSlot.start_at, barberName: newSlot.barber_name });
   });
@@ -1078,13 +1137,17 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     }
 
     const now = nowUtcIso();
+    try {
     await c.env.DB.batch([
       c.env.DB.prepare(
         `INSERT INTO reviews (id, salon_id, appointment_id, user_id, author_name, rating, comment, moderation_status)
          VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`
       ).bind(newUlid(), appt.salon_id, appt.id, user.id, user.full_name, rating, comment),
-      c.env.DB.prepare(`UPDATE appointments SET reviewed = 1, updated_at = ? WHERE id = ?`).bind(now, appt.id),
+      c.env.DB.prepare(`UPDATE appointments SET reviewed = 1, updated_at = ? WHERE id = ? AND reviewed = 0`).bind(now, appt.id),
     ]);
+    } catch {
+      return c.json({ error: 'already_reviewed', message: 'قبلاً برای این نوبت نظر ثبت کرده‌اید.' }, 409);
+    }
 
     return c.json({ ok: true, moderationStatus: 'pending' }, 201);
   });
@@ -1114,13 +1177,14 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const qty = Number.isFinite(rawQty) ? Math.max(1, Math.min(50, Math.floor(rawQty))) : 1;
 
     const prod = await c.env.DB.prepare(
-      `SELECT id, stock_qty FROM products WHERE (id = ? OR slug = ?) AND is_active = 1 AND deleted_at IS NULL`
+      `SELECT id, stock_qty, delivery_type FROM products WHERE (id = ? OR slug = ?) AND is_active = 1 AND deleted_at IS NULL`
     )
       .bind(productKey, productKey)
-      .first<{ id: string; stock_qty: number }>();
+      .first<{ id: string; stock_qty: number; delivery_type: string }>();
 
     if (!prod) return c.json({ error: 'product_not_found', message: 'کالا یافت نشد.' }, 404);
-    if (prod.stock_qty < 1) return c.json({ error: 'out_of_stock', message: 'موجودی کالا تمام شده است.' }, 400);
+    const stockCap = prod.delivery_type === 'physical' ? prod.stock_qty : 1;
+    if (stockCap < 1) return c.json({ error: 'out_of_stock', message: 'موجودی کالا تمام شده است.' }, 400);
 
     const user = c.get('authUser');
     const now = nowUtcIso();
@@ -1147,7 +1211,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
            quantity = MIN(?, cart_items.quantity + excluded.quantity),
            updated_at = excluded.updated_at`
       )
-        .bind(newUlid(), cart.id, prod.id, Math.min(prod.stock_qty, qty), now, now, Math.min(50, prod.stock_qty))
+        .bind(newUlid(), cart.id, prod.id, Math.min(stockCap, qty), now, now, Math.min(50, stockCap))
         .run();
     } else {
       const guestId = await ensureOrReadGuestSession(c, true);
@@ -1163,14 +1227,17 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       }
       const idx = items.findIndex((i) => i.productId === prod.id);
       if (idx >= 0) {
-        items[idx].quantity = Math.min(50, prod.stock_qty, items[idx].quantity + qty);
+        items[idx].quantity = Math.min(50, stockCap, items[idx].quantity + qty);
       } else {
         if (items.length >= 50) return c.json({ error: 'cart_full', message: 'سبد خرید حداکثر ۵۰ قلم دارد.' }, 400);
-        items.push({ productId: prod.id, quantity: Math.min(50, prod.stock_qty, qty) });
+        items.push({ productId: prod.id, quantity: Math.min(50, stockCap, qty) });
       }
-      await c.env.DB.prepare(`UPDATE guest_sessions SET cart_json = ?, updated_at = ? WHERE id = ?`)
-        .bind(JSON.stringify(items), now, guestId!)
-        .run();
+      const upd = await c.env.DB.prepare(
+        `UPDATE guest_sessions SET cart_json = ?, updated_at = ? WHERE id = ? AND cart_json = ?`
+      ).bind(JSON.stringify(items), now, guestId!, guest?.cart_json ?? '[]').run();
+      if (upd.meta.changes !== 1) {
+        return c.json({ error: 'cart_changed', message: 'سبد هم‌زمان تغییر کرد؛ دوباره تلاش کنید.' }, 409);
+      }
     }
 
     return c.json(await buildCartResponse(c));
@@ -1431,6 +1498,12 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     if (requestedItems.length === 0 || requestedItems.length > 50) {
       return c.json({ error: 'empty_cart', message: 'سبد خرید خالی یا بیش از حد بزرگ است.' }, 400);
     }
+    // Duplicate lines for one finite product are one reservation, never two
+    // chances to race past the stock check.
+    requestedItems = [...requestedItems.reduce((map, item) => {
+      map.set(item.productId, Math.min(50, (map.get(item.productId) ?? 0) + item.quantity));
+      return map;
+    }, new Map<string, number>())].map(([productId, quantity]) => ({ productId, quantity }));
     const unpaid = await c.env.DB.prepare(
       `SELECT COUNT(*) AS n FROM order_groups
         WHERE customer_user_id = ? AND payment_status IN ('unpaid', 'pending')`
@@ -1445,8 +1518,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       Date.now() + cardSettings.expiryMinutes * 60_000
     ).toISOString();
     const groupId = newUlid();
-    const rndGroup = crypto.getRandomValues(new Uint32Array(1))[0];
-    const groupCode = `GRP-${1000 + (rndGroup % 9000)}-${groupId.slice(-6)}`;
+    const groupCode = await generateUniqueCode(c.env.DB, 'order_groups.group_code', 'GRP');
 
     const resolvedLines: {
       id: string;
@@ -1458,11 +1530,12 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       seller_salon_id: string | null;
       seller_name: string;
       quantity: number;
+      delivery_type: string;
     }[] = [];
 
     for (const reqItem of requestedItems) {
       const prod = await c.env.DB.prepare(
-        `SELECT id, name, category, price, discount_price, supply_type, commission_rate, seller_salon_id, seller_name, stock_qty
+        `SELECT id, name, category, price, discount_price, supply_type, commission_rate, seller_salon_id, seller_name, stock_qty, delivery_type
          FROM products WHERE (id = ? OR slug = ?) AND is_active = 1 AND deleted_at IS NULL`
       )
         .bind(reqItem.productId, reqItem.productId)
@@ -1477,11 +1550,13 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
           seller_salon_id: string | null;
           seller_name: string;
           stock_qty: number;
+          delivery_type: string;
         }>();
 
       if (!prod) return c.json({ error: 'product_not_found', message: 'کالای انتخاب‌شده یافت نشد.' }, 404);
-      if (prod.stock_qty < reqItem.quantity) {
-        return c.json({ error: 'insufficient_stock', message: `موجودی ${prod.name} کافی نیست.` }, 409);
+      const quantity = prod.delivery_type === 'physical' ? reqItem.quantity : 1;
+      if (prod.delivery_type === 'physical' && prod.stock_qty < quantity) {
+        return c.json({ error: 'insufficient_stock', message: `موجودی «${prod.name}» هم‌اکنون کافی نیست؛ شاید کاربر دیگری همین لحظه آن را رزرو کرده باشد.` }, 409);
       }
       const effectiveUnit =
         prod.discount_price && prod.discount_price > 0 && prod.discount_price < prod.price
@@ -1496,7 +1571,8 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         commission_rate: prod.commission_rate,
         seller_salon_id: prod.seller_salon_id,
         seller_name: prod.seller_name,
-        quantity: reqItem.quantity,
+        quantity,
+        delivery_type: prod.delivery_type,
       });
     }
 
@@ -1515,6 +1591,13 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
           userKey: `user:${user.id}`,
           userId: user.id,
           preciseErrors: true,
+          risk: {
+            pepper: c.env.SESSION_PEPPER,
+            email: user.email, phone: customerPhone, ip: getClientIp(c),
+            deviceId: typeof body?.deviceId === 'string' ? body.deviceId.slice(0, 80) : null,
+            userAgent: c.req.header('user-agent') ?? null,
+            address: deliveryAddress, recipientName: customerName,
+          },
         });
       } catch (err) {
         if (err instanceof DiscountError) {
@@ -1529,6 +1612,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     // Atomic conditional stock decrement BEFORE inserting orders to guarantee zero overselling
     const decrementedLines: { id: string; quantity: number }[] = [];
     for (const line of resolvedLines) {
+      if (line.delivery_type !== 'physical') continue;
       const dec = await c.env.DB.prepare(
         `UPDATE products
          SET stock_qty = stock_qty - ?, popularity = popularity + 1, updated_at = ?
@@ -1540,7 +1624,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       if (dec.meta.changes !== 1) {
         for (const prev of decrementedLines) {
           await c.env.DB.prepare(
-            `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ?`
+            `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ? AND delivery_type = 'physical'`
           )
             .bind(prev.quantity, now, prev.id)
             .run();
@@ -1549,7 +1633,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
           await rollbackDiscountReservation(c.env.DB, discountReservation);
         }
         return c.json(
-          { error: 'insufficient_stock', message: `موجودی «${line.name}» هم‌اکنون کافی نیست.` },
+          { error: 'insufficient_stock', message: `موجودی «${line.name}» هم‌اکنون کافی نیست؛ کاربر دیگری همین لحظه آن را رزرو کرد. سفارش شما ثبت نشد.` },
           409
         );
       }
@@ -1557,7 +1641,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     }
 
     const subtotal = resolvedLines.reduce((s, l) => s + l.price * l.quantity, 0);
-    const shippingFee = deliveryMethod === 'salon_pickup' || subtotal >= 1_500_000 ? 0 : 65_000;
+    const shippingFee = !resolvedLines.some((l) => l.delivery_type === 'physical') || deliveryMethod === 'salon_pickup' || subtotal >= 1_500_000 ? 0 : 65_000;
     const totalGroupAmount = subtotal + shippingFee - discountAmount;
 
     const stmts = [
@@ -1594,8 +1678,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     for (const line of resolvedLines) {
       const orderId = newUlid();
-      const rndOrd = crypto.getRandomValues(new Uint32Array(1))[0];
-      const orderCode = `ORD-${1000 + (rndOrd % 9000)}-${orderId.slice(-6)}`;
+      const orderCode = await generateUniqueCode(c.env.DB, 'store_orders.order_code', 'ORD');
       createdOrders.push({ id: orderId, code: orderCode });
 
       const unitPrice = line.price;
@@ -1704,7 +1787,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       // (code collision, constraint, crash) so inventory never leaks.
       for (const line of decrementedLines) {
         await c.env.DB.prepare(
-          `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ?`
+          `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ? AND delivery_type = 'physical'`
         )
           .bind(line.quantity, nowUtcIso(), line.id)
           .run()
@@ -1826,7 +1909,13 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
           .bind(guestId!)
           .all();
 
-    return c.json({ orders: rows.results });
+    const orders = await Promise.all((rows.results as Array<Record<string, unknown>>).map(async (row) => ({
+      ...row,
+      telegramStartPayload: row.order_group_id && row.payment_status !== 'paid'
+        ? await telegramOrderClaimPayload(c, String(row.order_group_id), new Date(Date.now() + 2 * 3600_000).toISOString())
+        : null,
+    })));
+    return c.json({ orders });
   });
 
   router.get('/my/orders/:id', async (c: AppContext) => {
@@ -1939,7 +2028,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     }
     await c.env.DB.batch([
       c.env.DB.prepare(
-        `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ?`
+        `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ? AND delivery_type = 'physical'`
       ).bind(order.quantity, now, order.product_id),
       c.env.DB.prepare(
         `UPDATE financial_ledger SET status = 'reversed' WHERE order_id = ?`
@@ -2224,8 +2313,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
 
     const user = c.get('authUser');
     const id = newUlid();
-    const rnd = crypto.getRandomValues(new Uint32Array(1))[0];
-    const trackingCode = `AY-${100000 + (rnd % 900000)}`;
+    const trackingCode = await generateUniqueCode(c.env.DB, 'complaints.tracking_code', 'AY');
     const now = nowUtcIso();
 
     await ensureComplaintsEmailColumn(c.env.DB);

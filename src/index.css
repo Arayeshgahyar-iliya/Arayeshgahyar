@@ -816,8 +816,13 @@ img, video, canvas, svg { max-width: 100%; }
 #main-content aside { min-width: 0; }
 #main-content table { max-width: 100%; }
 
-/* Dialogs always fit small screens */
-[role="dialog"] > div { max-width: calc(100vw - 24px); }
+/* Dialogs always fit small screens. Full-width bottom sheets and the
+   backdrop itself stay full-bleed; only centered panels are capped, so
+   sheets/menus sit truly centered or edge-to-edge on phones. */
+[role="dialog"] > div:not([class~="w-full"]):not([class~="absolute"]) {
+  max-width: calc(100vw - 24px);
+}
+[role="dialog"] > div { max-height: 100dvh; }
 
 @media (max-width: 767px) {
   /* Natural buttons: no giant stretched padding on phones */
@@ -827,7 +832,7 @@ img, video, canvas, svg { max-width: 100%; }
   .ay-card { padding: 12px; border-radius: 14px; }
   .ay-input { min-height: 44px; padding-inline: 12px; border-radius: 10px; }
   .ay-chip { min-height: 36px; padding-inline: 12px; }
-  .ay-empty { padding: 24px 14px; }
+  .ay-empty { padding: 18px 12px; }
 
   /* Panels: proportionate padding/gaps instead of desktop-sized blocks */
   #main-content [class*="p-gutter-lg"] { padding: 14px; }
@@ -838,6 +843,9 @@ img, video, canvas, svg { max-width: 100%; }
   #main-content [class*="py-12"] { padding-block: 22px; }
   #main-content [class*="py-10"] { padding-block: 20px; }
   #main-content [class*="py-8"] { padding-block: 18px; }
+  /* Empty/error states: compact padding on phones */
+  #main-content [class*="p-10"] { padding: 20px 14px; }
+  #main-content [class*="p-8"] { padding: 18px 14px; }
   #main-content [class*="gap-gutter-xl"] { gap: 16px; }
   #main-content [class*="gap-gutter-lg"] { gap: 12px; }
   #main-content [class*="gap-10"] { gap: 22px; }

@@ -1,6 +1,6 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { SHIRAZ_NEIGHBORHOOD_COORDS, DEFAULT_SHIRAZ_COORDS } from '../data/shirazCoords';
-import { CURRENT_POLICY_VERSION, type LegalTabId } from '../data/legalPolicies';
+import { CURRENT_POLICY_VERSION, type LegalTabId } from '../lib/legalMeta';
 import { SHIRAZ_NEIGHBORHOODS, STORE_CATEGORIES, type Product, type Salon } from '../data/mockData';
 import {
   apiFetch,
@@ -241,6 +241,7 @@ interface AppContextValue {
     orderCodes: string[];
     groupCode: string;
     groupId?: string;
+    telegramStartPayload?: string | null;
     totalAmount: number;
     discountAmount?: number;
     discountCode?: string | null;
@@ -477,6 +478,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCart(updated);
   }, []);
 
+  const checkoutInFlight = useRef<Promise<unknown> | null>(null);
+  const checkoutKey = useRef<string | null>(null);
   const checkoutCart = useCallback(
     async (
       payload: {
@@ -489,21 +492,38 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         discountCode?: string;
       } & BotProtectionPayload
     ) => {
-      const result = await apiFetch<{
-        orderCode: string;
-        orderCodes: string[];
-        groupCode: string;
-        groupId?: string;
-        totalAmount: number;
-        discountAmount?: number;
-        discountCode?: string | null;
-        paymentMode: string;
-      }>('/api/v1/orders/checkout', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      });
-      await Promise.all([refreshCart(), refreshBootstrap()]);
-      return result;
+      if (checkoutInFlight.current) return checkoutInFlight.current as never;
+      // One stable idempotency key for this attempt: a double click or a
+      // retried request returns the same order instead of reserving twice.
+      checkoutKey.current ??= globalThis.crypto?.randomUUID?.() ??
+        `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      const run = (async () => {
+        const result = await apiFetch<{
+          orderCode: string;
+          orderCodes: string[];
+          groupCode: string;
+          groupId?: string;
+          telegramStartPayload?: string | null;
+          totalAmount: number;
+          discountAmount?: number;
+          discountCode?: string | null;
+          paymentMode: string;
+        }>('/api/v1/orders/checkout', {
+          method: 'POST',
+          body: JSON.stringify({ ...payload, idempotencyKey: checkoutKey.current, deviceId: (() => {
+            try {
+              let id = localStorage.getItem('ay-device-id');
+              if (!id) { id = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`; localStorage.setItem('ay-device-id', id); }
+              return id;
+            } catch { return undefined; }
+          })() }),
+        });
+        checkoutKey.current = null;
+        await Promise.all([refreshCart(), refreshBootstrap()]);
+        return result;
+      })();
+      checkoutInFlight.current = run;
+      try { return await run; } finally { checkoutInFlight.current = null; }
     },
     [refreshBootstrap, refreshCart]
   );

@@ -1,5 +1,9 @@
 import { newUlid, nowUtcIso, type D1DatabaseLike, type D1PreparedStatementLike } from './db/client';
 import type { AppContext } from './types';
+import {
+  claimRiskLocks, evaluateBenefitRisk, recordBenefitSignals, releaseRiskLocks,
+  type RiskSignals,
+} from './risk';
 
 /**
  * Shared discount-code (کد تخفیف) module for the website checkout AND the
@@ -258,6 +262,7 @@ export async function reserveDiscountUsage(
     userId?: string | null;
     telegramUserId?: string | null;
     preciseErrors?: boolean;
+    risk?: RiskSignals & { pepper: string };
   }
 ): Promise<DiscountReservation> {
   const evaluated = await evaluateDiscount(db, params.rawCode, params.lines, params.userKey, {
@@ -265,6 +270,37 @@ export async function reserveDiscountUsage(
   });
   const row = evaluated.row;
   const now = nowUtcIso();
+
+  // Multi-signal anti-abuse: repeat benefit across different emails/IPs/
+  // devices is scored, never blocked on one weak signal. High risk loses
+  // only the benefit (normal purchase stays open); medium needs a verified
+  // identity (verified email/phone or linked Telegram).
+  let riskHashed: Awaited<ReturnType<typeof claimRiskLocks>>['hashed'] | null = null;
+  if (params.risk) {
+    try {
+      const { lockedByOther, hashed } = await claimRiskLocks(
+        db, row.id, params.userKey, params.risk, params.risk.pepper);
+      riskHashed = hashed;
+      const decision = await evaluateBenefitRisk(db, {
+        codeId: row.id, subjectKey: params.userKey, userId: params.userId,
+        signals: params.risk, pepper: params.risk.pepper, lockedByOther, hashed,
+      });
+      if (decision.level === 'high') {
+        await releaseRiskLocks(db, row.id, params.userKey);
+        throw new DiscountError('discount_risk_high',
+          'این امتیاز قبلاً با مشخصات مشابه استفاده شده است و دوباره قابل استفاده نیست. خرید عادی بدون کد همچنان ممکن است؛ اگر اشتباه می‌دانید، از پشتیبانی درخواست بررسی کنید.');
+      }
+      if (decision.level === 'medium' && !decision.verified) {
+        await releaseRiskLocks(db, row.id, params.userKey);
+        throw new DiscountError('discount_risk_verification',
+          'برای استفاده از این امتیاز، ابتدا ایمیل یا موبایل حساب را تأیید کنید یا حساب تلگرام را متصل کنید. خرید عادی بدون کد همچنان ممکن است؛ اگر اشتباه می‌دانید، از پشتیبانی درخواست بررسی کنید.');
+      }
+    } catch (err) {
+      if (err instanceof DiscountError) throw err;
+      // Risk tables unavailable (migration pending): do not break checkout.
+      riskHashed = null;
+    }
+  }
 
   const claim = await db
     .prepare(
@@ -278,6 +314,7 @@ export async function reserveDiscountUsage(
     .bind(now, row.id, now, now)
     .run();
   if (claim.meta.changes !== 1) {
+    if (params.risk) await releaseRiskLocks(db, row.id, params.userKey);
     // Lost a race (or the code changed under us): re-evaluate for the
     // precise Persian reason; if it somehow still passes, it is exhausted.
     await evaluateDiscount(db, params.rawCode, params.lines, params.userKey, {
@@ -311,6 +348,7 @@ export async function reserveDiscountUsage(
       .bind(row.id, params.userKey, row.max_uses_per_user)
       .run();
     if (usage.meta.changes !== 1) {
+      if (params.risk) await releaseRiskLocks(db, row.id, params.userKey);
       await rollbackGlobal();
       throw params.preciseErrors
         ? new DiscountError('discount_user_limit', DISCOUNT_MESSAGES.userLimit)
@@ -327,11 +365,16 @@ export async function reserveDiscountUsage(
       .bind(row.id, params.userKey)
       .run()
       .catch(async (err) => {
+        if (params.risk) await releaseRiskLocks(db, row.id, params.userKey);
         await rollbackGlobal();
         throw err;
       });
   }
 
+  if (riskHashed) {
+    await recordBenefitSignals(db, row.id, params.userKey, riskHashed);
+    await releaseRiskLocks(db, row.id, params.userKey);
+  }
   return {
     discountCodeId: row.id,
     code: row.code,
@@ -391,6 +434,9 @@ export async function rollbackDiscountReservation(
           `UPDATE discount_code_user_usage SET used_count = used_count - 1
             WHERE discount_code_id = ? AND user_key = ? AND used_count > 0`
         )
+        .bind(reservation.discountCodeId, reservation.userKey),
+      db
+        .prepare(`DELETE FROM benefit_risk_signals WHERE discount_code_id = ? AND subject_key = ?`)
         .bind(reservation.discountCodeId, reservation.userKey),
     ])
     .catch(() => undefined);
@@ -472,6 +518,9 @@ export async function releaseDiscountForOrderGroup(
         `UPDATE discount_code_user_usage SET used_count = used_count - 1
           WHERE discount_code_id = ? AND user_key = ? AND used_count > 0`
       )
+      .bind(redemption.discount_code_id, redemption.user_key),
+    db
+      .prepare(`DELETE FROM benefit_risk_signals WHERE discount_code_id = ? AND subject_key = ?`)
       .bind(redemption.discount_code_id, redemption.user_key),
   ]);
   await writeDiscountAudit(db, {

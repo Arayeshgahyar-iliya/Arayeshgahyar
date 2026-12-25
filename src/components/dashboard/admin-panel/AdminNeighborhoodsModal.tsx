@@ -73,7 +73,7 @@ export function AdminNeighborhoodsModal({
       aria-modal="true"
       aria-label="مدیریت محله‌های شیراز"
     >
-      <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-surface-container border border-outline rounded-xl p-gutter-lg flex flex-col gap-4 my-auto">
+      <div className="w-full max-w-2xl max-h-[92dvh] overflow-y-auto bg-surface-container border border-outline rounded-xl p-gutter-lg flex flex-col gap-4 my-auto">
         <div className="flex items-center justify-between gap-2 pb-2 border-b border-outline-variant">
           <div>
             <h2 className="font-title text-title-lg text-pearl">مدیریت محله‌های شیراز</h2>

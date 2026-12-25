@@ -46,6 +46,7 @@ export default function ProductDetailPage() {
   const [ordLoading, setOrdLoading] = useState(false);
   const [ordError, setOrdError] = useState<string | null>(null);
   const [orderCode, setOrderCode] = useState<string | null>(null);
+  const [telegramPayload, setTelegramPayload] = useState<string | null>(null);
   const [botPayload, setBotPayload] = useState<BotProtectionPayload>({});
   const [botResetKey, setBotResetKey] = useState(0);
   const [savedAddresses, setSavedAddresses] = useState<UserAddressItem[]>([]);
@@ -213,6 +214,7 @@ export default function ProductDetailPage() {
         ...botPayload,
       });
       setOrderCode(res.orderCode);
+      setTelegramPayload(res.telegramStartPayload ?? null);
       setBotResetKey((k) => k + 1);
     } catch (err) {
       setBotResetKey((k) => k + 1);
@@ -242,9 +244,9 @@ export default function ProductDetailPage() {
         </nav>
 
         {/* Product detail: gallery + buy panel */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg lg:gap-gutter-xl items-start">
+        <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5 md:gap-gutter-lg lg:gap-gutter-xl items-start">
           {/* Gallery */}
-          <div className="lg:col-span-6 flex flex-col gap-3 lg:sticky lg:top-24">
+          <div className="md:col-span-1 lg:col-span-6 flex flex-col gap-3 md:sticky md:top-24 min-w-0">
             <div className="relative">
               <ProductImage
                 src={mainImage}
@@ -266,7 +268,7 @@ export default function ProductDetailPage() {
               )}
             </div>
             {galleryItems.length > 1 && (
-              <div className="grid grid-cols-4 sm:grid-cols-5 gap-2.5" role="group" aria-label="تصاویر محصول">
+              <div className="grid grid-cols-4 md:grid-cols-4 lg:grid-cols-5 gap-2.5" role="group" aria-label="تصاویر محصول">
                 {galleryItems.map((thumb, idx) => {
                   const active = selectedThumbIndex === idx;
                   return (
@@ -297,7 +299,7 @@ export default function ProductDetailPage() {
           </div>
 
           {/* Info + buy panel */}
-          <div className="lg:col-span-6 flex flex-col gap-5">
+          <div className="md:col-span-1 lg:col-span-6 flex flex-col gap-5 min-w-0">
             <div className="flex flex-col gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="px-2.5 py-1 rounded-full bg-primary/12 border border-primary/35 text-primary font-label text-label-sm">
@@ -377,7 +379,7 @@ export default function ProductDetailPage() {
                 <StatusAlert variant="error" message={cartError} onDismiss={() => setCartError(null)} />
               )}
 
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={outOfStock || addingCart}
@@ -387,16 +389,15 @@ export default function ProductDetailPage() {
                   <span className="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
                   <span>{outOfStock ? 'ناموجود' : addingCart ? 'در حال افزودن...' : 'افزودن به سبد خرید'}</span>
                 </button>
-                <a
-                  href={buildTelegramStartUrl(siteSettings, `product_${product.id}_${ordQty}`)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-disabled={outOfStock}
-                  className={`btn-cta-telegram min-h-[46px] px-3 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug ${outOfStock ? 'pointer-events-none opacity-50' : ''}`}
+                <button
+                  type="button"
+                  disabled={outOfStock || addingCart}
+                  onClick={() => void handleAddToCart()}
+                  className="btn-cta-telegram min-h-[46px] px-3 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug disabled:opacity-50"
                 >
                   <PlatformLogo platform="telegram" size="sm" />
-                  <span>{siteSettings.appearance.storeTelegramPaymentLabel || 'پرداخت محصول در ربات تلگرام'}</span>
-                </a>
+                  <span>ثبت اطلاعات در سایت و پرداخت در ربات</span>
+                </button>
               </div>
               <button
                 type="button"
@@ -411,7 +412,7 @@ export default function ProductDetailPage() {
                 سفارش سریع بدون سبد خرید
               </button>
               <p className="font-label text-label-sm text-on-surface-variant text-center">
-                پرداخت در ربات تلگرام یا سبد خرید سایت؛ قیمت نهایی همان قیمت ثبت‌شده در سامانه است.
+                نام، موبایل و آدرس در سایت گرفته می‌شود؛ در ربات فقط خلاصه سفارش و پرداخت را می‌بینید.
               </p>
             </div>
 
@@ -530,7 +531,7 @@ export default function ProductDetailPage() {
                 مشاهده همه محصولات فروشگاه
               </Link>
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-gutter-lg items-stretch">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-gutter-lg items-stretch">
               {relatedProducts.map((rel) => (
                 <article
                   key={rel.id}
@@ -583,7 +584,7 @@ export default function ProductDetailPage() {
             aria-modal="true"
             aria-label="ثبت سفارش سریع کالا"
           >
-            <div className="w-full max-w-md bg-surface-container border border-outline rounded-xl p-4 sm:p-gutter-lg flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+            <div className="w-full max-w-md bg-surface-container border border-outline rounded-xl p-4 sm:p-gutter-lg flex flex-col gap-4 max-h-[90dvh] overflow-y-auto">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-title text-title-lg text-pearl">
                   {orderCode ? 'سفارش شما ثبت شد' : 'ثبت سفارش سریع تک‌کالا'}
@@ -763,7 +764,7 @@ export default function ProductDetailPage() {
                     سفارش شما با موفقیت ثبت شد و از طریق {product.sellerName} قابل پیگیری است.
                   </p>
                   <a
-                    href={buildTelegramStartUrl(siteSettings, `product_${product.id}_${ordQty}`)}
+                    href={telegramPayload ? buildTelegramStartUrl(siteSettings, telegramPayload) : '/account?tab=orders'}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn-cta-telegram w-full min-h-[46px] px-4 py-2.5 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug"

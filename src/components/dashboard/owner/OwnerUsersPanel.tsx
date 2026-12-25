@@ -402,7 +402,7 @@ export function OwnerUsersPanel({ users, onChanged }: OwnerUsersPanelProps) {
           aria-modal="true"
           aria-label="پرونده و بازیابی امن حساب کاربر"
         >
-          <div className="bg-surface-container border border-[#e5c158]/40 rounded-2xl w-full max-w-2xl max-h-[92vh] overflow-y-auto p-5 sm:p-6 flex flex-col gap-5 shadow-[0_20px_60px_rgba(0,0,0,0.55)]">
+          <div className="bg-surface-container border border-[#e5c158]/40 rounded-2xl w-full max-w-2xl max-h-[92dvh] overflow-y-auto p-5 sm:p-6 flex flex-col gap-5 shadow-[0_20px_60px_rgba(0,0,0,0.55)]">
             <div className="flex items-start justify-between gap-3 border-b border-outline-variant pb-3">
               <div>
                 <h2 className="font-headline text-headline-sm text-pearl">

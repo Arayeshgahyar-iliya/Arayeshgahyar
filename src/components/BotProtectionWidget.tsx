@@ -244,6 +244,15 @@ export function preloadTurnstileScript(): Promise<void> {
       }
     };
 
+    // Preconnect only here, where a form actually needs Turnstile.
+    if (!document.querySelector('link[data-ay-turnstile-preconnect="true"]')) {
+      const preconnect = document.createElement('link');
+      preconnect.rel = 'preconnect';
+      preconnect.href = 'https://challenges.cloudflare.com';
+      preconnect.crossOrigin = 'anonymous';
+      preconnect.dataset.ayTurnstilePreconnect = 'true';
+      document.head.appendChild(preconnect);
+    }
     const script = document.createElement('script');
     script.src =
       'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=__ayTurnstileOnLoad';

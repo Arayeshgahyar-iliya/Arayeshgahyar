@@ -76,3 +76,30 @@ export function resolveEmailHref(raw: string | null | undefined): string {
   const value = (raw || '').trim();
   return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value) ? `mailto:${value}` : '';
 }
+
+export type BotEntrySource = 'product' | 'cart' | 'account' | 'channel' | 'direct' | 'search' | 'miniapp' | 'bot';
+
+/**
+ * Ask the server for a signed, expiring bot entry link that records where
+ * the user clicked, so the bot routes to the right step (like a payment
+ * gateway) instead of restarting from zero. Falls back to the plain bot
+ * URL if the request fails.
+ */
+export async function fetchBotEntryUrl(
+  siteSettings: SiteSettings,
+  source: BotEntrySource,
+  targetId?: string | null,
+  quantity = 1
+): Promise<string> {
+  try {
+    const res = await fetch('/api/v1/telegram/entry-link', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ source, targetId: targetId ?? null, quantity }),
+    });
+    const data = (await res.json().catch(() => null)) as { url?: string } | null;
+    if (res.ok && data?.url && /^https:\/\/t\.me\/[A-Za-z0-9_]+\?start=[A-Za-z0-9_-]+$/.test(data.url)) return data.url;
+  } catch { /* fall through */ }
+  return resolveTelegramBotUrl(siteSettings);
+}

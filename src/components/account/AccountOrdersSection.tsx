@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { PlatformLogo } from '../PlatformLogo';
 import { formatToman, toFaDigits } from '../../data/mockData';
 import type { SiteSettings, StoreOrderRow } from '../../lib/api';
-import { resolveTelegramBotUrl } from '../../lib/telegram';
+import { buildTelegramStartUrl } from '../../lib/telegram';
 import { ORDER_STATUS_FA } from './shared';
 
 export interface AccountOrdersSectionProps {
@@ -125,10 +125,7 @@ export function AccountOrdersSection({
                       {ord.payment_status !== 'paid' &&
                         !['canceled', 'cancelled', 'delivered'].includes(ord.status) && (
                           <a
-                            href={resolveTelegramBotUrl(
-                              siteSettings,
-                              `پرداخت سفارش ${ord.order_code} - ${ord.product_name} (${formatToman(ord.total_price)})`
-                            )}
+                            href={ord.telegramStartPayload ? buildTelegramStartUrl(siteSettings, ord.telegramStartPayload) : '/account?tab=orders'}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="btn-cta-telegram min-h-[44px] px-4 py-2 rounded-xl font-label text-label-sm inline-flex items-center justify-center gap-1.5 text-center leading-snug"

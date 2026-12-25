@@ -30,7 +30,7 @@ export function AccountOrderTrackingModal({
             aria-modal="true"
             aria-label="پیگیری مراحل سفارش"
           >
-            <div className="w-full max-w-lg bg-surface-container border border-outline rounded-2xl p-gutter-lg flex flex-col gap-4 max-h-[88vh] overflow-y-auto">
+            <div className="w-full max-w-lg bg-surface-container border border-outline rounded-2xl p-gutter-lg flex flex-col gap-4 max-h-[88dvh] overflow-y-auto">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <span className="font-label text-label-sm text-primary" dir="ltr">

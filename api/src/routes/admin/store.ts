@@ -57,8 +57,8 @@ export function registerAdminStoreRoutes(router: AdminRouter): void {
       : null;
     const discountPrice = rawDiscount && rawDiscount > 0 && rawDiscount < price ? rawDiscount : null;
     const discountPercent = discountPrice ? Math.round(((price - discountPrice) / price) * 100) : 0;
-    const requestedSku = typeof body?.sku === 'string' ? body.sku.trim().slice(0, 64) : '';
-    const sku = requestedSku || (await generateNextProductSku(c.env.DB));
+    // SKU is always automatic and atomic; user input never sets it.
+    const sku = await generateNextProductSku(c.env.DB);
     const stockRaw = Number(body?.stockQty ?? 20);
     const stockQty = Number.isFinite(stockRaw) ? Math.max(0, Math.min(1_000_000, Math.floor(stockRaw))) : 0;
     const supplyType = body?.supplyType === 'partner' ? 'partner' : 'warehouse';
@@ -220,7 +220,7 @@ export function registerAdminStoreRoutes(router: AdminRouter): void {
           nextDescription,
           hasSearchKeywords ? 1 : 0,
           nextSearchKeywords ?? '',
-          typeof body?.sku === 'string' && body.sku.trim() ? body.sku.trim().slice(0, 64) : null,
+          null, // SKU immutable after creation
           nextPrice,
           nextDiscountPrice,
           nextDiscountPercent,
@@ -252,7 +252,7 @@ export function registerAdminStoreRoutes(router: AdminRouter): void {
           nextDescription,
           hasSearchKeywords ? 1 : 0,
           nextSearchKeywords ?? '',
-          typeof body?.sku === 'string' && body.sku.trim() ? body.sku.trim().slice(0, 64) : null,
+          null, // SKU immutable after creation
           nextPrice,
           typeof body?.stockQty === 'number' ? Math.max(0, Math.floor(body.stockQty)) : null,
           nextComm,
@@ -552,7 +552,7 @@ export function registerAdminStoreRoutes(router: AdminRouter): void {
     if (nextStage === 'canceled' && order.current_stage !== 'canceled') {
       stmts.push(
         c.env.DB.prepare(
-          `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ?`
+          `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ? AND delivery_type = 'physical'`
         ).bind(order.quantity, now, order.product_id),
         c.env.DB.prepare(
           `UPDATE financial_ledger SET status = 'reversed' WHERE order_id = ?`

@@ -104,7 +104,7 @@ export function NavSheetModal() {
         onClick={closeNavigation}
         className="absolute inset-0 bg-surface/75 backdrop-blur-sm"
       />
-      <div className="relative w-full sm:max-w-lg bg-surface-container/95 backdrop-blur-md border border-outline rounded-t-2xl sm:rounded-2xl p-gutter-lg shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div className="relative w-full sm:max-w-lg bg-surface-container/95 backdrop-blur-md border border-outline rounded-t-2xl sm:rounded-2xl p-gutter-lg shadow-2xl max-h-[90dvh] overflow-y-auto">
         <div className="w-12 h-1 rounded-full bg-outline mx-auto mb-4 sm:hidden" />
         <div className="flex items-start justify-between gap-2 mb-3">
           <div>

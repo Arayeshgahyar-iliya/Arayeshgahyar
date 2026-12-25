@@ -271,11 +271,40 @@ test('card-to-card: card from settings, receipt dedupe, admin approval, expiry r
       ],
     },
   };
-  const receipt = await webhook(env, photo);
-  assert.match(String(receipt.data.text), /در انتظار بررسی/);
-
-  const dup = await webhook(env, photo);
-  assert.match(String(dup.data.text), /قبلاً ثبت شده/);
+  // Receipt image is opened on the server: mock Telegram file download
+  // with a genuine JPEG (SOI+SOF 200x200+EOI, padded past 1KB).
+  const jpeg = (() => {
+    const head = [0xff,0xd8, 0xff,0xe0,0,16, ...Array(14).fill(0),
+      0xff,0xc0,0,17,8,0,200,0,200,3, 1,0x22,0, 2,0x11,1, 3,0x11,1,
+      0xff,0xda,0,12,3, 1,0,2,0x11,3,0x11,0,0x3f,0];
+    const body = new Uint8Array(1600); body.set(head); body.fill(0x11, head.length, 1598);
+    body[1598] = 0xff; body[1599] = 0xd9; return body;
+  })();
+  const sent: string[] = [];
+  const realFetch = globalThis.fetch;
+  (env as Record<string, unknown>).TELEGRAM_BOT_TOKEN = 'test-token';
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url.includes('getChatMember')) return Response.json({ ok: true, result: { status: 'member' } });
+    if (url.includes('/getFile')) return Response.json({ ok: true, result: { file_path: 'photos/r.jpg', file_size: jpeg.length } });
+    if (url.includes('/file/bot')) return new Response(jpeg as BodyInit, { headers: { 'Content-Type': 'image/jpeg' } });
+    if (url.includes('sendMessage')) { sent.push(String(JSON.parse(String(init?.body)).text)); return Response.json({ ok: true }); }
+    return Response.json({ ok: true });
+  }) as typeof fetch;
+  try {
+    await webhook(env, photo);
+    assert.match(sent.join('\n'), /در انتظار بررسی/);
+    sent.length = 0;
+    await webhook(env, photo);
+    assert.match(sent.join('\n'), /قبلاً ثبت شده/);
+  } finally {
+    globalThis.fetch = realFetch;
+    delete (env as Record<string, unknown>).TELEGRAM_BOT_TOKEN;
+  }
+  const stored = sqlite.prepare(`SELECT stored_filename, stored_mime, image_width FROM payment_receipts`).get() as Record<string, unknown>;
+  assert.match(String(stored.stored_filename), /^receipt-[0-9a-f]{32}\.jpg$/);
+  assert.equal(stored.stored_mime, 'image/jpeg');
+  assert.equal(stored.image_width, 200);
 
   const { reviewPaymentReceipt, expireStalePendingOrders } = await import('../api/src/payments');
   const row = sqlite.prepare(`SELECT id FROM payment_receipts`).get() as { id: string };

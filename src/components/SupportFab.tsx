@@ -9,7 +9,7 @@ import { resolveTelegramBotUrl } from '../lib/telegram';
  * real support routes — contact page and the Telegram store bot.
  */
 export function SupportFab() {
-  const { siteSettings } = useApp();
+  const { siteSettings, consentGateOpen } = useApp();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const botUrl = resolveTelegramBotUrl(siteSettings);
@@ -33,7 +33,11 @@ export function SupportFab() {
   return (
     <div
       ref={rootRef}
-      className="fixed z-40 bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-6 left-3 sm:left-5 flex flex-col items-start gap-2"
+      className={`fixed z-40 left-3 sm:left-5 flex flex-col items-start gap-2 transition-[bottom] duration-300 ${
+        consentGateOpen
+          ? 'bottom-[calc(17.5rem+env(safe-area-inset-bottom,0px))] lg:bottom-40'
+          : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-6'
+      }`}
     >
       {open && (
         <div

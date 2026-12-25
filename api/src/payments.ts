@@ -1,4 +1,5 @@
 import { newUlid, nowUtcIso, type D1DatabaseLike } from './db/client';
+import { recordReceiptRiskSignal } from './risk';
 import type { Env } from './types';
 import { maybeReleaseDiscountForCanceledGroup } from './discounts';
 
@@ -129,6 +130,22 @@ export async function createPaymentForOrderGroup(
   if (group.payment_status === 'paid') return { ok: true, alreadyPaid: true };
   const payable = await getPayableGroup(db, orderGroupId);
   if (!payable?.payable) return { ok: false, error: payable?.reason ?? 'not_payable' };
+  // Double-click returns the same live gateway attempt; a pending card
+  // receipt blocks a second payment path for the same finite order.
+  await db.prepare(
+    `UPDATE payment_attempts SET status = 'failed', updated_at = ?
+      WHERE order_group_id = ? AND status = 'pending' AND created_at < datetime('now', '-30 minutes')`
+  ).bind(nowUtcIso(), orderGroupId).run().catch(() => undefined);
+  const liveAttempt = await db.prepare(
+    `SELECT authority FROM payment_attempts WHERE order_group_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1`
+  ).bind(orderGroupId).first<{ authority: string }>().catch(() => null);
+  if (liveAttempt?.authority) {
+    return { ok: true, authority: liveAttempt.authority, payUrl: `${gatewayBase(env)}/pg/StartPay/${liveAttempt.authority}` };
+  }
+  const liveReceipt = await db.prepare(
+    `SELECT id FROM payment_receipts WHERE order_group_id = ? AND status = 'pending' LIMIT 1`
+  ).bind(orderGroupId).first().catch(() => null);
+  if (liveReceipt) return { ok: false, error: 'receipt_pending' };
   if (!Number.isInteger(group.total_amount) || group.total_amount <= 0) {
     return { ok: false, error: 'invalid_amount' };
   }
@@ -151,6 +168,7 @@ export async function createPaymentForOrderGroup(
   const now = nowUtcIso();
   // Authority is stored on payment_attempts only: store_orders.zarinpal_authority
   // is UNIQUE per row and cannot hold one group authority across several orders.
+  try {
   await db.batch([
     db
       .prepare(
@@ -171,6 +189,15 @@ export async function createPaymentForOrderGroup(
       )
       .bind(group.id),
   ]);
+  } catch {
+    const winner = await db.prepare(
+      `SELECT authority FROM payment_attempts WHERE order_group_id = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1`
+    ).bind(group.id).first<{ authority: string }>().catch(() => null);
+    if (winner?.authority) {
+      return { ok: true, authority: winner.authority, payUrl: `${gatewayBase(env)}/pg/StartPay/${winner.authority}` };
+    }
+    return { ok: false, error: 'payment_claim_conflict' };
+  }
 
   return { ok: true, authority, payUrl: `${gatewayBase(env)}/pg/StartPay/${authority}` };
 }
@@ -274,7 +301,7 @@ export async function verifyPaymentCallback(
       orderGroupId: attempt.order_group_id,
     };
   }
-  await db.batch([
+  const results = await db.batch([
     db
       .prepare(
         `UPDATE payment_attempts SET status = 'verified', ref_id = ?, verified_at = ?, updated_at = ?
@@ -285,13 +312,26 @@ export async function verifyPaymentCallback(
       .prepare(
         `UPDATE store_orders
             SET payment_status = 'paid', zarinpal_ref_id = ?, paid_at = ?, updated_at = ?
-          WHERE order_group_id = ? AND payment_status != 'paid' AND deleted_at IS NULL`
+          WHERE order_group_id = ? AND payment_status IN ('unpaid', 'pending')
+            AND deleted_at IS NULL AND status != 'canceled'`
       )
       .bind(refId, now, now, attempt.order_group_id),
     db
-      .prepare(`UPDATE order_groups SET payment_status = 'paid' WHERE id = ?`)
+      .prepare(
+        `UPDATE order_groups SET payment_status = 'paid', payment_expires_at = NULL
+          WHERE id = ? AND payment_status IN ('unpaid', 'pending')
+            AND EXISTS (SELECT 1 FROM store_orders o WHERE o.order_group_id = order_groups.id
+                          AND o.deleted_at IS NULL AND o.status != 'canceled')`
+      )
       .bind(attempt.order_group_id),
   ]);
+  if (results[2].meta.changes !== 1) {
+    const groupNow = await db.prepare(`SELECT payment_status FROM order_groups WHERE id = ?`)
+      .bind(attempt.order_group_id).first<{ payment_status: string }>().catch(() => null);
+    if (groupNow?.payment_status !== 'paid') {
+      return { ok: false, error: 'paid_for_canceled_order', refId: refId ?? undefined, orderGroupId: attempt.order_group_id };
+    }
+  }
 
   return { ok: true, refId: refId ?? undefined, orderGroupId: attempt.order_group_id };
 }
@@ -525,7 +565,7 @@ export async function expireStalePendingOrders(db: D1DatabaseLike): Promise<numb
       if (order.delivery_type === 'physical') {
         stmts.push(
           db
-            .prepare(`UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ?`)
+            .prepare(`UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ? AND delivery_type = 'physical'`)
             .bind(order.quantity, now, order.product_id)
         );
       }
@@ -558,14 +598,15 @@ export async function reviewPaymentReceipt(
   receiptId: string,
   reviewerUserId: string | null,
   decision: 'approved' | 'rejected',
-  note: string
+  note: string,
+  pepper?: string
 ): Promise<ReceiptReviewResult> {
   const receipt = await db
     .prepare(
-      `SELECT id, order_group_id, telegram_user_id, status FROM payment_receipts WHERE id = ?`
+      `SELECT id, order_group_id, telegram_user_id, status, file_unique_id, stored_sha256 FROM payment_receipts WHERE id = ?`
     )
     .bind(receiptId)
-    .first<{ id: string; order_group_id: string; telegram_user_id: string; status: string }>();
+    .first<{ id: string; order_group_id: string; telegram_user_id: string; status: string; file_unique_id: string | null; stored_sha256: string | null }>();
   if (!receipt) return { ok: false, error: 'not_found' };
   if (receipt.status !== 'pending') return { ok: false, error: 'already_reviewed' };
   if (decision === 'approved') {
@@ -586,11 +627,23 @@ export async function reviewPaymentReceipt(
     .prepare(
       `UPDATE payment_receipts
           SET status = ?, reviewed_by = ?, reviewed_at = ?, review_note = ?
-        WHERE id = ? AND status = 'pending'`
+        WHERE id = ? AND status = 'pending'
+          AND (? = 'rejected' OR EXISTS (
+            SELECT 1 FROM order_groups g
+             WHERE g.id = payment_receipts.order_group_id
+               AND g.payment_status IN ('unpaid', 'pending')
+               AND EXISTS (SELECT 1 FROM store_orders o
+                            WHERE o.order_group_id = g.id AND o.deleted_at IS NULL
+                              AND o.status != 'canceled')
+               AND (g.payment_expires_at IS NULL OR g.payment_expires_at >= ?
+                    OR EXISTS (SELECT 1 FROM payment_receipts fresh
+                                WHERE fresh.order_group_id = g.id AND fresh.status = 'pending'
+                                  AND fresh.created_at > ?))
+          ))`
     )
-    .bind(decision, reviewerUserId, now, note, receiptId)
+    .bind(decision, reviewerUserId, now, note, receiptId, decision, now, new Date(Date.now() - 48 * 3600_000).toISOString())
     .run();
-  if (gate.meta.changes !== 1) return { ok: false, error: 'already_reviewed' };
+  if (gate.meta.changes !== 1) return { ok: false, error: decision === 'approved' ? 'order_not_payable' : 'already_reviewed' };
 
   if (decision === 'approved') {
     await db.batch([
@@ -611,6 +664,10 @@ export async function reviewPaymentReceipt(
         )
         .bind(receipt.order_group_id),
     ]);
+    if (pepper && (receipt.stored_sha256 || receipt.file_unique_id)) {
+      await recordReceiptRiskSignal(db, receipt.order_group_id,
+        receipt.stored_sha256 || receipt.file_unique_id!, pepper).catch(() => undefined);
+    }
   } else {
     await db.batch([
       db
@@ -638,4 +695,26 @@ export async function reviewPaymentReceipt(
     telegramUserId: receipt.telegram_user_id,
     orderCodes: codes.results.map((r) => r.order_code),
   };
+}
+
+/** Atomically claim one digital delivery so duplicate approvals/retries
+ * cannot send the file twice. Caller reverts to confirmed on send failure. */
+export async function claimDigitalDelivery(db: D1DatabaseLike, orderId: string): Promise<boolean> {
+  const r = await db.prepare(
+    `UPDATE store_orders SET status = 'delivered', updated_at = ?
+      WHERE id = ? AND status != 'delivered' AND status != 'canceled' AND deleted_at IS NULL`
+  ).bind(nowUtcIso(), orderId).run();
+  return r.meta.changes === 1;
+}
+export async function revertDigitalDelivery(db: D1DatabaseLike, orderId: string): Promise<void> {
+  await db.prepare(
+    `UPDATE store_orders SET status = 'confirmed', updated_at = ? WHERE id = ? AND status = 'delivered'`
+  ).bind(nowUtcIso(), orderId).run().catch(() => undefined);
+}
+export async function hasLiveGatewayAttempt(db: D1DatabaseLike, orderGroupId: string): Promise<boolean> {
+  const row = await db.prepare(
+    `SELECT id FROM payment_attempts WHERE order_group_id = ? AND status = 'pending'
+       AND created_at >= datetime('now', '-30 minutes') LIMIT 1`
+  ).bind(orderGroupId).first().catch(() => null);
+  return Boolean(row);
 }

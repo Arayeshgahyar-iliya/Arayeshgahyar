@@ -695,7 +695,7 @@ export function SalonDetailPage() {
             height={900}
             referrerPolicy="no-referrer"
             onClick={(e) => e.stopPropagation()}
-            className="max-w-full max-h-[85vh] w-auto h-auto rounded-lg border border-outline object-contain"
+            className="max-w-full max-h-[85dvh] w-auto h-auto rounded-lg border border-outline object-contain"
           />
         </div>
       )}

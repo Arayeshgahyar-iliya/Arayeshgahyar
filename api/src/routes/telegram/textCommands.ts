@@ -9,6 +9,7 @@ import {
 import {
   createPaymentForOrderGroup,
   getPayableGroup,
+  hasLiveGatewayAttempt,
   isPaymentConfigured,
   sendTelegramMessage,
 } from '../../payments';
@@ -39,6 +40,7 @@ import { cartLines, discountUserKey, cartDiscountLines, showCart } from './cart'
 import { isCardPaymentSearch, showProducts, showCategories, showFavorites, showProduct } from './catalog';
 import { showMyOrders, createBotOrder, startCheckout } from './checkout';
 import { syncBotCommands } from './commands';
+import { ENTRY_SOURCE_FA, entryReturnUrl, verifyBotEntry } from '../../telegramEntry';
 import {
   mainMenu,
   MAIN_MENU_TEXT,
@@ -47,6 +49,7 @@ import {
   homeRow,
   PAYMENT_FA,
   reply,
+  confirmationReply,
   faNum,
   cachedCardSettings,
   PHONE_RE,
@@ -55,11 +58,30 @@ import {
   miniAppUrl,
 } from './shared';
 import type { WebhookContext } from './shared';
+import { generateUniqueCode } from '../../codes';
+import { validateName, validateAddress, validateFreeText, validateSearch, validateDiscountInput, validateCode, validateReceiptText, normalizeFa } from './guard';
 
 export async function handleTextMessage(ctx: WebhookContext): Promise<Response> {
   const { c, msg, from, telegramUserId, chatId, tgUser, state, customerName } = ctx;
   const text = typeof msg?.text === 'string' ? msg.text.trim() : '';
   const command = text.split(/\s+/)[0]?.split('@')[0]?.toLowerCase() ?? '';
+
+
+  // Card-to-card words always land somewhere useful per role: owner panel
+  // (with the receipt queue), permitted support queue, or own orders.
+  const replyCardPaymentSearch = async (): Promise<Response> => {
+    const role = await botRole(c, telegramUserId);
+    if (role === 'owner') return reply(c, chatId, await ownerPanelText(c), ownerPanelMarkup());
+    if (role === 'support') {
+      const perms = await supportPermissions(c, telegramUserId);
+      const buttons = [];
+      if (perms.includes('receipts')) buttons.push([{ text: '🧾 صف رسیدهای کارت‌به‌کارت', callback_data: 'adm_receipts' }]);
+      if (perms.includes('orders')) buttons.push([{ text: '🚚 سفارش‌های در انتظار ارسال', callback_data: 'adm_orders' }]);
+      buttons.push(homeRow);
+      return reply(c, chatId, '🧾 رسیدها و سفارش‌های مجاز شما:', { inline_keyboard: buttons });
+    }
+    return showMyOrders(c, chatId, telegramUserId);
+  };
 
   if (command === '/cancel') {
     await setState(c, telegramUserId, {});
@@ -74,6 +96,102 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
         payload.slice('link_'.length)
       );
     }
+
+    if (/^e[pcahdsmb]_/.test(payload)) {
+      // Signed entry context: route by where the user actually clicked,
+      // like a real payment gateway. Forged/tampered/expired is rejected.
+      const entry = await verifyBotEntry(c.env.SESSION_PEPPER, payload);
+      if (!entry) {
+        return reply(c, chatId, '⛔ این لینک ورود نامعتبر یا منقضی شده است؛ از همان صفحه‌ای که بودید دوباره روی دکمه ربات بزنید.', await mainMenuFor(c, telegramUserId), undefined, { fresh: true });
+      }
+      const origin = (c.env.APP_ORIGIN || 'https://arayeshgahyar.ir').replace(/\/$/, '');
+      const returnUrl = entryReturnUrl(origin, entry);
+      const returnRow = [{ text: '↩️ بازگشت به جای قبلی', style: 'danger' as const, url: returnUrl }];
+      await setState(c, telegramUserId, { entrySource: entry.source, entryTarget: entry.targetId ?? undefined });
+      const head = `📍 ورود از ${ENTRY_SOURCE_FA[entry.source]}`;
+      if (entry.source === 'direct' || entry.source === 'bot') {
+        return reply(c, chatId, `${head}\n${MAIN_MENU_TEXT}`, await mainMenuFor(c, telegramUserId), undefined, { fresh: true });
+      }
+      if (entry.source === 'channel' && !entry.targetId) {
+        return reply(c, chatId, `${head}\n🛍️ به فروشگاه آرایشگاه‌یار خوش آمدید؛ محصول را انتخاب کنید و مراحل خرید مستقیم همین‌جا یکی‌یکی انجام می‌شود.`, { inline_keyboard: [
+          [{ text: '🛍️ مشاهده محصولات', style: 'primary', callback_data: 'products' }, { text: '🗂️ دسته‌بندی‌ها', style: 'primary', callback_data: 'cats' }],
+          [{ text: '🔍 جستجوی محصول', style: 'primary', callback_data: 'search' }],
+          returnRow, homeRow,
+        ] }, undefined, { fresh: true });
+      }
+      if (entry.source === 'cart' && !entry.targetId) {
+        return reply(c, chatId, `${head}\n🧺 نام، موبایل و آدرس در سایت گرفته می‌شود؛ پس از ثبت سفارش در سایت، خلاصه همان سفارش و پرداخت اینجا نمایش داده می‌شود و اطلاعات تکراری خواسته نمی‌شود.`, { inline_keyboard: [
+          [{ text: '🌐 ادامه تسویه در سایت', style: 'success', url: returnUrl }],
+          [{ text: '📦 سفارش‌های من', style: 'primary', callback_data: 'myorders' }],
+          homeRow,
+        ] }, undefined, { fresh: true });
+      }
+      if (entry.source === 'search' && !entry.targetId) {
+        await setState(c, telegramUserId, { step: 'awaiting_search', entrySource: entry.source });
+        return reply(c, chatId, `${head}\n🔍 نام محصول یا برند را بنویسید تا همان نتیجه اینجا نمایش داده شود.`, { inline_keyboard: [returnRow, homeRow] }, undefined, { fresh: true });
+      }
+      if (entry.source === 'miniapp' && !entry.targetId) {
+        return reply(c, chatId, `${head}\n✨ فروشگاه، رزرو و سفارش‌ها داخل مینی‌اپ در دسترس است.`, { inline_keyboard: [
+          [{ text: '✨ باز کردن مینی‌اپ', style: 'primary', web_app: { url: miniAppUrl(c) } }],
+          [{ text: '🛍️ خرید مستقیم در ربات', style: 'primary', callback_data: 'products' }],
+          homeRow,
+        ] }, undefined, { fresh: true });
+      }
+      if (entry.source === 'account' || (entry.source === 'cart' && entry.targetId)) {
+        const groupId = entry.targetId ?? '';
+        const siteUserId = await linkedUserId(c, telegramUserId);
+        const group = groupId ? await c.env.DB.prepare(
+          `SELECT g.id, g.customer_user_id AS user_id, g.total_amount, g.shipping_fee, g.discount_amount, g.customer_name, g.delivery_address, g.payment_status,
+                  (SELECT order_code FROM store_orders WHERE order_group_id = g.id LIMIT 1) AS order_code,
+                  (SELECT telegram_user_id FROM store_orders WHERE order_group_id = g.id AND telegram_user_id IS NOT NULL LIMIT 1) AS linked_tg
+             FROM order_groups g WHERE g.id = ?`
+        ).bind(groupId).first<{ id: string; user_id: string | null; total_amount: number; shipping_fee: number; discount_amount: number; customer_name: string; delivery_address: string; payment_status: string; order_code: string; linked_tg: string | null }>() : null;
+        const owns = !!group && (group.linked_tg === telegramUserId || (!!siteUserId && group.user_id === siteUserId));
+        if (!group || !owns) {
+          return reply(c, chatId, '⛔ این سفارش یافت نشد یا به حساب دیگری متصل است.', await mainMenuFor(c, telegramUserId), undefined, { fresh: true });
+        }
+        const items = await c.env.DB.prepare(
+          `SELECT product_name, quantity, total_price FROM store_orders WHERE order_group_id = ? AND deleted_at IS NULL ORDER BY created_at`
+        ).bind(groupId).all<{ product_name: string; quantity: number; total_price: number }>();
+        const summary = [head, `🛍️ سفارش ${group.order_code}`,
+          ...items.results.map((i) => `• ${i.product_name} × ${faNum(i.quantity)} — ${faNum(i.total_price)} تومان`),
+          `مبلغ قابل پرداخت: ${faNum(group.total_amount)} تومان`,
+          `👤 گیرنده: ${group.customer_name}`, `📍 آدرس ثبت‌شده در سایت: ${group.delivery_address}`,
+          '', 'اطلاعات دیگری لازم نیست.'].join('\n');
+        if (group.payment_status === 'paid') {
+          return confirmationReply(c, chatId, `${summary}\nاین سفارش قبلاً پرداخت شده است.`, { inline_keyboard: [returnRow, homeRow] });
+        }
+        const payable = await getPayableGroup(c.env.DB, groupId);
+        if (!payable?.payable) return reply(c, chatId, `${summary}\nمهلت پرداخت گذشته یا سفارش لغو شده است.`, { inline_keyboard: [returnRow, homeRow] }, undefined, { fresh: true });
+        const cardText = await cardPaymentInstructions(c, groupId, group.total_amount, group.order_code);
+        if (cardText) {
+          await setState(c, telegramUserId, { step: 'awaiting_receipt', groupId, entrySource: entry.source, entryTarget: groupId });
+          return confirmationReply(c, chatId, `${summary}\n\n${cardText.text}`, { inline_keyboard: [...('inline_keyboard' in cardText.markup ? cardText.markup.inline_keyboard : []), returnRow] });
+        }
+        return reply(c, chatId, `${summary}\nپرداخت در حال حاضر فعال نیست.`, { inline_keyboard: [returnRow, homeRow] }, undefined, { fresh: true });
+      }
+      // product / search / miniapp / channel with a product target.
+      const product = entry.targetId ? await c.env.DB.prepare(
+        `SELECT id, name, price, discount_price, stock_qty, delivery_type FROM products WHERE id = ? AND is_active = 1 AND deleted_at IS NULL`
+      ).bind(entry.targetId).first<{ id: string; name: string; price: number; discount_price: number | null; stock_qty: number; delivery_type: string }>() : null;
+      if (!product) return reply(c, chatId, 'این محصول دیگر در دسترس نیست.', { inline_keyboard: [returnRow, homeRow] }, undefined, { fresh: true });
+      const unit = product.discount_price && product.discount_price > 0 && product.discount_price < product.price ? product.discount_price : product.price;
+      const lines = [head, `🛍️ ${product.name} × ${faNum(entry.quantity)} — ${faNum(unit * entry.quantity)} تومان`];
+      if (entry.source === 'channel' || entry.source === 'miniapp') {
+        lines.push('', 'مراحل خرید مستقیم داخل ربات یکی‌یکی انجام می‌شود؛ برای شروع روی خرید بزنید.');
+        return reply(c, chatId, lines.join('\n'), { inline_keyboard: [
+          [{ text: '🛒 خرید همین محصول', style: 'success', callback_data: `buy:${product.id}:${entry.quantity}` }],
+          [{ text: '👁️ جزئیات محصول', style: 'primary', callback_data: `p:${product.id}` }],
+          returnRow, homeRow,
+        ] }, undefined, { fresh: true });
+      }
+      lines.push('', 'نام، موبایل و آدرس در سایت گرفته می‌شود؛ بعد از ثبت سفارش، همین محصول و تعداد اینجا نمایش داده می‌شود و فقط پرداخت می‌ماند.');
+      return reply(c, chatId, lines.join('\n'), { inline_keyboard: [
+        [{ text: '🌐 ثبت اطلاعات و سفارش در سایت', style: 'success', url: returnUrl }],
+        [{ text: '👁️ جزئیات محصول در ربات', style: 'primary', callback_data: `p:${product.id}` }],
+        homeRow,
+      ] }, undefined, { fresh: true });
+    }
     if (payload.startsWith('product_')) {
       // Fast pay path from the website: product_<id>_<qty> lands directly
       // on the checkout summary for that exact product and quantity; the
@@ -82,7 +200,23 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       const qtyMatch = rest.match(/^(.*)_(\d{1,2})$/);
       if (qtyMatch) {
         const qty = Math.max(1, Math.min(50, Number(qtyMatch[2]) || 1));
-        return startCheckout(c, chatId, telegramUserId, qtyMatch[1], qty);
+        const product = await c.env.DB.prepare(
+          `SELECT id, name, price, discount_price FROM products
+            WHERE id = ? AND is_active = 1 AND deleted_at IS NULL`
+        ).bind(qtyMatch[1]).first<{ id: string; name: string; price: number; discount_price: number | null }>();
+        if (!product) return reply(c, chatId, 'این محصول دیگر در دسترس نیست.', await mainMenuFor(c, telegramUserId));
+        const unit = product.discount_price && product.discount_price > 0 && product.discount_price < product.price
+          ? product.discount_price : product.price;
+        const origin = (c.env.APP_ORIGIN || 'https://arayeshgahyar.ir').replace(/\/$/, '');
+        return confirmationReply(c, chatId, [
+          '🛍️ محصول انتخابی شما از سایت',
+          `• ${product.name} × ${faNum(qty)} — ${faNum(unit * qty)} تومان`,
+          '',
+          'نام، موبایل و آدرس را در سایت ثبت کنید؛ بعد از ثبت سفارش، همین محصول و تعداد در ربات نمایش داده می‌شود و فقط پرداخت را انجام می‌دهید.',
+        ].join('\n'), { inline_keyboard: [
+          [{ text: '🌐 ثبت اطلاعات و سفارش در سایت', style: 'success', url: `${origin}/product/${encodeURIComponent(product.id)}` }],
+          homeRow,
+        ] });
       }
       return showProduct(c, chatId, rest);
     }
@@ -107,7 +241,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
         return reply(c, chatId, 'این لینک پرداخت منقضی یا نامعتبر است؛ از سایت دوباره وارد شوید یا از «سفارش‌های من» پیگیری کنید.', mainMenu(c));
       }
       const group = await c.env.DB.prepare(
-        `SELECT g.id, g.total_amount, g.payment_status,
+        `SELECT g.id, g.total_amount, g.subtotal_amount, g.shipping_fee, g.discount_amount, g.customer_name, g.delivery_address, g.payment_status,
                 (SELECT order_code FROM store_orders WHERE order_group_id = g.id LIMIT 1) AS order_code,
                 (SELECT telegram_user_id FROM store_orders
                   WHERE order_group_id = g.id AND telegram_user_id IS NOT NULL LIMIT 1) AS linked_tg
@@ -116,8 +250,8 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
         .bind(groupId)
         .first<{
           id: string;
-          total_amount: number;
-          payment_status: string;
+          total_amount: number; subtotal_amount: number; shipping_fee: number; discount_amount: number;
+          customer_name: string; delivery_address: string; payment_status: string;
           order_code: string;
           linked_tg: string | null;
         }>();
@@ -131,6 +265,22 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       if (!payableClaim?.payable) {
         return reply(c, chatId, 'مهلت پرداخت این سفارش گذشته یا سفارش لغو شده است.', mainMenu(c));
       }
+      const orderItems = await c.env.DB.prepare(
+        `SELECT product_name, quantity, total_price FROM store_orders
+          WHERE order_group_id = ? AND deleted_at IS NULL ORDER BY created_at`
+      ).bind(groupId).all<{ product_name: string; quantity: number; total_price: number }>();
+      const orderSummary = [
+        '🛍️ سفارش شما از سایت',
+        `کد سفارش: ${group.order_code}`,
+        ...orderItems.results.map((item) => `• ${item.product_name} × ${faNum(item.quantity)} — ${faNum(item.total_price)} تومان`),
+        `هزینه ارسال: ${group.shipping_fee === 0 ? 'رایگان' : `${faNum(group.shipping_fee)} تومان`}`,
+        ...(group.discount_amount > 0 ? [`تخفیف: −${faNum(group.discount_amount)} تومان`] : []),
+        `مبلغ قابل پرداخت: ${faNum(group.total_amount)} تومان`,
+        `👤 گیرنده: ${group.customer_name}`,
+        `📍 آدرس ثبت‌شده در سایت: ${group.delivery_address}`,
+        '',
+        'اطلاعات دیگری لازم نیست؛ فقط پرداخت و ارسال رسید در همین ربات انجام می‌شود.',
+      ].join('\n');
       await c.env.DB.prepare(
         `UPDATE store_orders SET telegram_user_id = ?, updated_at = ?
           WHERE order_group_id = ? AND telegram_user_id IS NULL AND deleted_at IS NULL`
@@ -140,7 +290,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       if (isPaymentConfigured(c.env)) {
         const payment = await createPaymentForOrderGroup(c.env.DB, c.env, groupId, 'telegram_bot');
         if (payment.ok && payment.payUrl) {
-          return reply(c, chatId, `سفارش ${group.order_code} — ${faNum(group.total_amount)} تومان\nبرای پرداخت روی دکمه زیر بزنید:`, {
+          return confirmationReply(c, chatId, `${orderSummary}\n\nبرای پرداخت روی دکمه زیر بزنید:`, {
             inline_keyboard: [[{ text: 'پرداخت آنلاین', url: payment.payUrl }]],
           });
         }
@@ -148,12 +298,12 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       const cardText = await cardPaymentInstructions(c, groupId, group.total_amount, group.order_code);
       if (cardText) {
         await setState(c, telegramUserId, { step: 'awaiting_receipt', groupId });
-        return reply(c, chatId, cardText.text, cardText.markup);
+        return confirmationReply(c, chatId, `${orderSummary}\n\n${cardText.text}`, cardText.markup);
       }
-      return reply(
+      return confirmationReply(
         c,
         chatId,
-        `سفارش ${group.order_code} به حساب تلگرام شما متصل شد. پرداخت در حال حاضر فعال نیست؛ از «سفارش‌های من» می‌توانید آن را پیگیری کنید.`,
+        `${orderSummary}\n\nپرداخت در حال حاضر فعال نیست؛ از «سفارش‌های من» می‌توانید آن را پیگیری کنید.`,
         mainMenu(c)
       );
     }
@@ -227,13 +377,9 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
   if (command === '/favorites') return showFavorites(c, chatId, telegramUserId);
   if (command === '/search') {
     const q = text.split(/\s+/).slice(1).join(' ').trim();
-    if (q.length >= 2 && isCardPaymentSearch(q)) {
-      const role = await botRole(c, telegramUserId);
-      if (role === 'owner') return reply(c, chatId, await ownerPanelText(c), ownerPanelMarkup());
-      if (role === 'support') return reply(c, chatId, '🧾 رسیدها و سفارش‌های مجاز شما:', { inline_keyboard: [[{ text: '🚚 سفارش‌های در انتظار ارسال', callback_data: 'adm_orders' }], homeRow] });
-      return showMyOrders(c, chatId, telegramUserId);
-    }
-    if (q.length >= 2) return showProducts(c, chatId, undefined, 0, { query: q.slice(0, 80) });
+    if (q.length >= 2 && isCardPaymentSearch(q)) return replyCardPaymentSearch();
+    const qv = validateSearch(q); if (q && !qv.ok) return reply(c, chatId, qv.message, mainMenu(c));
+    if (qv.ok) return showProducts(c, chatId, undefined, 0, { query: qv.value });
     await setState(c, telegramUserId, { step: 'awaiting_search' });
     return reply(c, chatId, 'نام محصول یا برند را بنویسید و بفرستید. برای انصراف /cancel را بزنید.');
   }
@@ -248,7 +394,8 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       return reply(c, chatId,
         'کد اتصال را که در سایت گرفته‌اید بفرستید. کد فقط ۱۰ دقیقه اعتبار دارد. برای انصراف /cancel را بزنید.');
     }
-    return redeemLinkCode(c, chatId, telegramUserId, code);
+    const cv = validateCode(code, 'کد اتصال'); if (!cv.ok) return reply(c, chatId, cv.message, mainMenu(c));
+    return redeemLinkCode(c, chatId, telegramUserId, cv.value);
   }
   if (command === '/support') {
     await setState(c, telegramUserId, { step: 'awaiting_support' });
@@ -378,10 +525,11 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     if (!code) {
       const perms = await supportPermissions(c, telegramUserId);
       return reply(c, chatId, perms.length && !(await isBotAdmin(c, telegramUserId))
-        ? `شما پشتیبان ربات هستید. دسترسی‌ها: ${perms.join('، ')}. با /admin ابزارها را ببینید.`
+        ? `شما مدیر ربات هستید، نه مالک. دسترسی‌ها: ${perms.join('، ')}. با /admin ابزارها را ببینید.`
         : 'اگر مالک ربات به شما کد دعوت داده است، بنویسید:\n/support کد', mainMenu(c));
     }
-    const result = await redeemSupportInvite(c, telegramUserId, code);
+    const jv = validateCode(code, 'کد دعوت'); if (!jv.ok) return reply(c, chatId, jv.message, mainMenu(c));
+    const result = await redeemSupportInvite(c, telegramUserId, jv.value);
     if (!result.ok) {
       return reply(c, chatId, result.error === 'rate_limited'
         ? 'تلاش‌های ناموفق زیاد است؛ کمی بعد دوباره تلاش کنید.'
@@ -390,7 +538,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
           : 'این کد معتبر نیست یا منقضی شده است.', mainMenu(c));
     }
     return reply(c, chatId, [
-      'شما پشتیبان ربات شدید.',
+      '🛡️ شما مدیر ربات شدید، نه مالک.',
       `دسترسی‌ها: ${result.permissions.join('، ')}`,
       'با /admin ابزارهای پشتیبانی را ببینید. اقدام‌های شما ثبت و به مالک گزارش می‌شود.',
     ].join('\n'), mainMenu(c));
@@ -403,17 +551,18 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     }
     if (command === '/owner' || command === '/stats') {
       await auditSupportAction(c, telegramUserId, 'OWNER_PANEL_DENIED', 'تلاش برای ورود به پنل مالک', { failed: true });
-      return reply(c, chatId, '👑 این بخش فقط برای مالک ربات است؛ مدیر و پشتیبان به آن دسترسی ندارند.', await mainMenuFor(c, telegramUserId));
+      return reply(c, chatId, '👑 این بخش فقط برای مالک ربات است؛ مدیر ربات به آن دسترسی ندارد.', await mainMenuFor(c, telegramUserId));
     }
     const perms = await supportPermissions(c, telegramUserId);
     if (role !== 'support' || !perms.length) {
-      return reply(c, chatId, '🛡️ این بخش فقط برای پشتیبان مجاز ربات است.', mainMenu(c));
+      return reply(c, chatId, '🛡️ این بخش فقط برای مدیر مجاز ربات است.', mainMenu(c));
     }
     const buttons = [];
+    if (perms.includes('receipts')) buttons.push([{ text: '🧾 صف رسیدهای کارت‌به‌کارت', callback_data: 'adm_receipts' }]);
     if (perms.includes('orders')) buttons.push([{ text: '🚚 سفارش‌های در انتظار ارسال', callback_data: 'adm_orders' }]);
     if (perms.includes('tickets')) buttons.push([{ text: '💬 تیکت‌های باز', callback_data: 'adm_tickets' }]);
     buttons.push(homeRow);
-    return reply(c, chatId, `🛡️ پنل پشتیبانی ربات\nدسترسی محدود شما: ${perms.join('، ')}\nتنظیمات کارت، آمار مالک، پیام همگانی و ساخت پشتیبان فقط دست مالک است.`,
+    return reply(c, chatId, `🛡️ پنل مدیر ربات (دسترسی محدود)\nشما مدیر ربات هستید، نه مالک؛ دسترسی شما: ${perms.join('، ')}\nتنظیمات کارت، آمار مالک، پیام همگانی و ساخت مدیر ربات فقط دست مالک است.`,
       { inline_keyboard: buttons });
   }
   if (command === '/broadcast') {
@@ -432,7 +581,8 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     if (!appt || !userId || appt.customer_user_id !== userId) {
       return reply(c, chatId, 'این نوبت یافت نشد.', mainMenu(c));
     }
-    const result = await sendAppointmentMessage(c, appt, userId, 'customer', text);
+    const mv = validateFreeText(text, 2, 1000, 'پیام'); if (!mv.ok) return reply(c, chatId, mv.message, mainMenu(c));
+    const result = await sendAppointmentMessage(c, appt, userId, 'customer', mv.value);
     return reply(c, chatId, result.ok
       ? `💬 پیام شما برای ${appt.barber_name} ثبت و ارسال شد. پاسخ او همین‌جا و در مینی‌اپ می‌آید.`
       : (result.message ?? 'ارسال پیام انجام نشد.'),
@@ -451,10 +601,12 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       await setState(c, telegramUserId, {});
       return showCart(c, chatId, telegramUserId);
     }
+    const dv = validateDiscountInput(text);
+    if (!dv.ok) { await recordFailedDiscountAttempt(c, attemptIds); return reply(c, chatId, dv.message, { inline_keyboard: [[{ text: 'سبد خرید', callback_data: 'cart' }], homeRow] }); }
     try {
       const evaluated = await evaluateDiscount(
         c.env.DB,
-        text,
+        dv.value,
         cartDiscountLines(lines),
         await discountUserKey(c, telegramUserId),
         { preciseErrors: true }
@@ -484,18 +636,15 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
   }
   if (state.step === 'awaiting_search' && text && !text.startsWith('/')) {
     await setState(c, telegramUserId, {});
-    if (text.length < 2) return reply(c, chatId, 'عبارت جستجو خیلی کوتاه است.', await mainMenuFor(c, telegramUserId));
-    if (isCardPaymentSearch(text)) {
-      const role = await botRole(c, telegramUserId);
-      if (role === 'owner') return reply(c, chatId, await ownerPanelText(c), ownerPanelMarkup());
-      if (role === 'support') return reply(c, chatId, '🧾 رسیدها و سفارش‌های مجاز شما:', { inline_keyboard: [[{ text: '🚚 سفارش‌های در انتظار ارسال', callback_data: 'adm_orders' }], homeRow] });
-      return showMyOrders(c, chatId, telegramUserId);
-    }
-    return showProducts(c, chatId, undefined, 0, { query: text.slice(0, 80) });
+    const sv = validateSearch(text);
+    if (!sv.ok) return reply(c, chatId, sv.message, await mainMenuFor(c, telegramUserId), undefined, { fresh: true });
+    if (isCardPaymentSearch(sv.value)) return replyCardPaymentSearch();
+    return showProducts(c, chatId, undefined, 0, { query: sv.value });
   }
   if (state.step === 'awaiting_name' && text && !text.startsWith('/')) {
-    const name = text.replace(/\s+/g, ' ').trim().slice(0, 80);
-    if (name.length < 3) return reply(c, chatId, 'نام را کامل‌تر بنویسید یا /cancel را بزنید.');
+    const nv = validateName(text);
+    if (!nv.ok) return reply(c, chatId, `${nv.message} برای انصراف /cancel را بزنید.`, undefined, undefined, { fresh: true });
+    const name = nv.value;
     await c.env.DB.prepare(
       `UPDATE telegram_users SET display_name = ?, updated_at = ? WHERE telegram_user_id = ?`
     ).bind(name, nowUtcIso(), telegramUserId).run();
@@ -503,7 +652,8 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     return reply(c, chatId, `نام شما به «${name}» تغییر کرد. ✅`, mainMenu(c));
   }
   if (state.step === 'awaiting_link' && text && !text.startsWith('/')) {
-    return redeemLinkCode(c, chatId, telegramUserId, text.trim().toUpperCase());
+    const lv = validateCode(text, 'کد اتصال'); if (!lv.ok) return reply(c, chatId, lv.message, mainMenu(c));
+    return redeemLinkCode(c, chatId, telegramUserId, lv.value);
   }
   if (state.step === 'awaiting_ticket_reply' && text && state.ticketId) {
     if (!(await hasSupportPermission(c, telegramUserId, 'tickets'))) {
@@ -517,7 +667,8 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     if (!ticket || ticket.status !== 'open') {
       return reply(c, chatId, 'این تیکت دیگر باز نیست.', mainMenu(c));
     }
-    const answer = text.slice(0, 2000);
+    const av = validateFreeText(text, 2, 2000, 'پاسخ'); if (!av.ok) return reply(c, chatId, av.message, mainMenu(c));
+    const answer = av.value;
     await c.env.DB.prepare(
       `UPDATE support_tickets SET reply_text = ?, replied_at = ?, updated_at = ?
         WHERE id = ? AND status = 'open'`
@@ -526,15 +677,20 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       `پاسخ به تیکت ${ticket.ticket_code} ارسال شد`);
     await sendTelegramMessage(c.env, ticket.telegram_user_id,
       `پاسخ پشتیبانی به تیکت ${ticket.ticket_code}:\n${answer}`);
-    return reply(c, chatId, `پاسخ تیکت ${ticket.ticket_code} ارسال شد. ✅`,
+    return confirmationReply(c, chatId, `پاسخ تیکت ${ticket.ticket_code} ارسال شد.`,
       { inline_keyboard: [[{ text: 'تیکت‌های باز', callback_data: 'adm_tickets' }], homeRow] });
   }
   if (state.step === 'awaiting_support' && text) {
+    const tv = validateFreeText(text, 5, 2000, 'پیام پشتیبانی');
+    if (!tv.ok) return reply(c, chatId, tv.message, undefined, undefined, { fresh: true });
+    if (!(await checkRateLimit(c, 'support_dup', `${telegramUserId}:${tv.value.slice(0, 120)}`, 2, 3600))) {
+      return reply(c, chatId, 'این پیام تکراری است و قبلاً ثبت شده است.', mainMenu(c), undefined, { fresh: true });
+    }
     if (!(await checkRateLimit(c, 'support_ticket', telegramUserId, 5, 3600))) {
       await setState(c, telegramUserId, {});
       return reply(c, chatId, 'تعداد تیکت‌های پشتیبانی شما زیاد است؛ کمی بعد دوباره تلاش کنید.', mainMenu(c));
     }
-    const ticketCode = `T-${newUlid().slice(-8)}`;
+    const ticketCode = await generateUniqueCode(c.env.DB, 'support_tickets.ticket_code', 'T', 1, 8);
     const ticketNow = nowUtcIso();
     await c.env.DB.prepare(
       `INSERT INTO support_tickets
@@ -544,7 +700,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       .bind(
         newUlid(), ticketCode, telegramUserId,
         from.username ? String(from.username) : null,
-        text.slice(0, 2000), ticketNow, ticketNow
+        tv.value, ticketNow, ticketNow
       )
       .run();
     await setState(c, telegramUserId, {});
@@ -553,13 +709,14 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       await sendTelegramMessage(
         c.env,
         card.telegramAdminChatId,
-        `تیکت پشتیبانی جدید ${ticketCode}:\n${text.slice(0, 500)}`
+        `تیکت پشتیبانی جدید ${ticketCode}:\n${tv.value.slice(0, 500)}`
       );
     }
-    return reply(c, chatId, `پیام شما ثبت شد. کد پیگیری پشتیبانی: ${ticketCode}`, mainMenu(c));
+    return confirmationReply(c, chatId, `پیام شما ثبت شد. کد پیگیری پشتیبانی: ${ticketCode}`, mainMenu(c));
   }
   if (state.step === 'awaiting_track' && text) {
-    const code = text.trim().toUpperCase();
+    const kv = validateCode(text, 'کد سفارش'); if (!kv.ok) { await setState(c, telegramUserId, {}); return reply(c, chatId, kv.message, mainMenu(c)); }
+    const code = kv.value;
     const order = await c.env.DB.prepare(
       `SELECT order_code, product_name, quantity, total_price, payment_status, status
          FROM store_orders
@@ -586,9 +743,10 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       await setState(c, telegramUserId, {});
       return reply(c, chatId, 'این بخش فقط برای مالک ربات است.', await mainMenuFor(c, telegramUserId));
     }
+    const bv = validateFreeText(text, 5, 3000, 'متن پیام همگانی'); if (!bv.ok) return reply(c, chatId, bv.message, mainMenu(c));
     const broadcastNonce = newUlid().slice(-12);
-    await setState(c, telegramUserId, { broadcastText: text.slice(0, 3000), broadcastNonce });
-    return reply(c, chatId, `پیش‌نمایش پیام همگانی:\n\n${text.slice(0, 3000)}`, {
+    await setState(c, telegramUserId, { broadcastText: bv.value, broadcastNonce });
+    return reply(c, chatId, `پیش‌نمایش پیام همگانی:\n\n${bv.value}\n\n⚠️ فقط با دکمه تأیید ارسال می‌شود.`, {
       inline_keyboard: [[
         { text: 'ارسال به کاربران', callback_data: `broadcast_confirm:${broadcastNonce}` },
         { text: 'لغو', callback_data: 'menu' },
@@ -596,6 +754,11 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     });
   }
   if (state.step === 'awaiting_receipt' && state.groupId && text && !text.startsWith('/')) {
+    const rv = validateReceiptText(text);
+    if (!rv.ok) return reply(c, chatId, rv.message, mainMenu(c), undefined, { fresh: true });
+    if (!(await checkRateLimit(c, 'telegram_receipt', telegramUserId, 5, 3600))) {
+      return reply(c, chatId, 'تعداد رسیدهای ارسالی زیاد است؛ کمی بعد دوباره تلاش کنید.', mainMenu(c), undefined, { fresh: true });
+    }
     // Text receipt (legacy parity) with duplicate protection by hash.
     const normalized = text.replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
       .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
@@ -632,6 +795,9 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     if (pendingText) {
       return reply(c, chatId, 'یک رسید برای این سفارش در انتظار بررسی است.', mainMenu(c));
     }
+    if (await hasLiveGatewayAttempt(c.env.DB, state.groupId)) {
+      return reply(c, chatId, 'پرداخت درگاهی این سفارش در حال انجام است؛ رسید هم‌زمان پذیرفته نمی‌شود.', mainMenu(c));
+    }
     const duplicate = await c.env.DB.prepare(
       `SELECT id FROM payment_receipts WHERE file_unique_id = ?`
     ).bind(uniqueId).first();
@@ -641,21 +807,26 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     const receiptId = newUlid();
     const receiptNow = nowUtcIso();
     try {
-      await c.env.DB.batch([
+      const receiptBatch = await c.env.DB.batch([
       c.env.DB.prepare(
         `INSERT INTO payment_receipts
            (id, order_group_id, telegram_user_id, file_id, file_unique_id, status,
             receipt_type, receipt_text, created_at)
-         VALUES (?, ?, ?, '', ?, 'pending', 'text', ?, ?)`
-      ).bind(receiptId, state.groupId, telegramUserId, uniqueId, text.slice(0, 1000), receiptNow),
+         SELECT ?, ?, ?, '', ?, 'pending', 'text', ?, ?
+         WHERE NOT EXISTS (SELECT 1 FROM payment_attempts pa WHERE pa.order_group_id = ? AND pa.status = 'pending' AND pa.created_at >= datetime('now','-30 minutes'))
+           AND NOT EXISTS (SELECT 1 FROM payment_receipts pr WHERE pr.order_group_id = ? AND pr.status = 'pending')`
+      ).bind(receiptId, state.groupId, telegramUserId, uniqueId, text.slice(0, 1000), receiptNow, state.groupId, state.groupId),
       c.env.DB.prepare(
-        `UPDATE order_groups SET payment_status = 'pending' WHERE id = ? AND payment_status = 'unpaid'`
-      ).bind(state.groupId),
+        `UPDATE order_groups SET payment_status = 'pending' WHERE id = ? AND payment_status = 'unpaid' AND EXISTS (SELECT 1 FROM payment_receipts WHERE id = ?)`
+      ).bind(state.groupId, receiptId),
       c.env.DB.prepare(
         `UPDATE store_orders SET payment_status = 'pending', updated_at = ?
-          WHERE order_group_id = ? AND payment_status = 'unpaid' AND deleted_at IS NULL`
-        ).bind(receiptNow, state.groupId),
+          WHERE order_group_id = ? AND payment_status = 'unpaid' AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM payment_receipts WHERE id = ?)`
+        ).bind(receiptNow, state.groupId, receiptId),
       ]);
+      if (receiptBatch[0].meta.changes !== 1) {
+        return reply(c, chatId, 'پرداخت دیگری برای این سفارش در حال انجام است؛ رسید هم‌زمان پذیرفته نمی‌شود.', mainMenu(c));
+      }
     } catch {
       const dup = await c.env.DB.prepare(
         `SELECT id FROM payment_receipts WHERE file_unique_id = ?`
@@ -663,6 +834,10 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       if (dup) {
         return reply(c, chatId, 'این متن رسید قبلاً ثبت شده است؛ رسید جدید را ارسال کنید.', mainMenu(c));
       }
+      const pendingNow = await c.env.DB.prepare(
+        `SELECT id FROM payment_receipts WHERE order_group_id = ? AND status = 'pending' LIMIT 1`
+      ).bind(state.groupId).first().catch(() => null);
+      if (pendingNow) return reply(c, chatId, 'یک رسید برای این سفارش در انتظار بررسی است.', mainMenu(c));
       throw new Error('receipt_insert_failed');
     }
     await setState(c, telegramUserId, {});
@@ -680,7 +855,7 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
         }
       );
     }
-    return reply(
+    return confirmationReply(
       c,
       chatId,
       `رسید متنی شما برای سفارش ${owned.order_code} ثبت شد و در انتظار بررسی است. 🧾`,
@@ -688,9 +863,8 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
     );
   }
   if (state.step === 'awaiting_details' && (state.productId || state.mode === 'cart')) {
-    if (text.length < 3 || text.length > 1000) {
-      return reply(c, chatId, 'جزئیات خدمت را کامل‌تر بنویسید یا /cancel را بزنید.');
-    }
+    const dtv = validateFreeText(text, 5, 1000, 'جزئیات خدمت');
+    if (!dtv.ok) return reply(c, chatId, `${dtv.message} برای انصراف /cancel را بزنید.`, undefined, undefined, { fresh: true });
     const phone = tgUser?.phone ?? '';
     if (!PHONE_RE.test(phone)) {
       await setState(c, telegramUserId, { ...state, step: 'awaiting_contact' });
@@ -701,24 +875,13 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       });
     }
     return createBotOrder(
-      c, chatId, telegramUserId, customerName, phone, 'خدمت حضوری/توافقی', state, text
+      c, chatId, telegramUserId, customerName, phone, 'خدمت حضوری/توافقی', state, dtv.value
     );
   }
 
   if (state.step === 'awaiting_address' && (state.productId || state.mode === 'cart')) {
-    if (text.length < 10 || text.length > 500) {
-      return reply(c, chatId, 'نشانی تحویل را کامل‌تر بنویسید (استان، شهر، محله، خیابان، کد پستی) یا برای انصراف /cancel را بزنید.');
-    }
-    const asciiAddress = text
-      .replace(/[۰-۹]/g, (d) => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
-      .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
-    if (!/\d{10}/.test(asciiAddress.replace(/[\s-]/g, ''))) {
-      return reply(
-        c,
-        chatId,
-        'کد پستی ۱۰ رقمی در نشانی پیدا نشد. نشانی کامل شامل استان، شهر، محله، خیابان و کد پستی را دوباره بفرستید.'
-      );
-    }
+    const adv = validateAddress(text);
+    if (!adv.ok) return reply(c, chatId, `${adv.message} برای انصراف /cancel را بزنید.`, undefined, undefined, { fresh: true });
     const phone = tgUser?.phone ?? '';
     if (!PHONE_RE.test(phone)) {
       await setState(c, telegramUserId, { ...state, step: 'awaiting_contact' });
@@ -729,12 +892,19 @@ export async function handleTextMessage(ctx: WebhookContext): Promise<Response> 
       });
     }
     return createBotOrder(c, chatId, telegramUserId, customerName, phone,
-      state.province ? `استان ${state.province}، ${text}` : text, state);
+      state.province ? `استان ${state.province}، ${adv.value}` : adv.value, state);
   }
   if (state.step === 'awaiting_contact') {
     return reply(c, chatId, 'برای ادامه، شماره تماس خود را با دکمه «ارسال شماره تماس» به اشتراک بگذارید یا /cancel را بزنید.');
   }
 
+  if (!state.step && text && !text.startsWith('/') && isCardPaymentSearch(text)) {
+    return replyCardPaymentSearch();
+  }
+
+  if (text && !text.startsWith('/') && !(await checkRateLimit(c, 'telegram_freetext', telegramUserId, 10, 600))) {
+    return reply(c, chatId, 'پیام‌های زیادی ارسال شده است؛ از منوی زیر انتخاب کنید.', mainMenu(c), undefined, { fresh: true });
+  }
   return reply(c, chatId,
     'این پیام را متوجه نشدم. با تایپ / همه دستورها را می‌بینید؛ مثلاً /products برای محصولات و /orders برای سفارش‌ها. یا از منوی زیر انتخاب کنید:',
     mainMenu(c));

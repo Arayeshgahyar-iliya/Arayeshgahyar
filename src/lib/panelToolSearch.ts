@@ -7,6 +7,8 @@ export interface PanelToolItem {
   icon?: string;
   /** Persian synonyms so users find the tool with their own words. */
   keywords?: string;
+  /** Exact destination when it differs from the section route (e.g. receipts tab). */
+  to?: string;
 }
 
 function scorePanelTool(item: PanelToolItem, query: string): number | null {

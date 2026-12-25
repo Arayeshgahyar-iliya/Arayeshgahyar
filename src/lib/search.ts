@@ -35,7 +35,7 @@ export function compactSearchText(raw: string): string {
 
 /** Synonym groups shared by every search surface on the site. */
 export const SEARCH_SYNONYMS: string[][] = [
-  ['کارت به کارت', 'کارت‌به‌کارت', 'كارت به كارت', 'رسید', 'رسيد', 'پرداخت', 'واریز', 'شماره کارت', 'صاحب کارت', 'فیش', 'تراکنش'],
+  ['کارت به کارت', 'کارت‌به‌کارت', 'كارت به كارت', 'رسید', 'رسيد', 'پرداخت', 'واریز', 'شماره کارت', 'صاحب کارت', 'فیش', 'تراکنش', 'کارت بانکی'],
   ['سفارش', 'خرید', 'پیگیری سفارش', 'ارسال', 'تحویل'],
   ['نوبت', 'رزرو', 'قرار', 'تقویم'],
   ['آرایشگاه', 'سالن', 'آرایشگر', 'استادکار'],
@@ -51,6 +51,29 @@ export const SEARCH_SYNONYMS: string[][] = [
   ['نشانی', 'آدرس', 'کد پستی', 'محله'],
   ['کمیسیون', 'مالی', 'تسویه', 'درآمد'],
 ];
+
+/** Words that mean "I want to pay / see my receipt", not a product name. */
+export const PAYMENT_SEARCH_TERMS = [
+  'کارت به کارت', 'کارت‌به‌کارت', 'كارت به كارت', 'کارتبهکارت', 'رسید', 'رسيد',
+  'پرداخت', 'واریز', 'فیش', 'تراکنش', 'شماره کارت', 'صاحب کارت', 'کارت بانکی', 'کارت',
+];
+
+/**
+ * True when a storefront/mini-app query is really about paying or tracking
+ * a receipt, so the UI can offer the order-tracking shortcut instead of a
+ * misleading "no products found" for a word that is not a product.
+ */
+export function isPaymentSearchIntent(raw: string): boolean {
+  const norm = normalizeSearchText(raw);
+  if (!norm) return false;
+  const compact = norm.replace(/\s+/g, '');
+  return PAYMENT_SEARCH_TERMS.some((term) => {
+    const t = normalizeSearchText(term);
+    // Bare «کارت» must be its own word, so unrelated words never trigger it.
+    if (t === 'کارت') return norm.split(' ').includes(t);
+    return norm === t || norm.includes(t) || compact.includes(t.replace(/\s+/g, ''));
+  });
+}
 
 const SYNONYM_INDEX = SEARCH_SYNONYMS.map((group) => group.map(normalizeSearchText));
 

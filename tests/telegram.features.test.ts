@@ -538,7 +538,7 @@ test('support invite: owner-only code, one-time redeem, limited role, revoke', a
   assert.equal(stored.code_hash.length, 64);
 
   const joined = await msg(env, `/join_support ${code}`, helper);
-  assert.match(String(joined.data.text), /پشتیبان ربات شدید/);
+  assert.match(String(joined.data.text), /مدیر ربات شدید، نه مالک/);
   // One-time: a second user cannot reuse the code.
   const other = { id: 556, first_name: 'دیگر', username: 'other' };
   await msg(env, '/start', other);
@@ -607,7 +607,7 @@ test('fast pay deep link, product photo placeholder, legacy menu texts', async (
   // Website deep link lands directly on checkout summary for that product.
   const fast = await msg(env, '/start product_prod-1_2');
   assert.match(String(fast.data.text), /ماشین اصلاح تست × ۲/);
-  assert.match(String(fast.data.text), /قابل پرداخت/);
+  assert.match(String(fast.data.text), /نام، موبایل و آدرس را در سایت/);
   await msg(env, '/cancel');
   // Product without photo shows a meaningful placeholder, not a blank page.
   const detail = await cb(env, 'p:prod-1');
@@ -753,9 +753,9 @@ test('owner is distinct from support/customer in bot panel, commands and search'
   `);
   const ownerStart = await msg(env, '/start', owner);
   assert.match(JSON.stringify(ownerStart.data), /پنل مالک ربات/);
-  assert.doesNotMatch(JSON.stringify(ownerStart.data), /پنل پشتیبانی ربات/);
+  assert.doesNotMatch(JSON.stringify(ownerStart.data), /پنل مدیر ربات/);
   const helperStart = await msg(env, '/start', helper);
-  assert.match(JSON.stringify(helperStart.data), /پنل پشتیبانی ربات/);
+  assert.match(JSON.stringify(helperStart.data), /پنل مدیر ربات/);
   assert.doesNotMatch(JSON.stringify(helperStart.data), /پنل مالک ربات/);
   const customerStart = await msg(env, '/start', customer);
   assert.doesNotMatch(JSON.stringify(customerStart.data), /پنل مالک|پنل پشتیبانی/);
@@ -774,7 +774,7 @@ test('owner is distinct from support/customer in bot panel, commands and search'
     assert.match(String(dailyDenied.data.text), /فقط دست مالک|مجاز نیست/);
   }
   const helperAdmin = await msg(env, '/admin', helper);
-  assert.match(String(helperAdmin.data.text), /پنل پشتیبانی/);
+  assert.match(String(helperAdmin.data.text), /پنل مدیر ربات/);
   assert.match(String(helperAdmin.data.text), /فقط دست مالک/);
 
   // Card-to-card search reaches the right place per role, every spelling.
@@ -817,4 +817,49 @@ test('/start in-chat menu is the primary experience: every button works, no dead
       assert.ok(res.data.reply_markup, `${b.callback_data} for ${who.username} keeps a way onward`);
     }
   }
+});
+
+test('card-to-card words, free text and receipt queue reach the right role', async () => {
+  const { sqlite, env } = setup(false);
+  const owner = { id: 777, first_name: 'مالک', username: 'owner' };
+  const helper = { id: 555, first_name: 'پشتیبان', username: 'helper' };
+  const plainHelper = { id: 558, first_name: 'پشتیبان ساده', username: 'plain_helper' };
+  const customer = { id: 556, first_name: 'مشتری', username: 'customer' };
+  sqlite.exec(`
+    UPDATE site_settings SET telegram_admin_chat_id = '777' WHERE id = 'default';
+    INSERT INTO telegram_support_admins (telegram_user_id, permissions_json, invited_by_telegram_id, is_active, created_at)
+    VALUES ('555', '["tickets","orders","receipts"]', '777', 1, datetime('now')),
+           ('558', '["tickets","orders"]', '777', 1, datetime('now'));
+  `);
+  // Search words: پرداخت / تراکنش / کارت are card-to-card, not products.
+  for (const q of ['پرداخت', 'تراکنش', 'کارت', 'کارت به کارت']) {
+    const found = await msg(env, `/search ${q}`, owner);
+    assert.match(String(found.data.text), /پنل مالک/, q);
+    assert.match(JSON.stringify(found.data), /adm_receipts/, q);
+  }
+  const helperSearch = await msg(env, '/search پرداخت', helper);
+  assert.match(JSON.stringify(helperSearch.data), /adm_receipts/);
+  const plainSearch = await msg(env, '/search پرداخت', plainHelper);
+  assert.doesNotMatch(JSON.stringify(plainSearch.data), /adm_receipts/);
+  // Free text never dead-ends in "not understood".
+  for (const who of [owner, helper, customer]) {
+    const free = await msg(env, 'کارت به کارت', who);
+    assert.doesNotMatch(String(free.data.text), /متوجه نشدم/, who.username);
+    const freePay = await msg(env, 'پرداخت', who);
+    assert.doesNotMatch(String(freePay.data.text), /متوجه نشدم/, who.username);
+  }
+  // Receipt queue: owner + permitted support only.
+  const ownerQueue = await cb(env, 'adm_receipts', owner);
+  assert.match(String(ownerQueue.data.text), /صف بررسی نیست|صف رسیدها/);
+  const helperQueue = await cb(env, 'adm_receipts', helper);
+  assert.match(String(helperQueue.data.text), /صف بررسی نیست|صف رسیدها/);
+  for (const who of [plainHelper, customer]) {
+    const denied = await cb(env, 'adm_receipts', who);
+    assert.match(String(denied.data.text), /مجاز نیست/, who.username);
+  }
+  // Support panel shows the queue button only with the receipts permission.
+  const helperPanel = await msg(env, '/admin', helper);
+  assert.match(JSON.stringify(helperPanel.data), /adm_receipts/);
+  const plainPanel = await msg(env, '/admin', plainHelper);
+  assert.doesNotMatch(JSON.stringify(plainPanel.data), /adm_receipts/);
 });

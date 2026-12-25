@@ -22,6 +22,13 @@ const loadSecondaryFonts = () => {
   void import('./styles/fonts/vazirmatn-semibold.css');
   void import('./styles/fonts/vazirmatn-bold.css');
 };
-// Load right after first render (still async, never render-blocking):
-// waiting for idle swapped label/title weights in late and shifted text.
-loadSecondaryFonts();
+// Load in idle time (with a timeout so weights still arrive on busy
+// phones): first paint and interaction never compete with these fonts.
+const idleWindow = window as Window & {
+  requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+};
+if (idleWindow.requestIdleCallback) {
+  idleWindow.requestIdleCallback(loadSecondaryFonts, { timeout: 2500 });
+} else {
+  window.setTimeout(loadSecondaryFonts, 1200);
+}

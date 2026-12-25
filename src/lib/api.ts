@@ -402,6 +402,7 @@ export interface StoreOrderRow {
   id: string;
   order_code: string;
   order_group_id?: string | null;
+  telegramStartPayload?: string | null;
   product_id: string;
   product_name: string;
   quantity: number;

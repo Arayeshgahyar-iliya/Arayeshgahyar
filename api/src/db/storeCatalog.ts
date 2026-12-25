@@ -1,4 +1,5 @@
 import { newUlid, nowUtcIso } from '../db/client';
+import { claimNextProductSku } from '../codes';
 import type { Env } from '../types';
 
 const ensuredDbs = new WeakSet<object>();
@@ -143,28 +144,7 @@ export async function getDefaultCommissionRate(db: Env['DB']): Promise<number> {
 }
 
 export async function generateNextProductSku(db: Env['DB']): Promise<string> {
-  const rows = await db
-    .prepare(`SELECT sku FROM products WHERE sku IS NOT NULL AND TRIM(sku) != ''`)
-    .all<{ sku: string }>();
-
-  let maxNum = 1000;
-  const existing = new Set<string>();
-  for (const r of rows.results ?? []) {
-    const val = String(r.sku || '').trim();
-    if (!val) continue;
-    existing.add(val.toUpperCase());
-    const ayMatch = /^AY-(\d+)$/i.exec(val);
-    if (ayMatch) {
-      const n = parseInt(ayMatch[1], 10);
-      if (Number.isFinite(n) && n > maxNum) maxNum = n;
-    }
-  }
-
-  let candidateNum = maxNum + 1;
-  while (existing.has(`AY-${candidateNum}`)) {
-    candidateNum += 1;
-  }
-  return `AY-${candidateNum}`;
+  return claimNextProductSku(db);
 }
 
 export async function listProductCategories(

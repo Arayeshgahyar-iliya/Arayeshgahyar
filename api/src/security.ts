@@ -852,39 +852,25 @@ export async function checkRateLimit(
   maxRequests: number,
   windowSeconds: number
 ): Promise<boolean> {
-  const key = `rl:${bucket}:${identifier}`;
   const nowSec = Math.floor(Date.now() / 1000);
-
-  if (c.env.KV) {
-    try {
-      const existing = await c.env.KV.get(key);
-      let count = 0;
-      let resetAt = nowSec + windowSeconds;
-      if (existing) {
-        try {
-          const parsed = JSON.parse(existing) as { count?: unknown; resetAt?: unknown };
-          if (typeof parsed.count === 'number' && typeof parsed.resetAt === 'number' && parsed.resetAt > nowSec) {
-            count = parsed.count;
-            resetAt = parsed.resetAt;
-          }
-        } catch {
-          // Legacy plain-count values: keep counting, start a fresh window.
-          count = Number.parseInt(existing, 10) || 0;
-        }
-      }
-      if (count >= maxRequests) return false;
-      // Fixed window: TTL is the remaining window, not reset on every hit
-      // (resetting would extend lockouts indefinitely under continued hits).
-      // KV read-modify-write is still racy; see audit report residual risk.
-      await c.env.KV.put(key, JSON.stringify({ count: count + 1, resetAt }), {
-        expirationTtl: Math.max(60, resetAt - nowSec),
-      });
-      return true;
-    } catch {
-      // Fall through to isolate limiter
-    }
+  // Atomic fixed-window claim in D1: concurrent spam cannot all read the
+  // same old count and pass. Identifier is hashed, never stored raw.
+  try {
+    const keyHash = await sha256HexStr(`rate:${bucket}:${identifier}`);
+    const row = await c.env.DB.prepare(
+      `INSERT INTO rate_limits (key_hash, count, reset_at) VALUES (?, 1, ?)
+       ON CONFLICT(key_hash) DO UPDATE SET
+         count = CASE WHEN rate_limits.reset_at <= ? THEN 1 ELSE rate_limits.count + 1 END,
+         reset_at = CASE WHEN rate_limits.reset_at <= ? THEN ? ELSE rate_limits.reset_at END
+       WHERE rate_limits.reset_at <= ? OR rate_limits.count < ?
+       RETURNING count`
+    ).bind(keyHash, nowSec + windowSeconds, nowSec, nowSec, nowSec + windowSeconds, nowSec, maxRequests)
+      .first<{ count: number }>();
+    return Boolean(row && row.count <= maxRequests);
+  } catch {
+    // Migration not applied yet / DB unavailable: isolate limiter fallback.
   }
-
+  const key = `rl:${bucket}:${identifier}`;
   const entry = memoryRateLimiter.get(key);
   if (!entry || entry.resetAt <= nowSec) {
     memoryRateLimiter.set(key, { count: 1, resetAt: nowSec + windowSeconds });
@@ -1503,6 +1489,10 @@ export async function cleanupExpiredSecurityData(c: AppContext): Promise<void> {
     c.env.DB.prepare(`DELETE FROM guest_sessions WHERE expires_at < ?`).bind(now),
     c.env.DB.prepare(`DELETE FROM used_security_challenges WHERE expires_at < ?`).bind(now),
     c.env.DB.prepare(`DELETE FROM telegram_updates WHERE received_at < ?`).bind(weekAgo),
+    c.env.DB.prepare(`DELETE FROM rate_limits WHERE reset_at < ?`).bind(Math.floor(Date.now() / 1000)),
+    c.env.DB.prepare(`DELETE FROM benefit_risk_signals WHERE last_seen_at < datetime('now','-180 days')`),
+    c.env.DB.prepare(`DELETE FROM benefit_risk_decisions WHERE created_at < datetime('now','-180 days')`),
+    c.env.DB.prepare(`DELETE FROM benefit_risk_locks WHERE expires_at <= ?`).bind(nowUtcIso()),
     c.env.DB.prepare(
       `DELETE FROM notifications WHERE status IN ('sent', 'read', 'failed', 'canceled') AND created_at < ?`
     ).bind(new Date(nowMs - 180 * 86_400_000).toISOString()),
