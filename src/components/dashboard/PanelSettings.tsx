@@ -153,10 +153,10 @@ export function PanelMobileMenu({
 }) {
   return (
     <div
-      className="w-full max-h-[86dvh] overflow-y-auto rounded-t-3xl border-t border-outline bg-surface px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-3"
+      className="ay-panel-mobile-menu w-full max-h-[86dvh] overflow-y-auto overscroll-contain rounded-t-3xl border-t border-outline bg-surface px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col gap-3"
       onClick={(e) => e.stopPropagation()}
     >
-      <div className="sticky top-0 z-10 -mx-3 px-3 py-1 bg-surface/95 backdrop-blur flex items-center justify-between">
+      <div className="sticky top-0 z-10 -mx-3 px-3 py-1 bg-surface flex items-center justify-between">
         <span className="font-title text-title-md text-pearl">{title}</span>
         <button
           type="button"

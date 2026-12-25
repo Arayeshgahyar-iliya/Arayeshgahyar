@@ -1799,3 +1799,20 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
     box-shadow: inset 0 1px 0 rgba(255,255,255,.42), 0 14px 28px -14px color-mix(in srgb, var(--ay-button) 85%, transparent);
   }
 }
+
+/* Owner console on phones: one vertical page scroll, no sticky/fixed blur
+   repaint jank, no scroll-anchor jumps when dashboard data refreshes, and
+   horizontal rails/tables keep both axes available to touch. */
+.ay-owner-console { overflow-x: clip; }
+.ay-owner-console #main-content { min-width: 0; overflow-anchor: none; }
+.ay-panel-mobile-menu { -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+@media (max-width: 1023px) {
+  .ay-owner-console { touch-action: pan-y pinch-zoom; }
+  .ay-owner-console header, .ay-owner-console .ay-bottom-bar { transform: translateZ(0); }
+  .ay-owner-console [class*="overflow-x-auto"] {
+    touch-action: pan-x pan-y;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ay-owner-console [class*="overflow-y-auto"] { overscroll-behavior: contain; }
+}

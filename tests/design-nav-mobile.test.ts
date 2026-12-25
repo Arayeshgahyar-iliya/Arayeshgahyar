@@ -307,3 +307,16 @@ test('animation math detailed matrix: every device, corner, bad input', async ()
   const bad = cartFlight({ width: NaN, height: Infinity }, { left: NaN, top: NaN, width: -5, height: 0 }, { left: 0, top: 0, width: 0, height: 0 });
   assert.ok(Number.isFinite(bad.from.x) && Number.isFinite(bad.liftY));
 });
+
+
+test('owner console mobile scroll: dvh, solid sticky bars, contained nested scroll', () => {
+  const owner = readFileSync(new URL('../src/pages/OwnerPanelPage.tsx', import.meta.url), 'utf8');
+  const menu = readFileSync(new URL('../src/components/dashboard/PanelSettings.tsx', import.meta.url), 'utf8');
+  assert.match(owner, /ay-owner-console min-h-dvh/);
+  assert.doesNotMatch(owner, /min-h-screen flex flex-col bg-surface text-on-surface ay-page-bottom-pad/);
+  assert.match(owner, /bg-surface sm:bg-surface\/92 sm:backdrop-blur-md/);
+  assert.match(owner, /ay-bottom-bar[^"]*bg-surface border-t/);
+  assert.match(css, /\.ay-owner-console #main-content \{[^}]*overflow-anchor: none/);
+  assert.match(css, /\.ay-owner-console \[class\*="overflow-x-auto"\] \{[^}]*touch-action: pan-x pan-y/);
+  assert.match(menu, /ay-panel-mobile-menu[^"]*overscroll-contain/);
+});

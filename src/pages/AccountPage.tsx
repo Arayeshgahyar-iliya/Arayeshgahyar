@@ -39,6 +39,29 @@ import {
 import { PORTAL_ROUTES } from '../lib/routes';
 import { composeIranAddress, isValidIranProvinceCity, isValidPostalCode, normalizePostalCode, parseIranProvinceCity } from '../../shared/iranAddress';
 import { resolveSiteLogo } from '../lib/telegram';
+
+type AccountNavIconName = 'calendar' | 'package' | 'bell' | 'heart' | 'person' | 'pin' | 'star' | 'lock';
+
+/** Inline icons: the subset icon font does not contain every ligature
+ * (calendar_month / package_2 rendered blank), so account navigation
+ * must not depend on it. */
+function AccountNavIcon({ name, className = 'w-5 h-5' }: { name: AccountNavIconName; className?: string }) {
+  const paths: Record<AccountNavIconName, React.ReactNode> = {
+    calendar: (<><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M7 14h3M7 17h3M14 14h3" /></>),
+    package: (<><path d="M12 3 4 7v10l8 4 8-4V7l-8-4Z" /><path d="m4 7 8 4 8-4M12 11v10" /></>),
+    bell: (<><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7" /><path d="M10 20a2 2 0 0 0 4 0" /></>),
+    heart: (<path d="M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7Z" />),
+    person: (<><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6" /></>),
+    pin: (<><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z" /><circle cx="12" cy="10" r="2.5" /></>),
+    star: (<path d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17l-5.4 2.8 1.1-6.1L3.2 9.4l6.1-.8L12 3Z" />),
+    lock: (<><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4M12 15v2" /></>),
+  };
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
+      {paths[name]}
+    </svg>
+  );
+}
 export function AccountPage() {
   const {
     authUser,
@@ -76,7 +99,6 @@ export function AccountPage() {
     const valid: AccountTab[] = ['profile', 'bookings', 'orders', 'activity', 'saved', 'addresses', 'notifications', 'security'];
     setActiveTabState(valid.includes(fromUrl as AccountTab) ? (fromUrl as AccountTab) : 'bookings');
   }, [searchParams, setSearchParams]);
-  const [accountNavOpen, setAccountNavOpen] = useState(false);
   const [bookingsPage, setBookingsPage] = useState(1);
   const [ordersPage, setOrdersPage] = useState(1);
   const [bookingStatusFilter, setBookingStatusFilter] = useState<'all' | 'active' | 'completed' | 'closed'>('all');
@@ -776,7 +798,7 @@ export function AccountPage() {
     setErrorMsg(null);
     setTwoFaBusy(true);
     try {
-      const res = await apiFetch<{ ok: boolean; recoveryCodes: string[] }>('/api/v1/auth/2fa/enable', {
+      const res = await apiFetch<{ ok: boolean; recoveryCodes: string[]; emailOtpAutoEnabled?: boolean }>('/api/v1/auth/2fa/enable', {
         method: 'POST',
         body: JSON.stringify({ code: normalizeOtpDigits(totpConfirmCode) }),
       });
@@ -785,7 +807,9 @@ export function AccountPage() {
       setTotpQrDataUrl(null);
       setTotpCopied(false);
       setTotpConfirmCode('');
-      setFeedback('ورود دو مرحله‌ای با موفقیت فعال شد.');
+      setFeedback(res.emailOtpAutoEnabled
+        ? 'برنامه کدساز فعال شد و سوئیچ OTP کد ایمیل هم خودکار روشن شد.'
+        : 'برنامه کدساز فعال شد. برای روشن‌شدن خودکار سوئیچ OTP، ایمیل حساب را تأیید کنید.');
       await refreshAuth();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'تأیید کد انجام نشد.');
@@ -831,6 +855,34 @@ export function AccountPage() {
       await refreshAuth();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'کد ایمیل نادرست یا منقضی شده است.');
+    } finally {
+      setTwoFaBusy(false);
+    }
+  };
+
+  const handleToggleEmailOtp2FA = async (nextEnabled: boolean) => {
+    if (twoFaBusy) return;
+    setErrorMsg(null);
+    // Without the authenticator app, turning the switch on must first
+    // prove the mailbox with the emailed code.
+    if (nextEnabled && !authUser?.totp_enabled) {
+      await handleRequestEmailOtp2FA();
+      return;
+    }
+    if (!nextEnabled && !authUser?.totp_enabled) {
+      setErrorMsg('کد ایمیل تنها روش ورود دو مرحله‌ای شماست؛ برای خاموش‌کردن آن از بخش غیرفعال‌کردن هر دو روش استفاده کنید.');
+      return;
+    }
+    setTwoFaBusy(true);
+    try {
+      await apiFetch('/api/v1/auth/2fa/email-otp/switch', {
+        method: 'POST',
+        body: JSON.stringify({ enabled: nextEnabled }),
+      });
+      setFeedback(nextEnabled ? 'سوئیچ OTP کد ایمیل روشن شد.' : 'سوئیچ OTP کد ایمیل خاموش شد؛ برنامه کدساز همچنان فعال است.');
+      await refreshAuth();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'تغییر سوئیچ OTP انجام نشد.');
     } finally {
       setTwoFaBusy(false);
     }
@@ -1068,19 +1120,19 @@ export function AccountPage() {
 
   const accountNavGroups: Array<{
     title: string;
-    items: Array<{ id: AccountTab; label: string; icon: string; value?: string }>;
+    items: Array<{ id: AccountTab; label: string; icon: AccountNavIconName; value?: string }>;
   }> = [
     {
       title: 'رزرو و خرید',
       items: [
-        { id: 'bookings', label: 'نوبت‌های من', icon: 'calendar_month', value: toFaDigits(bookings.length) },
-        { id: 'orders', label: 'سفارش‌ها', icon: 'package_2', value: toFaDigits(orders.length) },
+        { id: 'bookings', label: 'نوبت‌های من', icon: 'calendar' as const, value: toFaDigits(bookings.length) },
+        { id: 'orders', label: 'سفارش‌ها', icon: 'package' as const, value: toFaDigits(orders.length) },
         ...(authUser
           ? [
               {
                 id: 'notifications' as const,
                 label: 'اعلان‌ها',
-                icon: 'notifications',
+                icon: 'bell' as const,
                 value:
                   unreadNotificationCount > 0
                     ? `${toFaDigits(unreadNotificationCount)} تازه`
@@ -1089,7 +1141,7 @@ export function AccountPage() {
               {
                 id: 'saved' as const,
                 label: 'ذخیره‌شده‌ها',
-                icon: 'favorite',
+                icon: 'heart' as const,
                 value: toFaDigits(savedSalons.length + favoriteProducts.length),
               },
             ]
@@ -1101,18 +1153,18 @@ export function AccountPage() {
           {
             title: 'حساب من',
             items: [
-              { id: 'profile' as const, label: 'مشخصات من', icon: 'person', value: authUser.full_name },
-              { id: 'addresses' as const, label: 'نشانی‌ها', icon: 'location_on', value: toFaDigits(addresses.length) },
+              { id: 'profile' as const, label: 'مشخصات من', icon: 'person' as const, value: authUser.full_name },
+              { id: 'addresses' as const, label: 'نشانی‌ها', icon: 'pin' as const, value: toFaDigits(addresses.length) },
               {
                 id: 'activity' as const,
                 label: 'نظرات و شکایات',
-                icon: 'star',
+                icon: 'star' as const,
                 value: toFaDigits(myReviews.length + myComplaints.length),
               },
               {
                 id: 'security' as const,
                 label: 'رمز و امنیت',
-                icon: 'lock',
+                icon: 'lock' as const,
                 value:
                   authUser.email_verified_at && authUser.totp_enabled ? 'کامل' : 'ناقص',
               },
@@ -1190,7 +1242,7 @@ export function AccountPage() {
                   : 'bg-surface-container border-outline-variant text-pearl hover:border-primary/50'
               }`}
             >
-              <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">calendar_month</span>
+              <span className="w-10 h-10 rounded-xl bg-primary/12 text-primary inline-flex items-center justify-center shrink-0"><AccountNavIcon name="calendar" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-label text-[11.5px] text-on-surface-variant">نوبت‌های من</span>
                 <strong className="font-title text-title-md tabular-nums">{toFaDigits(bookings.length)}</strong>
@@ -1207,7 +1259,7 @@ export function AccountPage() {
                   : 'bg-surface-container border-outline-variant text-pearl hover:border-primary/50'
               }`}
             >
-              <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">package_2</span>
+              <span className="w-10 h-10 rounded-xl bg-primary/12 text-primary inline-flex items-center justify-center shrink-0"><AccountNavIcon name="package" /></span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate font-label text-[11.5px] text-on-surface-variant">سفارش‌ها</span>
                 <strong className="font-title text-title-md tabular-nums">{toFaDigits(orders.length)}</strong>
@@ -1246,50 +1298,40 @@ export function AccountPage() {
           />
         )}
 
-        <nav aria-label="بخش‌های حساب کاربری" className="flex flex-col gap-2">
-          <button
-            type="button"
-            aria-expanded={accountNavOpen}
-            onClick={() => setAccountNavOpen((open) => !open)}
-            className="ay-settings-group w-full !rounded-2xl px-3.5 min-h-[52px] flex items-center gap-2.5 text-right hover:border-primary/50 transition-colors"
-          >
-            <span className="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">
-              {currentAccountTab?.icon || 'menu'}
-            </span>
-            <span className="font-label text-[14px] text-pearl flex-1 min-w-0 truncate">
-              {currentAccountTab?.label || 'بخش‌های حساب'}
-            </span>
-            <span className="font-label text-[12.5px] text-on-surface-variant">همه بخش‌ها</span>
-            <span
-              className={`material-symbols-outlined text-[20px] text-on-surface-variant shrink-0 transition-transform ${accountNavOpen ? 'rotate-180' : ''}`}
-              aria-hidden="true"
-            >
-              expand_more
-            </span>
-          </button>
-          {accountNavOpen && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-start" role="tablist" aria-label="همه بخش‌های حساب">
-              {accountNavGroups.map((group) => (
-                <SettingsGroup key={group.title} title={group.title}>
-                  {group.items.map((item) => (
-                    <SettingsRow
+        <nav aria-label="بخش‌های حساب کاربری" className="bg-surface-container border border-outline-variant rounded-2xl p-3 sm:p-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <h2 className="font-title text-title-md text-pearl">بخش‌های حساب</h2>
+            <span className="font-label text-[12.5px] text-on-surface-variant">بخش فعلی: {currentAccountTab?.label || '—'}</span>
+          </div>
+          {accountNavGroups.map((group) => (
+            <section key={group.title} aria-label={group.title} className="flex flex-col gap-1.5">
+              <h3 className="px-1 font-label text-[12px] font-bold text-on-surface-variant">{group.title}</h3>
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2" role="tablist" aria-label={group.title}>
+                {group.items.map((item) => {
+                  const active = activeTab === item.id;
+                  return (
+                    <button
                       key={item.id}
-                      label={item.label}
-                      icon={item.icon}
-                      value={item.value}
-                      active={activeTab === item.id}
-                      onClick={() => {
-                        setActiveTab(item.id);
-                        setFeedback(null);
-                        setErrorMsg(null);
-                        if (window.innerWidth < 1024) setAccountNavOpen(false);
-                      }}
-                    />
-                  ))}
-                </SettingsGroup>
-              ))}
-            </div>
-          )}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => { setActiveTab(item.id); setFeedback(null); setErrorMsg(null); }}
+                      className={`min-h-[64px] rounded-xl border px-3 py-2.5 text-right flex items-center gap-2.5 min-w-0 transition-colors ${active ? 'bg-primary text-on-primary border-primary shadow-sm' : 'bg-surface-container-low border-outline-variant text-pearl hover:border-primary/60 hover:bg-primary/8'}`}
+                    >
+                      <span className={`w-9 h-9 rounded-lg inline-flex items-center justify-center shrink-0 ${active ? 'bg-white/18 text-on-primary' : 'bg-primary/12 text-primary'}`}>
+                        <AccountNavIcon name={item.icon} className="w-[19px] h-[19px]" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate font-label text-[13.5px] font-bold">{item.label}</span>
+                        {item.value && <span className={`block truncate font-label text-[11.5px] tabular-nums ${active ? 'text-on-primary/85' : 'text-on-surface-variant'}`}>{item.value}</span>}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </nav>
 
         {loadingData && (
@@ -1531,6 +1573,7 @@ export function AccountPage() {
             devEmailOtp2faHint={devEmailOtp2faHint}
             handleRequestEmailOtp2FA={handleRequestEmailOtp2FA}
             handleEnableEmailOtp2FA={handleEnableEmailOtp2FA}
+            handleToggleEmailOtp2FA={handleToggleEmailOtp2FA}
             loadTelegramLinkStatus={loadTelegramLinkStatus}
             handleCreateTelegramLinkCode={handleCreateTelegramLinkCode}
             handleCopyTelegramLinkCode={handleCopyTelegramLinkCode}
