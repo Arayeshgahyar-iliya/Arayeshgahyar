@@ -320,3 +320,15 @@ test('owner console mobile scroll: dvh, solid sticky bars, contained nested scro
   assert.match(css, /\.ay-owner-console \[class\*="overflow-x-auto"\] \{[^}]*touch-action: pan-x pan-y/);
   assert.match(menu, /ay-panel-mobile-menu[^"]*overscroll-contain/);
 });
+
+test('account panel: every section visible in one simple menu', () => {
+  const src = readFileSync(new URL('../src/pages/AccountPage.tsx', import.meta.url), 'utf8');
+  for (const label of ['نوبت‌های من', 'سفارش‌ها', 'اعلان‌ها', 'ذخیره‌شده‌ها', 'مشخصات من', 'نشانی‌ها', 'نظرات و شکایات', 'امنیت و حریم خصوصی']) {
+    assert.ok(src.includes(label), label);
+  }
+  assert.ok(src.includes('grid grid-cols-4 lg:grid-cols-8'));
+  assert.ok(!src.includes('aria-label="خلاصه حساب"'));
+  for (const tab of ['profile', 'bookings', 'orders', 'activity', 'saved', 'addresses', 'notifications', 'security']) {
+    assert.ok(src.includes(`activeTab === '${tab}'`), tab);
+  }
+});
