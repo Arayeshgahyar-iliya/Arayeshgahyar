@@ -491,7 +491,7 @@ export function SalonsPage() {
 
   return (
     <Layout>
-      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-4 sm:py-8 lg:py-10">
+      <main id="main-content" className="ay-salons-main flex-1 max-w-7xl w-full mx-auto px-2 sm:px-gutter-md md:px-gutter-lg py-4 sm:py-8 lg:py-10">
         {/* Top Header */}
         <section className="flex flex-col gap-3 mb-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
@@ -822,9 +822,9 @@ export function SalonsPage() {
                 {[1, 2, 3].map((idx) => (
                   <div
                     key={idx}
-                    className="bg-surface-container border border-outline-variant rounded-xl p-3 sm:p-gutter-md animate-pulse flex flex-row gap-3 sm:gap-gutter-md min-h-[172px] sm:min-h-0"
+                    className="bg-surface-container border border-outline-variant rounded-2xl p-3 sm:p-gutter-md animate-pulse flex flex-col sm:flex-row gap-3 sm:gap-gutter-md min-h-[340px] sm:min-h-0"
                   >
-                    <div className="w-28 sm:w-44 shrink-0 rounded-lg bg-surface-container-high" />
+                    <div className="w-full h-44 sm:w-44 sm:h-auto shrink-0 rounded-lg bg-surface-container-high" />
                     <div className="flex-1 min-w-0 flex flex-col justify-between gap-3">
                       <div className="h-5 w-40 rounded bg-surface-container-high" />
                       <div className="h-4 w-28 rounded bg-surface-container-high" />
@@ -869,9 +869,9 @@ export function SalonsPage() {
                   {pagedSalons.map((salon) => (
                     <article
                       key={salon.id}
-                      className="bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-row transition-transform duration-card-hover hover:-translate-y-0.5 hover:border-primary/50"
+                      className="ay-salon-card bg-surface-container border border-outline-variant rounded-2xl overflow-hidden flex flex-col sm:flex-row transition-transform duration-card-hover hover:-translate-y-0.5 hover:border-primary/50"
                     >
-                      <Link to={buildSalonDetailUrl(salon.id)} aria-label={`مشاهده ${salon.name}`} className="w-24 min-[400px]:w-28 sm:w-52 shrink-0 relative block bg-surface-container-low">
+                      <Link to={buildSalonDetailUrl(salon.id)} aria-label={`مشاهده ${salon.name}`} className="w-full h-44 min-[400px]:h-52 sm:w-52 sm:h-auto shrink-0 relative block bg-surface-container-low">
                         <SafeImage
                           src={salon.image}
                           alt={salon.name}
@@ -884,10 +884,10 @@ export function SalonsPage() {
                         )}
                       </Link>
 
-                      <div className="flex-1 min-w-0 p-3 sm:p-gutter-lg flex flex-col justify-between gap-2">
+                      <div className="flex-1 min-w-0 p-4 sm:p-gutter-lg flex flex-col justify-between gap-3">
                         <div>
                           <div className="flex items-start justify-between gap-2 mb-1">
-                            <h2 className="font-title text-[15px] sm:text-title-lg text-pearl leading-snug line-clamp-2 min-w-0"><Link to={buildSalonDetailUrl(salon.id)} className="hover:text-primary">{salon.name}</Link></h2>
+                            <h2 className="font-title text-[18px] sm:text-title-lg text-pearl leading-7 line-clamp-2 min-w-0"><Link to={buildSalonDetailUrl(salon.id)} className="hover:text-primary">{salon.name}</Link></h2>
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-container-high border border-outline text-pearl font-label text-label-sm sm:text-label-md tabular-nums shrink-0">
                               <span className="material-symbols-outlined text-label-md text-gold-verified" aria-hidden="true">
                                 star
@@ -917,7 +917,7 @@ export function SalonsPage() {
                           <Link
                             to={buildSalonDetailUrl(salon.id)}
                             aria-label={`مشاهده خدمات و رزرو نوبت ${salon.name}`}
-                            className="btn-cta-gold flex-1 min-w-0 min-h-[44px] px-2 rounded-xl font-label text-label-md inline-flex items-center justify-center text-center whitespace-nowrap active:scale-[0.98] transition-transform"
+                            className="btn-cta-gold flex-1 min-w-0 min-h-[48px] px-2 rounded-xl font-label text-label-md inline-flex items-center justify-center text-center whitespace-nowrap active:scale-[0.98] transition-transform"
                           >
                             رزرو نوبت
                           </Link>
@@ -931,7 +931,7 @@ export function SalonsPage() {
                                 lng: salon.lng,
                               })
                             }
-                            className="shrink-0 min-h-[44px] px-2.5 rounded-xl bg-surface-container-low border border-outline text-secondary hover:text-primary hover:border-primary inline-flex items-center justify-center gap-1 font-label text-label-md whitespace-nowrap"
+                            className="shrink-0 min-h-[48px] px-3.5 rounded-xl bg-surface-container-low border border-outline text-secondary hover:text-primary hover:border-primary inline-flex items-center justify-center gap-1 font-label text-label-md whitespace-nowrap"
                           >
                             <span className="material-symbols-outlined text-[19px]" aria-hidden="true">near_me</span>
                             مسیریابی

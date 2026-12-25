@@ -9,7 +9,7 @@ import { formatToman, IMAGES, toFaDigits } from '../data/mockData';
 import { apiFetch, type SavedSalonItem } from '../lib/api';
 import { buildBookingUrl, buildProductDetailUrl } from '../lib/routes';
 import { resolveSiteLogo } from '../lib/telegram';
-import { flyCartIconToHeader } from '../lib/flyToCart';
+import { useCartToggle } from '../lib/useCartToggle';
 
 const WEEKDAY_LABELS = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنج‌شنبه', 'جمعه'];
 
@@ -32,7 +32,11 @@ export function SalonDetailPage() {
     refreshBootstrap,
     featureFlags,
     authUser,
+    cart,
     addToCart,
+    updateCartQty,
+    removeFromCart,
+    openCartDrawer,
     openNavigation,
     siteSettings,
   } = useApp();
@@ -44,11 +48,11 @@ export function SalonDetailPage() {
   const [activeTab, setActiveTab] = useState('services');
   const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
   const [copiedSide, setCopiedSide] = useState(false);
-  const [addingProductId, setAddingProductId] = useState<string | null>(null);
+  const [cartError, setCartError] = useState<string | null>(null);
+  const cartToggle = useCartToggle({ cart, addToCart, updateCartQty, removeFromCart, openCartDrawer, onError: setCartError });
   const [isSavedSalon, setIsSavedSalon] = useState(false);
   const [savingSalonBusy, setSavingSalonBusy] = useState(false);
   const [saveSalonError, setSaveSalonError] = useState<string | null>(null);
-  const [cartError, setCartError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authUser || !salon) {
@@ -513,12 +517,18 @@ export function SalonDetailPage() {
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-gutter-md">
-                    {salonProducts.map((prod) => (
+                    {salonProducts.map((prod) => {
+                      const inCart = cartToggle.qtyOf(prod) > 0;
+                      const busyHere = cartToggle.busyOf(prod);
+                      const animHere = cartToggle.directionOf(prod);
+                      const iconGone = animHere === 'add' ? false : animHere === 'remove' ? true : inCart;
+                      return (
                       <article
                         key={prod.id}
-                        className="bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-col justify-between"
+                        className="relative bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-col justify-between"
                       >
-                        <Link to={buildProductDetailUrl(prod.id)} className="group block">
+                        <Link to={buildProductDetailUrl(prod.id)} aria-label={`مشاهده جزئیات ${prod.name}`} className="absolute inset-0 z-[1] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" />
+                        <div className="group block pointer-events-none">
                           <ProductImage
                             src={prod.cardImage || prod.image}
                             alt={prod.name}
@@ -531,46 +541,25 @@ export function SalonDetailPage() {
                               {formatToman(prod.price)}
                             </span>
                           </div>
-                        </Link>
-                        <div className="p-2.5 pt-0 sm:p-gutter-md sm:pt-0">
+                        </div>
+                        <div className="relative z-[2] pointer-events-none p-2.5 pt-0 sm:p-gutter-md sm:pt-0">
                           <button
                             type="button"
-                            disabled={prod.stockQty === 0 || addingProductId === prod.id}
-                            aria-busy={addingProductId === prod.id}
-                            onClick={async (event) => {
-                              const source = event.currentTarget;
-                              if (addingProductId === prod.id) return;
-                              setCartError(null);
-                              setAddingProductId(prod.id);
-                              try {
-                                await addToCart(prod.dbId || prod.id, 1);
-                                await flyCartIconToHeader(source);
-                              } catch (err) {
-                                setCartError(
-                                  err instanceof Error
-                                    ? err.message
-                                    : 'افزودن کالا به سبد ناموفق بود؛ دوباره تلاش کنید.'
-                                );
-                              } finally {
-                                setAddingProductId(null);
-                              }
-                            }}
-                            className="btn-cta-emerald ay-add-cart-btn w-full min-h-[44px] rounded-xl font-label font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-[0.98] transition-transform"
+                            disabled={(prod.stockQty ?? 0) <= 0 && !inCart}
+                            aria-busy={busyHere}
+                            aria-pressed={inCart}
+                            onClick={(event) => { setCartError(null); void cartToggle.toggle(prod, event.currentTarget); }}
+                            className={`${busyHere ? 'ay-cart-busy' : inCart ? 'ay-cart-success ay-cart-added' : 'btn-cta-primary'} ay-add-cart-btn pointer-events-auto relative z-[2] w-full min-h-[44px] rounded-xl font-label font-bold flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-[0.98] transition-transform`}
                           >
-                            <span data-cart-icon className="material-symbols-outlined text-title-md" aria-hidden="true">
-                              add_shopping_cart
-                            </span>
+                            <span data-cart-icon className={`ay-cart-icon-slot material-symbols-outlined text-[22px] leading-none w-[22px] ${iconGone ? 'ay-cart-icon-gone' : ''}`} aria-hidden="true">shopping_bag</span>
                             <span className="ay-add-cart-label">
-                              {prod.stockQty === 0
-                                ? 'ناموجود'
-                                : addingProductId === prod.id
-                                  ? 'در حال افزودن…'
-                                  : 'افزودن به سبد'}
+                              {(prod.stockQty ?? 0) <= 0 && !inCart ? 'ناموجود' : inCart ? 'در سبد است؛ حذف شود' : 'افزودن به سبد'}
                             </span>
                           </button>
                         </div>
                       </article>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </section>

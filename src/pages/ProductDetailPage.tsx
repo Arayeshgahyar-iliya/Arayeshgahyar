@@ -14,7 +14,7 @@ import { buildTelegramStartUrl, resolveSiteLogo } from '../lib/telegram';
 import { IranProvinceCityFields } from '../components/IranProvinceCityFields';
 import { composeIranAddress, isValidIranProvinceCity, isValidPostalCode, normalizePostalCode, parseIranProvinceCity } from '../../shared/iranAddress';
 import { loadFavoriteIds, saveFavoriteIds } from '../lib/shopMemory';
-import { flyCartIconToHeader } from '../lib/flyToCart';
+import { useCartToggle } from '../lib/useCartToggle';
 
 export default function ProductDetailPage() {
   const { id } = useParams<{ id?: string }>();
@@ -42,14 +42,12 @@ export default function ProductDetailPage() {
   }, [products, id]);
 
   const [selectedThumbIndex, setSelectedThumbIndex] = useState(0);
-  const [addingCart, setAddingCart] = useState(false);
   const [favoriteBusy, setFavoriteBusy] = useState(false);
   const [favorited, setFavorited] = useState(false);
   const toast = useToast();
   const [cartError, setCartError] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [cartAnim, setCartAnim] = useState<'add' | 'remove' | null>(null);
-  const [optimisticQty, setOptimisticQty] = useState<number | null>(null);
+  const cartToggle = useCartToggle({ cart, addToCart, updateCartQty, removeFromCart, openCartDrawer, onError: setCartError });
 
   const [orderOpen, setOrderOpen] = useState(false);
   const [ordName, setOrdName] = useState('');
@@ -190,8 +188,10 @@ export default function ProductDetailPage() {
   }
 
   const outOfStock = (product.stockQty ?? 0) <= 0;
-  const cartQty = optimisticQty ?? cart.items.find((i) => i.productId === (product.dbId || product.id) || i.productId === product.id || i.slug === product.slug)?.quantity ?? 0;
+  const cartQty = cartToggle.qtyOf(product);
   const cartAdded = cartQty > 0;
+  const cartAnim = cartToggle.directionOf(product);
+  const addingCart = cartToggle.busyOf(product);
   const iconGone = cartAnim === 'add' ? false : cartAnim === 'remove' ? true : cartAdded;
   const galleryItems = Array.from(
     new Map(
@@ -207,29 +207,8 @@ export default function ProductDetailPage() {
     source: HTMLElement | null = null,
     openDrawerAfter = false,
   ) => {
-    if (addingCart) return;
     setCartError(null);
-    const removing = !openDrawerAfter && cartQty > 0;
-    setAddingCart(true);
-    setCartAnim(removing ? 'remove' : 'add');
-    setOptimisticQty(removing ? cartQty - 1 : cartQty + ordQty);
-    try {
-      const fly = openDrawerAfter ? Promise.resolve() : flyCartIconToHeader(source, removing ? 'remove' : 'add');
-      if (removing) {
-        if (cartQty > 1) await updateCartQty(product.dbId || product.id, cartQty - 1);
-        else await removeFromCart(product.dbId || product.id);
-      } else {
-        await addToCart(product.dbId || product.id, ordQty);
-        if (openDrawerAfter) openCartDrawer();
-      }
-      await fly;
-    } catch (err) {
-      setCartError(err instanceof Error ? err.message : 'به‌روزرسانی سبد ناموفق بود؛ دوباره تلاش کنید.');
-    } finally {
-      setAddingCart(false);
-      setCartAnim(null);
-      setOptimisticQty(null);
-    }
+    await cartToggle.toggle(product, source, ordQty, openDrawerAfter);
   };
 
   const handleOrderSubmit = async (e: React.FormEvent) => {
@@ -452,7 +431,7 @@ export default function ProductDetailPage() {
 
               <button
                 type="button"
-                disabled={(outOfStock && !cartAdded) || addingCart}
+                disabled={outOfStock && !cartAdded}
                 aria-busy={addingCart}
                 aria-pressed={cartAdded}
                 onClick={(event) => void handleAddToCart(event.currentTarget)}
@@ -461,12 +440,12 @@ export default function ProductDetailPage() {
                 <span data-cart-icon className={`ay-cart-icon-slot h-9 w-9 shrink-0 rounded-full border border-white/30 bg-white/20 ${iconGone ? 'ay-cart-icon-gone' : ''}`} aria-hidden="true">
                   <span className="material-symbols-outlined ay-cart-icon text-[27px] leading-none">shopping_bag</span>
                 </span>
-                <span className="ay-add-cart-label" style={{ fontSize: 16 }}>{outOfStock ? 'ناموجود' : addingCart ? (cartAnim === 'remove' ? 'در حال کم‌کردن…' : 'در حال افزودن…') : cartAdded ? 'در سبد خرید است؛ حذف شود' : 'افزودن به سبد خرید'}</span>
+                <span className="ay-add-cart-label" style={{ fontSize: 16 }}>{outOfStock && !cartAdded ? 'ناموجود' : cartAdded ? 'در سبد خرید است؛ حذف شود' : 'افزودن به سبد خرید'}</span>
               </button>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  disabled={outOfStock || addingCart}
+                  disabled={outOfStock}
                   aria-busy={addingCart}
                   aria-label="ثبت اطلاعات در سایت و پرداخت در ربات تلگرام"
                   onClick={(event) => void handleAddToCart(event.currentTarget, true)}
@@ -630,8 +609,8 @@ export default function ProductDetailPage() {
                   className="relative bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1 hover:border-primary/50"
                 >
                   <Link to={`/product/${rel.id}`} aria-label={`مشاهده جزئیات ${rel.name}`} className="absolute inset-0 z-[1] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" />
-                  <div>
-                    <Link to={`/product/${rel.id}`} className="group block relative">
+                  <div className="pointer-events-none">
+                    <div className="group block relative">
                       <ProductImage
                         src={rel.cardImage || rel.image}
                         alt={rel.name}
@@ -643,7 +622,7 @@ export default function ProductDetailPage() {
                           ناموجود
                         </span>
                       )}
-                    </Link>
+                    </div>
                     <div className="p-2.5 sm:p-3 flex flex-col gap-0.5">
                       <span className="font-label text-[11px] leading-5 text-primary font-bold truncate">{rel.category}</span>
                       <h3 className="font-title font-bold text-[14px] leading-6 sm:text-[17px] sm:leading-7 text-pearl line-clamp-2 break-words min-h-[48px] sm:min-h-[56px]">{rel.name}</h3>
@@ -655,10 +634,10 @@ export default function ProductDetailPage() {
                       </span>
                     </div>
                   </div>
-                  <div className="relative z-[2] p-2.5 pt-1 sm:p-3 sm:pt-1">
+                  <div className="relative z-[2] pointer-events-none p-2.5 pt-1 sm:p-3 sm:pt-1">
                     <Link
                       to={`/product/${rel.id}`}
-                      className="w-full min-h-[48px] rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm flex items-center justify-center hover:border-primary active:scale-[0.98] transition-transform"
+                      className="pointer-events-auto relative z-[2] w-full min-h-[48px] rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm flex items-center justify-center hover:border-primary active:scale-[0.98] transition-transform"
                     >
                       مشاهده کالا
                     </Link>
@@ -681,14 +660,14 @@ export default function ProductDetailPage() {
           </div>
           <button
             type="button"
-            disabled={(outOfStock && !cartAdded) || addingCart}
+            disabled={outOfStock && !cartAdded}
             aria-busy={addingCart}
             aria-pressed={cartAdded}
             onClick={(event) => void handleAddToCart(event.currentTarget)}
             className={`${addingCart ? 'ay-cart-busy' : cartAdded ? 'ay-cart-success ay-cart-added' : 'btn-cta-primary'} ay-cart-cta ay-add-cart-btn flex-1 min-w-0 min-h-[52px] rounded-2xl font-label font-bold flex items-center justify-center gap-1.5 disabled:opacity-50`}
           >
             <span data-cart-icon className={`ay-cart-icon-slot material-symbols-outlined text-[25px] leading-none w-[25px] ${iconGone ? 'ay-cart-icon-gone' : ''}`} aria-hidden="true">shopping_bag</span>
-            <span className="ay-add-cart-label" aria-live="polite">{outOfStock ? 'ناموجود' : addingCart ? (cartAnim === 'remove' ? 'در حال کم‌کردن…' : 'در حال افزودن…') : cartAdded ? 'حذف از سبد' : 'افزودن به سبد'}</span>
+            <span className="ay-add-cart-label" aria-live="polite">{outOfStock && !cartAdded ? 'ناموجود' : cartAdded ? 'حذف از سبد' : 'افزودن به سبد'}</span>
           </button>
         </div>
 

@@ -50,7 +50,7 @@ test('mini-app bottom nav fits 6-7 tabs and tablet grids are 3 columns', () => {
   assert.match(mini, /grid grid-cols-2 md:grid-cols-3/);
   const home = read('src/pages/HomePage.tsx');
   assert.match(home, /grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4/);
-  assert.match(home, /h-\[198px\]/);
+  assert.match(home, /h-\[360px\]/);
 });
 
 test('overlays lazy-load on open; secondary fonts wait for idle', () => {
@@ -157,8 +157,8 @@ test('mobile product card actions stack by colour priority', () => {
   assert.ok(cart > 0 && cart < payment && payment < quick, 'cart, then telegram payment, then quick order');
   const actions = store.slice(cart, quick + 900);
   assert.doesNotMatch(actions, /grid-cols-2/);
-  assert.match(actions, /btn-cta-primary'\} ay-add-cart-btn w-full[^"]*min-h-\[48px\][^"]*font-bold/);
-  assert.match(actions, /btn-cta-telegram w-full[^"]*min-h-\[46px\]/);
+  assert.match(actions, /btn-cta-primary'\} ay-add-cart-btn pointer-events-auto relative z-\[2\] w-full[^"]*min-h-\[48px\][^"]*font-bold/);
+  assert.match(actions, /btn-cta-telegram pointer-events-auto relative z-\[2\] w-full[^"]*min-h-\[46px\]/);
   assert.match(actions, /w-full[^"]*min-h-\[44px\][^"]*border-outline-variant bg-surface-container-low text-on-surface-variant/);
   assert.doesNotMatch(actions, /border-\[#10b981\][^"]*bg-\[#10b981\]/);
   assert.match(actions, /h-\[30px\] w-\[30px\][\s\S]*?rounded-full[\s\S]*?text-\[23px\]/);
@@ -180,9 +180,9 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(read('src/lib/animationMath.ts'), /heartFlight/);
   assert.match(fly, /ay-cart-target-pulse/);
   assert.match(read('src/components/Layout.tsx'), /data-cart-target="header"/);
-  assert.match(store, /flyCartIconToHeader\(source, removing \? 'remove' : 'add'\)/);
+  assert.match(read('src/lib/useCartToggle.ts'), /flyCartIconToHeader\(source, removing \? 'remove' : 'add'\)/);
   assert.match(store, /ay-cart-success ay-cart-added/);
-  assert.match(detail, /flyCartIconToHeader\(source, removing \? 'remove' : 'add'\)/);
+  assert.match(detail, /cartToggle\.toggle\(product, source, ordQty, openDrawerAfter\)/);
   assert.match(css, /\.ay-fly-cart \{[\s\S]*?#19b8d6/);
   assert.match(css, /\.ay-cart-success \{[\s\S]*?#19b8d6/);
   assert.match(css, /\.ay-heart-burst, \.ay-fly-cart \{ display: none !important; \}/);
@@ -190,7 +190,7 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(store, /<CategoryIcon \/>/);
   assert.match(store, /<CategoryIcon active=\{active\} compact \/>/);
   assert.doesNotMatch(store, />category<\/span>/);
-  assert.match(store, /data-no-card-link className="relative z-\[2\] cursor-default select-text"/);
+  assert.doesNotMatch(store, /data-no-card-link/);
   assert.match(css, /\.ay-support-btn \{[\s\S]*?radial-gradient[\s\S]*?#c084fc[\s\S]*?#7c4dd6/);
   assert.match(read('src/pages/SalonsPage.tsx'), /searchParams\.get\('q'\)/);
   const migration = read('migrations/0036_current_product_names_specs.sql');
@@ -211,4 +211,45 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(read('src/components/ProductImage.tsx'), /relative mx-auto block h-auto/);
   assert.match(layout, /lg:justify-center/);
   assert.match(css, /transition: transform 380ms/);
+});
+
+test('whole product card links to details, only action buttons intercept', async () => {
+  for (const file of ['src/pages/StorePage.tsx', 'src/pages/HomePage.tsx', 'src/pages/ProductDetailPage.tsx', 'src/pages/SalonDetailPage.tsx']) {
+    const src = read(file);
+    assert.match(src, /absolute inset-0 z-\[1\]/, file);
+    assert.match(src, /pointer-events-none/, file);
+    if (file.includes('ProductDetailPage')) assert.match(src, /pointer-events-auto relative z-\[2\] w-full min-h-\[48px\]/, file);
+    else assert.match(src, /ay-add-cart-btn pointer-events-auto relative z-\[2\]/, file);
+  }
+  const store = read('src/pages/StorePage.tsx');
+  assert.match(store, /relative z-\[2\] pointer-events-none p-2\.5/);
+  assert.match(store, /btn-cta-telegram pointer-events-auto/);
+});
+
+test('second tap decrements and rapid taps queue in click order', async () => {
+  const { nextCartToggle } = await import('../src/lib/useCartToggle.ts');
+  assert.deepEqual(nextCartToggle(0), { removing: false, target: 1 });
+  assert.deepEqual(nextCartToggle(1), { removing: true, target: 0 });
+  assert.deepEqual(nextCartToggle(3), { removing: true, target: 2 });
+  assert.deepEqual(nextCartToggle(1, 1, true), { removing: false, target: 2 });
+  const hook = read('src/lib/useCartToggle.ts');
+  assert.match(hook, /queueRef/);
+  assert.match(hook, /previous\.catch\(\(\) => undefined\)\.then/);
+  assert.match(hook, /never lock the button/);
+  const store = read('src/pages/StorePage.tsx');
+  assert.doesNotMatch(store, /disabled=\{[^}]*busyHere/);
+  const fly = read('src/lib/flyToCart.ts');
+  assert.match(fly, /iconRect\.width >= 4 \? iconRect : sourceRect/);
+});
+
+test('add-to-cart colour catches the eye and salon cards are full-width on phones', () => {
+  const css = read('src/index.css');
+  assert.match(css, /\.ay-add-cart-btn:not\(\.ay-cart-success\):not\(\.ay-cart-busy\) \{[\s\S]*?#22d3ee[\s\S]*?#0369a1[\s\S]*?244, 218, 136/);
+  const home = read('src/pages/HomePage.tsx');
+  assert.match(home, /ay-salon-card[^"]*flex flex-col/);
+  assert.match(home, /w-full h-44 min-\[400px\]:h-52/);
+  const salons = read('src/pages/SalonsPage.tsx');
+  assert.match(salons, /ay-salon-card[^"]*flex flex-col sm:flex-row/);
+  assert.match(salons, /w-full h-44 min-\[400px\]:h-52 sm:w-52/);
+  assert.match(css, /#main-content\.ay-salons-main \{ padding-inline: 8px !important; \}/);
 });

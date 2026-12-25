@@ -11,7 +11,7 @@ import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
 import { SERVICE_FILTER_OPTIONS, matchesServiceFilter } from '../lib/barberCategories';
 import { matchesSearch } from '../lib/search';
-import { flyCartIconToHeader } from '../lib/flyToCart';
+import { useCartToggle } from '../lib/useCartToggle';
 
 interface HomeFilterOption { value: string; label: string }
 
@@ -145,7 +145,10 @@ export function HomePage() {
     siteSettings,
     featureFlags,
     openNavigation,
+    cart,
     addToCart,
+    updateCartQty,
+    removeFromCart,
     openCartDrawer,
     bootstrapError,
     refreshBootstrap,
@@ -179,8 +182,8 @@ export function HomePage() {
   const [activeShowcase, setActiveShowcase] = useState<HomeShowcaseTab>('salons');
   const [salonPage, setSalonPage] = useState(1);
   const [productPage, setProductPage] = useState(1);
-  const [addingProductId, setAddingProductId] = useState<string | null>(null);
   const [cartError, setCartError] = useState<string | null>(null);
+  const cartToggle = useCartToggle({ cart, addToCart, updateCartQty, removeFromCart, openCartDrawer, onError: setCartError });
 
   const storeEnabled = featureFlags.store !== false;
   const womenEnabled = featureFlags.women_section === true;
@@ -270,24 +273,12 @@ export function HomePage() {
   };
 
   const handleQuickAddCart = async (
-    productId: string,
+    product: (typeof products)[number],
     source: HTMLElement | null = null,
     openDrawerAfter = false,
   ) => {
-    if (addingProductId) return;
     setCartError(null);
-    setAddingProductId(productId);
-    try {
-      await addToCart(productId, 1);
-      if (openDrawerAfter) openCartDrawer();
-      else await flyCartIconToHeader(source);
-    } catch (err) {
-      setCartError(
-        err instanceof Error ? err.message : 'افزودن کالا به سبد ناموفق بود؛ دوباره تلاش کنید.'
-      );
-    } finally {
-      setAddingProductId(null);
-    }
+    await cartToggle.toggle(product, source, 1, openDrawerAfter);
   };
 
   return (
@@ -653,7 +644,7 @@ export function HomePage() {
                   {[1, 2, 3].map((n) => (
                     <div
                       key={n}
-                      className="h-[198px] md:h-[380px] rounded-xl bg-surface-container border border-outline-variant animate-pulse"
+                      className="h-[360px] md:h-[380px] rounded-2xl bg-surface-container border border-outline-variant animate-pulse"
                     />
                   ))}
                 </div>
@@ -691,14 +682,14 @@ export function HomePage() {
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-gutter-lg items-stretch">
+                <div className="ay-salon-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5 lg:gap-gutter-lg items-stretch">
                   {pagedSalons.map((salon) => (
                     <article
                       key={salon.id}
-                      className="bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-row md:flex-col justify-between transition-transform duration-card-hover ease-card-hover hover:-translate-y-1 hover:border-primary/50"
+                      className="ay-salon-card bg-surface-container border border-outline-variant rounded-2xl overflow-hidden flex flex-col justify-between transition-transform duration-card-hover ease-card-hover hover:-translate-y-1 hover:border-primary/50"
                     >
-                      <Link to={`/salon/${salon.id}`} aria-label={`مشاهده ${salon.name}`} className="relative w-24 min-[400px]:w-28 shrink-0 md:w-full md:h-40 bg-surface-container-low overflow-hidden block">
-                        <div className="relative h-full min-h-[148px] md:h-40 bg-surface-container-low overflow-hidden">
+                      <Link to={`/salon/${salon.id}`} aria-label={`مشاهده ${salon.name}`} className="relative w-full h-44 min-[400px]:h-52 md:h-40 shrink-0 bg-surface-container-low overflow-hidden block">
+                        <div className="relative h-full bg-surface-container-low overflow-hidden">
                           <SafeImage
                             src={salon.image}
                             alt={`فضای ${salon.name}`}
@@ -716,9 +707,9 @@ export function HomePage() {
                       </Link>
 
                       <div className="flex-1 min-w-0 flex flex-col justify-between">
-                        <div className="p-3 md:p-gutter-lg flex flex-col gap-1">
+                        <div className="p-4 md:p-gutter-lg flex flex-col gap-1.5">
                           <div className="flex items-start justify-between gap-2">
-                            <h2 className="font-title text-[15px] md:text-title-lg text-pearl leading-snug line-clamp-2 min-w-0"><Link to={`/salon/${salon.id}`} className="hover:text-primary">{salon.name}</Link></h2>
+                            <h2 className="font-title text-[18px] md:text-title-lg text-pearl leading-7 line-clamp-2 min-w-0"><Link to={`/salon/${salon.id}`} className="hover:text-primary">{salon.name}</Link></h2>
                             <span className="font-label text-label-md text-pearl tabular-nums inline-flex items-center gap-1 shrink-0">
                               <span className="material-symbols-outlined text-label-md text-gold-verified" aria-hidden="true">
                                 star
@@ -738,11 +729,11 @@ export function HomePage() {
                           </p>
                         </div>
 
-                      <footer className="px-3 pb-3 md:px-gutter-lg md:pb-gutter-lg pt-2 flex items-center gap-2 border-t border-outline-variant/60">
+                      <footer className="px-4 pb-4 md:px-gutter-lg md:pb-gutter-lg pt-3 flex items-center gap-2 border-t border-outline-variant/60">
                         <Link
                           to={`/salon/${salon.id}`}
                           aria-label={`مشاهده خدمات و نوبت ${salon.name}`}
-                          className="btn-cta-gold flex-1 min-w-0 min-h-[44px] px-2 rounded-xl font-label text-label-md flex items-center justify-center whitespace-nowrap active:scale-[0.98] transition-transform"
+                          className="btn-cta-gold flex-1 min-w-0 min-h-[48px] px-2 rounded-xl font-label text-label-md flex items-center justify-center whitespace-nowrap active:scale-[0.98] transition-transform"
                         >
                           رزرو نوبت
                         </Link>
@@ -757,7 +748,7 @@ export function HomePage() {
                             })
                           }
                           aria-label={`مسیریابی تا ${salon.name}`}
-                          className="min-h-[44px] px-2.5 rounded-xl bg-surface-container-low border border-outline text-secondary hover:text-primary hover:border-primary transition-colors inline-flex items-center whitespace-nowrap shrink-0"
+                          className="min-h-[48px] px-3.5 rounded-xl bg-surface-container-low border border-outline text-secondary hover:text-primary hover:border-primary transition-colors inline-flex items-center whitespace-nowrap shrink-0"
                         >
                           <span className="font-label text-label-md">مسیریابی</span>
                         </button>
@@ -818,12 +809,17 @@ export function HomePage() {
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-gutter-lg items-stretch">
                 {pagedProducts.map((product) => {
                   const outOfStock = (product.stockQty ?? 0) <= 0;
+                  const inCart = cartToggle.qtyOf(product) > 0;
+                  const busyHere = cartToggle.busyOf(product);
+                  const animHere = cartToggle.directionOf(product);
+                  const iconGone = animHere === 'add' ? false : animHere === 'remove' ? true : inCart;
                   return (
                     <article
                       key={product.id}
-                      className="bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1 hover:border-primary/50"
+                      className="relative bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-col justify-between transition-transform duration-card-hover hover:-translate-y-1 hover:border-primary/50"
                     >
-                      <Link to={`/product/${product.id}`} className="group block">
+                      <Link to={`/product/${product.id}`} aria-label={`مشاهده جزئیات ${product.name}`} className="absolute inset-0 z-[1] rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" />
+                      <div className="group block pointer-events-none">
                         <ProductImage
                           src={product.cardImage || product.image}
                           alt={product.name}
@@ -849,33 +845,30 @@ export function HomePage() {
                                 : 'تحویل در سالن همکار'}
                           </span>
                         </div>
-                      </Link>
+                      </div>
 
-                      <div className="p-2.5 pt-1 sm:p-3 sm:pt-1 flex items-center gap-2">
+                      <div className="relative z-[2] pointer-events-none p-2.5 pt-1 sm:p-3 sm:pt-1 flex items-center gap-2">
                         <button
                           type="button"
-                          disabled={outOfStock || addingProductId === product.id}
-                          aria-busy={addingProductId === product.id}
-                          onClick={(event) => void handleQuickAddCart(product.dbId || product.id, event.currentTarget)}
-                          className="btn-cta-primary ay-add-cart-btn flex-1 min-w-0 min-h-[44px] rounded-xl font-label font-bold flex items-center justify-center gap-1 disabled:opacity-50 active:scale-[0.98] transition-transform"
+                          disabled={outOfStock && !inCart}
+                          aria-busy={busyHere}
+                          aria-pressed={inCart}
+                          onClick={(event) => void handleQuickAddCart(product, event.currentTarget)}
+                          className={`${busyHere ? 'ay-cart-busy' : inCart ? 'ay-cart-success ay-cart-added' : 'btn-cta-primary'} ay-add-cart-btn pointer-events-auto relative z-[2] flex-1 min-w-0 min-h-[44px] rounded-xl font-label font-bold flex items-center justify-center gap-1 disabled:opacity-50 active:scale-[0.98] transition-transform`}
                         >
-                          <span data-cart-icon className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">shopping_bag</span>
+                          <span data-cart-icon className={`ay-cart-icon-slot material-symbols-outlined text-[22px] leading-none w-[22px] shrink-0 ${iconGone ? 'ay-cart-icon-gone' : ''}`} aria-hidden="true">shopping_bag</span>
                           <span className="ay-add-cart-label">
-                            {outOfStock
-                              ? 'ناموجود'
-                              : addingProductId === product.id
-                                ? 'در حال افزودن…'
-                                : 'افزودن به سبد'}
+                            {outOfStock && !inCart ? 'ناموجود' : inCart ? 'در سبد است؛ حذف شود' : 'افزودن به سبد'}
                           </span>
                         </button>
                         <button
                           type="button"
-                          disabled={outOfStock || addingProductId === product.id}
-                          aria-busy={addingProductId === product.id}
-                          onClick={(event) => void handleQuickAddCart(product.dbId || product.id, event.currentTarget, true)}
+                          disabled={outOfStock}
+                          aria-busy={busyHere}
+                          onClick={(event) => void handleQuickAddCart(product, event.currentTarget, true)}
                           aria-label="ثبت اطلاعات در سایت و پرداخت در ربات"
                           title="ثبت اطلاعات در سایت و پرداخت در ربات"
-                          className="btn-cta-telegram w-11 h-11 shrink-0 rounded-xl flex items-center justify-center active:scale-[0.96] transition-transform"
+                          className="btn-cta-telegram pointer-events-auto relative z-[2] w-11 h-11 shrink-0 rounded-xl flex items-center justify-center active:scale-[0.96] transition-transform"
                         >
                           <PlatformLogo platform="telegram" size="xs" />
                         </button>
