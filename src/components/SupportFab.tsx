@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { fetchBotEntryUrl, resolveTelegramBotUrl } from '../lib/telegram';
 import { HeaderIcon } from './HeaderIcon';
@@ -10,10 +10,24 @@ import { HeaderIcon } from './HeaderIcon';
  * real support routes — contact page and the Telegram store bot.
  */
 export function SupportFab() {
-  const { siteSettings, consentGateOpen } = useApp();
+  const { siteSettings, consentGateOpen, authUser, authLoading } = useApp();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const botUrl = resolveTelegramBotUrl(siteSettings);
+
+  // Returning from login with ?support=open opens the panel bottom-left,
+  // then the marker is removed so a refresh does not reopen it.
+  useEffect(() => {
+    if (authLoading || !authUser) return;
+    const params = new URLSearchParams(location.search);
+    if (params.get('support') !== 'open') return;
+    setOpen(true);
+    params.delete('support');
+    const search = params.toString();
+    navigate({ pathname: location.pathname, ...(search ? { search: `?${search}` } : {}), hash: location.hash }, { replace: true });
+  }, [authLoading, authUser, location.hash, location.pathname, location.search, navigate]);
 
   useEffect(() => {
     if (!open) return;
@@ -44,7 +58,7 @@ export function SupportFab() {
         <div
           role="menu"
           aria-label="راه‌های پشتیبانی"
-          className="ay-support-menu w-56 max-w-[calc(100dvw-24px)] p-1.5"
+          className="ay-support-menu w-64 max-w-[calc(100dvw-24px)] p-1.5"
         >
           <Link
             to="/contact"
@@ -81,14 +95,26 @@ export function SupportFab() {
       )}
       <button
         type="button"
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => {
+          if (!authLoading && !authUser) {
+            const params = new URLSearchParams(location.search);
+            params.set('support', 'open');
+            const back = `${location.pathname}?${params.toString()}${location.hash}`;
+            navigate(`/login?next=${encodeURIComponent(back)}`);
+            return;
+          }
+          setOpen((value) => !value);
+        }}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="پشتیبانی"
-        className="btn-cta-primary inline-flex h-12 items-center gap-1.5 rounded-full px-4 font-label text-label-md font-bold"
+        aria-label={authUser ? "پشتیبانی" : "ورود برای پشتیبانی"}
+        className="ay-support-btn inline-flex h-12 min-h-[48px] items-center gap-2 rounded-full ps-2 pe-4 font-label text-label-md font-bold"
       >
-        <HeaderIcon name="support" className="w-6 h-6" />
-        پشتیبانی
+        <span className="relative w-8 h-8 rounded-full bg-white/22 flex items-center justify-center shrink-0">
+          <HeaderIcon name="support" className="w-5 h-5" />
+          <span className="absolute -bottom-0.5 -left-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-[#7c3aed]" aria-hidden="true" />
+        </span>
+        <span>پشتیبانی</span>
       </button>
     </div>
   );
