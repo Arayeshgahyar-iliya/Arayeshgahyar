@@ -3,6 +3,8 @@
  * into the header cart. Purely decorative: every failure path resolves
  * quietly so adding to the cart can never crash because of animation.
  */
+import { cartFlight } from './animationMath';
+
 let activeFlyer: HTMLElement | null = null;
 let activeAnimation: Animation | null = null;
 let pulseTimer = 0;
@@ -28,29 +30,21 @@ export async function flyCartIconToHeader(source: HTMLElement | null): Promise<v
     if (!from.width || !to.width) return;
     prev.transform = icon.style.transform; prev.opacity = icon.style.opacity; prev.transition = icon.style.transition;
 
-    const startX = from.left + from.width / 2;
-    const startY = from.top + from.height / 2;
-    const endX = to.left + to.width / 2;
-    const endY = to.top + to.height / 2;
-    const midX = startX + (endX - startX) * 0.52;
-    // Automatic motion profile by device + destination distance: desktop
-    // gets a larger icon and a much higher arc so it never sits on the
-    // button text; small phones keep the same path, just tighter.
-    const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 390;
-    const isDesktop = viewportWidth >= 768;
-    const distance = Math.hypot(endX - startX, endY - startY);
-    const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
-    const lift = isDesktop
-      ? clamp(distance * 0.34, 128, 248)
-      : clamp(distance * 0.3, 92, 184);
-    const firstLift = isDesktop ? 92 : 68;
-    const liftY = Math.max(58, Math.min(startY, endY) - lift);
-    const duration = Math.round(clamp(distance * 2.1, isDesktop ? 1600 : 1500, 1900)); // calm, readable flight
-    const peakScale = isDesktop ? 1.42 : 1.28;
+    const plan = cartFlight(
+      { width: window.innerWidth || 390, height: window.innerHeight || 700 },
+      from,
+      to,
+    );
+    const { duration, firstLift, liftY, midX, peakScale } = plan;
+    const startX = plan.from.x;
+    const startY = plan.from.y;
+    const endX = plan.to.x;
+    const endY = plan.to.y;
+    const isDesktop = (window.innerWidth || 390) >= 768;
 
     flyer = document.createElement('div');
     flyer.className = 'ay-fly-cart';
-    const flyerSize = isDesktop ? 58 : 50;
+    const flyerSize = plan.size;
     flyer.style.width = `${flyerSize}px`;
     flyer.style.height = `${flyerSize}px`;
     flyer.style.zIndex = '9999';

@@ -1626,3 +1626,13 @@ html[data-theme="light"] select {
 @media (min-width: 1024px) {
   footer, .ay-offscreen { content-visibility: auto; contain-intrinsic-size: auto 480px; }
 }
+
+/* Flying filled embossed heart (JS-positioned, device-scaled). */
+.ay-heart-fly {
+  position: fixed; left: 0; top: 0; z-index: 9999;
+  pointer-events: none; will-change: transform, opacity;
+  filter: drop-shadow(0 10px 18px rgba(201,24,74,.45)) drop-shadow(0 2px 3px rgba(0,0,0,.35));
+}
+.ay-heart-fly svg { width: 100%; height: 100%; display: block; }
+.ay-heart-base { filter: drop-shadow(0 2px 4px rgba(251,44,85,.45)); }
+@media (prefers-reduced-motion: reduce) { .ay-heart-fly { display: none !important; } }

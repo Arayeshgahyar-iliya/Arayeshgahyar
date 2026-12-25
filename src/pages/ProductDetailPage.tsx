@@ -16,6 +16,7 @@ import { IranProvinceCityFields } from '../components/IranProvinceCityFields';
 import { composeIranAddress, isValidIranProvinceCity, isValidPostalCode, normalizePostalCode, parseIranProvinceCity } from '../../shared/iranAddress';
 import { loadFavoriteIds, saveFavoriteIds } from '../lib/shopMemory';
 import { flyCartIconToHeader } from '../lib/flyToCart';
+import { flyHeart } from '../lib/heartBurst';
 
 export default function ProductDetailPage() {
   const { id } = useParams<{ id?: string }>();
@@ -463,14 +464,14 @@ export default function ProductDetailPage() {
                   <PlatformLogo platform="telegram" size="sm" />
                   <span>پرداخت</span>
                 </button>
-                <button type="button" disabled={favoriteBusy} aria-busy={favoriteBusy} aria-pressed={favorited} aria-label={favorited ? 'حذف این کالا از علاقه‌مندی‌ها' : 'افزودن این کالا به علاقه‌مندی‌ها'} onClick={async () => {
+                <button type="button" disabled={favoriteBusy} aria-busy={favoriteBusy} aria-pressed={favorited} aria-label={favorited ? 'حذف این کالا از علاقه‌مندی‌ها' : 'افزودن این کالا به علاقه‌مندی‌ها'} onClick={async (event) => { const heartSource = event.currentTarget;
                 if (favoriteBusy || !product) return;
                 const next = !favorited;
                 const key = product.dbId || product.id;
                 const ids = loadFavoriteIds().filter((x) => x !== key && x !== product.id);
                 saveFavoriteIds(next ? [...ids, key] : ids);
                 setFavorited(next);
-                if (next) setHeartBurst((v) => v + 1);
+                if (next) { setHeartBurst((v) => v + 1); void flyHeart(heartSource); }
                 toast('success', next ? 'به علاقه‌مندی‌ها اضافه شد و برای برگشت بعدی ذخیره شد.' : 'از علاقه‌مندی‌ها حذف شد.');
                 if (!authUser) return;
                 setFavoriteBusy(true);
@@ -482,12 +483,7 @@ export default function ProductDetailPage() {
                 } finally { setFavoriteBusy(false); }
               }} className={`ay-heart-btn ${heartBurst ? 'ay-heart-pop' : ''} min-h-[48px] px-2 rounded-xl border font-label text-label-sm sm:text-label-md disabled:opacity-50 active:scale-[0.98] transition-colors whitespace-nowrap flex items-center justify-center gap-1.5 ${favorited ? 'border-[#fb2c55]/60 bg-[#fb2c55]/10 text-[#fb2c55]' : 'border-outline text-pearl'}`}>
                 <span className="ay-heart-icon" aria-hidden="true">
-                  {heartBurst > 0 && favorited && (
-                    <span key={heartBurst} className="ay-heart-burst">
-                      <span className="ay-heart-burst-outline material-symbols-outlined">favorite</span>
-                      <span className="ay-heart-burst-fill material-symbols-outlined">favorite</span>
-                    </span>
-                  )}
+                  
                   <span className="ay-heart-base material-symbols-outlined text-[23px]" style={favorited ? { fontVariationSettings: "'FILL' 1" } : undefined}>favorite</span>
                 </span>
                 <span>{favorited ? 'در علاقه‌مندی‌ها' : 'علاقه‌مندی'}</span>
