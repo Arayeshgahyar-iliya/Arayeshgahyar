@@ -1683,9 +1683,9 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
    round support button beside it on the same baseline. */
 @media (max-width: 1023px) {
   .ay-mobile-dock {
-    right: calc(.625rem + var(--ay-safe-right));
-    left: calc(4.375rem + var(--ay-safe-left));
-    bottom: calc(.625rem + env(safe-area-inset-bottom, 0px));
+    right: calc(.5rem + var(--ay-safe-right));
+    left: calc(4rem + var(--ay-safe-left));
+    bottom: calc(.5rem + env(safe-area-inset-bottom, 0px));
     padding: 0;
     /* Clear brand edge in both themes: the site cyan/blue, strong enough
        that the floating dock never melts into the page behind it. */
@@ -1693,15 +1693,15 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
     border-radius: 999px;
     box-shadow: 0 14px 34px -16px rgba(0,0,0,.68), inset 0 1px 0 color-mix(in srgb, var(--color-primary) 28%, transparent);
   }
-  .ay-mobile-dock-inner { height: 54px; padding: 3px; gap: 2px; }
+  .ay-mobile-dock-inner { height: 48px; padding: 2px; gap: 1px; }
   .ay-mobile-dock .ay-bottom-link {
-    min-height: 48px;
+    min-height: 44px;
     margin: 0;
     border-radius: 999px;
     gap: 0;
   }
-  .ay-mobile-dock .ay-bottom-link svg { width: 25px; height: 25px; }
-  .ay-support-fab { left: calc(.625rem + var(--ay-safe-left)); }
+  .ay-mobile-dock .ay-bottom-link svg { width: 22px; height: 22px; }
+  .ay-support-fab { left: calc(.5rem + var(--ay-safe-left)); }
 }
 
 /* Quick order (no cart): one stable sheet on phones and desktop.
