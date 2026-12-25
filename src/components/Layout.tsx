@@ -312,6 +312,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 type="button"
                 onClick={openCartDrawer}
                 aria-label="باز کردن سبد خرید"
+                data-cart-target="header"
                 className="ay-icon-btn ay-cart-btn relative w-12 h-12 shrink-0"
               >
 <HeaderIcon name="cart" className="w-9 h-9" />

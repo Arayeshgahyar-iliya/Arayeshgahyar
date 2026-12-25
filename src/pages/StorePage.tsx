@@ -14,8 +14,30 @@ import { isPaymentSearchIntent, matchesProductSearch } from '../lib/search';
 import { buildTelegramStartUrl, resolveSiteLogo } from '../lib/telegram';
 import { IranProvinceCityFields } from '../components/IranProvinceCityFields';
 import { composeIranAddress, isValidIranProvinceCity, isValidPostalCode, normalizePostalCode, parseIranProvinceCity } from '../../shared/iranAddress';
+import { flyCartIconToHeader } from '../lib/flyToCart';
 
 const PRODUCTS_PER_PAGE = 8;
+
+function CategoryIcon({ active = false, compact = false }: { active?: boolean; compact?: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`${compact ? 'h-8 w-8 rounded-[10px]' : 'h-9 w-9 rounded-xl'} shrink-0 grid place-items-center border shadow-[inset_0_1px_0_rgba(255,255,255,.45),0_6px_16px_-8px_rgba(14,165,233,.75)] ${
+        active
+          ? 'border-white/45 bg-white/20 text-white'
+          : 'border-primary/35 bg-gradient-to-br from-primary/25 via-surface-container to-gold-verified/25 text-primary'
+      }`}
+    >
+      <svg viewBox="0 0 24 24" className={compact ? 'h-5 w-5' : 'h-[22px] w-[22px]'} fill="none" aria-hidden="true">
+        <rect x="3.5" y="3.5" width="7" height="7" rx="2" fill="currentColor" opacity="0.95" />
+        <rect x="13.5" y="3.5" width="7" height="7" rx="3.5" fill="#f59e0b" opacity="0.95" />
+        <rect x="3.5" y="13.5" width="7" height="7" rx="3.5" fill="#8b5cf6" opacity="0.9" />
+        <rect x="13.5" y="13.5" width="7" height="7" rx="2" fill="currentColor" opacity="0.55" />
+        <circle cx="17" cy="17" r="1.35" fill="#fff7ed" />
+      </svg>
+    </span>
+  );
+}
 
 export default function StorePage() {
   const {
@@ -62,7 +84,13 @@ export default function StorePage() {
   }, [categoryOpen]);
 
   const [addingId, setAddingId] = useState<string | null>(null);
+  const [addedId, setAddedId] = useState<string | null>(null);
+  const addedTimerRef = useRef<number | null>(null);
   const [cartNotice, setCartNotice] = useState<string | null>(null);
+
+  useEffect(() => () => {
+    if (addedTimerRef.current) window.clearTimeout(addedTimerRef.current);
+  }, []);
 
   const [orderingProduct, setOrderingProduct] = useState<Product | null>(null);
   const [ordName, setOrdName] = useState('');
@@ -255,12 +283,23 @@ export default function StorePage() {
     setCurrentPage(1);
   };
 
-  const handleAddToCart = async (product: Product) => {
+  const handleAddToCart = async (
+    product: Product,
+    source: HTMLElement | null = null,
+    openDrawerAfter = false,
+  ) => {
     setCartNotice(null);
     setAddingId(product.id);
     try {
       await addToCart(product.dbId || product.id, 1);
-      openCartDrawer();
+      if (openDrawerAfter) {
+        openCartDrawer();
+      } else {
+        await flyCartIconToHeader(source);
+        setAddedId(product.id);
+        if (addedTimerRef.current) window.clearTimeout(addedTimerRef.current);
+        addedTimerRef.current = window.setTimeout(() => setAddedId(null), 1900);
+      }
     } catch (err) {
       setCartNotice(err instanceof Error ? err.message : 'افزودن کالا به سبد ناموفق بود؛ دوباره تلاش کنید.');
     } finally {
@@ -554,7 +593,7 @@ export default function StorePage() {
                 className="w-full min-h-[48px] px-3.5 rounded-2xl bg-surface-container border border-outline text-pearl font-label text-label-md flex items-center justify-between gap-2 hover:border-primary focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary active:scale-[0.99] transition-transform"
               >
                 <span className="inline-flex items-center gap-2 min-w-0">
-                  <span className="material-symbols-outlined text-[19px] text-primary shrink-0" aria-hidden="true">category</span>
+                  <CategoryIcon />
                   <span className="truncate">دسته‌بندی: {categoryFilter === 'all' ? 'همه دسته‌ها' : availableCategories.find((c) => c.id === categoryFilter)?.label || categoryFilter}</span>
                   <span className="font-body text-[11px] opacity-75 tabular-nums shrink-0">({toFaDigits(categoryFilter === 'all' ? products.length : availableCategories.find((c) => c.id === categoryFilter)?.count ?? 0)})</span>
                 </span>
@@ -574,7 +613,7 @@ export default function StorePage() {
                         className={`w-full min-h-[48px] px-3 rounded-xl font-label text-label-md flex items-center justify-between gap-2 text-right ${active ? 'bg-primary text-on-primary' : 'text-pearl hover:bg-surface-container'}`}
                       >
                         <span className="inline-flex items-center gap-2 min-w-0">
-                          <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">{cat.id === 'all' ? 'grid_view' : 'category'}</span>
+                          <CategoryIcon active={active} compact />
                           <span className="truncate">{cat.label}</span>
                         </span>
                         <span className="inline-flex items-center gap-1.5 shrink-0">
@@ -712,6 +751,7 @@ export default function StorePage() {
                               >
                                 {product.name}
                               </Link>
+                              <div data-no-card-link className="relative z-[2] cursor-default select-text">
                               <div className="flex items-center justify-between gap-2 flex-wrap">
                                 <div className="flex flex-col">
                                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -735,6 +775,7 @@ export default function StorePage() {
                               <p className="font-label text-[11px] sm:text-label-sm text-on-surface-variant truncate">
                                 {isWarehouse ? 'ارسال مستقیم از انبار مرکزی' : `تحویل در ${product.sellerName}`}
                               </p>
+                              </div>
                             </div>
                           </div>
                           <div className="relative z-[2] p-2.5 pt-0 sm:p-3.5 sm:pt-0 flex flex-col gap-1.5">
@@ -743,18 +784,20 @@ export default function StorePage() {
                               data-product-action="cart"
                               disabled={outOfStock || addingId === product.id}
                               aria-busy={addingId === product.id}
-                              onClick={() => void handleAddToCart(product)}
-                              className="btn-cta-emerald w-full min-w-0 min-h-[48px] px-2 rounded-xl font-label font-bold text-label-md flex items-center justify-center gap-1.5 text-center disabled:opacity-50 active:scale-[0.98] transition-transform"
+                              onClick={(event) => void handleAddToCart(product, event.currentTarget)}
+                              className={`${addedId === product.id ? 'ay-cart-success ay-cart-added' : 'btn-cta-emerald'} w-full min-w-0 min-h-[48px] px-2 rounded-xl font-label font-bold text-label-md flex items-center justify-center gap-1.5 text-center disabled:opacity-50 active:scale-[0.98] transition`}
                             >
-                              <span className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,.45)]" aria-hidden="true">
-                                <span className="material-symbols-outlined text-[23px] leading-none">shopping_bag</span>
+                              <span data-cart-icon className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,.45)]" aria-hidden="true">
+                                <span className="material-symbols-outlined text-[23px] leading-none">{addedId === product.id ? 'check_circle' : 'shopping_bag'}</span>
                               </span>
-                              <span className="truncate">
+                              <span className="truncate" aria-live="polite">
                                 {outOfStock
                                   ? 'ناموجود'
                                   : addingId === product.id
                                     ? 'در حال افزودن…'
-                                    : 'افزودن به سبد'}
+                                    : addedId === product.id
+                                      ? 'اضافه شد'
+                                      : 'افزودن به سبد'}
                               </span>
                             </button>
                             <button
@@ -764,7 +807,7 @@ export default function StorePage() {
                               aria-busy={addingId === product.id}
                               aria-label={`پرداخت ${product.name} در ربات تلگرام`}
                               title={telegramLabel}
-                              onClick={() => void handleAddToCart(product)}
+                              onClick={(event) => void handleAddToCart(product, event.currentTarget, true)}
                               className="btn-cta-telegram w-full min-w-0 min-h-[46px] px-2 rounded-xl font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1.5 text-center disabled:opacity-50 active:scale-[0.98] transition-transform"
                             >
                               <span>پرداخت</span>
