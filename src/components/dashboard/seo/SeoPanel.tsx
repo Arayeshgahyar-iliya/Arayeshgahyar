@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArticlesIcon } from '../../ArticlesIcon';
 import { Link } from 'react-router-dom';
 import { StatusAlert } from '../../StatusAlert';
 import { GoogleLogo } from '../../GoogleLogo';
@@ -156,7 +157,7 @@ export function SeoPanel() {
                       : 'bg-white text-slate-700 hover:bg-teal-50 hover:text-teal-800'
                   }`}
                 >
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">{t.icon}</span>
+                  {t.id === 'articles' ? <ArticlesIcon className="w-6 h-6" /> : <span className="material-symbols-outlined text-title-md" aria-hidden="true">{t.icon}</span>}
                   {t.label}
                 </button>
               );
