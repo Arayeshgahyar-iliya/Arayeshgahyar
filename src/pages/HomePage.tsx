@@ -812,7 +812,7 @@ export function HomePage() {
                   const inCart = cartToggle.qtyOf(product) > 0;
                   const busyHere = cartToggle.busyOf(product);
                   const animHere = cartToggle.directionOf(product);
-                  const iconGone = animHere === 'add' ? false : animHere === 'remove' ? true : inCart;
+                  const iconGone = animHere ? false : inCart;
                   return (
                     <article
                       key={product.id}
