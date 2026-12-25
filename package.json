@@ -10,10 +10,11 @@
     "preview": "vite preview",
     "clean": "rm -rf dist .local-dev",
     "lint": "tsc --noEmit && tsc -p api/tsconfig.json --noEmit",
-    "test": "tsx --test tests/api.integration.test.ts tests/telegram.payment.test.ts tests/security.regression.test.ts tests/panel-tool-search.test.ts tests/telegram.features.test.ts tests/telegram.load.test.ts tests/discount-codes.test.ts tests/theme.test.ts tests/seo.test.ts tests/responsive-layout.test.ts tests/telegram.guard.test.ts tests/atomic-resources.test.ts tests/bot-load-attack.test.ts tests/bot-heavy-attack.test.ts tests/benefit-risk.test.ts",
+    "test": "tsx --test tests/api.integration.test.ts tests/telegram.payment.test.ts tests/security.regression.test.ts tests/panel-tool-search.test.ts tests/telegram.features.test.ts tests/telegram.load.test.ts tests/discount-codes.test.ts tests/theme.test.ts tests/seo.test.ts tests/responsive-layout.test.ts tests/telegram.guard.test.ts tests/atomic-resources.test.ts tests/bot-load-attack.test.ts tests/bot-heavy-attack.test.ts tests/benefit-risk.test.ts tests/video-hardening-backend.test.ts tests/video-hardening-frontend.test.ts tests/text-receipt-avatar-ui.test.ts",
     "check:links": "node scripts/check-links.mjs",
     "sitemap:generate": "node scripts/generate-sitemap.mjs",
-    "postbuild": "node -e \"require('fs').copyFileSync('dist/index.html','dist/miniapp.html')\""
+    "postbuild": "node -e \"require('fs').copyFileSync('dist/index.html','dist/miniapp.html')\"",
+    "check:security": "node scripts/check-security.mjs"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",

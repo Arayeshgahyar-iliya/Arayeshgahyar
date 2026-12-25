@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { PageGate } from './components/PageGate';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AppProvider } from './context/AppContext';
+import { ToastProvider } from './components/Toast';
 import { PORTAL_ROUTES, ROUTES } from './lib/routes';
 import { applyImageAlts, getSeoConfig, type PublicSeoConfig } from './lib/seo';
 import { HomePage } from './pages/HomePage';
@@ -398,6 +399,7 @@ export function App() {
   return (
     <AppErrorBoundary>
       <AppProvider>
+        <ToastProvider>
         <BrowserRouter>
           <ScrollToTop />
           <RouteMeta />
@@ -633,6 +635,7 @@ export function App() {
             </Routes>
           </Suspense>
         </BrowserRouter>
+        </ToastProvider>
       </AppProvider>
     </AppErrorBoundary>
   );

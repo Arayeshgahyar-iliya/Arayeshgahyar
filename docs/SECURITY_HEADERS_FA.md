@@ -46,3 +46,28 @@
 نکته: تا وقتی این قاعده ساخته نشود، سایت با CSP متا کار می‌کند ولی ضدکلیک‌جکینگ
 (`frame-ancestors`) و کش طولانی فرانت فعال نیست. هیچ‌کدام از این‌ها نیازمند
 سرویس خارجی، کارت بانکی یا تغییر محل استقرار نیست.
+
+
+## حمله مرد میانی (MITM) — تنظیمات مالک در Cloudflare
+
+در کد اعمال شده: API تولیدی فقط روی `arayeshgahyar.ir` و `www.arayeshgahyar.ir`
+پاسخ می‌دهد؛ Origin فقط دو نشانی دقیق HTTPS است؛ به `X-Forwarded-For`،
+`X-Forwarded-Host` و Host جعلی اعتماد نمی‌شود؛ کوکی نشست `__Host-` و
+Secure/HttpOnly/SameSite است؛ CSP فرانت `upgrade-insecure-requests` دارد؛
+اسکریپت خارجی تلگرام در مینی‌اپ حذف و امضای initData در سرور بررسی می‌شود؛
+تغییرمسیر ایمیل فقط به میزبان دقیق گوگل و فقط HTTPS دنبال می‌شود.
+
+این موارد دست مالک است و بدون تأیید او در تولید تغییر نکرده‌اند:
+1. SSL/TLS → Overview: حالت **Full (Strict)**.
+2. SSL/TLS → Edge Certificates: **Always Use HTTPS = On**،
+   **Minimum TLS Version = 1.2** (یا 1.3 اگر کاربران مشکلی ندارند)،
+   **Automatic HTTPS Rewrites = On**.
+3. SSL/TLS → Edge Certificates → HSTS: فعال با max-age حداقل ۶ ماه و
+   includeSubDomains؛ **preload را فعلاً نزنید** تا همه زیردامنه‌ها آماده باشند.
+4. DNS: **DNSSEC = On** و ثبت DS نزد ثبت‌کننده دامنه.
+5. Workers: اگر مسیر `workers.dev` برای `arayeshgahyar-api` لازم نیست،
+   آن را غیرفعال کنید تا درِ جانبی دور Cloudflare/WAF بسته شود.
+6. Security → WAF/Rate limiting: برای `/api/v1/auth/*` و
+   `/api/v1/telegram/webhook` محدودیت نرخ لبه بگذارید؛ وب‌هوک همچنان
+   با سکرت تلگرام در سرور بررسی می‌شود.
+7. Transform Rule هدرها و کش، طبق بخش بالا.

@@ -40,7 +40,7 @@ export function isValidAppsScriptUrl(rawUrl: string | undefined): boolean {
   if (!clean) return false;
   try {
     const parsed = new URL(clean);
-    if (parsed.protocol !== 'https:') return false;
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) return false;
     return (
       parsed.hostname === 'script.google.com' ||
       parsed.hostname === 'script.googleusercontent.com'
@@ -138,7 +138,7 @@ export async function sendOtpEmail(
         headers: {
           'Content-Type': 'text/plain;charset=utf-8',
         },
-        redirect: 'follow',
+        redirect: 'manual',
         body: JSON.stringify({
           secret: (env.EMAIL_WEBHOOK_SECRET || env.EMAIL_API_KEY || '').trim(),
           to: params.to,
@@ -155,7 +155,21 @@ export async function sendOtpEmail(
         }),
       });
 
-      if (!res.ok) {
+      // Apps Script answers with a redirect to script.googleusercontent.com.
+      // Follow it manually and only over HTTPS to that exact Google host:
+      // a downgrade or off-host redirect (MITM / compromised relay) is refused
+      // and the OTP secret is never re-sent to the redirect target.
+      let finalRes = res;
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get('location') ?? '';
+        let target: URL | null = null;
+        try { target = new URL(location); } catch { target = null; }
+        if (!target || target.protocol !== 'https:' || target.hostname !== 'script.googleusercontent.com') {
+          return { sent: false, provider, reason: 'provider_error', messageFa: 'مسیر پاسخ سرویس ایمیل امن نیست؛ پیام ارسال نشد.' };
+        }
+        finalRes = await fetch(target.toString(), { method: 'GET', redirect: 'manual' });
+      }
+      if (!finalRes.ok) {
         return {
           sent: false,
           provider,
@@ -164,7 +178,7 @@ export async function sendOtpEmail(
         };
       }
 
-      const raw = await res.text();
+      const raw = await finalRes.text();
       if (raw.trim().startsWith('{')) {
         try {
           const parsed = JSON.parse(raw) as {

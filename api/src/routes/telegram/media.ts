@@ -158,19 +158,37 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
     }
     const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', sanitized.bytes as BufferSource)))
       .map((b) => b.toString(16).padStart(2, '0')).join('');
+    // Duplicate protection is by image CONTENT (sanitized sha256), not
+    // just Telegram's file id: the same receipt photo re-uploaded as a
+    // new file, or sent for another order/by another user, is blocked
+    // while a pending/approved claim exists. A REJECTED receipt does
+    // not block a legitimate new attempt with the same image.
     const duplicate = await c.env.DB.prepare(
-      `SELECT id FROM payment_receipts WHERE file_unique_id = ?`
+      `SELECT id FROM payment_receipts
+        WHERE status IN ('pending', 'approved')
+          AND (file_unique_id = ? OR stored_sha256 = ?)
+        LIMIT 1`
     )
-      .bind(String(receiptFile.file_unique_id))
+      .bind(String(receiptFile.file_unique_id), sha)
       .first();
     if (duplicate) {
       return reply(
         c,
         chatId,
-        'این رسید قبلاً ثبت شده است و نمی‌توان آن را دوباره ارسال کرد. اگر واریز جدیدی انجام داده‌اید، عکس رسید جدید را بفرستید.',
-        mainMenu(c)
+        '⛔ این عکس رسید قبلاً ثبت شده است و نمی‌توان آن را دوباره ارسال کرد؛ هر رسید فقط برای یک سفارش قابل استفاده است. اگر واریز جدیدی انجام داده‌اید، عکس رسید جدید را بفرستید.',
+        mainMenu(c), undefined, { fresh: true }
       );
     }
+    // file_unique_id still has a legacy global UNIQUE: if this exact
+    // Telegram file was rejected before, store the new attempt under a
+    // suffixed id so the rejection does not block it forever. The
+    // sha256 partial unique index (0032) remains the real guard.
+    const rejectedSameFile = await c.env.DB.prepare(
+      `SELECT id FROM payment_receipts WHERE file_unique_id = ? AND status = 'rejected' LIMIT 1`
+    ).bind(String(receiptFile.file_unique_id)).first();
+    const storedFileUniqueId = rejectedSameFile
+      ? `${String(receiptFile.file_unique_id)}#retry-${newUlid()}`
+      : String(receiptFile.file_unique_id);
     const pendingReceipt = await c.env.DB.prepare(
       `SELECT id FROM payment_receipts WHERE order_group_id = ? AND status = 'pending' LIMIT 1`
     )
@@ -193,12 +211,13 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
             stored_sha256, image_width, image_height)
          SELECT ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?
          WHERE NOT EXISTS (SELECT 1 FROM payment_attempts pa WHERE pa.order_group_id = ? AND pa.status = 'pending' AND pa.created_at >= datetime('now','-30 minutes'))
-           AND NOT EXISTS (SELECT 1 FROM payment_receipts pr WHERE pr.order_group_id = ? AND pr.status = 'pending')`
+           AND NOT EXISTS (SELECT 1 FROM payment_receipts pr WHERE pr.order_group_id = ? AND pr.status = 'pending')
+           AND NOT EXISTS (SELECT 1 FROM payment_receipts pr2 WHERE pr2.stored_sha256 = ? AND pr2.status IN ('pending', 'approved'))`
       ).bind(
         receiptId, groupId, telegramUserId,
-        String(receiptFile.file_id), String(receiptFile.file_unique_id),
+        String(receiptFile.file_id), storedFileUniqueId,
         'photo', receiptNow, sanitized.filename, sanitized.mime,
-        sanitized.bytes.length, sha, sanitized.width, sanitized.height, groupId, groupId
+        sanitized.bytes.length, sha, sanitized.width, sanitized.height, groupId, groupId, sha
       ),
       ...Array.from({ length: Math.ceil(sanitized.bytes.length / (192 * 1024)) }, (_, i) =>
         c.env.DB.prepare(
@@ -214,24 +233,39 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
         ).bind(receiptNow, groupId, receiptId),
       ]);
       if (receiptBatch[0].meta.changes !== 1) {
+        // Exactly one concurrent claim wins; say which guard stopped us.
+        const dupNow = await c.env.DB.prepare(
+          `SELECT id FROM payment_receipts
+            WHERE stored_sha256 = ? AND status IN ('pending', 'approved') LIMIT 1`
+        ).bind(sha).first().catch(() => null);
+        if (dupNow) {
+          return reply(c, chatId, '⛔ این عکس رسید قبلاً ثبت شده است و نمی‌توان آن را دوباره ارسال کرد؛ هر رسید فقط برای یک سفارش قابل استفاده است. اگر واریز جدیدی انجام داده‌اید، عکس رسید جدید را بفرستید.', mainMenu(c), undefined, { fresh: true });
+        }
+        const pendingNow = await c.env.DB.prepare(
+          `SELECT id FROM payment_receipts WHERE order_group_id = ? AND status = 'pending' LIMIT 1`
+        ).bind(groupId).first().catch(() => null);
+        if (pendingNow) return reply(c, chatId, 'یک رسید برای این سفارش در انتظار بررسی است؛ نتیجه آن به شما اطلاع داده می‌شود.', mainMenu(c));
         return reply(c, chatId, 'پرداخت دیگری برای این سفارش در حال انجام است؛ رسید هم‌زمان پذیرفته نمی‌شود.', mainMenu(c));
       }
     } catch {
-      // Concurrent duplicate (same file_unique_id): UNIQUE constraint is
-      // the real guard; answer as duplicate instead of a 500 that
-      // Telegram would retry into the update-dedupe void.
+      // Concurrent duplicate: the stored_sha256 partial UNIQUE index
+      // (0032) is the atomic backstop; answer as duplicate instead of a
+      // 500 that Telegram would retry into the update-dedupe void.
       const dup = await c.env.DB.prepare(
-        `SELECT id FROM payment_receipts WHERE file_unique_id = ?`
+        `SELECT id FROM payment_receipts
+          WHERE status IN ('pending', 'approved')
+            AND (file_unique_id = ? OR stored_sha256 = ?)
+          LIMIT 1`
       )
-        .bind(String(receiptFile.file_unique_id))
+        .bind(String(receiptFile.file_unique_id), sha)
         .first()
         .catch(() => null);
       if (dup) {
         return reply(
           c,
           chatId,
-          'این رسید قبلاً ثبت شده است و نمی‌توان آن را دوباره ارسال کرد. اگر واریز جدیدی انجام داده‌اید، عکس رسید جدید را بفرستید.',
-          mainMenu(c)
+          '⛔ این عکس رسید قبلاً ثبت شده است و نمی‌توان آن را دوباره ارسال کرد؛ هر رسید فقط برای یک سفارش قابل استفاده است. اگر واریز جدیدی انجام داده‌اید، عکس رسید جدید را بفرستید.',
+          mainMenu(c), undefined, { fresh: true }
         );
       }
       const pendingNow = await c.env.DB.prepare(

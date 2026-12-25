@@ -603,10 +603,10 @@ export async function reviewPaymentReceipt(
 ): Promise<ReceiptReviewResult> {
   const receipt = await db
     .prepare(
-      `SELECT id, order_group_id, telegram_user_id, status, file_unique_id, stored_sha256 FROM payment_receipts WHERE id = ?`
+      `SELECT id, order_group_id, telegram_user_id, status, file_unique_id, stored_sha256, text_tracking_hash FROM payment_receipts WHERE id = ?`
     )
     .bind(receiptId)
-    .first<{ id: string; order_group_id: string; telegram_user_id: string; status: string; file_unique_id: string | null; stored_sha256: string | null }>();
+    .first<{ id: string; order_group_id: string; telegram_user_id: string; status: string; file_unique_id: string | null; stored_sha256: string | null; text_tracking_hash: string | null }>();
   if (!receipt) return { ok: false, error: 'not_found' };
   if (receipt.status !== 'pending') return { ok: false, error: 'already_reviewed' };
   if (decision === 'approved') {
@@ -664,9 +664,9 @@ export async function reviewPaymentReceipt(
         )
         .bind(receipt.order_group_id),
     ]);
-    if (pepper && (receipt.stored_sha256 || receipt.file_unique_id)) {
+    if (pepper && (receipt.stored_sha256 || receipt.text_tracking_hash || receipt.file_unique_id)) {
       await recordReceiptRiskSignal(db, receipt.order_group_id,
-        receipt.stored_sha256 || receipt.file_unique_id!, pepper).catch(() => undefined);
+        receipt.stored_sha256 || receipt.text_tracking_hash || receipt.file_unique_id!, pepper).catch(() => undefined);
     }
   } else {
     await db.batch([

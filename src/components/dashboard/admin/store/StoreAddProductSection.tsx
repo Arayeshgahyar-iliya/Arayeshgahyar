@@ -376,7 +376,7 @@ export function StoreAddProductSection({
                         setNewSupply(val);
                         setNewCommission(val === 'partner' ? String(configuredCommissionRate) : '0');
                       }}
-                      className="min-h-[42px] px-3.5 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface"
+                      className="min-h-[44px] px-3.5 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface"
                     >
                       <option value="warehouse">انبار مرکزی آرایشگاه‌یار (کمیسیون صفر)</option>
                       <option value="partner">
@@ -395,7 +395,7 @@ export function StoreAddProductSection({
                           required
                           value={newSellerId}
                           onChange={(e) => setNewSellerId(e.target.value)}
-                          className="min-h-[42px] px-3.5 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface"
+                          className="min-h-[44px] px-3.5 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface"
                         >
                           {salons.map((s) => (
                             <option key={String(s.id)} value={String(s.id)}>
@@ -423,7 +423,7 @@ export function StoreAddProductSection({
                           max={50}
                           value={newCommission}
                           onChange={(e) => setNewCommission(e.target.value)}
-                          className="min-h-[42px] px-3.5 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface tabular-nums"
+                          className="min-h-[44px] px-3.5 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface tabular-nums"
                         />
                         <span className="font-body text-[11px] text-on-surface-variant">
                           به‌طور خودکار از نرخ کمیسیون پیش‌فرض تنظیمات شما خوانده شده است.
@@ -440,11 +440,9 @@ export function StoreAddProductSection({
                       <button
                         type="button"
                         onClick={() => {
-                          if (data?.nextProductSku && newSku !== data.nextProductSku) {
-                            setNewSku(data.nextProductSku);
-                          } else {
-                            setNewSku(`AY-${Math.floor(1000 + Math.random() * 9000)}`);
-                          }
+                          // Codes are assigned atomically by the server; the
+                          // browser never invents a product code.
+                          setNewSku(data?.nextProductSku ?? '');
                         }}
                         className="font-label text-[11px] text-primary hover:underline"
                       >
@@ -457,7 +455,7 @@ export function StoreAddProductSection({
                       value={newSku}
                       onChange={(e) => setNewSku(e.target.value)}
                       placeholder={data?.nextProductSku || 'AY-1001'}
-                      className="min-h-[42px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-xl text-on-surface font-mono"
+                      className="min-h-[44px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-xl text-on-surface font-mono"
                     />
                     <span className="font-body text-[11px] text-on-surface-variant">
                       اگر خالی بگذارید، سرور به‌صورت خودکار کد یکتا می‌سازد.

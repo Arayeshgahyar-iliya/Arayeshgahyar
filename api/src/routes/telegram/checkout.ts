@@ -20,6 +20,9 @@ import {
 } from '../../discounts';
 import type { AppContext } from '../../types';
 import { generateUniqueCode } from '../../codes';
+import {
+  checkoutGuardDelete, checkoutGuardInsert, stockAvailableCondition,
+} from '../../checkoutGuard';
 import { linkedUserId, savedAddresses } from './account';
 import { cartLines, getCartDiscount, evaluateCartDiscount } from './cart';
 import {
@@ -320,30 +323,9 @@ export async function createBotOrder(
     }
   }
   const discountAmount = discountReservation?.discountAmount ?? 0;
-  // Atomic conditional stock decrement per physical item; roll back any
-  // earlier decrements if a later item runs out mid-checkout.
-  const decremented: Array<{ id: string; quantity: number }> = [];
-  for (const { p, quantity } of products) {
-    if (p.delivery_type !== 'physical') continue;
-    const dec = await c.env.DB.prepare(
-      `UPDATE products SET stock_qty = stock_qty - ?, popularity = popularity + 1, updated_at = ?
-        WHERE id = ? AND is_active = 1 AND deleted_at IS NULL AND stock_qty >= ?`
-    ).bind(quantity, now, p.id, quantity).run();
-    if (dec.meta.changes !== 1) {
-      for (const d of decremented) {
-        await c.env.DB.prepare(
-          `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ? AND delivery_type = 'physical'`
-        ).bind(d.quantity, nowUtcIso(), d.id).run().catch(() => undefined);
-      }
-      if (discountReservation) {
-        await rollbackDiscountReservation(c.env.DB, discountReservation);
-      }
-      await setState(c, telegramUserId, {});
-      return reply(c, chatId, `موجودی «${p.name}» هم‌اکنون کافی نیست؛ کاربر دیگری همین لحظه آن را رزرو کرد. سفارش شما ثبت نشد و مبلغی کم نشد.`, mainMenu(c));
-    }
-    decremented.push({ id: p.id, quantity });
-  }
-
+  // Stock decrement + order creation commit in ONE batch below
+  // (checkoutGuard.ts): no crash window can leak inventory without
+  // an order, and no order can exist without its stock claim.
   let subtotal = 0;
   let hasPhysical = false;
   const lines = products.map(({ p, quantity }) => {
@@ -375,6 +357,9 @@ export async function createBotOrder(
   ).bind(telegramUserId).first<{ linked_user_id: string | null }>();
   const guestSessionId = linked?.linked_user_id ? null : `tg:${telegramUserId}`;
 
+  const stockCond = stockAvailableCondition(
+    lines.filter((l) => l.p.delivery_type === 'physical')
+      .map((l) => ({ productId: l.p.id, quantity: l.quantity })));
   try {
     const statements = [
       c.env.DB.prepare(
@@ -383,12 +368,21 @@ export async function createBotOrder(
             discount_amount, total_amount, delivery_method, delivery_address,
             customer_name, customer_phone, payment_status, payment_expires_at, created_at,
             discount_code_id, discount_code_text)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'city_courier', ?, ?, ?, 'unpaid', ?, ?, ?, ?)`
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, 'city_courier', ?, ?, ?, 'unpaid', ?, ?, ?, ?
+          WHERE ${stockCond.sql}`
       ).bind(groupId, groupCode, linked?.linked_user_id ?? null, guestSessionId,
         subtotal, shippingFee, discountAmount, total, address, customerName, phone,
         paymentExpiresAt, now,
         discountReservation?.discountCodeId ?? null,
-        discountReservation?.code ?? null),
+        discountReservation?.code ?? null, ...stockCond.binds),
+      // Aborts (rolls back) the whole batch if the group was skipped
+      // because stock ran out; deleted again at the end of the batch.
+      checkoutGuardInsert(c.env.DB, groupId),
+      ...lines.filter((l) => l.p.delivery_type === 'physical').map((l) =>
+        c.env.DB.prepare(
+          `UPDATE products SET stock_qty = stock_qty - ?, popularity = popularity + 1, updated_at = ?
+            WHERE id = ? AND is_active = 1 AND deleted_at IS NULL AND stock_qty >= ?`
+        ).bind(l.quantity, now, l.p.id, l.quantity)),
     ];
     for (const l of lines) {
       statements.push(
@@ -437,18 +431,26 @@ export async function createBotOrder(
           .bind(telegramUserId)
       );
     }
+    statements.push(checkoutGuardDelete(c.env.DB, groupId));
     await c.env.DB.batch(statements);
   } catch (err) {
-    for (const d of decremented) {
-      await c.env.DB.prepare(
-        `UPDATE products SET stock_qty = stock_qty + ?, updated_at = ? WHERE id = ? AND delivery_type = 'physical'`
-      ).bind(d.quantity, nowUtcIso(), d.id).run().catch(() => undefined);
-    }
+    // One transaction: stock/order either all committed or all rolled
+    // back. Only the pre-batch discount reservation is handed back.
     if (discountReservation) {
       await rollbackDiscountReservation(c.env.DB, discountReservation);
     }
     await setState(c, telegramUserId, {}).catch(() => undefined);
-    return reply(c, chatId, 'ثبت سفارش انجام نشد؛ موجودی و کد تخفیف برگردانده شد. لطفاً دوباره تلاش کنید.', mainMenu(c));
+    for (const l of lines) {
+      if (l.p.delivery_type !== 'physical') continue;
+      const fresh = await c.env.DB.prepare(
+        `SELECT stock_qty, is_active, deleted_at FROM products WHERE id = ?`
+      ).bind(l.p.id).first<{ stock_qty: number; is_active: number; deleted_at: string | null }>()
+        .catch(() => null);
+      if (!fresh || fresh.is_active !== 1 || fresh.deleted_at || fresh.stock_qty < l.quantity) {
+        return reply(c, chatId, `موجودی «${l.p.name}» هم‌اکنون کافی نیست؛ کاربر دیگری همین لحظه آن را رزرو کرد. سفارش شما ثبت نشد و مبلغی کم نشد.`, mainMenu(c));
+      }
+    }
+    return reply(c, chatId, 'ثبت سفارش انجام نشد؛ موجودی کم نشد و کد تخفیف برگردانده شد. لطفاً دوباره تلاش کنید.', mainMenu(c));
   }
 
   await writeAuditLog(c, {

@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { StatusAlert } from '../../StatusAlert';
+import { ConfirmDialog } from '../../ConfirmDialog';
+import { SlideOver } from '../../SlideOver';
 import { useApp } from '../../../context/AppContext';
 import { formatToman, toFaDigits } from '../../../data/mockData';
 import { apiFetch, formatJalaliDateTime } from '../../../lib/api';
@@ -32,6 +34,14 @@ interface ReceiptRow {
   customer_name: string;
   customer_phone: string;
   order_code: string;
+  receipt_type?: string;
+  text_tracking?: string | null;
+  text_tracking_masked?: string | null;
+  text_amount_toman?: number | null;
+  text_paid_at?: string | null;
+  text_card_last4?: string | null;
+  text_risk_score?: number | null;
+  text_risk_reasons?: string | null;
 }
 
 const RECEIPT_STATUS_FA: Record<string, string> = {
@@ -63,6 +73,8 @@ export function CardPaymentPanel() {
   const [managerInvite, setManagerInvite] = useState<string | null>(null);
   const [managerBusy, setManagerBusy] = useState(false);
   const [channelEntryUrl, setChannelEntryUrl] = useState<string | null>(null);
+  const [confirmTextApprove, setConfirmTextApprove] = useState<ReceiptRow | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -355,7 +367,7 @@ export function CardPaymentPanel() {
             {receipts.map((receipt) => (
               <li
                 key={receipt.id}
-                className="rounded-xl border border-outline-variant bg-surface-container p-4 flex flex-col gap-3"
+                className={`rounded-xl border bg-surface-container p-4 flex flex-col gap-3 ${detailId === receipt.id ? 'border-primary ring-1 ring-primary/50' : 'border-outline-variant'}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-label text-label-lg text-pearl">
@@ -368,14 +380,31 @@ export function CardPaymentPanel() {
                 <p className="font-body text-body-md text-on-surface-variant">
                   مشتری: {receipt.customer_name} — {toFaDigits(receipt.customer_phone)}
                 </p>
-                <a
-                  href={`/api/v1/admin/payment-receipts/${encodeURIComponent(receipt.id)}/image`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-label text-label-md text-primary underline underline-offset-4"
-                >
-                  مشاهده تصویر رسید
-                </a>
+                <button type="button" onClick={() => setDetailId(receipt.id)}
+                  className="self-start min-h-[44px] px-4 rounded-xl border border-outline text-pearl font-label text-label-md">
+                  مشاهده جزئیات کنار فهرست ‹
+                </button>
+{receipt.receipt_type === 'text' ? (
+                  <div className="rounded-xl border border-amber-400/50 bg-amber-400/10 p-3 grid gap-1.5 font-body text-body-md">
+                    <p className="font-bold">✍️ رسید متنی — فقط ادعای پرداخت است، پرداخت را خودکار تأیید نمی‌کند.</p>
+                    <p>شماره پیگیری: <b dir="ltr" className="tabular-nums">{receipt.text_tracking ?? receipt.text_tracking_masked ?? '—'}</b></p>
+                    <p>مبلغ اعلامی: <b>{receipt.text_amount_toman != null ? formatToman(receipt.text_amount_toman) : '—'}</b>
+                      {receipt.text_paid_at ? ` · ساعت واریز اعلامی: ${formatJalaliDateTime(receipt.text_paid_at)}` : ''}
+                      {receipt.text_card_last4 ? ` · چهار رقم آخر کارت مشتری: ${toFaDigits(receipt.text_card_last4)}` : ''}</p>
+                    <p>امتیاز خطر: <b>{toFaDigits(receipt.text_risk_score ?? 0)} از ۱۰۰</b>
+                      {receipt.text_risk_reasons ? ` (${receipt.text_risk_reasons})` : ''}</p>
+                    <p className="text-on-surface-variant">قبل از تأیید، شماره پیگیری و مبلغ را با صورت‌حساب بانک خودتان تطبیق دهید.</p>
+                  </div>
+                ) : (
+                  <a
+                    href={`/api/v1/admin/payment-receipts/${encodeURIComponent(receipt.id)}/image`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-label text-label-md text-primary underline underline-offset-4 min-h-[44px] inline-flex items-center"
+                  >
+                    مشاهده تصویر رسید
+                  </a>
+                )}
                 {receipt.status === 'pending' && canReview && (
                   <div className="flex flex-col gap-3">
                     <label className="flex flex-col gap-1.5">
@@ -391,7 +420,7 @@ export function CardPaymentPanel() {
                       <button
                         type="button"
                         disabled={busyId === receipt.id}
-                        onClick={() => void review(receipt, 'approved')}
+                        onClick={() => receipt.receipt_type === 'text' ? setConfirmTextApprove(receipt) : void review(receipt, 'approved')}
                         className="min-h-[46px] px-6 rounded-xl bg-emerald-500 text-white font-label text-label-lg disabled:opacity-60"
                       >
                         تأیید پرداخت
@@ -417,6 +446,51 @@ export function CardPaymentPanel() {
           </ul>
         )}
       </section>
+{detailId && (() => {
+        const idx = receipts.findIndex((r) => r.id === detailId);
+        const receipt = receipts[idx];
+        if (!receipt) return null;
+        return (
+          <SlideOver title={`جزئیات رسید سفارش ${receipt.order_code}`}
+            onClose={() => setDetailId(null)}
+            onPrev={() => idx > 0 && setDetailId(receipts[idx - 1].id)}
+            onNext={() => idx < receipts.length - 1 && setDetailId(receipts[idx + 1].id)}
+            hasPrev={idx > 0} hasNext={idx < receipts.length - 1}>
+            <div className="ay-settings-group">
+              <p className="ay-settings-group-title">سفارش و مشتری</p>
+              <p className="ay-settings-row">مبلغ سفارش<span className="ay-settings-value">{formatToman(receipt.total_amount)}</span></p>
+              <p className="ay-settings-row">وضعیت<span className="ay-settings-value">{RECEIPT_STATUS_FA[receipt.status]}</span></p>
+              <p className="ay-settings-row">مشتری<span className="ay-settings-value">{receipt.customer_name}</span></p>
+              <p className="ay-settings-row">ثبت رسید<span className="ay-settings-value">{formatJalaliDateTime(receipt.created_at)}</span></p>
+            </div>
+            {receipt.receipt_type === 'text' ? (
+              <div className="rounded-xl border border-amber-400/50 bg-amber-400/10 p-4 grid gap-2">
+                <p className="font-bold">✍️ رسید متنی — فقط ادعای پرداخت</p>
+                <p>شماره پیگیری: <b dir="ltr">{receipt.text_tracking ?? receipt.text_tracking_masked ?? '—'}</b></p>
+                <p>مبلغ اعلامی: {receipt.text_amount_toman != null ? formatToman(receipt.text_amount_toman) : '—'}</p>
+                <p>امتیاز خطر: {toFaDigits(receipt.text_risk_score ?? 0)} از ۱۰۰</p>
+                <p className="text-on-surface-variant">قبل از تأیید با صورت‌حساب بانک تطبیق دهید؛ فهرست و جای شما حفظ شده است.</p>
+              </div>
+            ) : (
+              <a href={`/api/v1/admin/payment-receipts/${encodeURIComponent(receipt.id)}/image`}
+                target="_blank" rel="noopener noreferrer"
+                className="min-h-[48px] px-5 rounded-xl bg-primary text-on-primary font-bold inline-flex items-center justify-center">
+                مشاهده تصویر رسید
+              </a>
+            )}
+          </SlideOver>
+        );
+      })()}
+      {confirmTextApprove && (
+        <ConfirmDialog
+          title={`تأیید پرداخت سفارش ${confirmTextApprove.order_code}؟`}
+          body={`رسید متنی فقط ادعای پرداخت است. شماره پیگیری ${confirmTextApprove.text_tracking ?? confirmTextApprove.text_tracking_masked ?? ''} و مبلغ ${confirmTextApprove.text_amount_toman != null ? formatToman(confirmTextApprove.text_amount_toman) : ''} را با صورت‌حساب بانک تطبیق داده‌اید؟ با تأیید، سفارش پرداخت‌شده می‌شود.`}
+          confirmLabel="بله، با بانک تطبیق دادم؛ تأیید کن"
+          cancelLabel="نه، هنوز بررسی می‌کنم"
+          onCancel={() => setConfirmTextApprove(null)}
+          onConfirm={() => { const r = confirmTextApprove; setConfirmTextApprove(null); void review(r, 'approved'); }}
+        />
+      )}
     </div>
   );
 }

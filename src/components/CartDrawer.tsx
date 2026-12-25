@@ -495,6 +495,12 @@ export function CartDrawer() {
                       : formatToman(appliedDiscount ? appliedDiscount.shippingFee : shippingPreview)}
                   </span>
                 </div>
+                {cart.subtotal > 0 && cart.subtotal < 1_500_000 && deliveryMethod !== 'salon_pickup' && (
+                  <div className="grid gap-1.5">
+                    <p className="font-label text-label-sm text-on-surface-variant">تا ارسال رایگان: {formatToman(1_500_000 - cart.subtotal)}</p>
+                    <div className="h-2 rounded-full bg-surface overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${Math.min(100, cart.subtotal / 15_000)}%` }} /></div>
+                  </div>
+                )}
                 <div className="flex items-center justify-between pt-2 border-t border-outline-variant font-title text-pearl">
                   <span>مبلغ قابل ثبت</span>
                   <span className="text-primary tabular-nums">{formatToman(totalPreview)}</span>
@@ -560,7 +566,7 @@ export function CartDrawer() {
                       id="cart-name"
                       type="text"
                       required
-                      value={customerName}
+                      value={customerName} autoComplete="shipping name"
                       onChange={(e) => setCustomerName(e.target.value)}
                       placeholder="مثلاً علی رضایی"
                       className="min-h-[42px] px-3 bg-surface-container border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
@@ -575,7 +581,7 @@ export function CartDrawer() {
                       type="tel"
                       required
                       dir="ltr"
-                      value={customerPhone}
+                      value={customerPhone} autoComplete="shipping tel"
                       onChange={(e) => setCustomerPhone(e.target.value)}
                       placeholder="09171234567"
                       className="min-h-[42px] px-3 text-right bg-surface-container border border-outline rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
@@ -639,7 +645,7 @@ export function CartDrawer() {
                       id="cart-address"
                       rows={2}
                       required={deliveryMethod === 'city_courier'}
-                      value={deliveryAddress}
+                      value={deliveryAddress} autoComplete="shipping street-address"
                       onChange={(e) => setDeliveryAddress(e.target.value)}
                       placeholder={
                         deliveryMethod === 'salon_pickup'

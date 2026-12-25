@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { SafeImage } from '../SafeImage';
-import { toFaDigits } from '../../data/mockData';
+import { formatToman, toFaDigits } from '../../data/mockData';
 import type { SavedSalonItem, SiteSettings } from '../../lib/api';
 import { buildSalonDetailUrl } from '../../lib/routes';
 import { resolveSiteLogo } from '../../lib/telegram';
@@ -8,6 +8,7 @@ import { resolveSiteLogo } from '../../lib/telegram';
 export interface AccountSavedSectionProps {
   siteSettings: SiteSettings;
   savedSalons: SavedSalonItem[];
+  favoriteProducts?: Array<{id:string;name:string;price:number}>;
   busySavedId: string | null;
   handleRemoveSavedSalon: (salonId: string) => Promise<void>;
 }
@@ -15,11 +16,23 @@ export interface AccountSavedSectionProps {
 export function AccountSavedSection({
   siteSettings,
   savedSalons,
+  favoriteProducts = [],
   busySavedId,
   handleRemoveSavedSalon,
 }: AccountSavedSectionProps) {
   return (
           <section className="flex flex-col gap-3">
+            {favoriteProducts.length > 0 && (
+              <div className="grid gap-2">
+                <h3 className="font-title text-title-md text-pearl">❤️ محصولات علاقه‌مند</h3>
+                {favoriteProducts.map((p) => (
+                  <Link key={p.id} to={`/product/${p.id}`} className="min-h-[52px] rounded-2xl border border-outline-variant bg-surface-container px-4 flex items-center justify-between gap-3">
+                    <span className="font-label text-label-md text-pearl break-words">{p.name}</span>
+                    <b className="text-primary whitespace-nowrap">{formatToman(p.price)}</b>
+                  </Link>
+                ))}
+              </div>
+            )}
             {savedSalons.length === 0 ? (
               <div className="bg-surface-container border border-outline-variant rounded-2xl p-8 text-center flex flex-col items-center gap-3">
                 <p className="font-title text-title-md text-pearl">هنوز سالنی ذخیره نکرده‌اید</p>

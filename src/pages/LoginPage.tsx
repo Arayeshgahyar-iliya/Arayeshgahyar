@@ -6,6 +6,7 @@ import { Layout } from '../components/Layout';
 import { PasswordInput } from '../components/PasswordInput';
 import { SafeImage } from '../components/SafeImage';
 import { StatusAlert } from '../components/StatusAlert';
+import { OtpCodeInput } from '../components/OtpCodeInput';
 import { useApp } from '../context/AppContext';
 import { apiFetch, type AuthUser, type BotProtectionPayload, type UserRole } from '../lib/api';
 import { PORTAL_ROUTES } from '../lib/routes';
@@ -282,8 +283,9 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
     }
   };
 
-  const handleVerifyEmailOtp = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleVerifyEmailOtp = async (e?: React.FormEvent, codeOverride?: string) => {
+    e?.preventDefault();
+    if (loading) return;
     setErrorMsg(null);
     setInfoMsg(null);
     if (!ensurePolicyChecked()) return;
@@ -297,7 +299,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
         method: 'POST',
         body: JSON.stringify({
           email: loginEmail.trim(),
-          code: emailOtpCode.trim(),
+          code: (codeOverride ?? emailOtpCode).trim(),
           accept_policies: true,
           cookies_preferences: cookieConsent?.cookiesPreferences ?? true,
         }),
@@ -951,27 +953,10 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                       <label htmlFor="otp-login-code" className="font-label text-label-md text-on-surface">
                         کد ۶ رقمی ارسال‌شده به ایمیل
                       </label>
-                      <input
-                        id="otp-login-code"
-                        type="text"
-                        inputMode="numeric"
-                        pattern="[0-9]{6}"
-                        maxLength={6}
-                        required
-                        dir="ltr"
-                        autoComplete="one-time-code"
-                        value={emailOtpCode}
-                        onChange={(e) => {
-                          const normalized = e.target.value
-                            .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
-                            .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-                            .replace(/\D/g, '')
-                            .slice(0, 6);
-                          setEmailOtpCode(normalized);
-                        }}
-                        placeholder="123456"
-                        className="min-h-[48px] px-4 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-title-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
-                      />
+                      <OtpCodeInput id="otp-login-code" value={emailOtpCode} disabled={loading}
+                        onChange={setEmailOtpCode}
+                        onComplete={(code) => void handleVerifyEmailOtp(undefined, code)} />
+                      <p className="font-label text-label-sm text-on-surface-variant text-center">کد را بچسبانید یا تایپ کنید؛ با رقم ششم خودکار بررسی می‌شود.</p>
                     </div>
                     <div className="flex items-center gap-3">
                       <button

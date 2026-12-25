@@ -447,3 +447,48 @@ export async function readBrandingAssetBytes(
   return merged;
 }
 
+
+export interface SanitizedAvatar {
+  bytes: Uint8Array; mime: 'image/jpeg' | 'image/png' | 'image/webp';
+  ext: 'jpg' | 'png' | 'webp'; width: number; height: number; filename: string;
+}
+export const MAX_AVATAR_BYTES = 2 * 1024 * 1024;
+
+function avatarTrailingPayload(b: Uint8Array, mime: string): boolean {
+  if (mime === 'image/jpeg') {
+    let end = b.length; while (end > 0 && b[end - 1] === 0) end--;
+    return !(end >= 2 && b[end - 2] === 0xff && b[end - 1] === 0xd9);
+  }
+  if (mime === 'image/png') {
+    const iend = [0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82];
+    return b.length < 12 || !iend.every((x, i) => b[b.length - 8 + i] === x);
+  }
+  const riff = (b[4] | (b[5] << 8) | (b[6] << 16) | (b[7] << 24)) >>> 0;
+  return riff + 8 !== b.length;
+}
+
+/**
+ * Profile-photo gate: genuine JPG/PNG/WebP by CONTENT (declared type and
+ * filename are ignored), no appended payload/polyglot, avatar-sized
+ * dimensions, metadata stripped and re-verified, fresh random filename.
+ * Storage stays in D1 chunks (separate from code; no R2/foreign card).
+ */
+export function sanitizeAvatarImage(input: Uint8Array): SanitizedAvatar | null {
+  if (input.length < 1024 || input.length > MAX_AVATAR_BYTES) return null;
+  let mime: SanitizedAvatar['mime'] | null = null;
+  for (const m of ['image/jpeg', 'image/png', 'image/webp'] as const)
+    if (validateFileMagicBytes(input, m)) { mime = m; break; }
+  if (!mime || avatarTrailingPayload(input, mime)) return null;
+  const dims = extractImageDimensions(input, mime);
+  if (!dims || dims.width < 96 || dims.height < 96
+    || dims.width > 2048 || dims.height > 2048
+    || dims.width * dims.height > 4_000_000) return null;
+  const ratio = dims.width / dims.height;
+  if (ratio < 0.4 || ratio > 2.5) return null;
+  const bytes = stripImageMetadata(input, mime);
+  if (!validateFileMagicBytes(bytes, mime) || avatarTrailingPayload(bytes, mime)) return null;
+  const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+  const rand = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+    .map((x) => x.toString(16).padStart(2, '0')).join('');
+  return { bytes, mime, ext, width: dims.width, height: dims.height, filename: `avatar-${rand}.${ext}` };
+}

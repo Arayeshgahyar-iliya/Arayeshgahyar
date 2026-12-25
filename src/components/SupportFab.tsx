@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { resolveTelegramBotUrl } from '../lib/telegram';
+import { fetchBotEntryUrl, resolveTelegramBotUrl } from '../lib/telegram';
 
 /**
  * Floating support button (frozen on every page, Digikala-style logic):
@@ -62,7 +62,7 @@ export function SupportFab() {
               target="_blank"
               rel="noopener noreferrer"
               role="menuitem"
-              onClick={() => setOpen(false)}
+              onClick={async (e) => { e.preventDefault(); setOpen(false); window.open(await fetchBotEntryUrl(siteSettings, 'direct'), '_blank', 'noopener,noreferrer'); }}
               className="flex min-h-[44px] items-center gap-2.5 px-3 rounded-xl font-label text-label-md text-pearl hover:bg-surface-container"
             >
               <span className="material-symbols-outlined text-primary" aria-hidden="true">

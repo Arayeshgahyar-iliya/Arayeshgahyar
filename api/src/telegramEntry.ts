@@ -15,11 +15,11 @@ import { hashWithPepper, timingSafeEqualStr } from './auth';
  */
 export type BotEntrySource =
   | 'product' | 'cart' | 'account' | 'channel'
-  | 'direct' | 'search' | 'miniapp' | 'bot';
+  | 'direct' | 'search' | 'miniapp' | 'bot' | 'support';
 
 const SOURCE_CODE: Record<BotEntrySource, string> = {
   product: 'p', cart: 'c', account: 'a', channel: 'h',
-  direct: 'd', search: 's', miniapp: 'm', bot: 'b',
+  direct: 'd', search: 's', miniapp: 'm', bot: 'b', support: 'u',
 };
 const CODE_SOURCE: Record<string, BotEntrySource> = Object.fromEntries(
   Object.entries(SOURCE_CODE).map(([k, v]) => [v, k as BotEntrySource])
@@ -34,6 +34,7 @@ export const ENTRY_SOURCE_FA: Record<BotEntrySource, string> = {
   search: 'جستجوی سایت',
   miniapp: 'مینی‌اپ ربات',
   bot: 'خرید مستقیم داخل ربات',
+  support: 'پشتیبانی',
 };
 
 /** Site/mini-app contexts are short-lived; channel posts stay valid longer. */
@@ -72,7 +73,7 @@ export async function verifyBotEntry(
   payload: string,
   nowMs = Date.now()
 ): Promise<BotEntryContext | null> {
-  const m = payload.match(/^e([pcahdsmb])_([A-Za-z0-9-]{1,26})_(\d{1,2})_([0-9a-z]+)_([0-9a-f]{16})$/);
+  const m = payload.match(/^e([pcahdsmbu])_([A-Za-z0-9-]{1,26})_(\d{1,2})_([0-9a-z]+)_([0-9a-f]{16})$/);
   if (!m) return null;
   const [, code, target, qtyRaw, exp36, sig] = m;
   const body = `e${code}_${target}_${qtyRaw}_${exp36}`;
@@ -105,6 +106,8 @@ export function entryReturnUrl(origin: string, ctx: BotEntryContext): string {
       return 'https://t.me/arayeshgahyar';
     case 'miniapp':
       return `${base}/miniapp`;
+    case 'support':
+      return `${base}/account`;
     default:
       return base;
   }

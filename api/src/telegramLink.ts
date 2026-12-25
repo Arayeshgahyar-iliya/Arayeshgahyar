@@ -1,4 +1,5 @@
 import { newUlid, nowUtcIso, type D1DatabaseLike } from './db/client';
+import { syncLinkedFavorites } from './favorites';
 
 /**
  * Site-initiated Telegram account linking.
@@ -78,5 +79,45 @@ export async function finalizeTelegramLink(
     `UPDATE telegram_users SET linked_user_id = NULL, updated_at = ?
       WHERE linked_user_id = ? AND telegram_user_id != ?`
   ).bind(now, userId, telegramUserId).run();
+  await claimBotOrdersAndSyncFavorites(db, userId, telegramUserId);
   return true;
+}
+
+/**
+ * After a link is proven, make the two accounts one:
+ *  - Claim guest bot orders: only groups/orders whose guest_session_id
+ *    is exactly `tg:<this telegram id>` AND whose store_orders carry
+ *    the same telegram_user_id, and only while unclaimed. A site order
+ *    someone else placed, or a bot order of another Telegram account,
+ *    can never be pulled in by linking.
+ *  - Union product favorites both ways (site <-> bot).
+ * Best-effort: the link itself already succeeded, so a failure here
+ * (e.g. favorites migration pending) must not report the link as
+ * failed; reads re-sync favorites and a later re-link re-claims.
+ */
+export async function claimBotOrdersAndSyncFavorites(
+  db: D1DatabaseLike,
+  userId: string,
+  telegramUserId: string
+): Promise<void> {
+  const guestSessionId = `tg:${telegramUserId}`;
+  try {
+    await db.batch([
+      db.prepare(
+        `UPDATE store_orders SET customer_user_id = ?, updated_at = ?
+          WHERE guest_session_id = ? AND telegram_user_id = ?
+            AND customer_user_id IS NULL AND deleted_at IS NULL`
+      ).bind(userId, nowUtcIso(), guestSessionId, telegramUserId),
+      db.prepare(
+        `UPDATE order_groups SET customer_user_id = ?
+          WHERE guest_session_id = ? AND customer_user_id IS NULL
+            AND EXISTS (SELECT 1 FROM store_orders o
+                         WHERE o.order_group_id = order_groups.id
+                           AND o.telegram_user_id = ?
+                           AND o.guest_session_id = ?
+                           AND o.deleted_at IS NULL)`
+      ).bind(userId, guestSessionId, telegramUserId, guestSessionId),
+    ]);
+  } catch { /* link stands; claim retries on next link */ }
+  await syncLinkedFavorites(db, { userId, telegramUserId });
 }

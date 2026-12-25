@@ -20,16 +20,18 @@ type TgWebApp = {
 };
 declare global { interface Window { Telegram?: { WebApp?: TgWebApp } } }
 
+function readInitData(): string {
+  // No external Telegram script (CSP / Iran access / MITM surface): Telegram
+  // puts signed initData in the URL hash; the server verifies its HMAC.
+  if (window.Telegram?.WebApp?.initData) return window.Telegram.WebApp.initData;
+  try {
+    const hash = window.location.hash.replace(/^#/, '');
+    return new URLSearchParams(hash).get('tgWebAppData') ?? '';
+  } catch { return ''; }
+}
 async function loadTelegram(): Promise<TgWebApp | null> {
-  if (window.Telegram?.WebApp) return window.Telegram.WebApp;
-  await new Promise<void>((resolve) => {
-    const s = document.createElement('script');
-    s.src = 'https://telegram.org/js/telegram-web-app.js';
-    s.onload = () => resolve(); s.onerror = () => resolve();
-    document.head.appendChild(s);
-    window.setTimeout(resolve, 2500);
-  });
-  return window.Telegram?.WebApp ?? null;
+  const initData = readInitData();
+  return initData ? { ...(window.Telegram?.WebApp ?? {}), initData } : (window.Telegram?.WebApp ?? null);
 }
 
 const APPT_FA: Record<string, string> = {
@@ -47,7 +49,7 @@ const primaryBtn = 'min-h-[48px] px-4 rounded-full bg-primary text-on-primary fo
 const ghostBtn = 'min-h-[44px] px-4 rounded-full border border-outline flex items-center justify-center text-sm';
 
 interface ChatMessage { id: string; sender_role: string; body: string; created_at: string }
-interface OrderRow { id: string; order_code?: string; product_name?: string; total_price?: number; status?: string; payment_status?: string; created_at?: string }
+interface OrderRow { id: string; order_code?: string; order_group_id?: string; product_name?: string; total_price?: number; status?: string; payment_status?: string; created_at?: string }
 
 export default function MiniAppPage() {
   const { products, salons, productCategories, cart, addToCart, updateCartQty, removeFromCart,
@@ -61,11 +63,17 @@ export default function MiniAppPage() {
       : 'shop');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<{kind:'ok'|'err'; text:string; count:number}|null>(null);
+  const showNotice = (text: string): void => setNotice((prev) => {
+    const kind = /✅|🧺|💬 پیام/.test(text) ? 'ok' as const : 'err' as const;
+    return prev && prev.text === text && prev.kind === kind
+      ? { ...prev, count: prev.count + 1 } : { kind, text, count: 1 };
+  });
   const [tgState, setTgState] = useState<'loading'|'inside'|'outside'|'linked'|'unlinked'|'channel'>('loading');
   const [channelMsg, setChannelMsg] = useState('');
   const [supportPerms, setSupportPerms] = useState<string[]>([]);
   const [name, setName] = useState(''); const [phone, setPhone] = useState(''); const [address, setAddress] = useState('');
+  const [discountCode, setDiscountCode] = useState(''); const [postalCode, setPostalCode] = useState(''); const [cancelTarget, setCancelTarget] = useState<MyAppointmentRow|null>(null);
   const [busy, setBusy] = useState(false); const [orderCode, setOrderCode] = useState('');
   const [appointments, setAppointments] = useState<MyAppointmentRow[]>([]);
   const [orders, setOrders] = useState<OrderRow[]>([]);
@@ -73,6 +81,7 @@ export default function MiniAppPage() {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [chatText, setChatText] = useState('');
   const [supportText, setSupportText] = useState('');
+  const [receiptText, setReceiptText] = useState<Record<string,string>>({});
   const [botRole, setBotRole] = useState<'owner'|'support'|'customer'>('customer');
   const [ownerStats, setOwnerStats] = useState<Record<string, number|string|boolean>|null>(null);
   // Booking flow inside the mini app
@@ -101,7 +110,7 @@ export default function MiniAppPage() {
       }
       setTgState(r.linked ? 'linked' : 'unlinked');
       if (r.sessionCreated) { await refreshAuth(); await refreshCart(); }
-      if (channelRecheck) setNotice('✅ تأیید شد؛ عضویت شما در کانال رسمی تأیید شد.');
+      if (channelRecheck) showNotice('✅ تأیید شد؛ عضویت شما در کانال رسمی تأیید شد.');
     } catch (e) {
       const msg = e instanceof Error ? e.message : '';
       if (/کانال|عضویت/.test(msg)) { setTgState('channel'); setChannelMsg(msg); }
@@ -109,6 +118,11 @@ export default function MiniAppPage() {
     }
   }, [refreshAuth, refreshCart]);
   useEffect(() => { void authenticate(); }, [authenticate]);
+  useEffect(() => {
+    if (!notice || notice.kind === 'err') return;
+    const t = window.setTimeout(() => setNotice(null), 4500);
+    return () => window.clearTimeout(t);
+  }, [notice]);
   useEffect(() => { if (authUser) { setName(authUser.full_name || ''); setPhone(authUser.phone || ''); } }, [authUser]);
 
   const loadMine = useCallback(async () => {
@@ -119,6 +133,14 @@ export default function MiniAppPage() {
     ]);
     setAppointments(b.appointments || []);
     setOrders(o.orders || []);
+    const addr = await apiFetch<{ addresses: Array<{recipient_name?:string; phone?:string; address?:string; postal_code?:string; is_default?:number}> }>('/api/v1/my/addresses').catch(() => ({ addresses: [] }));
+    const def = (addr.addresses || []).find((a) => a.is_default) || (addr.addresses || [])[0];
+    if (def) {
+      if (def.recipient_name) setName((v) => v || def.recipient_name || '');
+      if (def.phone) setPhone((v) => v || def.phone || '');
+      if (def.address) setAddress((v) => v || def.address || '');
+      if (def.postal_code) setPostalCode((v) => v || def.postal_code || '');
+    }
   }, [authUser]);
   useEffect(() => { void loadMine(); }, [loadMine]);
 
@@ -143,25 +165,25 @@ export default function MiniAppPage() {
 
   const normalizePhone = (v: string) => v.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0)-0x06f0)).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0)-0x0660)).replace(/[^0-9]/g, '').replace(/^98(?=9\d{9}$)/, '0');
   const checkout = async () => {
-    if (!authUser) { setTab('account'); setNotice('🔐 برای ثبت سفارش، حساب سایت را به تلگرام متصل کنید.'); return; }
+    if (!authUser) { setTab('account'); showNotice('🔐 برای ثبت سفارش، حساب سایت را به تلگرام متصل کنید.'); return; }
     if (name.trim().length < 3 || !/^09\d{9}$/.test(normalizePhone(phone)) || address.trim().length < 10) {
-      setNotice('نام، شماره موبایل و نشانی کامل تحویل را وارد کنید.'); return;
+      showNotice('نام، شماره موبایل و نشانی کامل تحویل را وارد کنید.'); return;
     }
-    setBusy(true); setNotice('');
+    setBusy(true); setNotice(null);
     try {
       const r = await checkoutCart({ customerName: name.trim(), customerPhone: normalizePhone(phone),
-        deliveryMethod: 'city_courier', deliveryAddress: address.trim() });
-      setOrderCode(r.orderCode); setNotice('✅ سفارش ثبت شد. برای پرداخت کارت‌به‌کارت به ربات برگردید.');
+        deliveryMethod: 'city_courier', deliveryAddress: postalCode.trim() ? `${address.trim()} — کد پستی ${postalCode.trim()}` : address.trim(), discountCode: discountCode.trim() || undefined });
+      setOrderCode(r.orderCode); showNotice('✅ سفارش ثبت شد. برای پرداخت کارت‌به‌کارت به ربات برگردید.');
       void loadMine();
-    } catch (e) { setNotice(e instanceof Error ? e.message : 'ثبت سفارش انجام نشد.'); }
+    } catch (e) { showNotice(e instanceof Error ? e.message : 'ثبت سفارش انجام نشد.'); }
     finally { setBusy(false); }
   };
 
   const book = async () => {
     const slot = slots.find((s) => s.id === slotId);
-    if (!salon || !slot || !serviceIds.length) { setNotice('سالن، خدمت و زمان آزاد را انتخاب کنید.'); return; }
-    if (name.trim().length < 3 || !/^09\d{9}$/.test(normalizePhone(phone))) { setNotice('نام و شماره موبایل را کامل وارد کنید.'); return; }
-    setBusy(true); setNotice('');
+    if (!salon || !slot || !serviceIds.length) { showNotice('سالن، خدمت و زمان آزاد را انتخاب کنید.'); return; }
+    if (name.trim().length < 3 || !/^09\d{9}$/.test(normalizePhone(phone))) { showNotice('نام و شماره موبایل را کامل وارد کنید.'); return; }
+    setBusy(true); setNotice(null);
     try {
       const r = await apiFetch<{ appointment: { booking_code: string } }>('/api/v1/bookings', {
         method: 'POST',
@@ -170,9 +192,9 @@ export default function MiniAppPage() {
           serviceIds, customerName: name.trim(), customerPhone: normalizePhone(phone), notifyTelegram: true,
         }),
       });
-      setNotice(`✅ نوبت ${r.appointment.booking_code} ثبت شد و در انتظار تأیید سالن است.`);
+      showNotice(`✅ نوبت ${r.appointment.booking_code} ثبت شد و در انتظار تأیید سالن است.`);
       setTab('appointments'); void loadMine();
-    } catch (e) { setNotice(e instanceof Error ? e.message : 'ثبت نوبت انجام نشد.'); }
+    } catch (e) { showNotice(e instanceof Error ? e.message : 'ثبت نوبت انجام نشد.'); }
     finally { setBusy(false); }
   };
 
@@ -181,7 +203,7 @@ export default function MiniAppPage() {
     try {
       const r = await apiFetch<{ messages: ChatMessage[] }>(`/api/v1/my/bookings/${encodeURIComponent(a.id)}/messages`);
       setChatMessages(r.messages || []);
-    } catch { setNotice('دریافت پیام‌های هماهنگی انجام نشد.'); }
+    } catch { showNotice('دریافت پیام‌های هماهنگی انجام نشد.'); }
   };
   const sendChat = async () => {
     if (!chatAppt || chatText.trim().length < 2) return;
@@ -191,18 +213,49 @@ export default function MiniAppPage() {
         method: 'POST', body: JSON.stringify({ body: chatText.trim() }),
       });
       setChatMessages(r.messages || []); setChatText('');
-      setNotice('💬 پیام برای آرایشگر ارسال شد.');
-    } catch (e) { setNotice(e instanceof Error ? e.message : 'ارسال پیام انجام نشد.'); }
+      showNotice('💬 پیام برای آرایشگر ارسال شد.');
+    } catch (e) { showNotice(e instanceof Error ? e.message : 'ارسال پیام انجام نشد.'); }
     finally { setBusy(false); }
   };
   const cancelAppt = async (a: MyAppointmentRow) => {
-    if (!window.confirm(`نوبت ${a.booking_code} لغو شود؟`)) return;
     try {
       await apiFetch(`/api/v1/my/bookings/${encodeURIComponent(a.id)}/cancel`, { method: 'POST' });
-      setNotice('❌ نوبت لغو شد.'); void loadMine();
-    } catch (e) { setNotice(e instanceof Error ? e.message : 'لغو نوبت انجام نشد.'); }
+      setCancelTarget(null);
+      showNotice('✅ تأیید شد؛ نوبت لغو شد.'); void loadMine();
+    } catch (e) { showNotice(e instanceof Error ? e.message : 'لغو نوبت انجام نشد.'); }
   };
 
+  const submitSupport = async () => {
+    const text = supportText.trim();
+    if (text.length < 3) { showNotice('پیام پشتیبانی را کامل بنویسید.'); return; }
+    const initData = readInitData();
+    if (!initData) { showNotice('برای ارسال پشتیبانی، مینی‌اپ را از داخل ربات باز کنید.'); return; }
+    setBusy(true);
+    try {
+      const r = await apiFetch<{ ticketCode?: string }>('/api/v1/telegram/miniapp/support', {
+        method: 'POST', body: JSON.stringify({ initData, message: text }),
+      });
+      setSupportText('');
+      showNotice(`✅ تأیید شد؛ تیکت پشتیبانی ${r.ticketCode ?? ''} ثبت شد و پاسخ در تلگرام می‌آید.`);
+    } catch (e) { showNotice(e instanceof Error ? e.message : 'ارسال پشتیبانی انجام نشد.'); }
+    finally { setBusy(false); }
+  };
+  const submitTextReceipt = async (o: OrderRow) => {
+    const text = (receiptText[o.id] ?? '').trim();
+    const initData = readInitData();
+    if (!initData) { showNotice('برای ثبت رسید متنی، مینی‌اپ را از داخل ربات باز کنید.'); return; }
+    if (!o.order_group_id) { showNotice('شناسه سفارش برای ثبت رسید پیدا نشد؛ از ربات ادامه دهید.'); return; }
+    setBusy(true);
+    try {
+      const r = await apiFetch<{ message?: string }>('/api/v1/telegram/miniapp/text-receipt', {
+        method: 'POST', body: JSON.stringify({ initData, orderGroupId: o.order_group_id, text }),
+      });
+      setReceiptText((prev) => ({ ...prev, [o.id]: '' }));
+      showNotice(r.message ?? '✅ رسید متنی برای بررسی ثبت شد؛ پرداخت هنوز تأیید نشده است.');
+      void loadMine();
+    } catch (e) { showNotice(e instanceof Error ? e.message : 'ثبت رسید متنی انجام نشد.'); }
+    finally { setBusy(false); }
+  };
   const tabs: Array<[Tab, string]> = [
     ['shop', '🛍️ فروشگاه'], ['booking', '📅 رزرو'], ['appointments', '🗓️ نوبت‌ها'],
     ['orders', '📦 سفارش‌ها'], ['support', '💬 پشتیبانی'], ['account', '👤 حساب'],
@@ -225,7 +278,7 @@ export default function MiniAppPage() {
         </div>
       </header>
       <section className="max-w-3xl mx-auto px-4 py-4">
-        {notice && <div role="status" className="mb-4 rounded-2xl border border-emerald-400/50 bg-emerald-500/10 p-3 text-sm font-bold">{notice}</div>}
+        {notice && <div role={notice.kind==='err'?'alert':'status'} className={`sticky top-[76px] z-30 mb-4 rounded-2xl border p-3 text-sm font-bold ${notice.kind==='err'?'border-red-400/60 bg-red-500/15 text-red-100':'border-emerald-400/50 bg-emerald-500/10'}`}>{notice.text}{notice.count > 1 ? ` ×${notice.count.toLocaleString('fa-IR')}` : ''}<button aria-label="بستن پیام" onClick={() => setNotice(null)} className="float-left w-11 h-11 -m-2">✕</button></div>}
         {tgState === 'channel' && <div className={`${card} grid gap-3 mb-4`}>
           <h2 className="font-bold text-lg">📣 عضویت در کانال رسمی</h2>
           <p className="text-sm leading-7">{channelMsg || 'برای استفاده از مینی‌اپ ابتدا در کانال رسمی آرایشگاه‌یار عضو شوید؛ عضویت واقعاً از تلگرام بررسی می‌شود.'}</p>
@@ -236,7 +289,7 @@ export default function MiniAppPage() {
           <p className="text-sm text-on-surface-variant">🛍️ محصول انتخابی شما</p>
           <p className="font-bold break-words">{selectedProduct.name}</p>
           <p className="text-primary font-bold">{formatToman(selectedProduct.price)} · {(selectedProduct.stockQty ?? 1) > 0 ? '✅ موجود' : '❌ ناموجود'}</p>
-          <button disabled={(selectedProduct.stockQty ?? 1) <= 0} onClick={async () => { await addToCart(selectedProduct.dbId || selectedProduct.id); setNotice('✅ تأیید شد؛ محصول انتخابی به سبد اضافه شد. آدرس را همین‌جا کامل کنید.'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className={primaryBtn}>🧺 افزودن محصول انتخابی به سبد</button>
+          <button disabled={(selectedProduct.stockQty ?? 1) <= 0} onClick={async () => { await addToCart(selectedProduct.dbId || selectedProduct.id); showNotice('✅ تأیید شد؛ محصول انتخابی به سبد اضافه شد. آدرس را همین‌جا کامل کنید.'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className={primaryBtn}>🧺 افزودن محصول انتخابی به سبد</button>
         </div>}
 
         {tab === 'shop' && <>
@@ -251,20 +304,20 @@ export default function MiniAppPage() {
           <div className="flex gap-2 overflow-x-auto py-3">
             {['all', ...productCategories.filter(c=>c.isActive).map(c=>c.name)].map((c) => (
               <button key={c} onClick={() => setCategory(c)}
-                className={`shrink-0 min-h-[40px] px-4 rounded-full border ${category===c?'bg-primary text-on-primary border-primary':'border-outline'}`}>
+                className={`shrink-0 min-h-[44px] px-4 rounded-full border ${category===c?'bg-primary text-on-primary border-primary':'border-outline'}`}>
                 {c === 'all' ? '🗂️ همه' : c}</button>))}
           </div>
-          {bootstrapLoading ? <p className="py-10 text-center">⏳ در حال دریافت محصولات…</p> :
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+          {bootstrapLoading ? <div className="grid grid-cols-2 md:grid-cols-3 gap-3" aria-label="در حال دریافت محصولات">{[1,2,3,4,5,6].map((n) => <div key={n} className="ay-skeleton aspect-[3/4]" />)}</div> :
+          <div className="ay-stagger grid grid-cols-2 md:grid-cols-3 gap-3">
             {visible.map((p) => <article key={p.id} className="rounded-3xl overflow-hidden bg-surface-container border border-outline/40">
               <div className="aspect-square"><ProductImage src={p.cardImage || p.image} alt={p.name} focal={p.imageFocal} className="aspect-square w-full" /></div>
               <div className="p-2.5 sm:p-3">
                 <h2 title={p.name} className="font-bold text-sm leading-6 min-h-12 line-clamp-3 break-words">{p.name}</h2>
                 <p className="text-primary font-bold mt-1 text-sm sm:text-base break-words">{formatToman(p.price)}</p>
                 <p className="text-xs text-on-surface-variant">{(p.stockQty ?? 1) > 0 ? '✅ موجود' : '❌ ناموجود'}</p>
-                <button disabled={(p.stockQty ?? 1) <= 0} onClick={async () => { await addToCart(p.dbId || p.id); setNotice('🧺 به سبد خرید اضافه شد.'); }}
+                <button disabled={(p.stockQty ?? 1) <= 0} onClick={async () => { await addToCart(p.dbId || p.id); showNotice('🧺 به سبد خرید اضافه شد.'); }}
                   className="mt-3 w-full min-w-0 min-h-[44px] px-1 rounded-full bg-primary text-on-primary font-bold text-[13px] sm:text-base disabled:opacity-40"><span className="block truncate">🧺 افزودن به سبد</span></button>
-                <button className="mt-2 w-full min-w-0 min-h-[40px] px-1 rounded-full border border-outline flex items-center justify-center text-[12.5px] sm:text-sm text-center"
+                <button className="mt-2 w-full min-w-0 min-h-[44px] px-1 rounded-full border border-outline flex items-center justify-center text-[12.5px] sm:text-sm text-center"
                   onClick={async () => { window.location.href = await fetchBotEntryUrl(siteSettings, 'miniapp', p.dbId || p.id, 1); }}>⚡ خرید سریع در ربات</button>
               </div></article>)}
           </div>}
@@ -273,15 +326,24 @@ export default function MiniAppPage() {
             <h2 className="font-bold">🧺 سبد خرید ({cartCount.toLocaleString('fa-IR')})</h2>
             {cart.items.map((i) => <div key={i.productId} className="flex items-center gap-2">
               <b className="flex-1 min-w-0 break-words text-sm">{i.name}</b>
-              <button className="w-10 h-10 rounded-full border border-outline" aria-label="افزایش تعداد" onClick={() => void updateCartQty(i.productId, i.quantity + 1)}>➕</button>
+              <button className="w-11 h-11 rounded-full border border-outline" aria-label="افزایش تعداد" onClick={() => void updateCartQty(i.productId, i.quantity + 1)}>➕</button>
               <span className="min-w-6 text-center">{i.quantity.toLocaleString('fa-IR')}</span>
-              <button className="w-10 h-10 rounded-full border border-outline" aria-label="کاهش تعداد" onClick={() => void updateCartQty(i.productId, Math.max(1, i.quantity - 1))}>➖</button>
-              <button className="min-h-[40px] px-3 rounded-full border border-red-400 text-red-300 text-sm" onClick={() => void removeFromCart(i.productId)}>🗑️ حذف</button>
+              <button className="w-11 h-11 rounded-full border border-outline" aria-label="کاهش تعداد" onClick={() => void updateCartQty(i.productId, Math.max(1, i.quantity - 1))}>➖</button>
+              <button className="min-h-[44px] px-3 rounded-full border border-red-400 text-red-300 text-sm" onClick={() => void removeFromCart(i.productId)}>🗑️ حذف</button>
             </div>)}
-            <p>جمع قابل پرداخت: <b className="text-primary">{formatToman(cart.totalAmount)}</b></p>
-            <input value={name} onChange={e=>setName(e.target.value)} placeholder="👤 نام و نام خانوادگی" className={input} />
-            <input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="📱 شماره موبایل" inputMode="tel" className={input} />
-            <textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="📍 نشانی کامل تحویل و کد پستی" className="min-h-24 rounded-2xl bg-surface border border-outline p-4" />
+            {(() => { const subtotal = cart.totalAmount; const shipping = subtotal >= 1_500_000 ? 0 : 65_000; const remain = Math.max(0, 1_500_000 - subtotal); return <div className="grid gap-2 rounded-2xl border border-outline/40 p-3 text-sm">
+              <p>جمع کالاها: <b>{formatToman(subtotal)}</b></p>
+              <p>هزینه ارسال: <b>{shipping === 0 ? 'رایگان 🎉' : formatToman(shipping)}</b></p>
+              {remain > 0 && <><p className="text-on-surface-variant">تا ارسال رایگان: {formatToman(remain)}</p>
+              <div className="h-2 rounded-full bg-surface overflow-hidden"><div className="h-full bg-primary transition-all" style={{width: `${Math.min(100, subtotal / 15_000)}%`}} /></div></>}
+              <p>مبلغ نهایی پیش از تخفیف: <b className="text-primary">{formatToman(subtotal + shipping)}</b></p>
+              <p className="text-xs text-on-surface-variant">تخفیف، اگر معتبر باشد، در سرور از مبلغ نهایی کم می‌شود.</p>
+            </div>; })()}
+            <input value={discountCode} onChange={e=>setDiscountCode(e.target.value)} placeholder="🎟️ کد تخفیف (اختیاری)" autoComplete="off" className={input} />
+            <input value={name} onChange={e=>setName(e.target.value)} placeholder="👤 نام و نام خانوادگی" autoComplete="shipping name" className={input} />
+            <input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="📱 شماره موبایل" inputMode="tel" autoComplete="shipping tel" className={input} />
+            <textarea value={address} onChange={e=>setAddress(e.target.value)} placeholder="📍 نشانی کامل تحویل" autoComplete="shipping street-address" className="min-h-24 rounded-2xl bg-surface border border-outline p-4" />
+            <input value={postalCode} onChange={e=>setPostalCode(e.target.value)} placeholder="📮 کد پستی" inputMode="numeric" autoComplete="shipping postal-code" className={input} />
             <button disabled={busy} onClick={() => void checkout()} className="min-h-[52px] rounded-full bg-emerald-500 text-white font-bold disabled:opacity-50">{busy ? '⏳ در حال ثبت…' : '✅ ثبت سفارش و ادامه پرداخت'}</button>
             {orderCode && <a href={resolveTelegramBotUrl(siteSettings)} className={primaryBtn}>💳 پرداخت سفارش {orderCode} در ربات</a>}
           </div>}
@@ -311,8 +373,8 @@ export default function MiniAppPage() {
                 className={`min-h-[48px] px-2 rounded-2xl border text-sm ${slotId === sl.id ? 'bg-primary text-on-primary border-primary' : 'border-outline'}`}>
                 {faDateTime(sl.start_at)}<br /><span className="text-xs">💈 {sl.barber_name}</span></button>)}
             </div> : <p className="text-sm text-on-surface-variant">زمان آزادی برای این سالن ثبت نشده است.</p>}
-            <input value={name} onChange={e=>setName(e.target.value)} placeholder="👤 نام و نام خانوادگی" className={input} />
-            <input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="📱 شماره موبایل" inputMode="tel" className={input} />
+            <input value={name} onChange={e=>setName(e.target.value)} placeholder="👤 نام و نام خانوادگی" autoComplete="shipping name" className={input} />
+            <input value={phone} onChange={e=>setPhone(e.target.value)} placeholder="📱 شماره موبایل" inputMode="tel" autoComplete="shipping tel" className={input} />
             <button disabled={busy || !slotId} onClick={() => void book()} className={primaryBtn}>{busy ? '⏳ در حال ثبت…' : '✅ ثبت نوبت'}</button>
           </div>}
         </div>}
@@ -329,7 +391,7 @@ export default function MiniAppPage() {
             <div className="flex flex-wrap gap-2">
               <button onClick={() => void openChat(a)} className={primaryBtn}>💬 پیام به آرایشگر</button>
               <button onClick={() => { void openChat(a); setChatText('سلام، برای جابه‌جایی این نوبت هماهنگ کنیم؟ زمان پیشنهادی من: '); }} className={ghostBtn}>🔁 درخواست جابه‌جایی</button>
-              <button onClick={() => void cancelAppt(a)} className="min-h-[44px] px-4 rounded-full border border-red-400 text-red-300 text-sm">❌ لغو نوبت</button>
+              <button onClick={() => setCancelTarget(a)} className="min-h-[44px] px-4 rounded-full border border-red-400 text-red-300 text-sm">❌ لغو نوبت</button>
             </div>
             {chatAppt?.id === a.id && <div className="grid gap-2 border-t border-outline/40 pt-3">
               {chatMessages.map((m) => <div key={m.id}
@@ -346,7 +408,7 @@ export default function MiniAppPage() {
         </div>}
 
         {tab === 'orders' && <div className="grid gap-3">
-          <h2 className="font-bold text-lg">📦 سفارش‌های من</h2><p className="text-sm text-on-surface-variant">🧾 رسید کارت‌به‌کارت فقط عکس واقعی JPG، PNG یا WebP در ربات پذیرفته می‌شود.</p>
+          <h2 className="font-bold text-lg">📦 سفارش‌های من</h2><p className="text-sm text-on-surface-variant">🧾 عکس رسید واقعی JPG، PNG یا WebP را در ربات بفرستید؛ یا رسید متنی را همین‌جا ثبت کنید. رسید متنی فقط برای بررسی است و پرداخت را خودکار تأیید نمی‌کند.</p>
           {!authUser && <p className={card}>🔐 برای دیدن سفارش‌ها حساب را متصل کنید.</p>}
           {authUser && !orders.length && <p className="py-8 text-center">سفارشی ندارید.</p>}
           {orders.map((o) => <article key={o.id} className={card}>
@@ -354,6 +416,17 @@ export default function MiniAppPage() {
             {o.product_name && <p className="text-sm mt-1 break-words">{o.product_name}</p>}
             <p className="text-sm mt-1">{o.total_price != null ? formatToman(o.total_price) : ''} · {o.payment_status ?? ''} · {o.status ?? ''}</p>
             {o.created_at && <p className="text-xs text-on-surface-variant mt-1">🕐 {faDateTime(o.created_at)}</p>}
+            {o.payment_status !== 'paid' && <div className="grid gap-2 mt-3 border-t border-outline/40 pt-3">
+              <label className="text-sm font-bold" htmlFor={`receipt-${o.id}`}>✍️ رسید متنی این سفارش</label>
+              <textarea id={`receipt-${o.id}`} value={receiptText[o.id] ?? ''} maxLength={600}
+                onChange={(e) => setReceiptText((prev) => ({ ...prev, [o.id]: e.target.value }))}
+                placeholder={'شماره پیگیری: 123456789\nمبلغ: 570000 تومان\nتاریخ و ساعت واریز: 1404/10/04 17:30\nچهار رقم آخر کارت شما: 1234'}
+                className="min-h-28 rounded-2xl bg-surface border border-outline p-3 text-sm" />
+              <p className="text-xs text-on-surface-variant">شماره کامل کارت را هرگز نفرستید؛ فقط چهار رقم آخر.</p>
+              <button disabled={busy || (receiptText[o.id] ?? '').trim().length < 30}
+                onClick={() => void submitTextReceipt(o)} className={primaryBtn}>
+                {busy ? '⏳ در حال ثبت…' : '🧾 ثبت رسید متنی برای بررسی'}</button>
+            </div>}
           </article>)}
         </div>}
 
@@ -362,9 +435,8 @@ export default function MiniAppPage() {
           <p className="text-sm leading-7">پیام را همین‌جا بنویسید؛ در ربات ثبت می‌شود و پاسخ پشتیبانی در تلگرام می‌آید.</p>
           <textarea value={supportText} onChange={(e) => setSupportText(e.target.value)} maxLength={2000}
             placeholder="✍️ پیام پشتیبانی…" className="min-h-28 rounded-2xl bg-surface border border-outline p-3" />
-          <a className={primaryBtn}
-            href={buildTelegramStartUrl(siteSettings, 'support')}>
-            📨 ارسال در ربات</a>
+          <button disabled={busy || supportText.trim().length < 3} onClick={() => void submitSupport()} className={primaryBtn}>
+            {busy ? '⏳ در حال ارسال…' : '📨 ارسال تیکت پشتیبانی'}</button>
           <a href={resolveTelegramBotUrl(siteSettings)} className={ghostBtn}>🤖 باز کردن ربات</a>
         </div>}
 
@@ -393,12 +465,30 @@ export default function MiniAppPage() {
           <h2 className="font-bold text-lg">👤 حساب من</h2>
           {authUser ? <><p>✅ {authUser.full_name}</p>
             <p className="text-sm text-on-surface-variant">حساب شما فعال است؛ سبد، سفارش و نوبت‌ها با همان حساب ثبت می‌شود.</p>
-            <button onClick={() => setTab('appointments')} className={primaryBtn}>🗓️ نوبت‌های من</button>
-            <button onClick={() => setTab('orders')} className={ghostBtn}>📦 سفارش‌های من</button></>
+            <div className="ay-settings-group">
+              <p className="ay-settings-group-title">حساب و سفارش</p>
+              <button onClick={() => setTab('appointments')} className="ay-settings-row">🗓️ نوبت‌های من
+                <span className="ay-settings-value">{upcoming.length.toLocaleString('fa-IR')} نوبت آینده</span>
+                <span className="ay-settings-chevron" aria-hidden="true">‹</span></button>
+              <button onClick={() => setTab('orders')} className="ay-settings-row">📦 سفارش‌های من
+                <span className="ay-settings-value">{orders.length.toLocaleString('fa-IR')} سفارش</span>
+                <span className="ay-settings-chevron" aria-hidden="true">‹</span></button>
+              <button onClick={() => setTab('support')} className="ay-settings-row">💬 پشتیبانی
+                <span className="ay-settings-value">تیکت تازه</span>
+                <span className="ay-settings-chevron" aria-hidden="true">‹</span></button>
+            </div></>
           : <><p className="text-sm leading-7">🔐 برای اتصال، در ربات /link را بزنید و کد اتصال حساب سایت را وارد کنید، یا آی‌دی تلگرام را در حساب سایت ثبت کنید. بعد مینی‌اپ را دوباره باز کنید.</p>
             <a href={resolveTelegramBotUrl(siteSettings)} className={primaryBtn}>🤖 باز کردن ربات و اتصال حساب</a></>}
         </div>}
       </section>
+      {cancelTarget && <div className="fixed inset-0 z-40 bg-black/60 flex items-end sm:items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="mini-cancel-title">
+        <div className="w-full max-w-md rounded-3xl bg-surface-container border border-outline p-5 grid gap-3">
+          <h2 id="mini-cancel-title" className="font-bold text-lg">❌ لغو نوبت {cancelTarget.booking_code}</h2>
+          <p className="text-sm leading-7">این نوبت لغو و زمان آن برای دیگران آزاد می‌شود. این کار از این صفحه قابل برگشت نیست.</p>
+          <button onClick={() => void cancelAppt(cancelTarget)} className="min-h-[52px] rounded-full bg-red-500 text-white font-bold">بله، نوبت لغو شود</button>
+          <button onClick={() => setCancelTarget(null)} className={ghostBtn}>نه، نوبت بماند</button>
+        </div>
+      </div>}
       <nav className="fixed bottom-0 inset-x-0 z-20 bg-surface/95 backdrop-blur border-t border-outline/40 px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
         <div className={`max-w-3xl mx-auto grid gap-0.5 sm:gap-1 ${tabs.length > 6 ? 'grid-cols-7' : 'grid-cols-6'}`}>
           {tabs.map(([id,label]) => <button key={id} onClick={() => setTab(id)} aria-current={tab===id ? 'page' : undefined}

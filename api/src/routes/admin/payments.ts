@@ -29,6 +29,7 @@ import type { AppContext } from '../../types';
 import { invalidateBotCaches } from '../telegram/shared';
 import { createSupportInvite, listSupportAdmins, parsePermissions, revokeSupportAdmin } from '../telegram/support';
 import type { AdminRouter } from './shared';
+import { decryptTracking } from '../../textReceipt';
 
 export function registerAdminPaymentRoutes(router: AdminRouter): void {
   // --- Discount codes (کد تخفیف): shared by site checkout and the bot ---
@@ -390,7 +391,9 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
     await expireStalePendingOrders(c.env.DB).catch(() => undefined);
     const status = c.req.query('status') ?? 'pending';
     const rows = await c.env.DB.prepare(
-      `SELECT r.id, r.order_group_id, r.telegram_user_id, r.file_id, r.status,
+      `SELECT r.id, r.order_group_id, r.telegram_user_id, r.status, r.receipt_type,
+              r.text_tracking_ciphertext, r.text_tracking_masked, r.text_amount_toman,
+              r.text_paid_at, r.text_card_last4, r.text_risk_score, r.text_risk_reasons,
               r.reviewed_by, r.reviewed_at, r.review_note, r.created_at,
               g.group_code, g.total_amount, g.customer_name, g.customer_phone,
               (SELECT order_code FROM store_orders WHERE order_group_id = g.id LIMIT 1) AS order_code
@@ -402,7 +405,18 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
     )
       .bind(status, status)
       .all();
-    return c.json({ receipts: rows.results });
+    // Text-claim tracking numbers are decrypted only for this
+    // orders.manage queue; ciphertext/hash/file ids never leave server.
+    const receipts = await Promise.all((rows.results as Array<Record<string, unknown>>).map(async (r) => {
+      const { text_tracking_ciphertext, ...rest } = r;
+      return {
+        ...rest,
+        text_tracking: r.receipt_type === 'text'
+          ? await decryptTracking(c.env.SESSION_PEPPER, String(text_tracking_ciphertext ?? ''))
+          : null,
+      };
+    }));
+    return c.json({ receipts });
   });
 
   // Receipt image proxy: Telegram file_ids are only resolvable with the bot
@@ -416,11 +430,12 @@ export function registerAdminPaymentRoutes(router: AdminRouter): void {
       );
     }
     const receipt = await c.env.DB.prepare(
-      `SELECT file_id, stored_filename, stored_mime FROM payment_receipts WHERE id = ?`
+      `SELECT file_id, stored_filename, stored_mime, receipt_type FROM payment_receipts WHERE id = ?`
     )
       .bind(c.req.param('id') ?? '')
-      .first<{ file_id: string; stored_filename: string | null; stored_mime: string | null }>();
+      .first<{ file_id: string; stored_filename: string | null; stored_mime: string | null; receipt_type: string | null }>();
     if (!receipt) return c.json({ error: 'not_found' }, 404);
+    if (receipt.receipt_type === 'text') return c.json({ error: 'text_receipt_no_image', message: 'رسید متنی عکس ندارد؛ شماره پیگیری را با صورت‌حساب بانک تطبیق دهید.' }, 404);
     // Sanitized server copy first: validated content, metadata stripped,
     // random filename. Legacy receipts fall back to the Telegram proxy.
     if (receipt.stored_filename && ['image/jpeg','image/png','image/webp'].includes(receipt.stored_mime ?? '')) {
