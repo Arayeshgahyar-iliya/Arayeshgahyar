@@ -363,7 +363,7 @@ export default function StorePage() {
 
   return (
     <Layout>
-      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-3 sm:py-8 lg:py-10 flex flex-col gap-3 lg:gap-6">
+      <main id="main-content" className="ay-store-main flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-3 sm:py-8 lg:py-10 flex flex-col gap-3 lg:gap-6">
         {/* Short Hero */}
         <section className="relative overflow-hidden rounded-2xl bg-surface-container-low border border-outline p-3.5 md:p-6 flex flex-row items-center justify-between gap-3">
           <div className="flex flex-col gap-2">
@@ -696,7 +696,7 @@ export default function StorePage() {
                 </section>
               ) : filteredProducts.length > 0 ? (
                 <>
-                  <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4 items-stretch">
+                  <section className="ay-store-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-4 items-stretch">
                     {pagedProducts.map((product) => {
                       const isWarehouse = product.supplyType === 'warehouse';
                       const outOfStock = (product.stockQty ?? 0) <= 0;
@@ -714,7 +714,7 @@ export default function StorePage() {
                                 src={product.cardImage || product.image}
                                 alt={product.name}
                                 focal={product.imageFocal}
-                                className="aspect-[16/11] w-full border-b border-outline-variant"
+                                className="ay-store-card-img aspect-[4/3] sm:aspect-[16/11] w-full border-b border-outline-variant"
                               />
                               <span
                                 className={`absolute top-2 right-2 max-w-[calc(100%-16px)] truncate px-2 py-0.5 rounded-md font-label text-[11px] backdrop-blur-md border ${
