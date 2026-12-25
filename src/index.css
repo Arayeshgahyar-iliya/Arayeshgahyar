@@ -1126,8 +1126,7 @@ img, video, canvas, svg { max-width: 100%; }
   [role="dialog"] { padding-inline: 0; }
   [role="dialog"] > div:not([class~="absolute"]):not([class~="w-full"]) { max-width: calc(100dvw - 20px); margin-inline: auto; }
   /* Panel/tab rails scroll horizontally with snap, active visible */
-  .ay-rail, [class*="overflow-x-auto"] { scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
-  .ay-nav-link { scroll-snap-align: center; }
+  .ay-rail, [class*="overflow-x-auto"] { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; }
   /* Header: search + rail compact, nothing off-frame */
   header .ay-nav-link { min-height: 44px; padding-inline: .8rem; }
   /* Bottom bar labels complete */
@@ -1222,19 +1221,32 @@ html[data-theme="light"] header.ay-shell-header {
 /* Header cart: same clear frame as the hamburger in both themes,
    gold-tinted so it reads as the shop action; glyph a touch larger. */
 .ay-cart-btn {
-  background-color: var(--color-surface-container-low);
-  border: 2px solid color-mix(in srgb, var(--color-gold-verified) 72%, var(--color-outline));
-  box-shadow: 0 1px 6px color-mix(in srgb, var(--color-gold-verified) 24%, transparent);
+  color: #241a04;
+  background:
+    radial-gradient(120% 130% at 22% 0%, rgba(255,255,255,.62) 0%, rgba(255,255,255,0) 46%),
+    linear-gradient(145deg, #f4da88 0%, var(--color-gold-verified) 52%, #c49a2c 100%);
+  border: 2px solid var(--color-gold-verified);
+  box-shadow:
+    0 8px 22px -10px color-mix(in srgb, var(--color-gold-verified) 82%, transparent),
+    inset 0 1px 0 rgba(255,255,255,.62),
+    inset 0 -8px 16px rgba(120,82,0,.22);
 }
 .ay-cart-btn:hover {
-  background-color: var(--color-surface-container);
+  filter: brightness(1.06);
   border-color: var(--color-gold-verified);
 }
 .ay-cart-btn:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-gold-verified);
 }
-.ay-cart-btn svg { width: clamp(37px, 9.5dvw, 41px); height: clamp(37px, 9.5dvw, 41px); }
+.ay-icon-btn.ay-cart-btn svg { width: clamp(39px, 10dvw, 43px); height: clamp(39px, 10dvw, 43px); }
+html[data-theme="light"] .ay-cart-btn {
+  color: #241a04;
+  background:
+    radial-gradient(120% 130% at 22% 0%, rgba(255,255,255,.72) 0%, rgba(255,255,255,0) 46%),
+    linear-gradient(145deg, #f7e3a1 0%, #e5c158 52%, #bd9428 100%);
+  border-color: #c49a2c;
+}
 
 /* Prominent search: filled, tall, one clear tap target everywhere. */
 .ay-search-trigger {
@@ -1468,7 +1480,8 @@ html[data-theme="light"] .ay-support-btn {
   --ay-safe-left: env(safe-area-inset-left, 0px);
   --ay-safe-right: env(safe-area-inset-right, 0px);
 }
-html, body { max-width: 100%; overflow-x: clip; }
+html { scroll-behavior: auto; }
+html, body { max-width: 100%; overflow-x: clip; overflow-anchor: auto; overscroll-behavior-y: auto; }
 .ay-shell-header > div {
   padding-inline: calc(var(--ay-page-gutter) + var(--ay-safe-right)) calc(var(--ay-page-gutter) + var(--ay-safe-left));
 }

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState, type ComponentType } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState, type ComponentType } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { PageGate } from './components/PageGate';
 import { ProtectedRoute } from './components/ProtectedRoute';
@@ -335,15 +335,20 @@ function RouteMeta() {
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
+  const previousPathname = useRef<string | null>(null);
   useEffect(() => {
+    const pageChanged = previousPathname.current !== pathname;
+    previousPathname.current = pathname;
     if (hash) {
       const target = document.getElementById(hash.replace('#', ''));
       if (target) {
-        target.scrollIntoView({ behavior: 'smooth' });
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
         return;
       }
     }
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    // Query/hash-only changes on the same page must never yank the user
+    // back to the top while they are scrolling.
+    if (pageChanged) window.scrollTo({ top: 0, behavior: 'auto' });
   }, [pathname, hash]);
   return null;
 }

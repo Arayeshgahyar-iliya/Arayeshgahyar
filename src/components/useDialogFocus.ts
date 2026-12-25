@@ -30,7 +30,7 @@ export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(
         : [];
 
     const initial = focusables();
-    (initial[0] ?? container)?.focus?.();
+    (initial[0] ?? container)?.focus?.({ preventScroll: true });
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && onEscape) {
@@ -56,7 +56,7 @@ export function useDialogFocus<T extends HTMLElement = HTMLDivElement>(
     return () => {
       document.removeEventListener('keydown', onKeyDown, true);
       document.body.style.overflow = previousOverflow;
-      previouslyFocused?.focus?.();
+      previouslyFocused?.focus?.({ preventScroll: true });
     };
   }, [open, onEscape]);
 

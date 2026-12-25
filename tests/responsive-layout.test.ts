@@ -109,7 +109,8 @@ test('header cart framed like hamburger, map emoji-free, store category dropdown
   const css = read('src/index.css');
   assert.match(read('src/components/Layout.tsx'), /ay-icon-btn ay-cart-btn/);
   assert.match(css, /\.ay-cart-btn \{[^}]*border: 2px solid/);
-  assert.match(css, /\.ay-cart-btn svg \{ width: clamp\(37px/);
+  assert.match(css, /\.ay-icon-btn\.ay-cart-btn svg \{ width: clamp\(39px/);
+  assert.match(css, /\.ay-cart-btn \{[\s\S]*?linear-gradient\(145deg, #f4da88[\s\S]*?border: 2px solid var\(--color-gold-verified\)/);
   const salons = read('src/pages/SalonsPage.tsx');
   assert.doesNotMatch(salons, /🧭|📍|💈|⭐|📅|✂️/);
   assert.match(salons, /near_me/);
@@ -196,4 +197,11 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(store, /line-clamp-2 break-words min-h-\[48px\] sm:min-h-\[56px\]/);
   assert.match(store, /font-title font-bold text-\[15px\][^"]*sm:text-\[19px\]/);
   assert.doesNotMatch(store, /line-clamp-3 break-words min-h-\[60px\]/);
+  const layout = read('src/components/Layout.tsx');
+  assert.doesNotMatch(layout, /el\.scrollIntoView/);
+  assert.match(layout, /window\.innerWidth === lastWidth/);
+  assert.match(layout, /rail\.scrollBy/);
+  assert.match(read('src/App.tsx'), /if \(pageChanged\) window\.scrollTo/);
+  assert.doesNotMatch(css, /scroll-snap-type/);
+  assert.match(read('src/components/useDialogFocus.ts'), /preventScroll: true/);
 });
