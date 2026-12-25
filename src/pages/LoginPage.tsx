@@ -560,7 +560,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
 
   return (
     <Layout withAmbientGlow>
-      <main id="main-content" className="flex-1 max-w-lg w-full mx-auto px-3 sm:px-gutter-md py-6 sm:py-10 lg:py-16 flex flex-col justify-center">
+      <main id="main-content" className="ay-auth-shell">
         {authUser ? (
           <section className="bg-surface-container/90 backdrop-blur-md border border-primary/40 rounded-2xl p-5 sm:p-gutter-xl flex flex-col gap-5 text-center items-center shadow-2xl">
             {!siteSettings.appearance.hideSiteLogo && (
@@ -708,42 +708,36 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
             </form>
           </section>
         ) : (
-          <section className="bg-surface-container/90 backdrop-blur-md border border-outline/80 rounded-2xl p-4 sm:p-8 flex flex-col gap-5 shadow-2xl">
-            <div className="flex items-center gap-3.5">
+          <section className="ay-auth-card">
+            <div className="ay-auth-head">
               {!siteSettings.appearance.hideSiteLogo && (
                 <SafeImage
                   src={resolveSiteLogo(siteSettings)}
                   alt="لوگوی آرایشگاه‌یار"
-                  className="w-12 h-12 rounded-full object-cover border border-gold-verified/50 shrink-0"
+                  className="ay-auth-logo"
                 />
               )}
-              <div>
-                <h1 className="font-headline text-headline-sm text-pearl">{headingText}</h1>
-                <p className="font-body text-body-sm text-on-surface-variant mt-0.5">{subtitleText}</p>
+              <div className="flex flex-col items-center gap-1">
+                <h1 className="ay-auth-title">{headingText}</h1>
+                <p className="ay-auth-subtitle">{subtitleText}</p>
               </div>
             </div>
 
             {!challengeToken && (viewMode === 'signin' || viewMode === 'register') && (
-              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-surface-container-low border border-outline-variant">
+              <div className="ay-auth-tabs" role="tablist" aria-label="ورود یا ثبت‌نام">
                 <button
                   type="button"
                   onClick={() => switchView('signin')}
-                  className={`min-h-[42px] rounded-lg font-label text-label-md transition-colors duration-200 ${
-                    viewMode === 'signin'
-                      ? 'bg-primary text-on-primary shadow-sm'
-                      : 'text-on-surface-variant hover:text-pearl'
-                  }`}
+                  role="tab" aria-selected={viewMode === 'signin'}
+                  className="ay-auth-tab"
                 >
                   ورود به حساب
                 </button>
                 <button
                   type="button"
                   onClick={() => switchView('register')}
-                  className={`min-h-[42px] rounded-lg font-label text-label-md transition-colors duration-200 ${
-                    viewMode === 'register'
-                      ? 'bg-primary text-on-primary shadow-sm'
-                      : 'text-on-surface-variant hover:text-pearl'
-                  }`}
+                  role="tab" aria-selected={viewMode === 'register'}
+                  className="ay-auth-tab"
                 >
                   ثبت‌نام جدید
                 </button>
@@ -808,11 +802,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                   }}
                   disabled={loading}
                 />
-                <div className="flex items-center gap-3 text-on-surface-variant font-label text-label-sm">
-                  <span className="h-px flex-1 bg-outline-variant" aria-hidden="true" />
-                  <span>یا ورود با ایمیل</span>
-                  <span className="h-px flex-1 bg-outline-variant" aria-hidden="true" />
-                </div>
+                <div className="ay-auth-divider"><span>یا</span></div>
                 <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-surface-container-low border border-outline-variant">
                   <button
                     type="button"
@@ -1108,7 +1098,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
               <form onSubmit={handleRegister} className="flex flex-col gap-4">
                 <GoogleSignInButton
                   clientId={securityConfig.googleClientId}
-                  label="ثبت‌نام و ادامه دادن با Google"
+                  label="ورود با google"
                   onSuccess={handleGoogleSuccess}
                   onRequires2FA={handleGoogleRequires2FA}
                   onError={(msg) => {
@@ -1117,11 +1107,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                   }}
                   disabled={loading}
                 />
-                <div className="flex items-center gap-3 text-on-surface-variant font-label text-label-sm">
-                  <span className="h-px flex-1 bg-outline-variant" aria-hidden="true" />
-                  <span>یا ساخت حساب با شماره موبایل و ایمیل</span>
-                  <span className="h-px flex-1 bg-outline-variant" aria-hidden="true" />
-                </div>
+                <div className="ay-auth-divider"><span>یا</span></div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="reg-name" className="font-label text-label-md text-on-surface">
@@ -1264,6 +1250,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
             )}
           </section>
         )}
+        <p className="ay-auth-foot mt-5">🔒 ورود امن آرایشگاه‌یار · اطلاعات شما رمزنگاری‌شده نگهداری می‌شود</p>
       </main>
     </Layout>
   );
