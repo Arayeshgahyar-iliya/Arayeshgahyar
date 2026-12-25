@@ -167,3 +167,24 @@ test('mobile root causes: layered globals, real links, one primary action', () =
   assert.match(layout, /دسترسی اصلی/);
   assert.doesNotMatch(layout, /className="hidden"\n          >\n            \{navItems/);
 });
+
+test('salons mobile: full sort label, specialty dropdown, no auto-scroll, map search', () => {
+  const salons = readFileSync(new URL('../src/pages/SalonsPage.tsx', import.meta.url), 'utf8');
+  assert.match(salons, /grid-cols-\[6\.5rem_minmax\(0,1fr\)\]/);
+  assert.match(salons, /مرتب‌سازی: پیشنهادی/);
+  assert.match(salons, /aria-haspopup="listbox"/);
+  assert.match(salons, /تخصص: \{barberCategory/);
+  assert.doesNotMatch(salons, /Barber Specialty Category Filter Strip/);
+  // Map initializes only while visible and never flies on filter/scroll.
+  assert.match(salons, /mobileShowMap \|\| isDesktopMap/);
+  assert.match(salons, /!selectedPinId \|\| !selectedSalon/);
+  // No floating map button over salon photos; in-flow switch instead.
+  assert.doesNotMatch(salons, /setMobileShowMap\(\(v\) => !v\)/);
+  assert.match(salons, /نقشه و انتخاب سالن/);
+  assert.match(salons, /جستجو و انتخاب آرایشگاه روی نقشه/);
+  assert.match(salons, /mapSalonOptions/);
+  assert.doesNotMatch(salons, /absolute bottom-3 inset-x-3/);
+  // Hamburger frame visible in both themes.
+  assert.match(layout, /ay-icon-btn ay-menu-btn/);
+  assert.match(css, /\.ay-menu-btn \{[^}]*border: 2px solid/);
+});
