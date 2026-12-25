@@ -1632,8 +1632,9 @@ html[data-theme="light"] select {
 .ay-home-filter-label { white-space: nowrap; overflow: visible; text-overflow: clip; font-size: 13.5px; line-height: 1.5; font-weight: 600; }
 @media (min-width: 640px) { .ay-home-filter-label { font-size: 15px; } }
 
-/* Store on phones: use the full width, proportionate larger cards. */
+/* Product cards everywhere (store + related): same grid, full width on
+   phones, larger cards with no wasted page margin. */
 @media (max-width: 639px) {
-  #main-content.ay-store-main { padding-inline: 8px !important; }
-  .ay-store-grid { gap: 8px; }
+  #main-content.ay-store-main, #main-content.ay-product-main { padding-inline: 8px !important; }
+  .ay-product-grid { gap: 8px; }
 }

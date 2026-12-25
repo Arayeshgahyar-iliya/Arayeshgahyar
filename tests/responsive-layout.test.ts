@@ -26,7 +26,9 @@ test('product and salon cards are compact and image-clickable', () => {
   const store = read('src/pages/StorePage.tsx');
   const salons = read('src/pages/SalonsPage.tsx');
   assert.match(home, /grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4/);
-  assert.match(store, /grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5/);
+  assert.match(store, /ay-product-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4/);
+  const detail = read('src/pages/ProductDetailPage.tsx');
+  assert.match(detail, /ay-product-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4/);
   assert.match(home, /aria-label=\{`مشاهده \$\{salon\.name\}`\}/);
   assert.match(salons, /aria-label=\{`مشاهده \$\{salon\.name\}`\}/);
   assert.doesNotMatch(store, /مشخصات و بررسی/);

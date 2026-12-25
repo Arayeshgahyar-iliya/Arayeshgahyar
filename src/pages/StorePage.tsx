@@ -674,11 +674,11 @@ export default function StorePage() {
                 </div>
               )}
               {bootstrapLoading && products.length === 0 ? (
-                <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4">
+                <section className="ay-product-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-4">
                   {[1, 2, 3, 4].map((n) => (
                     <div
                       key={n}
-                      className="h-[300px] sm:h-80 rounded-xl bg-surface-container border border-outline-variant animate-pulse"
+                      className="h-[340px] sm:h-[420px] rounded-xl bg-surface-container border border-outline-variant animate-pulse"
                     />
                   ))}
                 </section>
@@ -696,7 +696,7 @@ export default function StorePage() {
                 </section>
               ) : filteredProducts.length > 0 ? (
                 <>
-                  <section className="ay-store-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-4 items-stretch">
+                  <section className="ay-product-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-4 items-stretch">
                     {pagedProducts.map((product) => {
                       const isWarehouse = product.supplyType === 'warehouse';
                       const outOfStock = (product.stockQty ?? 0) <= 0;
@@ -714,7 +714,7 @@ export default function StorePage() {
                                 src={product.cardImage || product.image}
                                 alt={product.name}
                                 focal={product.imageFocal}
-                                className="ay-store-card-img aspect-[4/3] sm:aspect-[16/11] w-full border-b border-outline-variant"
+                                className="ay-store-card-img aspect-square sm:aspect-[4/3] w-full border-b border-outline-variant"
                               />
                               <span
                                 className={`absolute top-2 right-2 max-w-[calc(100%-16px)] truncate px-2 py-0.5 rounded-md font-label text-[11px] backdrop-blur-md border ${

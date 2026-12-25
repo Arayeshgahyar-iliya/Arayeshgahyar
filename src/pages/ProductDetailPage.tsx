@@ -274,7 +274,7 @@ export default function ProductDetailPage() {
 
   return (
     <Layout>
-      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-3 sm:py-8 lg:py-12 pb-28 md:pb-12 flex flex-col gap-5 lg:gap-12">
+      <main id="main-content" className="ay-product-main flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-3 sm:py-8 lg:py-12 pb-28 md:pb-12 flex flex-col gap-5 lg:gap-12">
         {/* Breadcrumb */}
         <nav
           aria-label="مسیر صفحه"
@@ -612,7 +612,7 @@ export default function ProductDetailPage() {
                 مشاهده همه محصولات فروشگاه
               </Link>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-gutter-lg items-stretch">
+            <div className="ay-product-grid grid grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-2 sm:gap-4 items-stretch">
               {relatedProducts.map((rel) => (
                 <article
                   key={rel.id}
@@ -625,7 +625,7 @@ export default function ProductDetailPage() {
                         src={rel.cardImage || rel.image}
                         alt={rel.name}
                         focal={rel.imageFocal}
-                        className="aspect-[4/3] w-full border-b border-outline-variant"
+                        className="aspect-square sm:aspect-[4/3] w-full border-b border-outline-variant"
                       />
                       {(rel.stockQty ?? 0) <= 0 && (
                         <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-error text-on-error font-label text-label-sm">
@@ -633,10 +633,10 @@ export default function ProductDetailPage() {
                         </span>
                       )}
                     </Link>
-                    <div className="p-2.5 sm:p-gutter-md flex flex-col gap-1">
-                      <span className="font-label text-[11px] sm:text-label-sm text-on-surface-variant truncate">{rel.category}</span>
-                      <h3 className="font-title text-[13px] leading-5 sm:text-title-md sm:leading-7 text-pearl line-clamp-3 break-words min-h-[60px] sm:min-h-[84px]">{rel.name}</h3>
-                      <span className="font-label text-[14px] sm:text-label-lg text-primary tabular-nums whitespace-nowrap">
+                    <div className="p-2.5 sm:p-3 flex flex-col gap-0.5">
+                      <span className="font-label text-[11px] leading-5 text-primary font-bold truncate">{rel.category}</span>
+                      <h3 className="font-title font-bold text-[14px] leading-6 sm:text-[17px] sm:leading-7 text-pearl line-clamp-2 break-words min-h-[48px] sm:min-h-[56px]">{rel.name}</h3>
+                      <span className="font-title font-bold text-[15px] leading-6 sm:text-[19px] sm:leading-7 text-primary tabular-nums whitespace-nowrap">
                         {formatToman(rel.price)}
                       </span>
                       <span className="font-label text-[11px] sm:text-label-sm text-on-surface-variant truncate">
@@ -644,10 +644,10 @@ export default function ProductDetailPage() {
                       </span>
                     </div>
                   </div>
-                  <div className="relative z-[2] p-2.5 pt-0 sm:p-gutter-md sm:pt-0">
+                  <div className="relative z-[2] p-2.5 pt-1 sm:p-3 sm:pt-1">
                     <Link
                       to={`/product/${rel.id}`}
-                      className="w-full min-h-[44px] rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm flex items-center justify-center hover:border-primary active:scale-[0.98] transition-transform"
+                      className="w-full min-h-[48px] rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm flex items-center justify-center hover:border-primary active:scale-[0.98] transition-transform"
                     >
                       مشاهده کالا
                     </Link>
