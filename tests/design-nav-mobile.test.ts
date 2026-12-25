@@ -332,3 +332,8 @@ test('account panel: every section visible in one simple menu', () => {
     assert.ok(src.includes(`activeTab === '${tab}'`), tab);
   }
 });
+
+test('mobile header stays frozen while scrolling', () => {
+  assert.match(css, /\.ay-shell-header \{[^}]*position: sticky;[^}]*top: 0;[^}]*z-index: 40;/s);
+  assert.match(layout, /ay-shell-header sticky top-0 z-40/);
+});
