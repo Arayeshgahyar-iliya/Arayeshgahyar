@@ -1417,7 +1417,7 @@ html[data-theme="light"] .ay-card, html[data-theme="light"] .ay-table-wrap {
   background:
     radial-gradient(120% 150% at 16% -10%, rgba(233,213,255,.55) 0%, rgba(233,213,255,0) 44%),
     radial-gradient(130% 120% at 88% 118%, rgba(30,64,175,.55) 0%, rgba(30,64,175,0) 58%),
-    linear-gradient(122deg, #6d28d9 0%, #4c1d95 34%, #312e81 62%, #172554 86%, #0a1f44 100%);
+    linear-gradient(122deg, #9333ea 0%, #6d28d9 30%, #4c1d95 52%, #312e81 74%, #172554 90%, #0a1f44 100%);
   border: 1.5px solid rgba(167,139,250,.85);
   box-shadow:
     0 18px 38px -16px rgba(76,29,149,.8),
@@ -1454,7 +1454,7 @@ html[data-theme="light"] .ay-support-btn {
   background:
     radial-gradient(120% 150% at 16% -10%, rgba(245,208,254,.75) 0%, rgba(245,208,254,0) 46%),
     radial-gradient(130% 120% at 88% 118%, rgba(37,99,235,.5) 0%, rgba(37,99,235,0) 58%),
-    linear-gradient(122deg, #7c3aed 0%, #5b21b6 34%, #3730a3 62%, #1e3a8a 86%, #12275c 100%);
+    linear-gradient(122deg, #a855f7 0%, #7c3aed 30%, #5b21b6 52%, #3730a3 74%, #1e3a8a 90%, #12275c 100%);
   border-color: rgba(139,92,246,.8);
   box-shadow: 0 18px 36px -18px rgba(91,33,182,.75), 0 0 22px -10px rgba(139,92,246,.8), inset 0 1px 0 rgba(255,255,255,.65), inset 0 -12px 24px rgba(18,39,92,.42);
 }
@@ -1780,10 +1780,19 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
   .ay-mobile-dock .ay-bottom-link { color: #b9d2ea; }
   .ay-mobile-dock .ay-bottom-link:hover { color: #ffffff; }
   .ay-mobile-dock .ay-bottom-link.text-primary {
-    color: #071a33;
-    background: linear-gradient(180deg, #f4da88, #e5c158);
-    box-shadow: inset 0 1px 0 rgba(255,255,255,.65), inset 0 -8px 16px rgba(146,104,18,.35), 0 8px 20px -10px rgba(229,193,88,.9);
+    /* Selected dock item in the site's own cyan-to-blue, never yellow:
+       bright pill, white glyph, soft cyan glow inside the navy dock. */
+    color: #ffffff;
+    background:
+      radial-gradient(120% 170% at 50% -40%, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 52%),
+      linear-gradient(160deg, #19e6e6 0%, #06b6d4 42%, #0284c7 78%, #0369a1 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255,255,255,.7),
+      inset 0 -8px 16px rgba(3,105,161,.5),
+      0 0 0 1px rgba(25,230,230,.45),
+      0 8px 22px -8px rgba(6,182,212,.95);
   }
+  .ay-mobile-dock .ay-bottom-link.text-primary svg { filter: drop-shadow(0 1px 3px rgba(3,32,43,.55)); }
   .ay-support-fab { left: calc(.375rem + var(--ay-safe-left)); }
   /* Support circle matches the taller dock height and keeps a clear
      purple edge against the page in both themes. */

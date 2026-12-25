@@ -228,7 +228,7 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(store, /<CategoryIcon active=\{active\} compact \/>/);
   assert.doesNotMatch(store, />category<\/span>/);
   assert.doesNotMatch(store, /data-no-card-link/);
-  assert.match(css, /\.ay-support-btn \{[\s\S]*?linear-gradient\(122deg, #6d28d9[\s\S]*?#4c1d95[\s\S]*?#0a1f44/);
+  assert.match(css, /\.ay-support-btn \{[\s\S]*?linear-gradient\(122deg, #9333ea[\s\S]*?#4c1d95[\s\S]*?#0a1f44/);
   assert.match(css, /\.ay-support-btn::after \{[\s\S]*?border-radius: 46% 54%/);
   assert.match(read('src/pages/SalonsPage.tsx'), /searchParams\.get\('q'\)/);
   const migration = read('migrations/0036_current_product_names_specs.sql');
@@ -428,4 +428,10 @@ test('site header is truly frozen while scrolling', () => {
   assert.doesNotMatch(layout, /ay-shell-header sticky/);
   const css = read('src/index.css');
   assert.match(css, /\.ay-fixed-top \{[\s\S]*?position: fixed;[\s\S]*?top: 0;/);
+});
+
+test('selected dock item is site cyan-blue, not yellow', () => {
+  const css = read('src/index.css');
+  assert.match(css, /\.ay-mobile-dock \.ay-bottom-link\.text-primary \{[\s\S]*?#19e6e6[\s\S]*?#0369a1/);
+  assert.doesNotMatch(css, /\.ay-mobile-dock \.ay-bottom-link\.text-primary \{[^}]*#e5c158/);
 });
