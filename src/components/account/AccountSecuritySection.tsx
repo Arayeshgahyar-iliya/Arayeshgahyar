@@ -1,4 +1,4 @@
-import type { Dispatch, FormEvent, SetStateAction } from 'react';
+import { useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import { PasswordInput } from '../PasswordInput';
 import { toFaDigits } from '../../data/mockData';
 import { formatJalaliDateTime, type AuthUser, type UserSessionItem } from '../../lib/api';
@@ -86,6 +86,77 @@ export interface AccountSecuritySectionProps {
   handleDeleteAccount: (e: FormEvent) => Promise<void>;
   handleRevokeSession: (id: string) => Promise<void>;
   handleLogoutAll: () => Promise<void>;
+}
+
+/**
+ * Backup (recovery) codes behind a click-to-open menu: hidden by
+ * default so they are not on screen for shoulder-surfing, each code
+ * and the whole set can be copied. Codes exist only in memory right
+ * after generation; the server stores hashes, so they cannot be
+ * shown again later.
+ */
+function RecoveryCodesMenu({ codes }: { codes: string[] }) {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = async (text: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(key);
+      window.setTimeout(() => setCopied((v) => (v === key ? null : v)), 2000);
+    } catch {
+      setCopied(null);
+    }
+  };
+  return (
+    <div className="rounded-xl bg-primary/10 border border-primary/40 overflow-hidden">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        className="w-full min-h-[52px] px-3.5 flex items-center gap-2.5 text-right"
+      >
+        <span className="material-symbols-outlined text-[22px] text-primary shrink-0" aria-hidden="true">key</span>
+        <span className="flex-1 min-w-0">
+          <span className="block font-label text-label-md font-bold text-pearl">کدهای پشتیبان</span>
+          <span className="block font-label text-[11.5px] text-on-surface-variant">
+            {open ? 'برای پنهان‌کردن دوباره بزنید' : 'برای دیدن و کپی‌کردن بزنید؛ فقط همین حالا نشان داده می‌شوند'}
+          </span>
+        </span>
+        <span className={`material-symbols-outlined text-[22px] text-primary shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true">expand_more</span>
+      </button>
+      {open && (
+        <div className="px-3.5 pb-3.5 flex flex-col gap-2.5">
+          <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-1.5" dir="ltr">
+            {codes.map((rc) => (
+              <button
+                key={rc}
+                type="button"
+                onClick={() => void copy(rc, rc)}
+                aria-label={`کپی کد پشتیبان ${rc}`}
+                className="min-h-[44px] px-3 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between gap-2 font-mono text-label-sm text-pearl hover:border-primary/60"
+              >
+                <span>{rc}</span>
+                <span className="material-symbols-outlined text-[18px] text-primary shrink-0" aria-hidden="true">
+                  {copied === rc ? 'check' : 'content_copy'}
+                </span>
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={() => void copy(codes.join('\n'), 'all')}
+            className="btn-press self-start min-h-[44px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center gap-1.5"
+          >
+            <span className="material-symbols-outlined text-[19px]" aria-hidden="true">{copied === 'all' ? 'check' : 'content_copy'}</span>
+            {copied === 'all' ? 'همه کدها کپی شدند' : 'کپی همه کدهای پشتیبان'}
+          </button>
+          <p className="font-label text-[11.5px] text-on-surface-variant">
+            هر کد فقط یک بار کار می‌کند؛ در جای امن نگه دارید و با کسی به اشتراک نگذارید.
+          </p>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export function AccountSecuritySection({
@@ -629,18 +700,7 @@ export function AccountSecuritySection({
                   </form>
                 ) : null
               )}
-              {recoveryCodes && (
-                <div className="p-3 rounded-xl bg-primary/10 border border-primary/40 flex flex-col gap-2">
-                  <p className="font-label text-label-md text-primary">
-                    کدهای بازیابی یک‌بارمصرف (در جای امن نگه دارید):
-                  </p>
-                  <div className="grid grid-cols-2 gap-1 font-mono text-label-sm text-pearl" dir="ltr">
-                    {recoveryCodes.map((rc) => (
-                      <span key={rc}>{rc}</span>
-                    ))}
-                  </div>
-                </div>
-              )}
+              {recoveryCodes && <RecoveryCodesMenu codes={recoveryCodes} />}
               {(authUser.totp_enabled || authUser.otp_2fa_enabled) && (
                 <form onSubmit={handleDisable2FA} className="flex flex-col gap-2.5 border-t border-outline-variant pt-3">
                   <p className="font-label text-label-md text-error">غیرفعال‌کردن هر دو روش</p>
