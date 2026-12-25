@@ -6,6 +6,8 @@ import { formatToman } from '../data/mockData';
 import { apiFetch, type MyAppointmentRow, type TimeSlotItem } from '../lib/api';
 import { buildTelegramStartUrl, fetchBotEntryUrl, resolveTelegramBotUrl } from '../lib/telegram';
 import { isPaymentSearchIntent, matchesSearch } from '../lib/search';
+import { IranProvinceCityFields } from '../components/IranProvinceCityFields';
+import { composeIranAddress, isValidIranProvinceCity, isValidPostalCode, normalizePostalCode, parseIranProvinceCity } from '../../shared/iranAddress';
 
 /**
  * Dedicated graphical environment for the Telegram bot's own work:
@@ -73,7 +75,8 @@ export default function MiniAppPage() {
   const [channelMsg, setChannelMsg] = useState('');
   const [supportPerms, setSupportPerms] = useState<string[]>([]);
   const [name, setName] = useState(''); const [phone, setPhone] = useState(''); const [address, setAddress] = useState('');
-  const [discountCode, setDiscountCode] = useState(''); const [postalCode, setPostalCode] = useState(''); const [cancelTarget, setCancelTarget] = useState<MyAppointmentRow|null>(null);
+  const [discountCode, setDiscountCode] = useState(''); const [postalCode, setPostalCode] = useState('');
+  const [email, setEmail] = useState(''); const [province, setProvince] = useState('فارس'); const [city, setCity] = useState('شیراز'); const [cancelTarget, setCancelTarget] = useState<MyAppointmentRow|null>(null);
   const [busy, setBusy] = useState(false); const [orderCode, setOrderCode] = useState('');
   const [appointments, setAppointments] = useState<MyAppointmentRow[]>([]);
   const [orders, setOrders] = useState<OrderRow[]>([]);
@@ -123,7 +126,7 @@ export default function MiniAppPage() {
     const t = window.setTimeout(() => setNotice(null), 4500);
     return () => window.clearTimeout(t);
   }, [notice]);
-  useEffect(() => { if (authUser) { setName(authUser.full_name || ''); setPhone(authUser.phone || ''); } }, [authUser]);
+  useEffect(() => { if (authUser) { setName((v) => v || authUser.full_name || ''); setPhone((v) => v || authUser.phone || ''); setEmail((v) => v || authUser.email || ''); } }, [authUser]);
 
   const loadMine = useCallback(async () => {
     if (!authUser) return;
@@ -138,7 +141,10 @@ export default function MiniAppPage() {
     if (def) {
       if (def.recipient_name) setName((v) => v || def.recipient_name || '');
       if (def.phone) setPhone((v) => v || def.phone || '');
-      if (def.address) setAddress((v) => v || def.address || '');
+      const savedFull = def.address || (def as { full_address?: string }).full_address || '';
+      if (savedFull) setAddress((v) => v || savedFull);
+      const parsedSaved = parseIranProvinceCity(savedFull);
+      if (parsedSaved) { setProvince(parsedSaved.province); setCity(parsedSaved.city); }
       if (def.postal_code) setPostalCode((v) => v || def.postal_code || '');
     }
   }, [authUser]);
@@ -164,15 +170,37 @@ export default function MiniAppPage() {
   const cartCount = cart.items.reduce((n, i) => n + i.quantity, 0);
 
   const normalizePhone = (v: string) => v.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0)-0x06f0)).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0)-0x0660)).replace(/[^0-9]/g, '').replace(/^98(?=9\d{9}$)/, '0');
-  const checkout = async () => {
+  const checkout = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     if (!authUser) { setTab('account'); showNotice('🔐 برای ثبت سفارش، حساب سایت را به تلگرام متصل کنید.'); return; }
-    if (name.trim().length < 3 || !/^09\d{9}$/.test(normalizePhone(phone)) || address.trim().length < 10) {
+    // Read the live form so browser autofill values are what gets sent.
+    const form = e?.currentTarget as HTMLFormElement | undefined;
+    const get = (n: string) =>
+      (form?.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null)?.value?.trim() ?? '';
+    const nameValue = get('name') || name;
+    const phoneValue = get('tel') || phone;
+    const emailValue = get('email') || email;
+    const provinceValue = get('state') || province;
+    const cityValue = get('city') || city;
+    const addressValue = get('street-address') || address;
+    const postalValue = normalizePostalCode(get('postal-code') || postalCode);
+    if (nameValue.trim().length < 3 || !/^09\d{9}$/.test(normalizePhone(phoneValue)) || addressValue.trim().length < 10) {
       showNotice('نام، شماره موبایل و نشانی کامل تحویل را وارد کنید.'); return;
+    }
+    if (!isValidIranProvinceCity(provinceValue, cityValue)) {
+      showNotice('استان و شهر تحویل را از فهرست کشویی انتخاب کنید.'); return;
+    }
+    if (!isValidPostalCode(postalValue)) {
+      showNotice('کد پستی باید ۱۰ رقم باشد.'); return;
     }
     setBusy(true); setNotice(null);
     try {
-      const r = await checkoutCart({ customerName: name.trim(), customerPhone: normalizePhone(phone),
-        deliveryMethod: 'city_courier', deliveryAddress: postalCode.trim() ? `${address.trim()} — کد پستی ${postalCode.trim()}` : address.trim(), discountCode: discountCode.trim() || undefined });
+      const r = await checkoutCart({ customerName: nameValue.trim(), customerPhone: normalizePhone(phoneValue),
+        customerEmail: emailValue.trim() || undefined,
+        deliveryMethod: 'city_courier', deliveryProvince: provinceValue, deliveryCity: cityValue,
+        deliveryPostalCode: postalValue || undefined,
+        deliveryAddress: composeIranAddress({ province: provinceValue, city: cityValue, address: addressValue, postalCode: postalValue }),
+        discountCode: discountCode.trim() || undefined });
       setOrderCode(r.orderCode); showNotice('✅ سفارش ثبت شد. برای پرداخت کارت‌به‌کارت به ربات برگردید.');
       void loadMine();
     } catch (e) { showNotice(e instanceof Error ? e.message : 'ثبت سفارش انجام نشد.'); }
@@ -339,17 +367,29 @@ export default function MiniAppPage() {
               <p>مبلغ نهایی پیش از تخفیف: <b className="text-primary">{formatToman(subtotal + shipping)}</b></p>
               <p className="text-xs text-on-surface-variant">تخفیف، اگر معتبر باشد، در سرور از مبلغ نهایی کم می‌شود.</p>
             </div>; })()}
+            <form onSubmit={(e) => void checkout(e)} className="grid gap-3">
+            <label className="grid gap-1 text-sm">نام و نام خانوادگی
+              <input id="mini-name" name="name" value={name} onChange={e=>setName(e.target.value)} onInput={e=>setName((e.target as HTMLInputElement).value)} placeholder="👤 نام و نام خانوادگی" autoComplete="shipping name" required className={input} />
+            </label>
+            <label className="grid gap-1 text-sm">شماره موبایل
+              <input id="mini-tel" name="tel" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} onInput={e=>setPhone((e.target as HTMLInputElement).value)} placeholder="📱 شماره موبایل" inputMode="tel" autoComplete="shipping tel" required className={input} />
+            </label>
+            <label className="grid gap-1 text-sm">ایمیل (اختیاری)
+              <input id="mini-email" name="email" type="email" dir="ltr" value={email} onChange={e=>setEmail(e.target.value)} onInput={e=>setEmail((e.target as HTMLInputElement).value)} placeholder="name@example.com" autoComplete="shipping email" className={`${input} text-right`} />
+            </label>
+            <IranProvinceCityFields idPrefix="mini" province={province} city={city}
+              onProvinceChange={setProvince} onCityChange={setCity}
+              selectClassName="w-full min-h-[48px] rounded-2xl bg-surface border border-outline px-4 outline-none focus:border-primary"
+              labelClassName="text-sm" />
+            <label className="grid gap-1 text-sm">نشانی کامل تحویل
+              <textarea id="mini-address" name="street-address" value={address} onChange={e=>setAddress(e.target.value)} onInput={e=>setAddress((e.target as HTMLTextAreaElement).value)} placeholder="📍 خیابان، کوچه، پلاک و واحد" autoComplete="shipping street-address" required className="min-h-24 rounded-2xl bg-surface border border-outline p-4" />
+            </label>
+            <label className="grid gap-1 text-sm">کد پستی (اختیاری)
+              <input id="mini-postal" name="postal-code" value={postalCode} onChange={e=>setPostalCode(e.target.value)} onInput={e=>setPostalCode((e.target as HTMLInputElement).value)} placeholder="📮 کد پستی ۱۰ رقمی" inputMode="numeric" maxLength={10} pattern="[0-9۰-۹٠-٩]{10}" title="کد پستی ۱۰ رقمی" autoComplete="shipping postal-code" className={input} />
+            </label>
             <input value={discountCode} onChange={e=>setDiscountCode(e.target.value)} placeholder="🎟️ کد تخفیف (اختیاری)" autoComplete="off" className={input} />
-            <input name="name" value={name} onChange={e=>setName(e.target.value)} placeholder="👤 نام و نام خانوادگی" autoComplete="shipping name" className={input} />
-            <input name="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="📱 شماره موبایل" inputMode="tel" autoComplete="shipping tel" className={input} />
-            <div className="grid grid-cols-3 gap-2">
-              <input name="country" autoComplete="shipping country-name" defaultValue="ایران" aria-label="کشور" className={input} />
-              <input name="state" autoComplete="shipping address-level1" defaultValue="فارس" aria-label="استان" placeholder="استان" className={input} />
-              <input name="city" autoComplete="shipping address-level2" defaultValue="شیراز" aria-label="شهر" placeholder="شهر" className={input} />
-            </div>
-            <textarea name="street-address" value={address} onChange={e=>setAddress(e.target.value)} placeholder="📍 نشانی کامل تحویل" autoComplete="shipping street-address" className="min-h-24 rounded-2xl bg-surface border border-outline p-4" />
-            <input name="postal-code" value={postalCode} onChange={e=>setPostalCode(e.target.value)} placeholder="📮 کد پستی" inputMode="numeric" autoComplete="shipping postal-code" className={input} />
-            <button disabled={busy} onClick={() => void checkout()} className="min-h-[52px] rounded-full bg-emerald-500 text-white font-bold disabled:opacity-50">{busy ? '⏳ در حال ثبت…' : '✅ ثبت سفارش و ادامه پرداخت'}</button>
+            <button type="submit" disabled={busy} className="min-h-[52px] rounded-full bg-emerald-500 text-white font-bold disabled:opacity-50">{busy ? '⏳ در حال ثبت…' : '✅ ثبت سفارش و ادامه پرداخت'}</button>
+            </form>
             {orderCode && <a href={resolveTelegramBotUrl(siteSettings)} className={primaryBtn}>💳 پرداخت سفارش {orderCode} در ربات</a>}
           </div>}
         </>}
@@ -378,8 +418,8 @@ export default function MiniAppPage() {
                 className={`min-h-[48px] px-2 rounded-2xl border text-sm ${slotId === sl.id ? 'bg-primary text-on-primary border-primary' : 'border-outline'}`}>
                 {faDateTime(sl.start_at)}<br /><span className="text-xs">💈 {sl.barber_name}</span></button>)}
             </div> : <p className="text-sm text-on-surface-variant">زمان آزادی برای این سالن ثبت نشده است.</p>}
-            <input name="name" value={name} onChange={e=>setName(e.target.value)} placeholder="👤 نام و نام خانوادگی" autoComplete="shipping name" className={input} />
-            <input name="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="📱 شماره موبایل" inputMode="tel" autoComplete="shipping tel" className={input} />
+            <label className="grid gap-1 text-sm">نام و نام خانوادگی<input id="mini-booking-name" name="name" value={name} onChange={e=>setName(e.target.value)} onInput={e=>setName((e.target as HTMLInputElement).value)} placeholder="👤 نام و نام خانوادگی" autoComplete="name" className={input} /></label>
+            <label className="grid gap-1 text-sm">شماره موبایل<input id="mini-booking-tel" name="tel" type="tel" value={phone} onChange={e=>setPhone(e.target.value)} onInput={e=>setPhone((e.target as HTMLInputElement).value)} placeholder="📱 شماره موبایل" inputMode="tel" autoComplete="tel" className={input} /></label>
             <button disabled={busy || !slotId} onClick={() => void book()} className={primaryBtn}>{busy ? '⏳ در حال ثبت…' : '✅ ثبت نوبت'}</button>
           </div>}
         </div>}

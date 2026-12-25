@@ -495,7 +495,7 @@ export default function ComplaintsPage() {
                       نام شما <span className="text-[#fb7185]">*</span>
                     </label>
                     <input
-                      id="cmp-name"
+                      id="cmp-name" name="name" autoComplete="name"
                       type="text"
                       required
                       placeholder="نام و نام خانوادگی"
@@ -665,7 +665,7 @@ export default function ComplaintsPage() {
                       نام شما
                     </label>
                     <input
-                      id="rev-name"
+                      id="rev-name" name="name" autoComplete="name"
                       type="text"
                       required
                       placeholder="نام و نام خانوادگی"
@@ -809,7 +809,7 @@ export default function ComplaintsPage() {
                       نام شما <span className="text-[#fb7185]">*</span>
                     </label>
                     <input
-                      id="fb-name"
+                      id="fb-name" name="name" autoComplete="name"
                       type="text"
                       required
                       placeholder="نام و نام خانوادگی"

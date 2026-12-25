@@ -34,6 +34,14 @@ import { stripImageMetadata } from '../media';
 import { storePrivateDocument, validateFileMagicBytes } from '../storage';
 import { isEmailOtpReady } from '../email';
 import { listNeighborhoods } from '../neighborhoods';
+import {
+  canonicalIranCity,
+  canonicalIranProvince,
+  composeIranAddress,
+  isValidPostalCode,
+  normalizePostalCode,
+  parseIranProvinceCity,
+} from '../../../shared/iranAddress';
 import { encryptPii, decryptPii } from '../pii';
 import {
   createPaymentForOrderGroup,
@@ -807,7 +815,6 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     if (customerName.length < 2 || !PHONE_RE.test(customerPhone)) {
       return c.json({ error: 'invalid_customer', message: 'نام و شماره موبایل معتبر وارد کنید.' }, 400);
     }
-
     const salonRow = await c.env.DB.prepare(
       `SELECT id, name, neighborhood, gender_target
        FROM salons
@@ -1489,6 +1496,34 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     if (customerName.length < 2 || !PHONE_RE.test(customerPhone)) {
       return c.json({ error: 'invalid_customer', message: 'نام و شماره موبایل معتبر وارد کنید.' }, 400);
     }
+    const customerEmail = typeof body?.customerEmail === 'string' ? body.customerEmail.trim().slice(0, 120) : '';
+    if (customerEmail && !EMAIL_RE.test(customerEmail)) {
+      return c.json({ error: 'invalid_email', message: 'نشانی ایمیل معتبر وارد کنید.' }, 400);
+    }
+    // Province/city are dropdown values, re-validated here so a tampered
+    // client cannot store a fake place. Older clients that send neither
+    // keep working; sending one without a valid pair is rejected.
+    const rawProvince = typeof body?.deliveryProvince === 'string' ? body.deliveryProvince.trim() : '';
+    const rawCity = typeof body?.deliveryCity === 'string' ? body.deliveryCity.trim() : '';
+    const deliveryProvince = canonicalIranProvince(rawProvince);
+    const deliveryCity = deliveryProvince ? canonicalIranCity(deliveryProvince, rawCity) : null;
+    if (deliveryMethod === 'city_courier' && (rawProvince || rawCity) && (!deliveryProvince || !deliveryCity)) {
+      return c.json({ error: 'invalid_province_city', message: 'استان و شهر تحویل را از فهرست انتخاب کنید.' }, 400);
+    }
+    const deliveryPostalCode = normalizePostalCode(body?.deliveryPostalCode);
+    if (!isValidPostalCode(deliveryPostalCode)) {
+      return c.json({ error: 'invalid_postal_code', message: 'کد پستی باید ۱۰ رقم باشد.' }, 400);
+    }
+    const structuredDeliveryAddress =
+      deliveryMethod === 'city_courier' && deliveryProvince && deliveryCity
+        ? composeIranAddress({
+            province: deliveryProvince,
+            city: deliveryCity,
+            address: deliveryAddress,
+            postalCode: deliveryPostalCode,
+          })
+        : deliveryAddress;
+
 
     // Build target items: either explicit single-item quick order OR DB cart
     let requestedItems: { productId: string; quantity: number }[] = [];
@@ -1603,7 +1638,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
             email: user.email, phone: customerPhone, ip: getClientIp(c),
             deviceId: typeof body?.deviceId === 'string' ? body.deviceId.slice(0, 80) : null,
             userAgent: c.req.header('user-agent') ?? null,
-            address: deliveryAddress, recipientName: customerName,
+            address: structuredDeliveryAddress, recipientName: customerName,
           },
         });
       } catch (err) {
@@ -1644,7 +1679,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         discountAmount,
         totalGroupAmount,
         deliveryMethod,
-        deliveryAddress,
+        structuredDeliveryAddress,
         customerName,
         customerPhone,
         paymentExpiresAt,
@@ -1712,7 +1747,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
           line.seller_name,
           customerName,
           customerPhone,
-          deliveryAddress,
+          structuredDeliveryAddress,
           deliveryMethod,
           line.supply_type === 'warehouse'
             ? 'سفارش ثبت شد و در انتظار تأیید انبار مرکزی است'
@@ -2668,14 +2703,19 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       ).bind(user.id).all<Record<string, unknown>>();
       return legacy;
     });
-    const addresses = await Promise.all(res.results.map(async (a) => ({
+    const addresses = await Promise.all(res.results.map(async (a) => {
+      const fullAddress = (await decryptPii(c.env, a.address_enc as string)) ?? a.full_address;
+      const parsed = parseIranProvinceCity(fullAddress);
+      return {
       id: a.id, title: a.title, neighborhood: a.neighborhood,
+      province: parsed?.province ?? null, city: parsed?.city ?? null,
       is_default: a.is_default, created_at: a.created_at,
       recipient_name: (await decryptPii(c.env, a.recipient_name_enc as string)) ?? a.recipient_name,
       phone: (await decryptPii(c.env, a.phone_enc as string)) ?? a.phone,
-      full_address: (await decryptPii(c.env, a.address_enc as string)) ?? a.full_address,
+      full_address: fullAddress,
       postal_code: (await decryptPii(c.env, a.postal_code_enc as string)) ?? a.postal_code,
-    })));
+      };
+    }));
     return c.json({ addresses });
   });
 
@@ -2686,13 +2726,42 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const recipientName = String(body?.recipientName ?? user.full_name).trim().slice(0, 80);
     const phone = String(body?.phone ?? user.phone ?? '').trim();
     const neighborhood = String(body?.neighborhood ?? 'معالی‌آباد').trim().slice(0, 60);
-    const fullAddress = String(body?.fullAddress ?? '').trim().slice(0, 300);
-    const postalCode = body?.postalCode ? String(body.postalCode).trim().slice(0, 20) : '';
+    const rawFullAddress = String(body?.fullAddress ?? '').trim().slice(0, 300);
+    const postalCode = normalizePostalCode(body?.postalCode);
     const isDefault = body?.isDefault === true ? 1 : 0;
+    // Province/city come from dropdowns and are re-validated here. A
+    // client that sends neither is a legacy caller: accept only when
+    // the free-text address itself names a real province/city pair.
+    const rawProvince = typeof body?.province === 'string' ? body.province.trim() : '';
+    const rawCity = typeof body?.city === 'string' ? body.city.trim() : '';
+    const parsedLegacy = !rawProvince && !rawCity ? parseIranProvinceCity(rawFullAddress) : null;
+    let province = canonicalIranProvince(rawProvince) ?? parsedLegacy?.province ?? null;
+    let city = province
+      ? canonicalIranCity(province, rawCity) ?? parsedLegacy?.city ?? null
+      : null;
+    if (!rawProvince && !rawCity && !province) {
+      // Old clients sent only a Shiraz neighbourhood; that is a real,
+      // server-known place, so the address keeps working as فارس/شیراز.
+      const known = (await listNeighborhoods(c.env.DB, true).catch(() => []))
+        .find((n) => n.name === neighborhood);
+      if (known) {
+        province = 'فارس';
+        city = known.cityType === 'nearby_city' && canonicalIranCity('فارس', known.name)
+          ? known.name
+          : 'شیراز';
+      }
+    }
 
-    if (recipientName.length < 2 || !PHONE_RE.test(phone) || fullAddress.length < 5) {
+    if (recipientName.length < 2 || !PHONE_RE.test(phone) || rawFullAddress.length < 5) {
       return c.json({ error: 'invalid_address', message: 'نام گیرنده، موبایل معتبر و نشانی دقیق الزامی است.' }, 400);
     }
+    if (!province || !city) {
+      return c.json({ error: 'invalid_province_city', message: 'استان و شهر را از فهرست کشویی انتخاب کنید.' }, 400);
+    }
+    if (!isValidPostalCode(postalCode)) {
+      return c.json({ error: 'invalid_postal_code', message: 'کد پستی باید ۱۰ رقم باشد.' }, 400);
+    }
+    const fullAddress = composeIranAddress({ province, city, address: rawFullAddress }).slice(0, 300);
 
     const id = newUlid();
     const now = nowUtcIso();
@@ -2724,14 +2793,39 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     const user = c.get('authUser')!;
     const id = c.req.param('id') ?? '';
     const existing = await c.env.DB.prepare(
-      `SELECT id FROM user_addresses WHERE id = ? AND user_id = ? AND deleted_at IS NULL`
+      `SELECT id, neighborhood, address FROM user_addresses WHERE id = ? AND user_id = ? AND deleted_at IS NULL`
     )
       .bind(id, user.id)
-      .first<{ id: string }>();
+      .first<{ id: string; neighborhood: string; address: string }>();
     if (!existing) return c.json({ error: 'not_found', message: 'نشانی یافت نشد.' }, 404);
 
     const body = await readJsonBody(c);
     const now = nowUtcIso();
+    // Same dropdown validation as create, with one exception: an old
+    // free-text address may be re-saved unchanged (its legacy pair is
+    // the stored neighbourhood), so editing it never breaks or rewrites
+    // it. Any new province/city must be a real pair.
+    const rawProvince = typeof body?.province === 'string' ? body.province.trim() : '';
+    const rawCity = typeof body?.city === 'string' ? body.city.trim() : '';
+    const province = canonicalIranProvince(rawProvince);
+    const city = province ? canonicalIranCity(province, rawCity) : null;
+    const isUnchangedLegacy =
+      rawProvince !== '' && rawProvince === rawCity && rawProvince === existing.neighborhood;
+    if ((rawProvince || rawCity) && !isUnchangedLegacy && (!province || !city)) {
+      return c.json({ error: 'invalid_province_city', message: 'استان و شهر را از فهرست کشویی انتخاب کنید.' }, 400);
+    }
+    const postalCode = typeof body?.postalCode === 'string' ? normalizePostalCode(body.postalCode) : null;
+    if (postalCode !== null && !isValidPostalCode(postalCode)) {
+      return c.json({ error: 'invalid_postal_code', message: 'کد پستی باید ۱۰ رقم باشد.' }, 400);
+    }
+    const rawFullAddress =
+      typeof body?.fullAddress === 'string' && body.fullAddress.trim().length >= 5
+        ? body.fullAddress.trim().slice(0, 300)
+        : null;
+    const nextFullAddress =
+      rawFullAddress && province && city && !isUnchangedLegacy
+        ? composeIranAddress({ province, city, address: rawFullAddress }).slice(0, 300)
+        : rawFullAddress;
     const stmts = [];
     if (body?.isDefault === true) {
       stmts.push(
@@ -2757,8 +2851,8 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
         typeof body?.recipientName === 'string' && body.recipientName.trim() ? body.recipientName.trim().slice(0, 80) : null,
         typeof body?.phone === 'string' && PHONE_RE.test(body.phone.trim()) ? body.phone.trim() : null,
         typeof body?.neighborhood === 'string' && body.neighborhood.trim() ? body.neighborhood.trim().slice(0, 60) : null,
-        typeof body?.fullAddress === 'string' && body.fullAddress.trim().length >= 5 ? body.fullAddress.trim().slice(0, 300) : null,
-        typeof body?.postalCode === 'string' ? body.postalCode.trim().slice(0, 20) : null,
+        nextFullAddress,
+        postalCode,
         typeof body?.isDefault === 'boolean' ? (body.isDefault ? 1 : 0) : null,
         now,
         id,
@@ -2766,6 +2860,29 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       )
     );
     await c.env.DB.batch(stmts);
+    // Keep the encrypted copies in step: reads prefer them, so an edit
+    // that only touched the plain columns would silently revert.
+    const nextRecipient =
+      typeof body?.recipientName === 'string' && body.recipientName.trim()
+        ? body.recipientName.trim().slice(0, 80) : null;
+    const nextPhone =
+      typeof body?.phone === 'string' && PHONE_RE.test(body.phone.trim()) ? body.phone.trim() : null;
+    if (nextRecipient || nextPhone || nextFullAddress || postalCode !== null) {
+      await c.env.DB.prepare(
+        `UPDATE user_addresses
+            SET recipient_name_enc = COALESCE(?, recipient_name_enc),
+                phone_enc = COALESCE(?, phone_enc),
+                address_enc = COALESCE(?, address_enc),
+                postal_code_enc = COALESCE(?, postal_code_enc)
+          WHERE id = ?`
+      ).bind(
+        nextRecipient ? await encryptPii(c.env, nextRecipient) : null,
+        nextPhone ? await encryptPii(c.env, nextPhone) : null,
+        nextFullAddress ? await encryptPii(c.env, nextFullAddress) : null,
+        postalCode !== null ? await encryptPii(c.env, postalCode || null) : null,
+        id
+      ).run().catch(() => undefined);
+    }
     return c.json({ ok: true });
   });
 

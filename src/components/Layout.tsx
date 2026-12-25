@@ -38,6 +38,9 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
   const [cartEverOpened, setCartEverOpened] = useState(false);
   const [navEverOpened, setNavEverOpened] = useState(false);
   const [legalEverOpened, setLegalEverOpened] = useState(false);
+  const [announcementDismissed, setAnnouncementDismissed] = useState<string | null>(() => {
+    try { return window.localStorage.getItem('ay-announcement-dismissed'); } catch { return null; }
+  });
   // Internal links managed in the SEO panel, shown in the footer.
   const [seoLinks, setSeoLinks] = useState<SeoInternalLink[]>([]);
   useEffect(() => {
@@ -252,9 +255,21 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
         <div aria-hidden="true" style={glowStyle(appearance.glowColor, appearance.glowIntensity, appearance.glowSize)} className="ay-golden-glow pointer-events-none absolute inset-x-0 top-0 z-0" />
       )}
 
-      {siteSettings.showAnnouncement && siteSettings.announcementText && (
-        <div className="bg-gold-verified/12 border-b border-gold-verified/35 text-gold-verified px-4 py-2 min-h-[37px] flex items-center justify-center text-center font-label text-label-sm z-40">
-          {siteSettings.announcementText}
+      {siteSettings.showAnnouncement && siteSettings.announcementText &&
+        announcementDismissed !== siteSettings.announcementText && (
+        <div className="bg-gold-verified/12 border-b border-gold-verified/35 text-gold-verified px-4 py-1.5 min-h-[36px] flex items-center justify-center gap-2 text-center font-label text-label-sm z-40">
+          <span className="min-w-0">{siteSettings.announcementText}</span>
+          <button
+            type="button"
+            aria-label="بستن اطلاعیه"
+            onClick={() => {
+              setAnnouncementDismissed(siteSettings.announcementText);
+              try { window.localStorage.setItem('ay-announcement-dismissed', siteSettings.announcementText); } catch { /* private mode */ }
+            }}
+            className="shrink-0 w-8 h-8 rounded-full inline-flex items-center justify-center hover:bg-gold-verified/15"
+          >
+            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+          </button>
         </div>
       )}
 
@@ -578,13 +593,9 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 <span className="font-title text-title-lg text-pearl">آرایشگاه‌یار</span>
               </div>
               <p className="font-body text-body-md text-on-surface-variant max-w-sm">
-                {appearance.footerDescription
-                  ? `${appearance.footerDescription}${siteSettings.cityLabel ? ` — ${siteSettings.cityLabel}` : ''}`
-                  : `پلتفرم معرفی آرایشگاه‌های تأییدشده، مقایسه شفاف خدمات و قیمت، نوبت‌دهی آنلاین و فروشگاه تخصصی محصولات آرایشی و بهداشتی؛ ${siteSettings.cityLabel}.`}
+                {appearance.footerDescription ||
+                  'رزرو آنلاین آرایشگاه‌های تأییدشده شیراز و فروشگاه محصولات مراقبتی.'}
               </p>
-              <span className="font-label text-label-md text-gold-verified">
-                {appearance.brandTagline || 'پیدا کن • مقایسه کن • نوبت بگیر'}
-              </span>
               <div className="max-w-56">
                 <ThemeToggle variant="row" />
               </div>

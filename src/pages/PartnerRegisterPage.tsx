@@ -265,7 +265,7 @@ export default function PartnerRegisterPage() {
                         نام مدیر
                       </label>
                       <input
-                        id="p-owner"
+                        id="p-owner" name="name" autoComplete="name"
                         type="text"
                         required
                         placeholder="نام و نام خانوادگی"
@@ -380,7 +380,7 @@ export default function PartnerRegisterPage() {
                       type="text"
                       required
                       placeholder="خیابان، کوچه، پلاک"
-                      value={address} name="street-address" autoComplete="organization street-address"
+                      value={address} name="street-address" autoComplete="street-address"
                       onChange={(e) => setAddress(e.target.value)}
                       className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                     />

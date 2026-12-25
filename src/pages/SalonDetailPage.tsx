@@ -304,9 +304,6 @@ export function SalonDetailPage() {
               <section id="services" className="flex flex-col gap-gutter-md">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <h2 className="font-headline text-headline-md text-pearl">خدمات و تعرفه اعلام‌شده سالن</h2>
-                  <span className="font-label text-label-sm text-primary">
-                    راهنما: روی «رزرو این خدمت» کلیک کنید تا مستقیم وارد مرحله انتخاب ساعت شوید.
-                  </span>
                 </div>
                 <div className="bg-surface-container border border-outline-variant rounded-xl divide-y divide-outline-variant">
                   {(salon.services || []).length === 0 ? (
@@ -345,9 +342,6 @@ export function SalonDetailPage() {
               <section id="barbers" className="flex flex-col gap-gutter-md">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <h2 className="font-headline text-headline-md text-pearl">استادکاران و آرایشگرها</h2>
-                  <span className="font-label text-label-sm text-primary">
-                    راهنما: در مرحله دوم رزرو می‌توانید آرایشگر دلخواه خود را انتخاب کنید.
-                  </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
                   {(salon.barbers || []).length === 0 ? (
@@ -402,9 +396,6 @@ export function SalonDetailPage() {
               <section id="portfolio" className="flex flex-col gap-gutter-md">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <h2 className="font-headline text-headline-md text-pearl">نمونه‌کار و فضای سالن</h2>
-                  <span className="font-label text-label-sm text-primary">
-                    راهنما: برای مشاهده تصویر با اندازه بزرگ، روی هر عکس کلیک کنید.
-                  </span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-gutter-md">
                   {gallery.map((img, i) => (

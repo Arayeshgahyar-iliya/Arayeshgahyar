@@ -38,23 +38,20 @@ export const DEFAULT_SITE_APPEARANCE: SiteAppearanceConfig = {
   glowSize: 520,
   hideSiteLogo: false,
   brandTagline: 'نوبت‌دهی تخصصی شیراز',
-  heroEyebrow: 'آرایشگاه‌یار • استاندارد شفاف خدمات آرایشی شیراز',
+  heroEyebrow: '',
   heroTitle: 'رزرو آرایشگاه‌های تأییدشده شیراز در یک لحظه',
-  heroSubtitle:
-    'نوبت‌دهی آنلاین بدون تماس تلفنی، قیمت‌های شفاف و خرید محصولات تخصصی اصلاح در سراسر محله‌های شیراز',
+  heroSubtitle: 'قیمت شفاف، نوبت آنلاین، بدون تماس تلفنی.',
   heroPrimaryCtaLabel: 'رزرو آنلاین نوبت',
   heroSecondaryCtaLabel: 'مشاهده آرایشگاه‌ها',
   showHeroQuickSearch: true,
   showHeroFeaturedCard: true,
-  showQuickLaunchers: true,
+  showQuickLaunchers: false,
   showShowcaseTabs: true,
-  showTestimonials: true,
+  showTestimonials: false,
   storeHeroTitle: 'فروشگاه تخصصی محصولات مراقبتی و اصلاح',
-  storeHeroSubtitle:
-    'عرضه مستقیم از انبار مرکزی آرایشگاه‌یار و سالن‌های همکار شیراز • پرداخت مطمئن و هماهنگی مستقیم از طریق ربات تلگرام',
+  storeHeroSubtitle: 'محصول اصل، قیمت شفاف، پرداخت در ربات تلگرام.',
   storeTelegramPaymentLabel: 'پرداخت محصول در ربات تلگرام',
-  footerDescription:
-    'مرجع تخصصی مقایسه تعرفه، رزرو آنلاین نوبت و فروشگاه محصولات مراقبتی در آرایشگاه‌های تأییدشده شیراز.',
+  footerDescription: 'رزرو آنلاین آرایشگاه‌های تأییدشده شیراز و فروشگاه محصولات مراقبتی.',
   footerCopyright: '© ۱۴۰۵ آرایشگاه‌یار — تمامی حقوق محفوظ است.',
   showSupportTelegram: true,
   showStoreBot: true,
@@ -230,8 +227,12 @@ interface AppContextValue {
     payload: {
       customerName: string;
       customerPhone: string;
+      customerEmail?: string;
       deliveryMethod: DeliveryMethod;
       deliveryAddress: string;
+      deliveryProvince?: string;
+      deliveryCity?: string;
+      deliveryPostalCode?: string;
       productId?: string;
       quantity?: number;
       discountCode?: string;
@@ -485,8 +486,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       payload: {
         customerName: string;
         customerPhone: string;
+        customerEmail?: string;
         deliveryMethod: DeliveryMethod;
         deliveryAddress: string;
+        deliveryProvince?: string;
+        deliveryCity?: string;
+        deliveryPostalCode?: string;
         productId?: string;
         quantity?: number;
         discountCode?: string;

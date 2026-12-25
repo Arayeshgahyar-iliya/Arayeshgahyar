@@ -746,7 +746,7 @@ export function AdminSalonDetailModal({
                     disabled={!canEdit}
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    placeholder="آدرس کامل" name="street-address" autoComplete="organization street-address"
+                    placeholder="آدرس کامل" name="street-address" autoComplete="street-address"
                     className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-lg text-pearl"
                   />
                   <select

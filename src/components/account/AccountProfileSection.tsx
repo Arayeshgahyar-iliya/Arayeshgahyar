@@ -145,7 +145,7 @@ export function AccountProfileSection({
                   نام و نام خانوادگی
                 </label>
                 <input
-                  id="profile-fullname"
+                  id="profile-fullname" name="name" autoComplete="name"
                   type="text"
                   required
                   minLength={2}

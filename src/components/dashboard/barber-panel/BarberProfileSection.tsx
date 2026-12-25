@@ -117,7 +117,7 @@ export function BarberProfileSection({
               نام آرایشگاه
             </label>
             <input
-              id="barber-prof-name"
+              id="barber-prof-name" name="name" autoComplete="name"
               type="text"
               value={profName}
               onChange={(e) => setProfName(e.target.value)}
@@ -143,7 +143,7 @@ export function BarberProfileSection({
               تلفن سالن
             </label>
             <input
-              id="barber-prof-phone"
+              id="barber-prof-phone" name="tel" autoComplete="tel" inputMode="tel"
               type="text"
               dir="ltr"
               value={profPhone}
@@ -156,7 +156,7 @@ export function BarberProfileSection({
               نشانی دقیق
             </label>
             <input
-              id="barber-prof-address"
+              id="barber-prof-address" name="street-address" autoComplete="street-address"
               type="text"
               value={profAddress}
               onChange={(e) => setProfAddress(e.target.value)}

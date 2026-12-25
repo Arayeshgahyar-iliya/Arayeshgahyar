@@ -46,14 +46,17 @@ test('pii: AES-GCM roundtrip, rotation decrypts old, fingerprint stable', async 
 test('address autocomplete standard tokens in site and mini-app forms', () => {
   const read = (p: string) => readFileSync(p, 'utf8');
   for (const token of ['shipping street-address', 'shipping postal-code',
-    'shipping address-level2', 'shipping name', 'shipping tel'])
+    'shipping name', 'shipping tel'])
     assert.ok(read('src/components/account/AccountAddressesSection.tsx').includes(token), token);
+  // Province/city tokens live in the shared dropdown component now.
+  for (const token of ['address-level1', 'address-level2'])
+    assert.ok(read('src/components/IranProvinceCityFields.tsx').includes(token), token);
   assert.match(read('src/pages/MiniAppPage.tsx'), /name="street-address"/);
   assert.match(read('src/pages/MiniAppPage.tsx'), /name="postal-code"/);
   assert.match(read('src/components/CartDrawer.tsx'), /name="street-address"/);
   assert.match(read('src/pages/StorePage.tsx'), /shipping street-address/);
-  assert.match(read('src/components/CartDrawer.tsx'), /shipping address-level1/);
-  assert.match(read('src/pages/MiniAppPage.tsx'), /shipping country-name/);
+  assert.match(read('src/components/CartDrawer.tsx'), /IranProvinceCityFields/);
+  assert.doesNotMatch(read('src/pages/MiniAppPage.tsx'), /country-name/);
   assert.match(read('src/pages/LoginPage.tsx'), /name="username"/);
   assert.match(read('src/pages/ComplaintsPage.tsx'), /autoComplete="email"/);
   assert.match(read('docs/DATA_ENCRYPTION_FA.md'), /DATA_ENCRYPTION_KEY/);

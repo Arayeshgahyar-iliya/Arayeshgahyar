@@ -24,7 +24,7 @@
   --color-surface-container: #111b26;
   --color-surface-container-high: #172432;
   --color-on-surface: #eef3f8;
-  --color-on-surface-variant: #98a9bb;
+  --color-on-surface-variant: #a9bacb;
   --color-primary: #19e6e6;
   --color-on-primary: #002020;
   --color-primary-deep: #00b8c8;
@@ -64,7 +64,7 @@
   --spacing-gutter-md: 16px;
   --spacing-gutter-lg: 24px;
   --spacing-gutter-xl: 32px;
-  --spacing-section: 64px;
+  --spacing-section: 80px;
   --spacing-page-margin: 24px;
 
   --font-display: "Vazirmatn", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -79,7 +79,7 @@
   --text-display-lg--letter-spacing: -0.35px;
   --text-display-lg--font-weight: 800;
 
-  --text-display-lg-mobile: 29px;
+  --text-display-lg-mobile: 28px;
   --text-display-lg-mobile--line-height: 40px;
   --text-display-lg-mobile--letter-spacing: -0.2px;
   --text-display-lg-mobile--font-weight: 800;
@@ -93,7 +93,7 @@
   --text-headline-lg-mobile--line-height: 34px;
   --text-headline-lg-mobile--font-weight: 700;
 
-  --text-headline-md: 23px;
+  --text-headline-md: 24px;
   --text-headline-md--line-height: 33px;
   --text-headline-md--font-weight: 700;
 
@@ -117,8 +117,8 @@
   --text-label-lg--line-height: 20px;
   --text-label-lg--font-weight: 600;
 
-  --text-label-md: 12.5px;
-  --text-label-md--line-height: 18px;
+  --text-label-md: 13px;
+  --text-label-md--line-height: 19px;
   --text-label-md--font-weight: 500;
 
   --text-body-sm: 13px;
@@ -152,6 +152,14 @@ html, body, input, button, select, textarea {
 html, body {
   overflow-x: clip;
   max-width: 100%;
+}
+
+h1, h2, h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 input, select, textarea {

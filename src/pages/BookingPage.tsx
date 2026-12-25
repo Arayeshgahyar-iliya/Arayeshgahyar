@@ -417,9 +417,6 @@ export default function BookingPage() {
                       <h2 className="font-title text-title-lg text-pearl">
                         ۱. انتخاب خدمت (امکان انتخاب چند خدمت هم‌زمان)
                       </h2>
-                      <p className="font-label text-label-sm text-primary mt-1">
-                        راهنما: می‌توانید یک یا چند خدمت را هم‌زمان تیک بزنید تا جمع قیمت و مدت‌زمان دقیق در خلاصه سفارش محاسبه شود.
-                      </p>
                     </div>
                     <div className="flex flex-col gap-3">
                       {salon.services.map((svc) => {
@@ -470,9 +467,6 @@ export default function BookingPage() {
                   <section className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
                     <div>
                       <h2 className="font-title text-title-lg text-pearl">۲. انتخاب آرایشگر (اختیاری)</h2>
-                      <p className="font-label text-label-sm text-primary mt-1">
-                        راهنما: اگر برایتان فرقی ندارد «هر آرایشگر» را انتخاب کنید تا همه ساعت‌های خالی کل سالن نمایش داده شود.
-                      </p>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
                       <button
@@ -546,9 +540,6 @@ export default function BookingPage() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <h2 className="font-title text-title-lg text-pearl">۳. انتخاب روز و ساعت آزاد</h2>
-                        <p className="font-label text-label-sm text-primary mt-1">
-                          راهنما: ابتدا روز موردنظر را انتخاب کنید، سپس یکی از ساعت‌های آزاد را لمس کنید.
-                        </p>
                       </div>
                       <button
                         type="button"
@@ -665,7 +656,7 @@ export default function BookingPage() {
                             نام و نام خانوادگی
                           </label>
                           <input
-                            id="cust-name"
+                            id="cust-name" name="name" autoComplete="name"
                             type="text"
                             required
                             value={custName}

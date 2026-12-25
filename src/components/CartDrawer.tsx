@@ -9,6 +9,8 @@ import { BotProtectionWidget } from './BotProtectionWidget';
 import { PlatformLogo } from './PlatformLogo';
 import { ProductImage } from './ProductImage';
 import { useDialogFocus } from './useDialogFocus';
+import { IranProvinceCityFields } from './IranProvinceCityFields';
+import { composeIranAddress, isValidIranProvinceCity, isValidPostalCode, normalizePostalCode, parseIranProvinceCity } from '../../shared/iranAddress';
 
 export function CartDrawer() {
   const {
@@ -27,6 +29,10 @@ export function CartDrawer() {
 
   const [customerName, setCustomerName] = useState('');
   const [customerPhone, setCustomerPhone] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [deliveryProvince, setDeliveryProvince] = useState('فارس');
+  const [deliveryCity, setDeliveryCity] = useState('شیراز');
+  const [deliveryPostalCode, setDeliveryPostalCode] = useState('');
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('city_courier');
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -63,8 +69,9 @@ export function CartDrawer() {
     if (authUser) {
       if (!customerName && authUser.full_name) setCustomerName(authUser.full_name);
       if (!customerPhone && authUser.phone) setCustomerPhone(authUser.phone);
+      if (!customerEmail && authUser.email) setCustomerEmail(authUser.email);
     }
-  }, [authUser, customerName, customerPhone]);
+  }, [authUser, customerName, customerPhone, customerEmail]);
 
   useEffect(() => {
     if (!cartDrawerOpen || !authUser) return;
@@ -79,6 +86,9 @@ export function CartDrawer() {
           setCustomerName(def.recipient_name || authUser.full_name || '');
           setCustomerPhone(def.phone || authUser.phone || '');
           setDeliveryAddress(`${def.neighborhood}، ${def.full_address}`);
+          setDeliveryPostalCode(def.postal_code || '');
+          const parsed = parseIranProvinceCity(def.full_address);
+          if (parsed) { setDeliveryProvince(parsed.province); setDeliveryCity(parsed.city); }
         }
       })
       .catch(() => {});
@@ -172,6 +182,26 @@ export function CartDrawer() {
 
   const handleCheckout = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Browser autofill may fill fields without React state catching up;
+    // submit exactly what the user sees in the form.
+    const form = e.currentTarget as HTMLFormElement;
+    const get = (n: string) =>
+      (form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null)?.value?.trim() ?? '';
+    const name = get('name') || customerName;
+    const phone = get('tel') || customerPhone;
+    const email = get('email') || customerEmail;
+    const province = get('state') || deliveryProvince;
+    const city = get('city') || deliveryCity;
+    const street = get('street-address') || deliveryAddress;
+    const postalCode = normalizePostalCode(get('postal-code') || deliveryPostalCode);
+    if (deliveryMethod === 'city_courier' && !isValidIranProvinceCity(province, city)) {
+      setErrorMsg('استان و شهر تحویل را از فهرست کشویی انتخاب کنید.');
+      return;
+    }
+    if (!isValidPostalCode(postalCode)) {
+      setErrorMsg('کد پستی باید ۱۰ رقم باشد.');
+      return;
+    }
     if (!acceptedPaymentTerms) {
       setErrorMsg('برای ثبت سفارش، قوانین پرداخت و مرجوعی را مطالعه و تأیید کنید.');
       return;
@@ -180,13 +210,17 @@ export function CartDrawer() {
     setSubmitting(true);
     try {
       const res = await checkoutCart({
-        customerName: customerName.trim(),
-        customerPhone: customerPhone.trim(),
+        customerName: name.trim(),
+        customerPhone: phone.trim(),
+        customerEmail: email.trim() || undefined,
         deliveryMethod,
+        deliveryProvince: deliveryMethod === 'city_courier' ? province : undefined,
+        deliveryCity: deliveryMethod === 'city_courier' ? city : undefined,
+        deliveryPostalCode: postalCode || undefined,
         deliveryAddress:
           deliveryMethod === 'salon_pickup'
-            ? deliveryAddress.trim() || 'تحویل حضوری در سالن'
-            : deliveryAddress.trim(),
+            ? street.trim() || 'تحویل حضوری در سالن'
+            : composeIranAddress({ province, city, address: street, postalCode }),
         ...(appliedDiscount ? { discountCode: appliedDiscount.code } : {}),
         ...botPayload,
       });
@@ -568,6 +602,7 @@ export function CartDrawer() {
                       required
                       value={customerName} autoComplete="shipping name"
                       onChange={(e) => setCustomerName(e.target.value)}
+                      onInput={(e) => setCustomerName((e.target as HTMLInputElement).value)}
                       placeholder="مثلاً علی رضایی"
                       className="min-h-[42px] px-3 bg-surface-container border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                     />
@@ -583,6 +618,7 @@ export function CartDrawer() {
                       dir="ltr"
                       value={customerPhone} autoComplete="shipping tel"
                       onChange={(e) => setCustomerPhone(e.target.value)}
+                      onInput={(e) => setCustomerPhone((e.target as HTMLInputElement).value)}
                       placeholder="09171234567"
                       className="min-h-[42px] px-3 text-right bg-surface-container border border-outline rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
                     />
@@ -626,6 +662,9 @@ export function CartDrawer() {
                               setCustomerName(addr.recipient_name || customerName);
                               setCustomerPhone(addr.phone || customerPhone);
                               setDeliveryAddress(`${addr.neighborhood}، ${addr.full_address}`);
+                              setDeliveryPostalCode(addr.postal_code || '');
+                              const parsed = parseIranProvinceCity(addr.full_address);
+                              if (parsed) { setDeliveryProvince(parsed.province); setDeliveryCity(parsed.city); }
                             }}
                             className="min-h-[36px] px-3 rounded-lg bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary"
                           >
@@ -635,17 +674,29 @@ export function CartDrawer() {
                       </div>
                     </div>
                   )}
-                  <div className="grid grid-cols-3 gap-2">
-                    <input id="cart-country" name="country" autoComplete="shipping country-name" defaultValue="ایران" aria-label="کشور"
-                      className="min-h-[44px] px-3 bg-surface-container border border-outline rounded-md text-on-surface" />
-                    <input id="cart-state" name="state" autoComplete="shipping address-level1" defaultValue="فارس" aria-label="استان" placeholder="استان"
-                      className="min-h-[44px] px-3 bg-surface-container border border-outline rounded-md text-on-surface" />
-                    <input id="cart-city" name="city" autoComplete="shipping address-level2" defaultValue="شیراز" aria-label="شهر" placeholder="شهر"
-                      className="min-h-[44px] px-3 bg-surface-container border border-outline rounded-md text-on-surface" />
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="cart-email" className="font-label text-label-sm text-on-surface">
+                      ایمیل (اختیاری)
+                    </label>
+                    <input
+                      id="cart-email" name="email" type="email" dir="ltr"
+                      value={customerEmail} autoComplete="shipping email"
+                      onChange={(e) => setCustomerEmail(e.target.value)}
+                      onInput={(e) => setCustomerEmail((e.target as HTMLInputElement).value)}
+                      placeholder="name@example.com"
+                      className="min-h-[44px] px-3 text-right bg-surface-container border border-outline rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                    />
                   </div>
-                  <input id="cart-postal" name="postal-code" autoComplete="shipping postal-code" inputMode="numeric"
-                    aria-label="کد پستی" placeholder="کد پستی (اختیاری)"
-                    className="min-h-[44px] px-3 bg-surface-container border border-outline rounded-md text-on-surface tabular-nums" />
+                  {deliveryMethod === 'city_courier' && (
+                    <IranProvinceCityFields
+                      idPrefix="cart"
+                      province={deliveryProvince}
+                      city={deliveryCity}
+                      onProvinceChange={setDeliveryProvince}
+                      onCityChange={setDeliveryCity}
+                      selectClassName="w-full min-h-[44px] px-3 bg-surface-container border border-outline rounded-md text-on-surface focus:border-primary focus:outline-none"
+                    />
+                  )}
                   <div className="flex flex-col gap-1">
                     <label htmlFor="cart-address" className="font-label text-label-sm text-on-surface">
                       {deliveryMethod === 'salon_pickup'
@@ -658,6 +709,7 @@ export function CartDrawer() {
                       required={deliveryMethod === 'city_courier'}
                       value={deliveryAddress} autoComplete="shipping street-address"
                       onChange={(e) => setDeliveryAddress(e.target.value)}
+                      onInput={(e) => setDeliveryAddress((e.target as HTMLTextAreaElement).value)}
                       placeholder={
                         deliveryMethod === 'salon_pickup'
                           ? 'مثلاً ساعت مراجعه یا نام تحویل‌گیرنده'
@@ -671,6 +723,22 @@ export function CartDrawer() {
                         : 'نشانی دقیق در محدوده شیراز را بنویسید تا پیک راحت‌تر برسد.'}
                     </span>
                   </div>
+                  {deliveryMethod === 'city_courier' && (
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="cart-postal" className="font-label text-label-sm text-on-surface">
+                        کد پستی (اختیاری)
+                      </label>
+                      <input
+                        id="cart-postal" name="postal-code" autoComplete="shipping postal-code" inputMode="numeric"
+                        maxLength={10} pattern="[0-9۰-۹٠-٩]{10}" title="کد پستی ۱۰ رقمی" dir="ltr"
+                        value={deliveryPostalCode}
+                        onChange={(e) => setDeliveryPostalCode(e.target.value)}
+                        onInput={(e) => setDeliveryPostalCode((e.target as HTMLInputElement).value)}
+                        placeholder="1234567890"
+                        className="min-h-[44px] px-3 text-right bg-surface-container border border-outline rounded-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
+                      />
+                    </div>
+                  )}
                   <div className="p-2.5 rounded-lg bg-surface-container border border-outline-variant font-label text-label-sm text-on-surface-variant flex items-center justify-between gap-2">
                     <span>
                       {securityConfig.onlinePaymentEnabled

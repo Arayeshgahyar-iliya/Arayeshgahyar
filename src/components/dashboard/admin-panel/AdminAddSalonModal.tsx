@@ -135,7 +135,7 @@ export function AdminAddSalonModal({
         <input
           type="text"
           required
-          placeholder="آدرس کامل (خیابان، کوچه، پلاک)" name="street-address" autoComplete="organization street-address"
+          placeholder="آدرس کامل (خیابان، کوچه، پلاک)" name="street-address" autoComplete="street-address"
           value={newSalonAddr}
           onChange={(e) => setNewSalonAddr(e.target.value)}
           className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"

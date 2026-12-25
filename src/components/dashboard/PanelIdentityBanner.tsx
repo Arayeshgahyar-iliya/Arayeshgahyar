@@ -202,7 +202,7 @@ interface PanelIdentityBannerProps {
   customSubtitle?: string;
 }
 
-export function PanelIdentityBanner({ kind, actorName, customSubtitle }: PanelIdentityBannerProps) {
+export function PanelIdentityBanner({ kind, actorName }: PanelIdentityBannerProps) {
   const meta = PANEL_IDENTITY_META[kind];
   return (
     <div
@@ -226,9 +226,6 @@ export function PanelIdentityBanner({ kind, actorName, customSubtitle }: PanelId
               </span>
             )}
           </div>
-          <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-            {customSubtitle || meta.subtitle}
-          </p>
         </div>
       </div>
       <span
