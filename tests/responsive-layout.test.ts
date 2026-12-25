@@ -114,6 +114,14 @@ test('mobile dock is icon-only and compact, support sits beside it', () => {
   assert.match(css, /\.ay-mobile-dock \{[\s\S]*?left: calc\(4\.375rem \+ var\(--ay-safe-left\)\);[\s\S]*?bottom: calc\(\.625rem \+ env\(safe-area-inset-bottom, 0px\)\);/);
   assert.match(css, /\.ay-mobile-dock-inner \{ height: 54px;/);
   assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border-radius: 999px;/);
+  // Clear brand border (theme tokens, so dark and light both separate
+  // from the page) instead of the faint hairline.
+  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border: 1\.5px solid color-mix\(in srgb, var\(--color-primary\) 76%, var\(--color-surface-container-high\)\);/);
+  // Top bar stays proportionate, not oversized: 48/56px row, calmer
+  // glyphs and search, while touch targets stay at least 44px.
+  assert.match(layout, /h-12 sm:h-14 flex items-center/);
+  assert.match(css, /--ay-header-icon: clamp\(24px, 6\.8dvw, 27px\);/);
+  assert.match(css, /\.ay-shell-header \.ay-search-trigger \{ height: clamp\(44px, 12dvw, 46px\); \}/);
   for (const w of [280, 320, 360, 390, 430, 768, 1023]) {
     const dock = w - 70 - 10;
     assert.ok((dock - 6 - 6) / 4 >= 44, `icon target at ${w}`);
@@ -134,8 +142,8 @@ test('header cart framed like hamburger, map emoji-free, store category dropdown
   const css = read('src/index.css');
   assert.match(read('src/components/Layout.tsx'), /ay-icon-btn ay-cart-btn/);
   assert.match(css, /\.ay-cart-btn \{[^}]*border: 1.5px solid/);
-  assert.match(css, /\.ay-icon-btn\.ay-cart-btn svg \{ width: clamp\(29px/);
-  assert.match(css, /\.ay-cart-btn \{[\s\S]*?color: var\(--color-gold-verified\)/);
+  assert.match(css, /\.ay-icon-btn\.ay-cart-btn svg \{ width: clamp\(25px/);
+  assert.match(css, /\.ay-cart-btn \{[\s\S]*?color: var\(--color-surface-container-high\)/);
   const salons = read('src/pages/SalonsPage.tsx');
   assert.doesNotMatch(salons, /🧭|📍|💈|⭐|📅|✂️/);
   assert.match(salons, /near_me/);

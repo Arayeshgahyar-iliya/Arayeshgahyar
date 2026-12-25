@@ -324,7 +324,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
       {/* Sticky Glassmorphic Navbar */}
       <header className="ay-shell-header sticky top-0 z-40 w-full">
-        <div className="max-w-7xl mx-auto px-2 min-[400px]:px-3 sm:px-gutter-md md:px-gutter-lg h-[52px] sm:h-16 flex items-center gap-1 sm:gap-3">
+        <div className="max-w-7xl mx-auto px-2 min-[400px]:px-3 sm:px-gutter-md md:px-gutter-lg h-12 sm:h-14 flex items-center gap-1 sm:gap-3">
           <Link
             to="/"
             className="flex items-center gap-1 min-[400px]:gap-1.5 sm:gap-3 min-w-0 shrink group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-verified rounded-md"
@@ -336,7 +336,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 width={44}
                 height={44}
                 eager
-                className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover border border-gold-verified/50 shrink-0"
+                className="w-8 h-8 sm:w-10 sm:h-10 rounded-full object-cover border border-gold-verified/50 shrink-0"
               />
             )}
             <span className="hidden min-[430px]:block font-title text-body-md sm:text-title-md text-pearl tracking-tight whitespace-nowrap">

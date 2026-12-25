@@ -986,7 +986,7 @@ img, video, canvas, svg { max-width: 100%; }
 @keyframes ay-cart-target-pulse {
   0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(25, 230, 230, .5); }
   38% { transform: scale(1.14) rotate(-3deg); box-shadow: 0 0 0 9px rgba(25, 230, 230, .18), 0 0 30px rgba(229, 193, 88, .65); }
-  68% { transform: scale(.96); box-shadow: 0 0 0 5px rgba(25, 230, 230, .12); }
+  76% { transform: scale(.96); box-shadow: 0 0 0 5px rgba(25, 230, 230, .12); }
   100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(25, 230, 230, 0); }
 }
 @keyframes ay-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
@@ -1213,7 +1213,7 @@ html[data-theme="light"] header.ay-shell-header {
    slightly raised surface, no extra decoration. */
 .ay-menu-btn {
   background-color: var(--color-surface-container-low);
-  border: 2px solid color-mix(in srgb, var(--color-primary) 68%, var(--color-outline));
+  border: 2px solid color-mix(in srgb, var(--color-primary) 76%, var(--color-outline));
   box-shadow: 0 1px 6px color-mix(in srgb, var(--color-primary) 22%, transparent);
 }
 .ay-menu-btn:hover {
@@ -1237,7 +1237,7 @@ html[data-theme="light"] header.ay-shell-header {
   outline: none;
   box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-gold-verified);
 }
-.ay-icon-btn.ay-cart-btn svg { width: clamp(29px, 7.6dvw, 32px); height: clamp(29px, 7.6dvw, 32px); flex: none; }
+.ay-icon-btn.ay-cart-btn svg { width: clamp(25px, 6.8dvw, 28px); height: clamp(25px, 6.8dvw, 28px); flex: none; }
 html[data-theme="light"] .ay-cart-btn {
   color: #8a6414;
   background: linear-gradient(160deg, #fdf6dd, #f7ead0);
@@ -1258,7 +1258,7 @@ html[data-theme="light"] .ay-cart-btn {
 .ay-search-trigger:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-primary); }
 
 /* Category rail: text only; selected = filled pill + solid indicator. */
-.ay-nav-rail { padding-block: .3rem; scroll-behavior: smooth; }
+.ay-nav-rail { padding-block: .15rem; scroll-behavior: smooth; }
 @media (min-width: 1024px) { .ay-nav-rail { justify-content: center; } }
 .ay-nav-link { border-radius: 9999px; transition: color 200ms ease, background-color 200ms ease, transform 180ms cubic-bezier(.22,1,.36,1); }
 .ay-nav-link:hover { background-color: var(--color-surface-container); }
@@ -1472,7 +1472,7 @@ html[data-theme="light"] .ay-support-btn {
   --ay-page-gutter: clamp(10px, 3.4dvw, 24px);
   --ay-touch: clamp(44px, 12dvw, 48px);
   --ay-touch-lg: clamp(46px, 13dvw, 52px);
-  --ay-header-icon: clamp(28px, 8dvw, 32px);
+  --ay-header-icon: clamp(24px, 6.8dvw, 27px);
   --ay-drawer-w: min(88dvw, 20rem);
   --ay-safe-left: env(safe-area-inset-left, 0px);
   --ay-safe-right: env(safe-area-inset-right, 0px);
@@ -1483,7 +1483,8 @@ html, body { max-width: 100%; overflow-x: clip; overflow-anchor: auto; overscrol
   padding-inline: calc(var(--ay-page-gutter) + var(--ay-safe-right)) calc(var(--ay-page-gutter) + var(--ay-safe-left));
 }
 .ay-icon-btn svg { width: var(--ay-header-icon); height: var(--ay-header-icon); }
-.ay-search-trigger { height: var(--ay-touch-lg); }
+.ay-shell-header .ay-search-trigger { height: clamp(44px, 12dvw, 46px); }
+.ay-shell-header .ay-icon-btn { width: clamp(44px, 11.5dvw, 46px); height: clamp(44px, 11.5dvw, 46px); }
 #main-content { min-width: 0; }
 @media (max-width: 767px) {
   #main-content[class*="px-"] { padding-inline: calc(var(--ay-page-gutter) + var(--ay-safe-right)) calc(var(--ay-page-gutter) + var(--ay-safe-left)); }
@@ -1686,9 +1687,11 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
     left: calc(4.375rem + var(--ay-safe-left));
     bottom: calc(.625rem + env(safe-area-inset-bottom, 0px));
     padding: 0;
-    border: 1px solid var(--ay-hairline);
+    /* Clear brand edge in both themes: the site cyan/blue, strong enough
+       that the floating dock never melts into the page behind it. */
+    border: 1.5px solid color-mix(in srgb, var(--color-primary) 76%, var(--color-surface-container-high));
     border-radius: 999px;
-    box-shadow: 0 14px 34px -18px rgba(0,0,0,.6);
+    box-shadow: 0 14px 34px -16px rgba(0,0,0,.68), inset 0 1px 0 color-mix(in srgb, var(--color-primary) 28%, transparent);
   }
   .ay-mobile-dock-inner { height: 54px; padding: 3px; gap: 2px; }
   .ay-mobile-dock .ay-bottom-link {
