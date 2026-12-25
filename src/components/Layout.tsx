@@ -309,9 +309,9 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 type="button"
                 onClick={openCartDrawer}
                 aria-label="باز کردن سبد خرید"
-                className="ay-icon-btn relative w-12 h-12 shrink-0"
+                className="ay-icon-btn ay-cart-btn relative w-12 h-12 shrink-0"
               >
-<HeaderIcon name="cart" className="w-8 h-8" />
+<HeaderIcon name="cart" className="w-9 h-9" />
                 {cartCount > 0 && (
                   <span className="absolute -top-2 -left-2 min-w-[22px] h-[22px] px-1 rounded-full bg-primary text-on-primary font-label text-label-md font-bold border-2 border-surface flex items-center justify-center tabular-nums">
                     {toFaDigits(cartCount)}

@@ -98,7 +98,46 @@ test('fluid sizing math fits every width 280-1920 without clipping', () => {
 
 test('search placeholder never slides under the magnifier icon', () => {
   const css = read('src/index.css');
-  assert.match(css, /input\[class~="pr-10"\] \{ padding-right: 2\.75rem; \}/);
-  assert.match(css, /input\[class~="pr-11"\] \{ padding-right: 3rem; \}/);
+  // Specificity must beat the #main-content fluid padding rule.
+  assert.match(css, /#main-content input\[class~="pr-10"\][^{]*\{ padding-right: 2\.9rem; \}/);
+  assert.match(css, /#main-content input\[class~="pr-11"\][^{]*\{ padding-right: 3\.15rem; \}/);
+  assert.match(css, /#main-content input\[class~="pl-12"\][^{]*\{ padding-left: 3\.4rem; \}/);
   assert.match(css, /\.ay-search-field input \{ width: auto; padding-inline: 0; \}/);
+});
+
+test('header cart framed like hamburger, map emoji-free, store category dropdown', () => {
+  const css = read('src/index.css');
+  assert.match(read('src/components/Layout.tsx'), /ay-icon-btn ay-cart-btn/);
+  assert.match(css, /\.ay-cart-btn \{[^}]*border: 2px solid/);
+  assert.match(css, /\.ay-cart-btn svg \{ width: clamp\(34px/);
+  const salons = read('src/pages/SalonsPage.tsx');
+  assert.doesNotMatch(salons, /🧭|📍|💈|⭐|📅|✂️/);
+  assert.match(salons, /near_me/);
+  const store = read('src/pages/StorePage.tsx');
+  assert.match(store, /aria-label="انتخاب دسته‌بندی کالا"/);
+  assert.match(store, /role="listbox" aria-label="دسته‌بندی کالا"/);
+  assert.doesNotMatch(store, /Dynamic Managed Category Strip/);
+});
+
+test('home dropdown labels short and service categories expanded', () => {
+  const home = read('src/pages/HomePage.tsx');
+  assert.match(home, /<option value="all">همه محله‌ها<\/option>/);
+  assert.match(home, /<option value="all">همه خدمات<\/option>/);
+  assert.doesNotMatch(home, /همه محله‌های شیراز|همه خدمات آرایشی/);
+  const cats = read('src/lib/barberCategories.ts');
+  for (const id of ['styling', 'brows', 'nails', 'massage']) assert.match(cats, new RegExp(`id: '${id}'`));
+  assert.match(cats, /SERVICE_FILTER_OPTIONS/);
+  assert.match(read('src/pages/SalonsPage.tsx'), /matchesServiceFilter\(s\.name, serviceFilter\)/);
+});
+
+test('home CTAs attractive, showcase tabs one line, dropdown chevron unified', () => {
+  const home = read('src/pages/HomePage.tsx');
+  assert.match(home, /همین حالا نوبت بگیر/);
+  assert.match(home, /آرایشگاه نزدیک من/);
+  assert.doesNotMatch(home, /رزرو آنلاین نوبت.*←|همه آرایشگاه‌ها ←/);
+  assert.match(home, /آرایشگاه‌ها<span className="inline-flex items-center justify-center min-w-\[22px\]/);
+  const css = read('src/index.css');
+  assert.match(css, /select \{[^}]*appearance: none;/);
+  assert.match(css, /background-position: left 0\.7rem center;/);
+  assert.match(css, /#main-content select, \[role="dialog"\] select, select\.ay-input \{ padding-left: 2\.3rem; \}/);
 });
