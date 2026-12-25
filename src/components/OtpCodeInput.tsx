@@ -35,7 +35,11 @@ export function OtpCodeInput({ id, value, onChange, onComplete, disabled, state 
           ref={(el) => { refs.current[i] = el; }}
           type="text"
           inputMode="numeric"
+          name={i === 0 ? 'one-time-code' : undefined}
           autoComplete={i === 0 ? 'one-time-code' : 'off'}
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
           aria-label={`رقم ${i + 1} کد تأیید`}
           disabled={disabled}
           value={value[i] ?? ''}

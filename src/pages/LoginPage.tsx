@@ -740,7 +740,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                   className="ay-auth-logo"
                 />
               )}
-              <div className="flex flex-col items-center gap-1">
+              <div className="flex flex-col items-center lg:items-start gap-1">
                 <h1 className="ay-auth-title">{headingText}</h1>
                 {subtitleText && <p className="ay-auth-subtitle">{subtitleText}</p>}
               </div>
@@ -797,7 +797,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                         type="text"
                         required
                         dir="ltr"
-                        autoComplete="one-time-code"
+                        name="one-time-code" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false}
                         value={totpCode}
                         onChange={(e) => setTotpCode(e.target.value)}
                         placeholder="کد پشتیبان"
@@ -1144,7 +1144,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                       maxLength={6}
                       required
                       dir="ltr"
-                      autoComplete="one-time-code"
+                      name="one-time-code" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false}
                       value={resetCode}
                       onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                       placeholder="123456"

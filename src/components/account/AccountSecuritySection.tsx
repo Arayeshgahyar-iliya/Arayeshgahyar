@@ -638,7 +638,7 @@ export function AccountSecuritySection({
                   <input
                     required
                     type="text"
-                    autoComplete="one-time-code"
+                    name="one-time-code" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false}
                     dir="ltr"
                     value={disableCode}
                     onChange={(e) => setDisableCode(e.target.value)}
@@ -733,7 +733,7 @@ export function AccountSecuritySection({
                       value={telegramConfirmCode}
                       onChange={(e) => setTelegramConfirmCode(e.target.value)}
                       placeholder="ABCD2345"
-                      autoComplete="one-time-code"
+                      name="one-time-code" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false}
                       className="ay-input min-h-[44px] flex-1 text-left uppercase"
                     />
                     <button
