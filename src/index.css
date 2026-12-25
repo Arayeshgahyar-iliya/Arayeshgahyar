@@ -1116,6 +1116,22 @@ html[data-theme="light"] header.ay-shell-header {
 }
 .ay-icon-btn:hover { background-color: var(--color-surface-container); }
 .ay-icon-btn:active { transform: scale(.93); }
+/* Hamburger: a clear frame in both themes, so the three lines read as
+   one tappable button against the header — primary-tinted border and a
+   slightly raised surface, no extra decoration. */
+.ay-menu-btn {
+  background-color: var(--color-surface-container-low);
+  border: 2px solid color-mix(in srgb, var(--color-primary) 68%, var(--color-outline));
+  box-shadow: 0 1px 6px color-mix(in srgb, var(--color-primary) 22%, transparent);
+}
+.ay-menu-btn:hover {
+  background-color: var(--color-surface-container);
+  border-color: var(--color-primary);
+}
+.ay-menu-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-primary);
+}
 
 /* Prominent search: filled, tall, one clear tap target everywhere. */
 .ay-search-trigger {
