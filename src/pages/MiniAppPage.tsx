@@ -372,7 +372,7 @@ export default function MiniAppPage() {
               <button className="w-11 h-11 rounded-full border border-outline" aria-label="کاهش تعداد" onClick={() => void updateCartQty(i.productId, Math.max(1, i.quantity - 1))}>➖</button>
               <button className="min-h-[44px] px-3 rounded-full border border-red-400 text-red-300 text-sm" onClick={() => void removeFromCart(i.productId)}>🗑️ حذف</button>
             </div>)}
-            {(() => { const subtotal = cart.totalAmount; const shipping = subtotal >= 1_500_000 ? 0 : 65_000; const remain = Math.max(0, 1_500_000 - subtotal); return <div className="grid gap-2 rounded-2xl border border-outline/40 p-3 text-sm">
+            {(() => { const subtotal = cart.totalAmount; const shipping = subtotal >= 1_500_000 ? 0 : 150_000; const remain = Math.max(0, 1_500_000 - subtotal); return <div className="grid gap-2 rounded-2xl border border-outline/40 p-3 text-sm">
               <p className="flex justify-between gap-2"><span className="text-on-surface-variant">جمع کالاها</span><b>{formatToman(subtotal)}</b></p>
               <p className="flex justify-between gap-2"><span className="text-on-surface-variant">ارسال</span><b>{shipping === 0 ? 'رایگان 🎉' : formatToman(shipping)}</b></p>
               {remain > 0 && <><p className="flex justify-between gap-2 text-on-surface-variant"><span>تا ارسال رایگان</span><b>{formatToman(remain)}</b></p>

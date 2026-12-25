@@ -83,7 +83,7 @@ export function ProductImage({
             transform: `scale(${Math.max(0.5, Math.min(2.2, focal?.zoom ?? 1))})`,
             transformOrigin: `${focal?.x ?? 50}% ${focal?.y ?? 50}%`,
           }}
-          className={`absolute inset-0 h-full w-full ${full ? 'object-contain p-2 sm:p-4' : 'object-cover'}`}
+          className={`absolute inset-0 h-full w-full ${full ? 'object-contain p-0' : 'object-cover'}`}
         />
       )}
     </span>

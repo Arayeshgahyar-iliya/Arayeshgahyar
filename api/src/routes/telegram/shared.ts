@@ -24,7 +24,7 @@ export async function telegramWebhookSecretToken(env: Env): Promise<string> {
 }
 
 export const PHONE_RE = /^09\d{9}$/;
-export const SHIPPING_FEE_TOMAN = 65_000;
+export const SHIPPING_FEE_TOMAN = 150_000;
 export const FREE_SHIPPING_FROM_TOMAN = 1_500_000;
 
 /** All 31 Iranian provinces for the structured address flow. */

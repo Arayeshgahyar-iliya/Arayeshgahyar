@@ -949,7 +949,7 @@ export default function StorePage() {
                         className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums" />
                     </div>
                   )}
-{(() => { const subtotal = orderingProduct.price * ordQty; const shipping = ordMethod === 'salon_pickup' || subtotal >= 1_500_000 ? 0 : 65_000; const remain = Math.max(0, 1_500_000 - subtotal); return (
+{(() => { const subtotal = orderingProduct.price * ordQty; const shipping = ordMethod === 'salon_pickup' || subtotal >= 1_500_000 ? 0 : 150_000; const remain = Math.max(0, 1_500_000 - subtotal); return (
                     <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-3 grid gap-1.5 text-sm" aria-live="polite">
                       <p className="flex justify-between gap-2"><span>جمع {toFaDigits(ordQty)} عدد</span><b className="tabular-nums">{formatToman(subtotal)}</b></p>
                       <p className="flex justify-between gap-2"><span>هزینه ارسال</span><b>{shipping === 0 ? 'رایگان' : formatToman(shipping)}</b></p>
@@ -979,7 +979,7 @@ export default function StorePage() {
                   >
                     {ordLoading
                       ? 'در حال ثبت سفارش…'
-                      : `ثبت سفارش سریع · ${formatToman(orderingProduct.price * ordQty + (ordMethod === 'salon_pickup' || orderingProduct.price * ordQty >= 1_500_000 ? 0 : 65_000))}`}
+                      : `ثبت سفارش سریع · ${formatToman(orderingProduct.price * ordQty + (ordMethod === 'salon_pickup' || orderingProduct.price * ordQty >= 1_500_000 ? 0 : 150_000))}`}
                   </button>
                 </form>
               ) : (

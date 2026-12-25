@@ -313,7 +313,7 @@ async function buildCartResponse(c: AppContext) {
     .filter((x): x is NonNullable<typeof x> => x !== null);
 
   const subtotal = detailedItems.reduce((sum, i) => sum + i.lineTotal, 0);
-  const shippingFee = deliveryMethod === 'salon_pickup' || subtotal === 0 || subtotal >= 1_500_000 ? 0 : 65_000;
+  const shippingFee = deliveryMethod === 'salon_pickup' || subtotal === 0 || subtotal >= 1_500_000 ? 0 : 150_000;
   const discountAmount = 0;
   const totalAmount = subtotal + shippingFee - discountAmount;
 
@@ -1655,7 +1655,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
     // (checkoutGuard.ts): no crash window can leak inventory without
     // an order, and no order can exist without its stock claim.
     const subtotal = resolvedLines.reduce((s, l) => s + l.price * l.quantity, 0);
-    const shippingFee = !resolvedLines.some((l) => l.delivery_type === 'physical') || deliveryMethod === 'salon_pickup' || subtotal >= 1_500_000 ? 0 : 65_000;
+    const shippingFee = !resolvedLines.some((l) => l.delivery_type === 'physical') || deliveryMethod === 'salon_pickup' || subtotal >= 1_500_000 ? 0 : 150_000;
     const totalGroupAmount = subtotal + shippingFee - discountAmount;
 
     const stockCond = stockAvailableCondition(

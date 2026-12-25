@@ -420,13 +420,13 @@ test('cart evaluation: percent cap, fixed, restrictions, uniform vs precise erro
   assert.equal(cap.status, 200, JSON.stringify(cap.data));
   assert.equal(cap.data.discountAmount, 40000); // 20% of 200k, under the 50k cap
   assert.equal(cap.data.subtotal, 200000);
-  assert.equal(cap.data.shippingFee, 65000);
-  assert.equal(cap.data.totalAmount, 225000);
+  assert.equal(cap.data.shippingFee, 150000);
+  assert.equal(cap.data.totalAmount, 310000);
   assert.equal(cap.data.occasion, 'جشن');
 
   const fixed = await evalAs(customer.client, 'FIX30K');
   assert.equal(fixed.data.discountAmount, 30000);
-  assert.equal(fixed.data.totalAmount, 235000);
+  assert.equal(fixed.data.totalAmount, 320000);
 
   // Category / product restriction.
   assert.equal((await evalAs(customer.client, 'TOOLS1')).data.discountAmount, 20000);
@@ -517,7 +517,7 @@ test('checkout: server totals, free-shipping threshold pre-discount, redemption 
   await addToCart(customer2.client, 'prod-a');
   const res2 = await customer2.client.checkout({ ...customerBody, discountCode: 'FIX50K' });
   assert.equal(res2.status, 201);
-  assert.equal(res2.data.totalAmount, 200000 + 65000 - 50000);
+  assert.equal(res2.data.totalAmount, 200000 + 150000 - 50000);
 
   // Invalid code at checkout: no order, no stock change, no consumption.
   const customer3 = await makeUser(h, 'customer');
@@ -789,12 +789,12 @@ test('bot: apply code in cart, discounted summary and card amount, invalid-at-ch
   const applied = await msg('bot10'); // lowercase is normalized
   assert.match(String(applied.data.text), /کد تخفیف BOT10/);
   assert.match(String(applied.data.text), /۲۰٬۰۰۰/);
-  assert.match(String(applied.data.text), /قابل پرداخت: ۲۴۵٬۰۰۰/);
+  assert.match(String(applied.data.text), /قابل پرداخت: ۳۳۰٬۰۰۰/);
   assert.match(JSON.stringify(applied.data), /حذف کد تخفیف/);
 
   const checkout = await cb('checkout');
   assert.match(String(checkout.data.text), /کد تخفیف BOT10/);
-  assert.match(String(checkout.data.text), /۲۴۵٬۰۰۰/);
+  assert.match(String(checkout.data.text), /۳۳۰٬۰۰۰/);
   await webhook(h, {
     message: { from: who, chat: { id: who.id, type: 'private' }, contact: { phone_number: '09170000001', user_id: who.id } },
   });
@@ -802,13 +802,13 @@ test('bot: apply code in cart, discounted summary and card amount, invalid-at-ch
   const ordered = await msg('شیراز، قصردشت، پلاک ۱، کد پستی ۷۱۳۴۸۱۳۴۵۶');
   assert.match(String(ordered.data.text), /سفارش شما ثبت شد/);
   assert.match(String(ordered.data.text), /کد تخفیف BOT10/);
-  assert.match(String(ordered.data.text), /مبلغ دقیق: ۲۴۵٬۰۰۰ تومان/);
+  assert.match(String(ordered.data.text), /مبلغ دقیق: ۳۳۰٬۰۰۰ تومان/);
   const group = h.sqlite
     .prepare(`SELECT subtotal_amount, shipping_fee, discount_amount, total_amount, discount_code_text FROM order_groups`)
     .get() as Record<string, unknown>;
   assert.deepEqual(
     [group.subtotal_amount, group.shipping_fee, group.discount_amount, group.total_amount],
-    [200000, 65000, 20000, 245000]
+    [200000, 150000, 20000, 330000]
   );
   assert.equal(group.discount_code_text, 'BOT10');
   assert.equal(usedCount(h, 'BOT10'), 1);
@@ -837,7 +837,7 @@ test('bot: apply code in cart, discounted summary and card amount, invalid-at-ch
   const ordersBefore = (h.sqlite.prepare(`SELECT COUNT(*) AS n FROM order_groups`).get() as { n: number }).n;
   assert.equal(ordersBefore, 1);
   const removed = await cb('discountdel', who2);
-  assert.match(String(removed.data.text), /قابل پرداخت: ۲۶۵٬۰۰۰/);
+  assert.match(String(removed.data.text), /قابل پرداخت: ۳۵۰٬۰۰۰/);
   assert.doesNotMatch(String(removed.data.text), /کد تخفیف BOTOLD/);
 
   // Failed-attempt rate limit in the bot (by telegram id).

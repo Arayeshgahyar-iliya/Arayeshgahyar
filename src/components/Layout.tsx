@@ -1,7 +1,7 @@
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { toFaDigits } from '../data/mockData';
+import { formatToman, toFaDigits } from '../data/mockData';
 import { PORTAL_ROUTES, ROUTES } from '../lib/routes';
 import { getSeoConfig, type SeoInternalLink } from '../lib/seo';
 import { resolveEmailHref, resolveSiteLogo, resolveSocialUrl, resolveTelegramBotUrl } from '../lib/telegram';
@@ -78,6 +78,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
     siteSettings,
     featureFlags,
     cart,
+    cartSavedAt,
     cartDrawerOpen,
     navTarget,
     legalModalTab,
@@ -101,6 +102,8 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
+  const [pageLoadedAt] = useState(() => Date.now());
+  const [cartReminderDismissed, setCartReminderDismissed] = useState(false);
   const storeEnabled = featureFlags.store !== false;
   const cartCount = cart.items.reduce((sum, item) => sum + item.quantity, 0);
   const appearance = siteSettings.appearance;
@@ -790,6 +793,27 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
         </nav>
       )}
 
+      {storeEnabled && !cartDrawerOpen && !cartReminderDismissed && cart.items.length > 0 && cartSavedAt > 0 && cartSavedAt < pageLoadedAt - 1000 && (
+        <div role="status" className="ay-details-panel fixed z-40 inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom,0px))] sm:inset-x-auto sm:right-5 sm:bottom-5 sm:w-[380px] rounded-3xl border border-primary/45 bg-surface-container-high/95 backdrop-blur-md shadow-2xl p-3.5 flex flex-col gap-2.5">
+          <div className="flex items-start gap-2.5">
+            <span className="material-symbols-outlined text-primary text-[26px] shrink-0" aria-hidden="true">shopping_bag</span>
+            <div className="min-w-0 flex-1">
+              <p className="font-title text-title-md text-pearl">خریدتان نیمه‌کاره مانده است</p>
+              <p className="font-body text-body-sm text-on-surface-variant leading-6">
+                قبلاً {cart.items.slice(0, 2).map((item) => `${item.name} (${toFaDigits(item.quantity)} عدد)`).join(' و ')}{cart.items.length > 2 ? ` و ${toFaDigits(cart.items.length - 2)} کالای دیگر` : ''} را انتخاب کردید و خرید را کامل نکردید. سبدتان همان‌طور مانده است.
+              </p>
+              {cart.totalAmount > 0 && <p className="font-label text-label-md text-primary tabular-nums">مبلغ سبد: {formatToman(cart.totalAmount)}</p>}
+            </div>
+            <button type="button" aria-label="بستن یادآوری سبد خرید" onClick={() => setCartReminderDismissed(true)} className="w-10 h-10 shrink-0 rounded-full border border-outline-variant text-on-surface-variant flex items-center justify-center">
+              <span className="material-symbols-outlined text-[19px]" aria-hidden="true">close</span>
+            </button>
+          </div>
+          <button type="button" onClick={() => { setCartReminderDismissed(true); openCartDrawer(); }} className="btn-cta-primary ay-cart-cta w-full min-h-[50px] rounded-2xl font-label text-label-md flex items-center justify-center gap-2">
+            <span className="material-symbols-outlined ay-cart-icon text-[20px]" aria-hidden="true">shopping_bag</span>
+            <span>ادامه خرید و تکمیل سفارش</span>
+          </button>
+        </div>
+      )}
       <SupportFab />
       {cartEverOpened && (
         <Suspense fallback={null}><CartDrawer /></Suspense>
