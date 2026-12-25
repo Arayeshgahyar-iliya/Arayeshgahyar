@@ -309,7 +309,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
         announcementDismissed !== siteSettings.announcementText && (
         <div
           className="ay-announcement px-3 min-h-[40px] flex items-center justify-center gap-1 text-center font-label text-label-sm z-40"
-          style={(() => { const c = normalizeHexColor(appearance.announcementBarColor); return c ? { backgroundColor: c, color: readableOn(c), borderBottomColor: c } : undefined; })()}
+          style={(() => { const c = normalizeHexColor(appearance.announcementBarColor); return c ? { background: `linear-gradient(90deg, color-mix(in srgb, ${c} 55%, #000), ${c} 45%, color-mix(in srgb, ${c} 70%, #fff))`, color: readableOn(c), borderBottomColor: c } : undefined; })()}
         >
           <span className="min-w-0">{siteSettings.announcementText}</span>
           <button
