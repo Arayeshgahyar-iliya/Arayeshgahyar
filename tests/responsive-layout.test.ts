@@ -435,3 +435,14 @@ test('selected dock item is site cyan-blue, not yellow', () => {
   assert.match(css, /\.ay-mobile-dock \.ay-bottom-link\.text-primary \{[\s\S]*?#19e6e6[\s\S]*?#0369a1/);
   assert.doesNotMatch(css, /\.ay-mobile-dock \.ay-bottom-link\.text-primary \{[^}]*#e5c158/);
 });
+
+test('security tab: backup codes expand like product details, email code named clearly, placeholders spelled right', () => {
+  const sec = read('src/components/account/AccountSecuritySection.tsx');
+  assert.match(sec, /کدهای پشتیبان[\s\S]*?expand_more/);
+  assert.match(sec, /ay-details-panel flex flex-col gap-2\.5/);
+  assert.match(sec, /کد تأیید ایمیل/);
+  assert.doesNotMatch(sec, /سوئیچ OTP/);
+  assert.match(sec, /ay-2fa-activate-btn/);
+  assert.match(sec, /placeholder="رمز عبور فعلی"/);
+  assert.doesNotMatch(sec, /placeholder="مز عبور/);
+});

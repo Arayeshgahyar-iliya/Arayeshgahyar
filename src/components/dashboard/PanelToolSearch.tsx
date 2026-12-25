@@ -19,7 +19,7 @@ interface PanelToolSearchProps {
 export function PanelToolSearch({
   items,
   onSelect,
-  placeholder = 'جستجوی ابزار… رسید، کارت‌به‌کارت، نوبت',
+  placeholder = 'جست‌وجوی ابزار… رسید، کارت‌به‌کارت، نوبت',
   ariaLabel = 'جستجوی سریع ابزارهای پنل',
 }: PanelToolSearchProps) {
   const [query, setQuery] = useState('');
