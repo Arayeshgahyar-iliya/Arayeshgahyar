@@ -6,10 +6,11 @@ import { HeaderIcon } from './HeaderIcon';
 
 /**
  * Floating support button (frozen on every page, Digikala-style logic):
- * one compact pill above the mobile bottom bar that expands to the site's
- * real support routes — contact page and the Telegram store bot.
+ * on mobile it is an icon-only circle beside the compact bottom dock;
+ * on desktop it keeps its label. It expands to the site's real support
+ * routes — contact page and the Telegram store bot.
  */
-export function SupportFab() {
+export function SupportFab({ docked = true }: { docked?: boolean }) {
   const { siteSettings, consentGateOpen, authUser, authLoading } = useApp();
   const location = useLocation();
   const navigate = useNavigate();
@@ -51,7 +52,9 @@ export function SupportFab() {
       className={`ay-support-fab fixed z-40 flex flex-col items-start gap-2 transition-[bottom] duration-300 ${
         consentGateOpen
           ? 'bottom-[calc(17.5rem+env(safe-area-inset-bottom,0px))] lg:bottom-40'
-          : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-6'
+          : docked
+            ? 'ay-support-fab-docked bottom-[calc(0.5rem+env(safe-area-inset-bottom,0px))] lg:bottom-6'
+            : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-6'
       }`}
     >
       {open && (
@@ -108,13 +111,13 @@ export function SupportFab() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={authUser ? "پشتیبانی" : "ورود برای پشتیبانی"}
-        className="ay-support-btn inline-flex h-12 min-h-[48px] items-center gap-2 rounded-full ps-2 pe-4 font-label text-label-md font-bold"
+        className="ay-support-btn inline-flex h-[52px] w-[52px] min-h-[52px] items-center justify-center gap-2 rounded-full p-0 font-label text-label-md font-bold lg:h-12 lg:w-auto lg:min-h-[48px] lg:justify-start lg:ps-2 lg:pe-4"
       >
         <span className="relative w-8 h-8 rounded-full border border-white/45 bg-gradient-to-br from-white/40 via-white/18 to-fuchsia-300/25 shadow-[inset_0_1px_0_rgba(255,255,255,.65),0_5px_14px_-6px_rgba(124,93,191,.55)] flex items-center justify-center shrink-0">
           <HeaderIcon name="support" className="w-5 h-5 drop-shadow-[0_1px_3px_rgba(124,93,191,.45)]" />
           <span className="absolute -bottom-0.5 -left-0.5 w-2.5 h-2.5 rounded-full bg-emerald-300 border-2 border-[#b794e6] shadow-[0_0_8px_rgba(110,231,183,.95)]" aria-hidden="true" />
         </span>
-        <span>پشتیبانی</span>
+        <span className="hidden lg:inline">پشتیبانی</span>
       </button>
     </div>
   );
