@@ -180,9 +180,9 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(read('src/lib/animationMath.ts'), /heartFlight/);
   assert.match(fly, /ay-cart-target-pulse/);
   assert.match(read('src/components/Layout.tsx'), /data-cart-target="header"/);
-  assert.match(store, /flyCartIconToHeader\(source, '(add|remove)'\)/);
+  assert.match(store, /flyCartIconToHeader\(source, removing \? 'remove' : 'add'\)/);
   assert.match(store, /ay-cart-success ay-cart-added/);
-  assert.match(detail, /flyCartIconToHeader\(source, '(add|remove)'\)/);
+  assert.match(detail, /flyCartIconToHeader\(source, removing \? 'remove' : 'add'\)/);
   assert.match(css, /\.ay-fly-cart \{[\s\S]*?#19b8d6/);
   assert.match(css, /\.ay-cart-success \{[\s\S]*?#19b8d6/);
   assert.match(css, /\.ay-heart-burst, \.ay-fly-cart \{ display: none !important; \}/);

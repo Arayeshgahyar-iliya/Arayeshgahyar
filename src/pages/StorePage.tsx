@@ -88,6 +88,7 @@ export default function StorePage() {
 
   const [addingId, setAddingId] = useState<string | null>(null);
   const [cartAnim, setCartAnim] = useState<{ id: string; direction: 'add' | 'remove' } | null>(null);
+  const [optimisticQty, setOptimisticQty] = useState<Record<string, number>>({});
   const [cartNotice, setCartNotice] = useState<string | null>(null);
 
   const [orderingProduct, setOrderingProduct] = useState<Product | null>(null);
@@ -282,6 +283,7 @@ export default function StorePage() {
   };
 
   const cartQtyOf = (product: Product) =>
+    optimisticQty[product.id] ??
     cart.items.find((i) => i.productId === (product.dbId || product.id) || i.productId === product.id || i.slug === product.slug)?.quantity ?? 0;
 
   const handleAddToCart = async (
@@ -295,21 +297,25 @@ export default function StorePage() {
     const removing = !openDrawerAfter && qty > 0;
     setAddingId(product.id);
     setCartAnim({ id: product.id, direction: removing ? 'remove' : 'add' });
+    // Optimistic toggle like global stores: state flips on the click itself,
+    // animation starts immediately, server confirms in parallel.
+    setOptimisticQty((prev) => ({ ...prev, [product.id]: removing ? qty - 1 : qty + 1 }));
     try {
+      const fly = openDrawerAfter ? Promise.resolve() : flyCartIconToHeader(source, removing ? 'remove' : 'add');
       if (removing) {
         if (qty > 1) await updateCartQty(product.dbId || product.id, qty - 1);
         else await removeFromCart(product.dbId || product.id);
-        await flyCartIconToHeader(source, 'remove');
       } else {
         await addToCart(product.dbId || product.id, 1);
         if (openDrawerAfter) openCartDrawer();
-        else await flyCartIconToHeader(source, 'add');
       }
+      await fly;
     } catch (err) {
       setCartNotice(err instanceof Error ? err.message : 'به‌روزرسانی سبد ناموفق بود؛ دوباره تلاش کنید.');
     } finally {
       setAddingId(null);
       setCartAnim(null);
+      setOptimisticQty((prev) => { const next = { ...prev }; delete next[product.id]; return next; });
     }
   };
 

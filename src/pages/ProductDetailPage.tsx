@@ -49,6 +49,7 @@ export default function ProductDetailPage() {
   const [cartError, setCartError] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [cartAnim, setCartAnim] = useState<'add' | 'remove' | null>(null);
+  const [optimisticQty, setOptimisticQty] = useState<number | null>(null);
 
   const [orderOpen, setOrderOpen] = useState(false);
   const [ordName, setOrdName] = useState('');
@@ -189,7 +190,7 @@ export default function ProductDetailPage() {
   }
 
   const outOfStock = (product.stockQty ?? 0) <= 0;
-  const cartQty = cart.items.find((i) => i.productId === (product.dbId || product.id) || i.productId === product.id || i.slug === product.slug)?.quantity ?? 0;
+  const cartQty = optimisticQty ?? cart.items.find((i) => i.productId === (product.dbId || product.id) || i.productId === product.id || i.slug === product.slug)?.quantity ?? 0;
   const cartAdded = cartQty > 0;
   const iconGone = cartAnim === 'add' ? false : cartAnim === 'remove' ? true : cartAdded;
   const galleryItems = Array.from(
@@ -211,21 +212,23 @@ export default function ProductDetailPage() {
     const removing = !openDrawerAfter && cartQty > 0;
     setAddingCart(true);
     setCartAnim(removing ? 'remove' : 'add');
+    setOptimisticQty(removing ? cartQty - 1 : cartQty + ordQty);
     try {
+      const fly = openDrawerAfter ? Promise.resolve() : flyCartIconToHeader(source, removing ? 'remove' : 'add');
       if (removing) {
         if (cartQty > 1) await updateCartQty(product.dbId || product.id, cartQty - 1);
         else await removeFromCart(product.dbId || product.id);
-        await flyCartIconToHeader(source, 'remove');
       } else {
         await addToCart(product.dbId || product.id, ordQty);
         if (openDrawerAfter) openCartDrawer();
-        else await flyCartIconToHeader(source, 'add');
       }
+      await fly;
     } catch (err) {
       setCartError(err instanceof Error ? err.message : 'به‌روزرسانی سبد ناموفق بود؛ دوباره تلاش کنید.');
     } finally {
       setAddingCart(false);
       setCartAnim(null);
+      setOptimisticQty(null);
     }
   };
 
