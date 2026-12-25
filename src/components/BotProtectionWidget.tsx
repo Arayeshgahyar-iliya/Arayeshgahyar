@@ -48,9 +48,8 @@ interface FallbackChallengeData {
 const DEFAULT_TURNSTILE_SITE_KEY = '0x4AAAAAAGyij5MlJMhNwZa6';
 const TURNSTILE_PREVIEW_SITE_KEY = '1x00000000000000000000AA';
 const TURNSTILE_NORMAL_WIDTH = 300;
-const SCRIPT_TIMEOUT_MS = 2500;
-const QUICK_SWITCH_HINT_MS = 1200;
-const TURNSTILE_VERIFY_TIMEOUT_MS = 4000;
+const SCRIPT_TIMEOUT_MS = 12000;
+const QUICK_SWITCH_HINT_MS = 6000;
 
 function isPreviewOrLocalHostname(hostname: string): boolean {
   const host = hostname.trim().toLowerCase();
@@ -423,13 +422,6 @@ export function BotProtectionWidget({
       }
     }, QUICK_SWITCH_HINT_MS);
 
-    const stallTimer = window.setTimeout(() => {
-      if (!cancelled && !verifiedLocal) {
-        activateFallback();
-      }
-    }, SCRIPT_TIMEOUT_MS + 1000);
-
-    let verifyWatchdog: number | null = null;
 
     void preloadTurnstileScript()
       .then(() => {
@@ -451,14 +443,12 @@ export function BotProtectionWidget({
             theme: 'dark',
             language: 'fa',
             size: 'normal',
-            retry: 'never',
+            retry: 'auto',
             'refresh-expired': 'manual',
             callback: (token: string) => {
               if (cancelled) return;
               verifiedLocal = true;
-              window.clearTimeout(stallTimer);
               window.clearTimeout(hintTimer);
-              if (verifyWatchdog !== null) window.clearTimeout(verifyWatchdog);
               setShowQuickSwitch(false);
               setWidgetStatus('verified');
               onChangeRef.current({
@@ -489,24 +479,15 @@ export function BotProtectionWidget({
                 setForcePreviewTestKey(true);
                 return true;
               }
-              if (verifyWatchdog !== null) window.clearTimeout(verifyWatchdog);
               activateFallback();
               return true;
             },
           });
-          window.clearTimeout(stallTimer);
           setWidgetStatus('ready');
 
-          // challenges.cloudflare.com is slow or unreachable on many
-          // Iranian networks: if the widget has not verified quickly,
-          // switch automatically to the own-server fallback challenge
-          // (signed math + proof-of-work, verified server-side) instead
-          // of leaving the user staring at a spinner.
-          verifyWatchdog = window.setTimeout(() => {
-            if (!cancelled && !verifiedLocal) {
-              activateFallback();
-            }
-          }, TURNSTILE_VERIFY_TIMEOUT_MS);
+          // No verify watchdog: Turnstile gets real time to run;
+          // fallback only on its own error/timeout callback or a
+          // failed script load (real errors), never on a short timer.
         } catch {
           activateFallback();
         }
@@ -520,8 +501,6 @@ export function BotProtectionWidget({
     return () => {
       cancelled = true;
       window.clearTimeout(hintTimer);
-      window.clearTimeout(stallTimer);
-      if (verifyWatchdog !== null) window.clearTimeout(verifyWatchdog);
       if (widgetIdRef.current && window.turnstile?.remove) {
         try {
           window.turnstile.remove(widgetIdRef.current);

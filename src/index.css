@@ -1114,3 +1114,9 @@ button > .material-symbols-outlined, a > .material-symbols-outlined { margin-blo
   header button, header a { align-items: center; }
   .ay-bottom-link svg { width: 24px; height: 24px; }
 }
+
+/* Tools drawer mounts only while open (no always-on full-screen blur
+   layer compositing on mobile GPUs). */
+@keyframes ay-drawer-in { from { transform: translateX(-100%); } to { transform: translateX(0); } }
+.ay-drawer-enter { animation: ay-drawer-in 0.25s ease-out; }
+@media (prefers-reduced-motion: reduce) { .ay-drawer-enter { animation: none; } }

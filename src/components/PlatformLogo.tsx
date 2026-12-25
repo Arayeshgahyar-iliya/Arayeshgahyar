@@ -1,5 +1,5 @@
 import React, { useId } from 'react';
-import { EITAA_LOGO, RUBIKA_LOGO } from '../assets/platformLogos';
+import { ATOMIC_MAIL_LOGO, EITAA_LOGO, RUBIKA_LOGO } from '../assets/platformLogos';
 
 export type PlatformId =
   | 'telegram'
@@ -85,43 +85,20 @@ export function PlatformLogo({ platform, size = 'md', className = '' }: Platform
   }
 
   if (platform === 'email') {
-    // Official Atomic Mail mark, redrawn exactly from its press kit
-    // (atomicmail.io/press-kit, Black_Green): a thick incomplete green
-    // ring with a five-pointed asterisk inside, on black. Inline SVG in
-    // the brand green #0DF189 so it needs no external file or CDN and
-    // always loads in Iran. This is not a generic atom symbol.
-    const gradId = `atomic-grad-${uid}`;
+    // Official Atomic Mail logo file from atomicmail.io/press-kit
+    // (Black_Green), embedded in platformLogos.ts — not a redrawn shape.
     return (
-      <svg
-        viewBox="0 0 24 24"
-        fill="none"
-        aria-hidden="true"
-        className={`${sizeClass} shrink-0 ${className}`}
-      >
-        <defs>
-          <linearGradient id={gradId} x1="4" y1="3" x2="20" y2="21" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#22FFAF" />
-            <stop offset="55%" stopColor="#0DF189" />
-            <stop offset="100%" stopColor="#05B96B" />
-          </linearGradient>
-        </defs>
-        <rect x="0.5" y="0.5" width="23" height="23" rx="6" fill="#000000" />
-        {/* Thick open ring: gap at upper-right, round caps */}
-        <path
-          d="M17.9 5.1A8.6 8.6 0 1 0 20.4 10.2"
-          stroke={`url(#${gradId})`}
-          strokeWidth="2.9"
-          strokeLinecap="round"
+      <span className={`${sizeClass} shrink-0 inline-flex items-center justify-center overflow-hidden rounded-[24%] bg-black ${className}`}>
+        <img
+          src={ATOMIC_MAIL_LOGO}
+          width={140}
+          height={140}
+          loading="lazy"
+          decoding="async"
+          alt="لوگوی رسمی Atomic Mail"
+          className="w-full h-full object-contain"
         />
-        {/* Five-pointed asterisk */}
-        <g stroke={`url(#${gradId})`} strokeWidth="2.15" strokeLinecap="round">
-          <path d="M12 7.6v4.4" />
-          <path d="M12 12l4.18 1.36" />
-          <path d="M12 12l2.59 3.56" />
-          <path d="M12 12l-2.59 3.56" />
-          <path d="M12 12l-4.18 1.36" />
-        </g>
-      </svg>
+      </span>
     );
   }
 
