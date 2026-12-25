@@ -233,7 +233,7 @@ test('cart icons, calm stable fly animation, drawer hierarchy, full add label', 
   assert.doesNotMatch(store, />bolt</);
   // Header cart glyph is not squeezed by global button padding.
   assert.match(css, /\.ay-icon-btn \{[^}]*padding: 0 !important/);
-  assert.match(css, /ay-cart-btn svg \{ width: clamp\(29px/);
+  assert.match(css, /ay-cart-btn svg \{ width: clamp\(25px/);
   // Calm flight, clone always removed, icon restored, promise settles.
   assert.match(fly, /cartFlight/);
   assert.match(fly, /Promise\.race/);
