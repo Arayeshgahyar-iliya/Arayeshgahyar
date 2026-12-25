@@ -73,8 +73,8 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       requestAnimationFrame(() => {
         const y = window.scrollY;
         if (y < 40) setChromeHidden(false);
-        else if (y > lastY + 6 && y > 120) setChromeHidden(true);
-        else if (y < lastY - 6) setChromeHidden(false);
+        else if (y > lastY + 4 && y > 72) setChromeHidden(true);
+        else if (y < lastY - 4) setChromeHidden(false);
         lastY = y;
         ticking = false;
       });
@@ -444,10 +444,12 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
             <Link
               to="/booking"
-              className="btn-cta-gold hidden lg:inline-flex items-center justify-center min-h-[44px] px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl font-label text-label-sm xl:text-label-md whitespace-nowrap shrink-0"
+              aria-label="رزرو نوبت"
+              className="ay-header-booking-btn inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-2.5 min-[400px]:px-3.5 rounded-full font-label text-[13px] font-bold whitespace-nowrap shrink-0"
             >
-              <span className="sm:hidden">نوبت</span>
-              <span className="hidden sm:inline">رزرو نوبت</span>
+              <HeaderIcon name="calendar" className="w-5 h-5 shrink-0" />
+              <span className="hidden xl:inline">رزرو</span>
+              <span className="hidden min-[400px]:inline">نوبت</span>
             </Link>
             <button
               type="button"

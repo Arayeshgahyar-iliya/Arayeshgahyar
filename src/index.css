@@ -1185,7 +1185,7 @@ button > .material-symbols-outlined, a > .material-symbols-outlined { margin-blo
   position: fixed;
   top: calc(.5rem + env(safe-area-inset-top, 0px));
   inset-inline: clamp(.5rem, 2dvw, 1.25rem);
-  z-index: 40;
+  z-index: 50;
   border-radius: 20px;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--color-primary) 28%, var(--ay-hairline));
@@ -1711,7 +1711,7 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
     border: none;
     border-radius: 999px;
     box-shadow: 0 18px 40px -14px rgba(2,10,24,.9), inset 0 1px 0 rgba(147,197,253,.28), inset 0 -12px 24px rgba(0,0,0,.45);
-    transition: transform 300ms cubic-bezier(.22,1,.36,1), opacity 300ms ease;
+    transition: transform 460ms cubic-bezier(.22,1,.36,1), opacity 380ms ease; will-change: transform, opacity;
   }
   html[data-theme="light"] .ay-mobile-dock {
     border: none;
@@ -1719,7 +1719,9 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
   }
   /* Scrolling down on phones: dock slides away for breathing room. */
   .ay-mobile-dock.ay-dock-hidden {
-    transform: translateY(calc(100% + 1rem));
+    /* Not frozen: on scroll down it glides away under the frozen
+       header chrome, returning smoothly on scroll up. */
+    transform: translateY(calc(100% + 1.25rem)) scale(.96);
     opacity: 0;
     pointer-events: none;
   }
@@ -1963,3 +1965,20 @@ input[type="password"]::placeholder {
 @media (prefers-reduced-motion: reduce) {
   .ay-crescent-switch, .ay-crescent-knob { transition: none; }
 }
+
+/* Compact beautiful booking pill beside the hamburger in the frozen header. */
+.ay-header-booking-btn {
+  background: linear-gradient(135deg, #f4da88, #e5c158);
+  color: #3a2b00;
+  border: 1px solid rgba(244, 218, 136, .65);
+  box-shadow: 0 8px 20px -12px rgba(229, 193, 88, .9);
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+.ay-header-booking-btn:hover { filter: brightness(1.05); transform: translateY(-1px); }
+.ay-header-booking-btn:active { transform: scale(.97); }
+html[data-theme="light"] .ay-header-booking-btn {
+  background: linear-gradient(135deg, #e9c766, #d4af37);
+  border-color: rgba(180, 140, 30, .45);
+  color: #33270a;
+}
+@media (prefers-reduced-motion: reduce) { .ay-header-booking-btn { transition: none; } }

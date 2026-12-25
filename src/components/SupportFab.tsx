@@ -49,7 +49,7 @@ export function SupportFab({ docked = true, hidden = false }: { docked?: boolean
   return (
     <div
       ref={rootRef}
-      className={`ay-support-fab fixed z-40 flex flex-col items-start gap-2 transition-all duration-300 ${hidden && !open ? 'max-lg:translate-y-[140%] max-lg:opacity-0 max-lg:pointer-events-none' : ''} ${
+      className={`ay-support-fab fixed z-40 flex flex-col items-start gap-2 transition-all duration-[460ms] ease-[cubic-bezier(.22,1,.36,1)] ${hidden && !open ? 'max-lg:translate-y-[140%] max-lg:opacity-0 max-lg:pointer-events-none' : ''} ${
         consentGateOpen
           ? 'bottom-[calc(17.5rem+env(safe-area-inset-bottom,0px))] lg:bottom-40'
           : docked
