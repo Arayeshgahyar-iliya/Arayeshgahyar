@@ -147,7 +147,7 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       .catch(() => ({ results: [] as never[] }));
     for (const a of addresses.results) {
       await c.env.DB.prepare(
-        `UPDATE user_addresses SET recipient_name_enc = ?, phone_enc = ?, address_enc = ?, postal_code_enc = ? WHERE id = ?`
+        `UPDATE user_addresses SET recipient_name_enc = ?, phone_enc = ?, address_enc = ?, postal_code_enc = ?, recipient_name = '', phone = '', address = '', postal_code = '' WHERE id = ?`
       ).bind(await encryptPii(c.env, a.recipient_name), await encryptPii(c.env, a.phone),
         await encryptPii(c.env, a.address), await encryptPii(c.env, a.postal_code), a.id)
         .run().catch(() => undefined);
@@ -170,7 +170,11 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
       metadata: { users: users.results.length, addresses: addresses.results.length, cardMigrated } });
     return c.json({ ok: true, users: users.results.length,
       addresses: addresses.results.length, cardMigrated,
-      done: users.results.length === 0 && addresses.results.length === 0 });
+      done: users.results.length === 0 && addresses.results.length === 0,
+      // Honest status: address/card plaintext is cleared by this
+      // backfill; user email/phone/name plaintext remains until every
+      // panel/search read path moves to encrypted columns.
+      plaintextRemaining: 'users.email, users.phone, users.full_name' });
   });
 
   router.get('/dashboard', async (c: AppContext) => {

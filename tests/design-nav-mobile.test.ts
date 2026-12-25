@@ -96,3 +96,23 @@ test('consent tick only for first-time account creation', () => {
   const strength = readFileSync(new URL('../src/components/PasswordStrength.tsx', import.meta.url), 'utf8');
   assert.doesNotMatch(strength, /اگر گوگل/);
 });
+
+test('turnstile fast fallback and google button labels/colors', () => {
+  const w = readFileSync(new URL('../src/components/BotProtectionWidget.tsx', import.meta.url), 'utf8');
+  assert.match(w, /SCRIPT_TIMEOUT_MS = 2500/);
+  assert.match(w, /TURNSTILE_VERIFY_TIMEOUT_MS = 4000/);
+  assert.match(w, /verifyWatchdog = window\.setTimeout\(\(\) => \{\s+if \(!cancelled && !verifiedLocal\) \{\s+activateFallback\(\);/);
+  const g = readFileSync(new URL('../src/components/GoogleSignInButton.tsx', import.meta.url), 'utf8');
+  assert.match(g, /#4285F4/);
+  const login = readFileSync(new URL('../src/pages/LoginPage.tsx', import.meta.url), 'utf8');
+  assert.match(login, /label="ورود با google"/);
+  assert.match(login, /label="ثبت نام با google"/);
+});
+
+test('no secure-login footer claim; address plaintext cleared', () => {
+  const login = readFileSync(new URL('../src/pages/LoginPage.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(login, /ورود امن آرایشگاه‌یار/);
+  const owner = readFileSync(new URL('../api/src/routes/owner.ts', import.meta.url), 'utf8');
+  assert.match(owner, /recipient_name = '', phone = '', address = ''/);
+  assert.match(owner, /plaintextRemaining/);
+});

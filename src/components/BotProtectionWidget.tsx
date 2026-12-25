@@ -48,9 +48,9 @@ interface FallbackChallengeData {
 const DEFAULT_TURNSTILE_SITE_KEY = '0x4AAAAAAGyij5MlJMhNwZa6';
 const TURNSTILE_PREVIEW_SITE_KEY = '1x00000000000000000000AA';
 const TURNSTILE_NORMAL_WIDTH = 300;
-const SCRIPT_TIMEOUT_MS = 5500;
-const QUICK_SWITCH_HINT_MS = 2500;
-const TURNSTILE_VERIFY_TIMEOUT_MS = 9000;
+const SCRIPT_TIMEOUT_MS = 2500;
+const QUICK_SWITCH_HINT_MS = 1200;
+const TURNSTILE_VERIFY_TIMEOUT_MS = 4000;
 
 function isPreviewOrLocalHostname(hostname: string): boolean {
   const host = hostname.trim().toLowerCase();
@@ -497,11 +497,14 @@ export function BotProtectionWidget({
           window.clearTimeout(stallTimer);
           setWidgetStatus('ready');
 
-          // On Iranian mobile networks, Turnstile iframe may attach and then stall in an internal retry loop.
-          // Offer quick fallback immediately and automatically switch if unverified after timeout.
+          // challenges.cloudflare.com is slow or unreachable on many
+          // Iranian networks: if the widget has not verified quickly,
+          // switch automatically to the own-server fallback challenge
+          // (signed math + proof-of-work, verified server-side) instead
+          // of leaving the user staring at a spinner.
           verifyWatchdog = window.setTimeout(() => {
             if (!cancelled && !verifiedLocal) {
-              setShowQuickSwitch(true);
+              activateFallback();
             }
           }, TURNSTILE_VERIFY_TIMEOUT_MS);
         } catch {

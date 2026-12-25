@@ -759,6 +759,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
               <div className="flex flex-col gap-4">
                 <GoogleSignInButton
                   clientId={securityConfig.googleClientId}
+                  label="ورود با google"
                   onSuccess={handleGoogleSuccess}
                   onRequires2FA={handleGoogleRequires2FA}
                   onError={(msg) => {
@@ -1086,7 +1087,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                 {legalConsentRow('با ساخت حساب،')}
                 <GoogleSignInButton
                   clientId={securityConfig.googleClientId}
-                  label="ورود با google"
+                  label="ثبت نام با google"
                   onSuccess={handleGoogleSuccess}
                   onRequires2FA={handleGoogleRequires2FA}
                   onError={(msg) => {
@@ -1249,7 +1250,6 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
             )}
           </section>
         )}
-        <p className="ay-auth-foot mt-5">🔒 ورود امن آرایشگاه‌یار · اطلاعات شما رمزنگاری‌شده نگهداری می‌شود</p>
       </main>
     </Layout>
   );
