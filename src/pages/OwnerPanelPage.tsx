@@ -479,18 +479,18 @@ export default function OwnerPanelPage() {
             </div>
           </div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
-            <PanelSwitcherBar
+            <span className="hidden sm:inline-flex"><PanelSwitcherBar
               currentPanel="owner"
               items={[
                 { kind: 'owner', to: PORTAL_ROUTES.owner, label: 'پنل اصلی مالک' },
                 { kind: 'admin', to: PORTAL_ROUTES.admin, label: 'پنل کارمندان' },
                 { kind: 'barber', to: PORTAL_ROUTES.barber, label: 'پنل آرایشگاه' },
               ]}
-            />
+            /></span>
             <Link
               to="/"
               aria-label="بازگشت به سایت"
-              className="min-h-[44px] px-2.5 sm:px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm inline-flex items-center gap-1 hover:border-[#e5c158] whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-2.5 sm:px-3.5 rounded-xl bg-[#e5c158]/14 border border-[#e5c158]/70 text-[#f0d680] font-label text-label-sm font-bold inline-flex items-center gap-1 whitespace-nowrap shrink-0"
             >
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-[18px] h-[18px]" aria-hidden="true"><path d="m3 10 9-7 9 7" /><path d="M5 9v11h14V9M9 20v-6h6v6" /></svg>
               <span className="hidden min-[400px]:inline">بازگشت به سایت</span>

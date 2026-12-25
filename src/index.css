@@ -1820,7 +1820,6 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
 .ay-panel-mobile-menu { -webkit-overflow-scrolling: touch; touch-action: pan-y; }
 @media (max-width: 1023px) {
   .ay-owner-console { touch-action: pan-y pinch-zoom; }
-  .ay-owner-console header, .ay-owner-console .ay-bottom-bar { transform: translateZ(0); }
   .ay-owner-console [class*="overflow-x-auto"] {
     touch-action: pan-x pan-y;
     overscroll-behavior: contain;
@@ -1841,4 +1840,15 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
     box-shadow: 0 18px 40px -14px rgba(0,0,0,.7);
     animation: ay-pop 180ms cubic-bezier(0,0,.2,1);
   }
+}
+
+/* Owner console phones: feedback sits above the panel bottom nav, and
+   forms/fields can never push wider than the screen or overlap. */
+@media (max-width: 1023px) {
+  .ay-owner-console .ay-status-alert { bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)); }
+  .ay-owner-console form, .ay-owner-console input, .ay-owner-console select, .ay-owner-console textarea { max-width: 100%; min-width: 0; }
+}
+@media (max-width: 1023px) {
+  .ay-owner-console #main-content > *, .ay-owner-console #main-content section { min-width: 0; max-width: 100%; }
+  .ay-owner-console img, .ay-owner-console button { max-width: 100%; }
 }
