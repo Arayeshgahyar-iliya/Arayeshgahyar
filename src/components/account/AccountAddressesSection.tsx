@@ -1,6 +1,7 @@
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import { toFaDigits } from '../../data/mockData';
 import type { NeighborhoodItem, UserAddressItem } from '../../lib/api';
+import { IranProvinceCityFields } from '../IranProvinceCityFields';
 
 export interface AccountAddressesSectionProps {
   neighborhoods: NeighborhoodItem[];
@@ -17,6 +18,13 @@ export interface AccountAddressesSectionProps {
   setAddrPhone: Dispatch<SetStateAction<string>>;
   addrNeighborhood: string;
   setAddrNeighborhood: Dispatch<SetStateAction<string>>;
+  addrProvince: string;
+  setAddrProvince: Dispatch<SetStateAction<string>>;
+  addrCity: string;
+  setAddrCity: Dispatch<SetStateAction<string>>;
+  addrLegacyProvince: string;
+  addrLegacyCity: string;
+  onEditAddress: (addr: UserAddressItem) => void;
   addrFull: string;
   setAddrFull: Dispatch<SetStateAction<string>>;
   addrPostalCode: string;
@@ -43,6 +51,13 @@ export function AccountAddressesSection({
   setAddrPhone,
   addrNeighborhood,
   setAddrNeighborhood,
+  addrProvince,
+  setAddrProvince,
+  addrCity,
+  setAddrCity,
+  addrLegacyProvince,
+  addrLegacyCity,
+  onEditAddress,
   addrFull,
   setAddrFull,
   addrPostalCode,
@@ -90,10 +105,10 @@ export function AccountAddressesSection({
                 </div>
                 <div className="flex flex-col gap-1">
                   <label htmlFor="addr-nh" className="font-label text-label-sm text-on-surface">
-                    محله یا شهر
+                    محله (شیراز)
                   </label>
                   <select
-                    id="addr-nh" name="address-level2" autoComplete="shipping address-level2"
+                    id="addr-nh" name="neighborhood" autoComplete="off"
                     value={addrNeighborhood}
                     onChange={(e) => setAddrNeighborhood(e.target.value)}
                     className="min-h-[44px] px-3 bg-surface-container-low border border-outline rounded-xl text-on-surface"
@@ -120,6 +135,7 @@ export function AccountAddressesSection({
                     minLength={2}
                     value={addrRecipient}
                     onChange={(e) => setAddrRecipient(e.target.value)}
+                    onInput={(e) => setAddrRecipient((e.target as HTMLInputElement).value)}
                     className="min-h-[44px] px-3 bg-surface-container-low border border-outline rounded-xl text-on-surface"
                   />
                 </div>
@@ -134,29 +150,22 @@ export function AccountAddressesSection({
                     dir="ltr"
                     value={addrPhone}
                     onChange={(e) => setAddrPhone(e.target.value)}
+                    onInput={(e) => setAddrPhone((e.target as HTMLInputElement).value)}
                     placeholder="09171234567"
                     className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline rounded-xl text-on-surface tabular-nums"
                   />
                 </div>
               </div>
-              <div className="grid grid-cols-3 gap-2">
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="addr-country" className="font-label text-label-sm text-on-surface">کشور</label>
-                  <input id="addr-country" name="country" autoComplete="shipping country-name" defaultValue="ایران"
-                    className="min-h-[44px] px-3 bg-surface-container-low border border-outline rounded-xl text-on-surface" />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="addr-state" className="font-label text-label-sm text-on-surface">استان</label>
-                  <input id="addr-state" name="state" autoComplete="shipping address-level1" defaultValue="فارس"
-                    className="min-h-[44px] px-3 bg-surface-container-low border border-outline rounded-xl text-on-surface" />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="addr-city" className="font-label text-label-sm text-on-surface">شهر</label>
-                  <input id="addr-city" name="city" autoComplete="shipping address-level2" defaultValue="شیراز"
-                    className="min-h-[44px] px-3 bg-surface-container-low border border-outline rounded-xl text-on-surface" />
-                </div>
-              </div>
-              <p className="font-label text-label-sm text-on-surface-variant">نشانی ذخیره‌شده مرورگرتان با یک لمس روی نشانی دقیق، نام، موبایل، شهر و کد پستی پر می‌شود.</p>
+              <IranProvinceCityFields
+                idPrefix="addr"
+                province={addrProvince}
+                city={addrCity}
+                onProvinceChange={setAddrProvince}
+                onCityChange={setAddrCity}
+                legacyProvince={addrLegacyProvince}
+                legacyCity={addrLegacyCity}
+              />
+              <p className="font-label text-label-sm text-on-surface-variant">روی نام یا نشانی دقیق بزنید تا نشانی ذخیره‌شده مرورگرتان نام، موبایل، استان، شهر، نشانی و کد پستی را یکجا پر کند.</p>
               <div className="flex flex-col gap-1">
                 <label htmlFor="addr-full" className="font-label text-label-sm text-on-surface">
                   نشانی دقیق
@@ -168,6 +177,7 @@ export function AccountAddressesSection({
                   minLength={5}
                   value={addrFull}
                   onChange={(e) => setAddrFull(e.target.value)}
+                  onInput={(e) => setAddrFull((e.target as HTMLTextAreaElement).value)}
                   placeholder="خیابان، کوچه، پلاک و واحد"
                   className="p-3 bg-surface-container-low border border-outline rounded-xl text-on-surface"
                 />
@@ -177,11 +187,12 @@ export function AccountAddressesSection({
                   کد پستی (اختیاری)
                 </label>
                 <input
-                  id="addr-postal" name="postal-code" autoComplete="shipping postal-code" inputMode="numeric"
+                  id="addr-postal" name="postal-code" autoComplete="shipping postal-code" inputMode="numeric" maxLength={10} pattern="[0-9۰-۹٠-٩]{10}" title="کد پستی ۱۰ رقمی"
                   type="text"
                   dir="ltr"
                   value={addrPostalCode}
                   onChange={(e) => setAddrPostalCode(e.target.value)}
+                  onInput={(e) => setAddrPostalCode((e.target as HTMLInputElement).value)}
                   className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline rounded-xl text-on-surface tabular-nums"
                 />
               </div>
@@ -245,6 +256,7 @@ export function AccountAddressesSection({
                           setAddrFull(addr.full_address);
                           setAddrPostalCode(addr.postal_code || '');
                           setAddrDefault(addr.is_default === 1);
+                          onEditAddress(addr);
                         }}
                         className="min-h-[38px] px-3 rounded-lg bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary"
                       >

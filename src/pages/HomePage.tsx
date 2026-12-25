@@ -150,7 +150,7 @@ export function HomePage() {
 
   return (
     <Layout withAmbientGlow>
-      <main id="main-content" className="flex-1 flex flex-col gap-6 lg:gap-10 pb-10 lg:pb-14">
+      <main id="main-content" className="flex-1 flex flex-col gap-8 lg:gap-14 pb-12 lg:pb-20">
         {/* 1. COMPACT FOCUSED HERO */}
         <section className="max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg pt-4 sm:pt-8 lg:pt-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-gutter-xl items-stretch">
@@ -240,18 +240,10 @@ export function HomePage() {
                 </Link>
                 <Link
                   to={salonsHref}
-                  className="btn-cta-glass inline-flex items-center justify-center text-center min-h-[44px] px-5 py-2.5 rounded-xl font-label"
+                  className="inline-flex items-center justify-center text-center min-h-[44px] px-3 py-2.5 font-label text-on-surface-variant hover:text-pearl transition-colors"
                 >
                   <span className="font-label text-label-lg">
                     {appearance.heroSecondaryCtaLabel || 'جست‌وجوی سالن‌ها روی نقشه'}
-                  </span>
-                </Link>
-                <Link
-                  to="/partner-register"
-                  className="inline-flex items-center justify-center sm:justify-start px-3 py-2 text-primary hover:text-pearl transition-colors whitespace-nowrap"
-                >
-                  <span className="font-body text-body-md underline decoration-primary/45 underline-offset-4">
-                    ثبت رایگان آرایشگاه من
                   </span>
                 </Link>
               </div>
@@ -260,7 +252,7 @@ export function HomePage() {
             {/* Left Column: Live Featured Preview */}
             {appearance.showHeroFeaturedCard !== false && (
               <div className="lg:col-span-5">
-                <div className="relative h-full rounded-xl bg-surface-container-low border border-outline p-4 lg:p-gutter-lg min-h-[220px] lg:min-h-[340px] flex flex-col justify-between gap-3 overflow-hidden">
+                <div className="relative h-full rounded-xl bg-surface-container-low border border-outline p-4 lg:p-gutter-lg min-h-[180px] lg:min-h-[300px] flex flex-col justify-between gap-3 overflow-hidden">
                   <svg
                     viewBox="0 0 460 420"
                     className="absolute inset-0 w-full h-full pointer-events-none"
@@ -331,32 +323,10 @@ export function HomePage() {
 
                   <Link
                     to={featuredSalon ? `/booking/${featuredSalon.id}` : '/booking'}
-                    className="relative z-10 self-end w-full max-w-[270px] mt-2 lg:mt-10 bg-surface-container/88 backdrop-blur-md border border-gold-verified/40 rounded-lg p-3 lg:p-gutter-md shadow-xl transition-transform duration-card-hover hover:-translate-y-1"
+                    className="relative z-10 self-end inline-flex items-center min-h-[44px] px-4 rounded-full border border-gold-verified/50 text-gold-verified font-label text-label-md hover:bg-gold-verified/10 transition-colors"
                   >
-                    <div className="flex items-center justify-between mb-2.5">
-                      <span className="font-label text-label-md text-pearl">رزرو فوری نزدیک‌ترین ساعت</span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-2 mb-2.5">
-                      <span className="py-1.5 rounded-md bg-gold-verified/15 border border-gold-verified/50 text-gold-verified text-center font-label text-label-md tabular-nums">
-                        ۱۸:۳۰
-                      </span>
-                      <span className="py-1.5 rounded-md bg-surface-container-low border border-outline text-on-surface text-center font-label text-label-md tabular-nums">
-                        ۱۹:۱۵
-                      </span>
-                      <span className="py-1.5 rounded-md bg-surface-container-low border border-outline text-on-surface text-center font-label text-label-md tabular-nums">
-                        ۲۰:۰۰
-                      </span>
-                    </div>
-                    <div className="flex items-center justify-between text-on-surface-variant font-label text-label-sm">
-                      <span>{featuredFirstService ? featuredFirstService.name : 'انتخاب خدمت و ساعت'}</span>
-                      <span className="text-pearl tabular-nums">
-                        {featuredFirstService
-                          ? formatToman(featuredFirstService.price)
-                          : featuredSalon
-                            ? formatToman(featuredSalon.basePrice)
-                            : 'شفاف و آنلاین'}
-                      </span>
-                    </div>
+                    رزرو نوبت
+                    {featuredFirstService ? ` · ${formatToman(featuredFirstService.price)}` : ''}
                   </Link>
                 </div>
               </div>
@@ -764,25 +734,16 @@ export function HomePage() {
                 <article className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-2">
                   <span className="font-label text-label-sm text-primary">۰۱. احراز مدارک</span>
                   <h3 className="font-title text-title-md text-pearl">بررسی پروانه کسب و هویت</h3>
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    پیش از نمایش هر سالن، مدارک صنفی، نشانی دقیق و شفافیت نرخ خدمات بررسی می‌شود.
-                  </p>
                 </article>
                 <article className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-2">
                   <span className="font-label text-label-sm text-primary">۰۲. نظرات واقعی</span>
                   <h3 className="font-title text-title-md text-pearl">ثبت امتیاز فقط پس از مراجعه</h3>
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    تنها مشتریانی که نوبت واقعی انجام‌شده دارند مجاز به ثبت نظر هستند و رتبه با پول تغییر نمی‌کند.
-                  </p>
                 </article>
                 <article className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-2">
                   <span className="font-label text-label-sm text-primary">۰۳. عضویت سالن‌ها</span>
                   <h3 className="font-title text-title-md text-pearl">
                     {womenEnabled ? 'پذیرش سالن‌های مردانه و زنانه' : 'ثبت رایگان آرایشگاه در شیراز'}
                   </h3>
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    ثبت سالن در دوره راه‌اندازی رایگان است و پنل مدیریت نوبت و فروش در اختیار شما قرار می‌گیرد.
-                  </p>
                 </article>
               </div>
 
@@ -818,10 +779,7 @@ export function HomePage() {
 
               <div className="bg-surface-container border border-gold-verified/35 rounded-xl p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h3 className="font-title text-title-lg text-pearl">آماده همکاری یا بررسی دقیق‌تر هستید؟</h3>
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    فرآیند کامل دریافت نشان اعتماد یا فرم ثبت آرایشگاه را در صفحه اختصاصی ببینید.
-                  </p>
+                  <h3 className="font-title text-title-lg text-pearl">همکاری با آرایشگاه‌یار</h3>
                 </div>
                 <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                   <Link

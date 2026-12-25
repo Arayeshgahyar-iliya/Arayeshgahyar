@@ -445,6 +445,8 @@ export interface UserAddressItem {
   recipient_name: string;
   phone: string;
   neighborhood: string;
+  province?: string | null;
+  city?: string | null;
   full_address: string;
   postal_code: string | null;
   is_default: number;

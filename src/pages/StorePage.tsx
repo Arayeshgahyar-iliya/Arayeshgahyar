@@ -12,6 +12,8 @@ import { formatToman, Product, toFaDigits } from '../data/mockData';
 import { apiFetch, type BotProtectionPayload, type DeliveryMethod, type UserAddressItem } from '../lib/api';
 import { isPaymentSearchIntent, matchesProductSearch } from '../lib/search';
 import { buildTelegramStartUrl, resolveSiteLogo } from '../lib/telegram';
+import { IranProvinceCityFields } from '../components/IranProvinceCityFields';
+import { composeIranAddress, isValidIranProvinceCity, isValidPostalCode, normalizePostalCode, parseIranProvinceCity } from '../../shared/iranAddress';
 
 const PRODUCTS_PER_PAGE = 8;
 
@@ -56,6 +58,10 @@ export default function StorePage() {
   const [ordQty, setOrdQty] = useState(1);
   const [ordMethod, setOrdMethod] = useState<DeliveryMethod>('city_courier');
   const [ordAddr, setOrdAddr] = useState('');
+  const [ordEmail, setOrdEmail] = useState('');
+  const [ordProvince, setOrdProvince] = useState('فارس');
+  const [ordCity, setOrdCity] = useState('شیراز');
+  const [ordPostalCode, setOrdPostalCode] = useState('');
   const [ordLoading, setOrdLoading] = useState(false);
   const [ordError, setOrdError] = useState<string | null>(null);
   const [createdOrderCode, setCreatedOrderCode] = useState<string | null>(null);
@@ -68,6 +74,7 @@ export default function StorePage() {
     if (authUser) {
       setOrdName((prev) => prev || authUser.full_name || '');
       setOrdPhone((prev) => prev || authUser.phone || '');
+      setOrdEmail((prev) => prev || authUser.email || '');
     }
   }, [authUser]);
 
@@ -84,6 +91,9 @@ export default function StorePage() {
           setOrdName(def.recipient_name || authUser.full_name || '');
           setOrdPhone(def.phone || authUser.phone || '');
           setOrdAddr(`${def.neighborhood}، ${def.full_address}`);
+          setOrdPostalCode(def.postal_code || '');
+          const parsed = parseIranProvinceCity(def.full_address);
+          if (parsed) { setOrdProvince(parsed.province); setOrdCity(parsed.city); }
         }
       })
       .catch(() => {});
@@ -249,18 +259,41 @@ export default function StorePage() {
   const handleQuickOrderSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!orderingProduct) return;
+    const form = e.currentTarget as HTMLFormElement;
+    const get = (n: string) =>
+      (form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null)?.value?.trim() ?? '';
+    const name = get('name') || ordName;
+    const phone = get('tel') || ordPhone;
+    const email = get('email') || ordEmail;
+    const province = get('state') || ordProvince;
+    const city = get('city') || ordCity;
+    const street = get('street-address') || ordAddr;
+    const postalCode = normalizePostalCode(get('postal-code') || ordPostalCode);
+    if (ordMethod === 'city_courier' && !isValidIranProvinceCity(province, city)) {
+      setOrdError('استان و شهر تحویل را از فهرست کشویی انتخاب کنید.');
+      return;
+    }
+    if (!isValidPostalCode(postalCode)) {
+      setOrdError('کد پستی باید ۱۰ رقم باشد.');
+      return;
+    }
     setOrdError(null);
     setOrdLoading(true);
     try {
       const res = await checkoutCart({
         productId: orderingProduct.dbId || orderingProduct.id,
         quantity: ordQty,
-        customerName: ordName.trim(),
-        customerPhone: ordPhone.trim(),
+        customerName: name.trim(),
+        customerPhone: phone.trim(),
+        customerEmail: email.trim() || undefined,
         deliveryMethod: ordMethod,
+        deliveryProvince: ordMethod === 'city_courier' ? province : undefined,
+        deliveryCity: ordMethod === 'city_courier' ? city : undefined,
+        deliveryPostalCode: postalCode || undefined,
         deliveryAddress:
-          ordAddr.trim() ||
-          (ordMethod === 'salon_pickup' ? 'تحویل حضوری در محل' : 'شیراز'),
+          ordMethod === 'salon_pickup'
+            ? street.trim() || 'تحویل حضوری در محل'
+            : composeIranAddress({ province, city, address: street, postalCode }),
         ...botPayload,
       });
       setCreatedOrderCode(res.orderCode);
@@ -840,7 +873,8 @@ export default function StorePage() {
                       required
                       value={ordName} name="name" autoComplete="shipping name"
                       onChange={(e) => setOrdName(e.target.value)}
-                      placeholder="نام خریدار"
+                      onInput={(e) => setOrdName((e.target as HTMLInputElement).value)}
+                      aria-label="نام و نام خانوادگی" placeholder="نام و نام خانوادگی"
                       className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
                     />
                     <input
@@ -849,6 +883,7 @@ export default function StorePage() {
                       dir="ltr"
                       value={ordPhone} name="tel" autoComplete="shipping tel" inputMode="tel"
                       onChange={(e) => setOrdPhone(e.target.value)}
+                      onInput={(e) => setOrdPhone((e.target as HTMLInputElement).value)}
                       placeholder="09171234567"
                       className="min-h-[42px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
                     />
@@ -896,6 +931,9 @@ export default function StorePage() {
                               setOrdName(addr.recipient_name || ordName);
                               setOrdPhone(addr.phone || ordPhone);
                               setOrdAddr(`${addr.neighborhood}، ${addr.full_address}`);
+                              setOrdPostalCode(addr.postal_code || '');
+                              const parsed = parseIranProvinceCity(addr.full_address);
+                              if (parsed) { setOrdProvince(parsed.province); setOrdCity(parsed.city); }
                             }}
                             className="min-h-[36px] px-3 rounded-lg bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary"
                           >
@@ -905,15 +943,40 @@ export default function StorePage() {
                       </div>
                     </div>
                   )}
+                  <div className="flex flex-col gap-1">
+                    <label htmlFor="store-email" className="font-label text-label-sm text-on-surface">ایمیل (اختیاری)</label>
+                    <input id="store-email" name="email" type="email" dir="ltr" value={ordEmail} autoComplete="shipping email"
+                      onChange={(e) => setOrdEmail(e.target.value)}
+                      onInput={(e) => setOrdEmail((e.target as HTMLInputElement).value)}
+                      placeholder="name@example.com"
+                      className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface" />
+                  </div>
+                  {ordMethod === 'city_courier' && (
+                    <IranProvinceCityFields idPrefix="store" province={ordProvince} city={ordCity}
+                      onProvinceChange={setOrdProvince} onCityChange={setOrdCity}
+                      selectClassName="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface focus:border-primary focus:outline-none" />
+                  )}
                   <input
                     type="text"
                     required={ordMethod === 'city_courier'}
                     value={ordAddr} name="street-address" autoComplete="shipping street-address"
                     onChange={(e) => setOrdAddr(e.target.value)}
-                    placeholder="آدرس کامل در شیراز"
+                      onInput={(e) => setOrdAddr((e.target as HTMLInputElement).value)}
+                    placeholder="خیابان، کوچه، پلاک و واحد"
                     className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
                   />
-                  <div className="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface-variant flex items-center justify-between gap-2">
+                                    {ordMethod === 'city_courier' && (
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="store-postal" className="font-label text-label-sm text-on-surface">کد پستی (اختیاری)</label>
+                      <input id="store-postal" name="postal-code" autoComplete="shipping postal-code" inputMode="numeric"
+                        maxLength={10} pattern="[0-9۰-۹٠-٩]{10}" title="کد پستی ۱۰ رقمی" dir="ltr" value={ordPostalCode}
+                        onChange={(e) => setOrdPostalCode(e.target.value)}
+                        onInput={(e) => setOrdPostalCode((e.target as HTMLInputElement).value)}
+                        placeholder="1234567890"
+                        className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums" />
+                    </div>
+                  )}
+<div className="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface-variant flex items-center justify-between gap-2">
                     <span>
                       {securityConfig.onlinePaymentEnabled
                         ? 'پرداخت از طریق درگاه آنلاین'

@@ -36,6 +36,7 @@ import {
   type UserSessionItem,
 } from '../lib/api';
 import { PORTAL_ROUTES } from '../lib/routes';
+import { composeIranAddress, isValidIranProvinceCity, isValidPostalCode, normalizePostalCode, parseIranProvinceCity } from '../../shared/iranAddress';
 import { resolveSiteLogo } from '../lib/telegram';
 export function AccountPage() {
   const {
@@ -109,6 +110,10 @@ export function AccountPage() {
   const [addrRecipient, setAddrRecipient] = useState('');
   const [addrPhone, setAddrPhone] = useState('');
   const [addrNeighborhood, setAddrNeighborhood] = useState('معالی‌آباد');
+  const [addrProvince, setAddrProvince] = useState('فارس');
+  const [addrCity, setAddrCity] = useState('شیراز');
+  const [addrLegacyProvince, setAddrLegacyProvince] = useState('');
+  const [addrLegacyCity, setAddrLegacyCity] = useState('');
   const [addrFull, setAddrFull] = useState('');
   const [addrPostalCode, setAddrPostalCode] = useState('');
   const [addrDefault, setAddrDefault] = useState(true);
@@ -564,6 +569,10 @@ export function AccountPage() {
     setAddrRecipient(authUser?.full_name || '');
     setAddrPhone(authUser?.phone || '');
     setAddrNeighborhood(neighborhoods[0]?.name || 'معالی‌آباد');
+    setAddrProvince('فارس');
+    setAddrCity('شیراز');
+    setAddrLegacyProvince('');
+    setAddrLegacyCity('');
     setAddrFull('');
     setAddrPostalCode('');
     setAddrDefault(addresses.length === 0);
@@ -573,21 +582,38 @@ export function AccountPage() {
     e.preventDefault();
     setErrorMsg(null);
     setFeedback(null);
+    // Read the live DOM too: browser autofill can fill a field without
+    // React state catching up, and the submitted values must be the
+    // ones the user actually sees.
+    const form = e.currentTarget as HTMLFormElement | undefined;
+    const get = (n: string) =>
+      (form?.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null)?.value?.trim() ?? '';
+    const province = get('state') || addrProvince;
+    const city = get('city') || addrCity;
+    const street = get('street-address') || addrFull;
+    const postalCode = normalizePostalCode(get('postal-code') || addrPostalCode);
+    const isLegacyPair = Boolean(editingAddressId) && province === addrLegacyProvince && city === addrLegacyCity;
+    if (!isLegacyPair && !isValidIranProvinceCity(province, city)) {
+      setErrorMsg('استان و شهر را از فهرست کشویی انتخاب کنید تا نشانی اشتباه ثبت نشود.');
+      return;
+    }
+    if (!isValidPostalCode(postalCode)) {
+      setErrorMsg('کد پستی باید ۱۰ رقم باشد.');
+      return;
+    }
     setSavingAction(true);
     try {
       const payload = {
         title: addrTitle.trim() || 'منزل',
-        recipientName: addrRecipient.trim(),
-        phone: addrPhone.trim(),
+        recipientName: get('name') || addrRecipient.trim(),
+        phone: get('tel') || addrPhone.trim(),
         neighborhood: addrNeighborhood.trim(),
-        fullAddress: (() => {
-          const form = (e.currentTarget as HTMLFormElement | undefined);
-          const get = (n: string) => (form?.elements.namedItem(n) as HTMLInputElement | null)?.value?.trim() ?? '';
-          const parts = [get('country'), get('state'), get('city'), addrFull.trim()]
-            .filter((x, i, a) => x && a.indexOf(x) === i && !addrFull.includes(x));
-          return parts.join('، ').slice(0, 300);
-        })(),
-        postalCode: addrPostalCode.trim(),
+        province,
+        city,
+        fullAddress: isLegacyPair
+          ? street.slice(0, 300)
+          : composeIranAddress({ province, city, address: street }).slice(0, 300),
+        postalCode,
         isDefault: addrDefault,
       };
       if (editingAddressId) {
@@ -1269,6 +1295,29 @@ export function AccountPage() {
             setAddrPhone={setAddrPhone}
             addrNeighborhood={addrNeighborhood}
             setAddrNeighborhood={setAddrNeighborhood}
+            addrProvince={addrProvince}
+            setAddrProvince={setAddrProvince}
+            addrCity={addrCity}
+            setAddrCity={setAddrCity}
+            addrLegacyProvince={addrLegacyProvince}
+            addrLegacyCity={addrLegacyCity}
+            onEditAddress={(addr) => {
+              const parsed = parseIranProvinceCity(addr.full_address);
+              if (parsed) {
+                setAddrProvince(parsed.province);
+                setAddrCity(parsed.city);
+                setAddrLegacyProvince('');
+                setAddrLegacyCity('');
+              } else {
+                // Old free-text address: keep it exactly as stored and
+                // show its own value in the dropdowns instead of
+                // guessing a province/city for it.
+                setAddrProvince('');
+                setAddrCity('');
+                setAddrLegacyProvince(addr.neighborhood || 'نشانی قبلی');
+                setAddrLegacyCity(addr.neighborhood || 'نشانی قبلی');
+              }
+            }}
             addrFull={addrFull}
             setAddrFull={setAddrFull}
             addrPostalCode={addrPostalCode}

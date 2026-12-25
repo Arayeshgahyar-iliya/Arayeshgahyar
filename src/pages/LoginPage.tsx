@@ -687,7 +687,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                   required
                   value={ownerName}
                   onChange={(e) => setOwnerName(e.target.value)}
-                  placeholder="نام کامل خود را بنویسید"
+                  name="name" autoComplete="name" placeholder="نام کامل خود را بنویسید"
                   className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                 />
               </div>
@@ -1220,7 +1220,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     <input
                       id="guest-name"
                       type="text"
-                      value={guestName}
+                      name="name" autoComplete="name" value={guestName}
                       onChange={(e) => setGuestName(e.target.value)}
                       placeholder="نام کامل"
                       className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md focus:border-primary focus:outline-none"

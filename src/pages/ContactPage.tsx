@@ -263,7 +263,7 @@ export default function ContactPage() {
                     نام و نام خانوادگی
                   </label>
                   <input
-                    id="c-name"
+                    id="c-name" name="name" autoComplete="name"
                     type="text"
                     required
                     placeholder="مثلاً محمد کریمی"
