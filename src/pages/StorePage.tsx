@@ -250,7 +250,7 @@ export default function StorePage() {
       await addToCart(product.dbId || product.id, 1);
       openCartDrawer();
     } catch (err) {
-      setCartNotice(err instanceof Error ? err.message : 'افزودن به سبد خرید ناموفق بود.');
+      setCartNotice(err instanceof Error ? err.message : 'افزودن کالا به سبد ناموفق بود؛ دوباره تلاش کنید.');
     } finally {
       setAddingId(null);
     }
@@ -301,7 +301,7 @@ export default function StorePage() {
       setBotResetKey((k) => k + 1);
     } catch (err) {
       setBotResetKey((k) => k + 1);
-      setOrdError(err instanceof Error ? err.message : 'خطا در ثبت سفارش');
+      setOrdError(err instanceof Error ? err.message : 'ثبت سفارش ناموفق بود؛ اطلاعات را بررسی و دوباره ثبت کنید.');
     } finally {
       setOrdLoading(false);
     }
@@ -312,23 +312,23 @@ export default function StorePage() {
 
   return (
     <Layout>
-      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-4 sm:py-8 lg:py-10 flex flex-col gap-4 lg:gap-6">
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-3 sm:py-8 lg:py-10 flex flex-col gap-3 lg:gap-6">
         {/* Short Hero */}
-        <section className="relative overflow-hidden rounded-xl bg-surface-container-low border border-outline p-4 md:p-6 flex flex-row items-center justify-between gap-3">
+        <section className="relative overflow-hidden rounded-2xl bg-surface-container-low border border-outline p-3.5 md:p-6 flex flex-row items-center justify-between gap-3">
           <div className="flex flex-col gap-2">
             <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
               {appearance.storeHeroTitle || 'فروشگاه تخصصی آرایشگاه‌یار'}
             </h1>
-            <p className="font-body text-body-md text-on-surface-variant max-w-prose">
+            <p className="font-body text-body-sm sm:text-body-md text-on-surface-variant max-w-prose line-clamp-2 sm:line-clamp-none">
               {appearance.storeHeroSubtitle ||
-                'تهیه کالاهای مراقبتی و اصلاح از انبار مرکزی با ارسال مستقیم یا از سالن‌های تأییدشده شیراز'}
+                'کالای اصل مراقبت مو، ریش و پوست؛ قیمت و هزینه ارسال پیش از پرداخت روشن است.'}
             </p>
           </div>
           {!appearance.hideSiteLogo && (
             <SafeImage
               src={resolveSiteLogo(siteSettings)}
               alt="لوگوی فروشگاه آرایشگاه‌یار"
-              className="w-12 h-12 md:w-16 md:h-16 rounded-full object-cover border border-gold-verified/50 shadow-[0_0_24px_rgba(229,193,88,0.16)] shrink-0"
+              className="hidden sm:block w-12 h-12 md:w-16 md:h-16 rounded-full object-cover border border-gold-verified/50 shadow-[0_0_24px_rgba(229,193,88,0.16)] shrink-0"
             />
           )}
         </section>
@@ -354,83 +354,10 @@ export default function StorePage() {
               <StatusAlert variant="error" message={cartNotice} onDismiss={() => setCartNotice(null)} />
             )}
 
-            {/* Dynamic Managed Category Strip */}
-            <section className="ay-rail flex overflow-x-auto pb-1 gap-1.5 -mx-3 px-3 sm:mx-0 sm:px-0">
-              <button
-                type="button"
-                onClick={() => setCategoryFilter('all')}
-                className={`shrink-0 min-h-[38px] px-3 py-1.5 rounded-full border flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                  categoryFilter === 'all'
-                    ? 'bg-primary/14 border-primary/60 text-primary'
-                    : 'bg-surface-container/65 border-outline-variant/60 hover:border-primary/50 text-pearl'
-                }`}
-              >
-                <span className="font-label text-label-sm">همه دسته‌ها</span>
-                <span className="font-body text-[11px] opacity-75 tabular-nums">
-                  ({toFaDigits(products.length)})
-                </span>
-              </button>
-              {availableCategories.map((cat) => {
-                const active = categoryFilter === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setCategoryFilter(active ? 'all' : cat.id)}
-                    className={`shrink-0 min-h-[38px] px-3 py-1.5 rounded-full border flex items-center justify-center gap-1.5 whitespace-nowrap ${
-                      active
-                        ? 'bg-primary/14 border-primary/60 text-primary'
-                        : 'bg-surface-container/65 border-outline-variant/60 hover:border-primary/50 text-pearl'
-                    }`}
-                  >
-                    <span className="font-label text-label-sm">{cat.shortLabel}</span>
-                    {cat.count > 0 && (
-                      <span className="font-body text-[11px] opacity-75 tabular-nums">
-                        ({toFaDigits(cat.count)})
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </section>
-
-            {/* Supply Source Tabs: Warehouse vs Partner */}
-            <section className="ay-rail flex items-center gap-1.5 overflow-x-auto border-b border-outline-variant/70 pb-2.5 -mx-3 px-3 sm:mx-0 sm:px-0">
-              {(
-                [
-                  { id: 'all', label: `همه کالاها (${toFaDigits(products.length)})` },
-                  {
-                    id: 'warehouse',
-                    label: `انبار مرکزی (${toFaDigits(warehouseCount)})`,
-                  },
-                  {
-                    id: 'partner',
-                    label: `آرایشگاه‌های همکار (${toFaDigits(partnerCount)})`,
-                  },
-                ] as const
-              ).map((tab) => {
-                const active = supplyFilter === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    onClick={() => setSupplyFilter(tab.id)}
-                    className={`min-h-[38px] px-3.5 py-1.5 rounded-full font-label text-label-sm sm:text-label-md inline-flex items-center whitespace-nowrap shrink-0 ${
-                      active
-                        ? 'btn-cta-emerald'
-                        : 'bg-surface-container/65 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
-                    }`}
-                  >
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </section>
-
             {/* Smart Search, Filters & Sorting */}
-            <section className="bg-surface-container/65 backdrop-blur-md border border-outline/70 rounded-xl p-3 sm:p-gutter-md flex flex-col gap-2.5">
+            <section aria-label="جست‌وجو و فیلتر فروشگاه" className="flex flex-col gap-2.5">
               <div className="grid grid-cols-2 md:grid-cols-12 gap-2 items-center">
-                <div className="col-span-2 md:col-span-4 relative flex items-center min-w-0">
+                <div className="col-span-2 md:col-span-7 relative flex items-center min-w-0">
                   <span
                     className="material-symbols-outlined text-primary text-title-md absolute right-3 pointer-events-none"
                     aria-hidden="true"
@@ -441,31 +368,16 @@ export default function StorePage() {
                     type="search"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    placeholder="جست‌وجوی نام کالا، برند، کد محصول یا کاربرد..."
-                    className="w-full min-h-[44px] pr-10 pl-4 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                    placeholder="نام کالا، برند یا کاربرد…"
+                    className="w-full min-h-[48px] pr-10 pl-3 bg-surface-container border border-outline rounded-2xl text-on-surface font-body text-body-md focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                   />
                 </div>
-                <div className="md:col-span-3 min-w-0">
-                  <select
-                    value={categoryFilter}
-                    onChange={(e) => setCategoryFilter(e.target.value)}
-                    aria-label="فیلتر دسته‌بندی"
-                    className="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
-                  >
-                    <option value="all">همه دسته‌ها</option>
-                    {availableCategories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.shortLabel}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="md:col-span-3 min-w-0">
+                <div className="min-w-0 md:col-span-3">
                   <select
                     value={sellerFilter}
                     onChange={(e) => setSellerFilter(e.target.value)}
                     aria-label="فیلتر عرضه‌کننده"
-                    className="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                    className="w-full min-h-[48px] px-2.5 bg-surface-container-low border border-outline-variant rounded-2xl text-on-surface font-body text-body-sm sm:text-body-md focus:border-primary focus:outline-none truncate"
                   >
                     <option value="all">همه عرضه‌کنندگان</option>
                     <option value="انبار مرکزی آرایشگاه‌یار">
@@ -485,7 +397,7 @@ export default function StorePage() {
                       setSortBy(e.target.value as 'popular' | 'price-asc' | 'price-desc' | 'discount')
                     }
                     aria-label="مرتب‌سازی"
-                    className="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                    className="w-full min-h-[48px] px-2.5 bg-surface-container-low border border-outline-variant rounded-2xl text-on-surface font-body text-body-sm sm:text-body-md focus:border-primary focus:outline-none truncate"
                   >
                     <option value="popular">پرفروش‌ترین</option>
                     <option value="discount">بیشترین تخفیف</option>
@@ -496,12 +408,13 @@ export default function StorePage() {
               </div>
 
               {/* Quick Toggle Pills & Price Filter Drawer */}
-              <div className="flex items-center justify-between flex-wrap gap-2 pt-2.5 border-t border-outline-variant/60">
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <div className="flex items-center flex-wrap gap-2">
                   <button
                     type="button"
+                    aria-pressed={onlyInStock}
                     onClick={() => setOnlyInStock((v) => !v)}
-                    className={`min-h-[34px] px-3 rounded-lg border font-label text-label-sm inline-flex items-center gap-1.5 ${
+                    className={`min-h-[44px] px-3 rounded-full border font-label text-label-sm inline-flex items-center gap-1.5 active:scale-[0.97] transition-transform ${
                       onlyInStock
                         ? 'bg-primary/15 border-primary/50 text-primary'
                         : 'bg-surface-container-low border-outline-variant text-on-surface-variant hover:text-pearl'
@@ -514,8 +427,9 @@ export default function StorePage() {
                   </button>
                   <button
                     type="button"
+                    aria-pressed={onlyDiscounted}
                     onClick={() => setOnlyDiscounted((v) => !v)}
-                    className={`min-h-[34px] px-3 rounded-lg border font-label text-label-sm inline-flex items-center gap-1.5 ${
+                    className={`min-h-[44px] px-3 rounded-full border font-label text-label-sm inline-flex items-center gap-1.5 active:scale-[0.97] transition-transform ${
                       onlyDiscounted
                         ? 'bg-gold-verified/15 border-gold-verified/50 text-gold-verified'
                         : 'bg-surface-container-low border-outline-variant text-on-surface-variant hover:text-pearl'
@@ -528,8 +442,9 @@ export default function StorePage() {
                   </button>
                   <button
                     type="button"
+                    aria-expanded={showAdvancedFilters}
                     onClick={() => setShowAdvancedFilters((v) => !v)}
-                    className={`min-h-[34px] px-3 rounded-lg border font-label text-label-sm inline-flex items-center gap-1.5 ${
+                    className={`min-h-[44px] px-3 rounded-full border font-label text-label-sm inline-flex items-center gap-1.5 active:scale-[0.97] transition-transform ${
                       showAdvancedFilters || minPrice || maxPrice
                         ? 'bg-surface-container border-primary/50 text-primary'
                         : 'bg-surface-container-low border-outline-variant text-on-surface-variant hover:text-pearl'
@@ -543,14 +458,14 @@ export default function StorePage() {
                 </div>
 
                 <div className="flex items-center gap-3">
-                  <span className="font-body text-[12px] text-on-surface-variant tabular-nums">
-                    {toFaDigits(filteredProducts.length)} کالا
+                  <span className="font-body text-[12px] text-on-surface-variant tabular-nums" aria-live="polite">
+                    {toFaDigits(filteredProducts.length)} کالا{categoryFilter !== 'all' ? ` در ${categoryFilter}` : ''}
                   </span>
                   {activeFilterCount > 0 && (
                     <button
                       type="button"
                       onClick={resetFilters}
-                      className="min-h-[34px] px-3 rounded-lg border border-error/40 bg-error/10 text-error font-label text-[12px] inline-flex items-center gap-1"
+                      className="min-h-[44px] px-3 rounded-full border border-error/40 bg-error/10 text-error font-label text-[12px] inline-flex items-center gap-1"
                     >
                       <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
                         filter_alt
@@ -575,7 +490,7 @@ export default function StorePage() {
                         value={minPrice}
                         onChange={(e) => setMinPrice(e.target.value)}
                         placeholder="مثلاً ۱۰۰۰۰۰"
-                        className="min-h-[38px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
+                        className="min-h-[48px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
                       />
                     </div>
                     <div className="flex flex-col gap-1">
@@ -589,7 +504,7 @@ export default function StorePage() {
                         value={maxPrice}
                         onChange={(e) => setMaxPrice(e.target.value)}
                         placeholder="مثلاً ۲۰۰۰۰۰۰"
-                        className="min-h-[38px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
+                        className="min-h-[48px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums focus:border-primary focus:outline-none"
                       />
                     </div>
                   </div>
@@ -606,7 +521,7 @@ export default function StorePage() {
                           setMinPrice(preset.min);
                           setMaxPrice(preset.max);
                         }}
-                        className="min-h-[34px] px-3 rounded-lg bg-surface-container-low border border-outline-variant hover:border-primary text-pearl font-body text-[12px]"
+                        className="min-h-[44px] px-3 rounded-xl bg-surface-container-low border border-outline-variant hover:border-primary text-pearl font-body text-[12px]"
                       >
                         {preset.label}
                       </button>
@@ -616,19 +531,92 @@ export default function StorePage() {
               )}
             </section>
 
+            {/* Dynamic Managed Category Strip */}
+            <section className="ay-rail flex overflow-x-auto pb-1 gap-1.5 -mx-3 px-3 sm:mx-0 sm:px-0">
+              <button
+                type="button"
+                aria-pressed={categoryFilter === 'all'}
+                onClick={() => setCategoryFilter('all')}
+                className={`shrink-0 min-h-[44px] px-3.5 py-1.5 rounded-full border flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-[0.97] transition-transform ${
+                  categoryFilter === 'all'
+                    ? 'bg-primary/14 border-primary/60 text-primary'
+                    : 'bg-surface-container/65 border-outline-variant/60 hover:border-primary/50 text-pearl'
+                }`}
+              >
+                <span className="font-label text-label-sm">همه دسته‌ها</span>
+                <span className="font-body text-[11px] opacity-75 tabular-nums">
+                  ({toFaDigits(products.length)})
+                </span>
+              </button>
+              {availableCategories.map((cat) => {
+                const active = categoryFilter === cat.id;
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setCategoryFilter(active ? 'all' : cat.id)}
+                    className={`shrink-0 min-h-[44px] px-3.5 py-1.5 rounded-full border flex items-center justify-center gap-1.5 whitespace-nowrap active:scale-[0.97] transition-transform ${
+                      active
+                        ? 'bg-primary/14 border-primary/60 text-primary'
+                        : 'bg-surface-container/65 border-outline-variant/60 hover:border-primary/50 text-pearl'
+                    }`}
+                  >
+                    <span className="font-label text-label-sm">{cat.shortLabel}</span>
+                    {cat.count > 0 && (
+                      <span className="font-body text-[11px] opacity-75 tabular-nums">
+                        ({toFaDigits(cat.count)})
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </section>
+
+            {/* Supply Source Tabs: Warehouse vs Partner */}
+            <section aria-label="منبع تأمین کالا" className="ay-rail flex items-center gap-1.5 overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0">
+              {(
+                [
+                  { id: 'all', label: `همه کالاها (${toFaDigits(products.length)})` },
+                  {
+                    id: 'warehouse',
+                    label: `انبار مرکزی (${toFaDigits(warehouseCount)})`,
+                  },
+                  {
+                    id: 'partner',
+                    label: `آرایشگاه‌های همکار (${toFaDigits(partnerCount)})`,
+                  },
+                ] as const
+              ).map((tab) => {
+                const active = supplyFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setSupplyFilter(tab.id)}
+                    className={`min-h-[44px] px-3.5 py-1.5 rounded-full font-label text-label-sm sm:text-label-md inline-flex items-center whitespace-nowrap shrink-0 active:scale-[0.97] transition-transform ${
+                      active
+                        ? 'btn-cta-emerald'
+                        : 'bg-surface-container/65 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                  </button>
+                );
+              })}
+            </section>
+
             {/* Product Cards Grid + Pagination */}
             <div ref={gridTopRef} className="scroll-mt-24 flex flex-col gap-gutter-md">
               {isPaymentSearchIntent(search) && (
-                <div className="rounded-2xl border border-primary/40 bg-primary/10 p-3.5 flex flex-wrap items-center gap-2.5" role="status">
-                  <p className="flex-1 min-w-[200px] font-body text-body-md text-pearl">
-                    💳 پرداخت کارت‌به‌کارت و رسید از پیگیری سفارش انجام می‌شود، نه از فهرست محصول.
+                <div className="rounded-2xl border border-primary/40 bg-primary/10 p-3 flex flex-wrap items-center gap-2" role="status">
+                  <p className="flex-1 min-w-[180px] font-body text-body-sm sm:text-body-md text-pearl">
+                    پرداخت کارت‌به‌کارت و ارسال رسید از پیگیری سفارش انجام می‌شود.
                   </p>
-                  <Link to="/account?tab=orders" className="min-h-[44px] px-4 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center whitespace-nowrap">
-                    📦 پیگیری سفارش و رسید
+                  <Link to="/account?tab=orders" className="min-h-[44px] px-4 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center whitespace-nowrap active:scale-[0.98] transition-transform">
+                    پیگیری سفارش و رسید
                   </Link>
-                  <button type="button" onClick={openCartDrawer} className="min-h-[44px] px-4 rounded-full border border-outline text-pearl font-label text-label-md whitespace-nowrap">
-                    🧺 سبد خرید و پرداخت
-                  </button>
                 </div>
               )}
               {bootstrapLoading && products.length === 0 ? (
@@ -649,7 +637,7 @@ export default function StorePage() {
                     onClick={() => void refreshBootstrap()}
                     className="mt-2 min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-lg"
                   >
-                    تلاش مجدد
+                    دریافت دوباره محصولات فروشگاه
                   </button>
                 </section>
               ) : filteredProducts.length > 0 ? (
@@ -682,17 +670,21 @@ export default function StorePage() {
                               >
                                 {isWarehouse ? 'انبار مرکزی' : 'فروشنده همکار'}
                               </span>
-                              {outOfStock && (
+                              {outOfStock ? (
                                 <span className="absolute top-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-error/90 text-white font-label text-label-sm">
                                   ناموجود
                                 </span>
-                              )}
+                              ) : Boolean(product.discountPercent && product.discountPercent > 0) ? (
+                                <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg bg-primary text-on-primary font-label text-[11px] tabular-nums">
+                                  {toFaDigits(product.discountPercent!)}٪
+                                </span>
+                              ) : null}
                             </Link>
-                            <div className="p-2.5 sm:p-3.5 flex flex-col gap-1.5">
+                            <div className="p-2.5 sm:p-3.5 flex flex-col gap-1">
                               <div className="flex items-center justify-between gap-1.5 text-label-sm text-on-surface-variant font-label min-w-0">
                                 <span className="truncate min-w-0">{product.category}</span>
                                 {product.sku && (
-                                  <span dir="ltr" className="tabular-nums opacity-80 truncate max-w-[46%] shrink-0 text-[10.5px] sm:text-label-sm">
+                                  <span dir="ltr" className="hidden sm:block tabular-nums opacity-80 truncate max-w-[46%] shrink-0 text-label-sm">
                                     {product.sku}
                                   </span>
                                 )}
@@ -700,7 +692,7 @@ export default function StorePage() {
                               <Link
                                 to={`/product/${product.id}`}
                                 title={product.name}
-                                className="font-title text-title-sm sm:text-title-md text-pearl hover:text-primary transition-colors line-clamp-3 break-words"
+                                className="font-title text-[13px] leading-5 sm:text-title-md text-pearl hover:text-primary transition-colors line-clamp-2 break-words min-h-[40px]"
                               >
                                 {product.name}
                               </Link>
@@ -710,11 +702,7 @@ export default function StorePage() {
                                     <span className="font-label text-[13px] sm:text-label-lg text-primary tabular-nums whitespace-nowrap">
                                       {formatToman(product.price)}
                                     </span>
-                                    {Boolean(product.discountPercent && product.discountPercent > 0) && (
-                                      <span className="font-label text-[11px] sm:text-label-sm text-[#32C48D] tabular-nums whitespace-nowrap shrink-0">
-                                        {toFaDigits(product.discountPercent!)}٪ تخفیف
-                                      </span>
-                                    )}
+
                                   </div>
                                   {Boolean(product.originalPrice && product.originalPrice > product.price) && (
                                     <span className="font-label text-label-sm text-on-surface-variant line-through tabular-nums">
@@ -722,24 +710,15 @@ export default function StorePage() {
                                     </span>
                                   )}
                                 </div>
-                                {!outOfStock && (
-                                  <span className="font-label text-[11px] sm:text-label-sm text-on-surface-variant tabular-nums whitespace-nowrap">
-                                    موجودی: {toFaDigits(product.stockQty ?? 0)}
+                                {!outOfStock && (product.stockQty ?? 0) <= 5 && (
+                                  <span className="font-label text-[11px] sm:text-label-sm text-error tabular-nums whitespace-nowrap">
+                                    فقط {toFaDigits(product.stockQty ?? 0)} عدد مانده
                                   </span>
                                 )}
                               </div>
-                              <div className="pt-1 flex items-center justify-between gap-2">
-                                <span className="font-label text-[11px] sm:text-label-sm text-on-surface-variant truncate min-w-0">
-                                  {product.sellerName}
-                                </span>
-                                {isWarehouse ? (
-                                  <span className="font-label text-label-sm text-primary shrink-0">
-                                    تأمین مستقیم
-                                  </span>
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded-lg bg-surface-container-high border border-outline text-on-surface-variant font-label text-label-sm shrink-0">سالن همکار</span>
-                                )}
-                              </div>
+                              <p className="font-label text-[11px] sm:text-label-sm text-on-surface-variant truncate">
+                                {isWarehouse ? 'ارسال مستقیم از انبار مرکزی' : `تحویل در ${product.sellerName}`}
+                              </p>
                             </div>
                           </div>
                           <div className="p-2.5 pt-0 sm:p-3.5 sm:pt-0 flex flex-col gap-1.5">
@@ -747,43 +726,46 @@ export default function StorePage() {
                               <button
                                 type="button"
                                 disabled={outOfStock || addingId === product.id}
+                                aria-busy={addingId === product.id}
                                 onClick={() => void handleAddToCart(product)}
-                                className="btn-cta-emerald flex-1 min-w-0 min-h-[44px] px-1 rounded-lg font-label text-[12px] sm:text-label-sm flex items-center justify-center text-center disabled:opacity-50"
+                                className="btn-cta-emerald flex-1 min-w-0 min-h-[44px] px-1 rounded-xl font-label text-[12px] sm:text-label-sm flex items-center justify-center text-center disabled:opacity-50 active:scale-[0.98] transition-transform"
                               >
                                 <span className="truncate">
                                   {outOfStock
                                     ? 'ناموجود'
                                     : addingId === product.id
-                                      ? 'در حال افزودن...'
+                                      ? 'در حال افزودن…'
                                       : 'افزودن به سبد'}
                                 </span>
                               </button>
                               <button type="button" onClick={() => void handleAddToCart(product)}
                                 aria-label={telegramLabel}
                                 title={telegramLabel}
-                                className="btn-cta-telegram w-11 h-11 shrink-0 rounded-lg flex items-center justify-center"
+                                className="btn-cta-telegram w-11 h-11 shrink-0 rounded-xl flex items-center justify-center active:scale-[0.96] transition-transform"
                               >
                                 <PlatformLogo platform="telegram" size="xs" />
                               </button>
                             </div>
-                            <button type="button" aria-pressed={compareIds.includes(product.id)}
-                              onClick={() => setCompareIds((prev) => prev.includes(product.id) ? prev.filter((x) => x !== product.id) : [...prev.slice(-2), product.id])}
-                              className="min-h-[44px] rounded-lg border border-outline font-label text-label-sm flex items-center justify-center">
-                              {compareIds.includes(product.id) ? '✅ در مقایسه' : '⚖️ مقایسه'}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={outOfStock}
-                              onClick={() => {
-                                setOrderingProduct(product);
-                                setOrdQty(1);
-                                setOrdError(null);
-                                setCreatedOrderCode(null);
-                              }}
-                              className="min-h-[44px] rounded-lg text-[#34d399] font-label text-label-sm flex items-center justify-center hover:bg-[#10b981]/12 disabled:opacity-50 whitespace-nowrap"
-                            >
-                              سفارش سریع
-                            </button>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <button type="button" aria-pressed={compareIds.includes(product.id)}
+                                onClick={() => setCompareIds((prev) => prev.includes(product.id) ? prev.filter((x) => x !== product.id) : [...prev.slice(-2), product.id])}
+                                className={`min-h-[44px] rounded-xl border font-label text-label-sm flex items-center justify-center whitespace-nowrap active:scale-[0.97] transition-transform ${compareIds.includes(product.id) ? 'border-primary text-primary bg-primary/10' : 'border-outline text-on-surface-variant'}`}>
+                                {compareIds.includes(product.id) ? 'در مقایسه ✓' : 'مقایسه'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={outOfStock}
+                                onClick={() => {
+                                  setOrderingProduct(product);
+                                  setOrdQty(1);
+                                  setOrdError(null);
+                                  setCreatedOrderCode(null);
+                                }}
+                                className="min-h-[44px] rounded-xl text-[#34d399] font-label text-label-sm flex items-center justify-center hover:bg-[#10b981]/12 disabled:opacity-50 whitespace-nowrap active:scale-[0.97] transition-transform"
+                              >
+                                سفارش سریع
+                              </button>
+                            </div>
                           </div>
                         </article>
                       );
@@ -792,7 +774,13 @@ export default function StorePage() {
 
                   {compareIds.length > 1 && (
                     <section aria-label="مقایسه محصولات" className="rounded-2xl border border-primary/40 bg-surface-container p-4 overflow-x-auto">
-                      <h2 className="font-title text-title-md text-pearl mb-3">⚖️ مقایسه محصولات</h2>
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                    <h2 className="font-title text-title-md text-pearl">مقایسه محصولات</h2>
+                    <button type="button" onClick={() => setCompareIds([])}
+                      className="min-h-[44px] px-2 font-label text-label-sm text-error hover:underline underline-offset-4 whitespace-nowrap">
+                      حذف همه از مقایسه
+                    </button>
+                  </div>
                       <table className="w-full min-w-[520px] text-sm">
                         <thead><tr><th className="text-right p-2">ویژگی</th>{compareIds.map((id) => { const p = products.find((x) => x.id === id); return <th key={id} className="text-right p-2">{p?.name}</th>; })}</tr></thead>
                         <tbody>
@@ -834,20 +822,20 @@ export default function StorePage() {
         {/* Quick Order Modal */}
         {orderingProduct && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-sm p-4"
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-surface/80 backdrop-blur-sm p-0 sm:p-4"
             role="dialog"
             aria-modal="true"
             aria-label="ثبت سفارش آنلاین کالا"
           >
-            <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-surface-container border border-outline rounded-xl p-4 sm:p-gutter-lg flex flex-col gap-4">
+            <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto bg-surface-container border border-outline rounded-t-3xl sm:rounded-2xl p-4 sm:p-gutter-lg pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-gutter-lg flex flex-col gap-3.5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-title text-title-lg text-pearl">
-                  {createdOrderCode ? 'سفارش شما ثبت شد' : 'ثبت سفارش آنلاین'}
+                  {createdOrderCode ? 'سفارش شما ثبت شد' : 'ثبت سفارش این کالا'}
                 </h2>
                 <button
                   type="button"
                   onClick={() => setOrderingProduct(null)}
-                  aria-label="بستن"
+                  aria-label="بستن پنجره سفارش سریع"
                   className="w-11 h-11 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center text-secondary hover:text-primary"
                 >
                   <span className="material-symbols-outlined" aria-hidden="true">
@@ -875,7 +863,7 @@ export default function StorePage() {
                       onChange={(e) => setOrdName(e.target.value)}
                       onInput={(e) => setOrdName((e.target as HTMLInputElement).value)}
                       aria-label="نام و نام خانوادگی" placeholder="نام و نام خانوادگی"
-                      className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                      className="min-h-[48px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
                     />
                     <input
                       type="tel"
@@ -885,7 +873,7 @@ export default function StorePage() {
                       onChange={(e) => setOrdPhone(e.target.value)}
                       onInput={(e) => setOrdPhone((e.target as HTMLInputElement).value)}
                       placeholder="09171234567"
-                      className="min-h-[42px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
+                      className="min-h-[48px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
                     />
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -904,12 +892,12 @@ export default function StorePage() {
                         )
                       }
                       aria-label="تعداد"
-                      className="min-h-[42px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
+                      className="min-h-[48px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
                     />
                     <select
                       value={ordMethod}
                       onChange={(e) => setOrdMethod(e.target.value as DeliveryMethod)}
-                      className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                      className="min-h-[48px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
                     >
                       <option value="city_courier">پیک شهری شیراز</option>
                       <option value="salon_pickup">
@@ -935,7 +923,7 @@ export default function StorePage() {
                               const parsed = parseIranProvinceCity(addr.full_address);
                               if (parsed) { setOrdProvince(parsed.province); setOrdCity(parsed.city); }
                             }}
-                            className="min-h-[36px] px-3 rounded-lg bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary"
+                            className="min-h-[44px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary"
                           >
                             {addr.title} · {addr.neighborhood}
                           </button>
@@ -963,7 +951,7 @@ export default function StorePage() {
                     onChange={(e) => setOrdAddr(e.target.value)}
                       onInput={(e) => setOrdAddr((e.target as HTMLInputElement).value)}
                     placeholder="خیابان، کوچه، پلاک و واحد"
-                    className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                    className="min-h-[48px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
                   />
                                     {ordMethod === 'city_courier' && (
                     <div className="flex flex-col gap-1">
@@ -994,11 +982,12 @@ export default function StorePage() {
                   <button
                     type="submit"
                     disabled={ordLoading}
-                    className="btn-cta-emerald min-h-[46px] rounded-xl font-label text-label-lg mt-1 disabled:opacity-50"
+                    aria-busy={ordLoading}
+                    className="btn-cta-emerald min-h-[52px] rounded-2xl font-label text-label-lg mt-1 disabled:opacity-50 active:scale-[0.98] transition-transform"
                   >
                     {ordLoading
-                      ? 'در حال ثبت سفارش...'
-                      : `تأیید و ثبت سفارش (${toFaDigits(ordQty)} عدد)`}
+                      ? 'در حال ثبت سفارش…'
+                      : `ثبت سفارش · ${toFaDigits(ordQty)} عدد · ${formatToman(orderingProduct.price * ordQty)}`}
                   </button>
                 </form>
               ) : (
@@ -1011,7 +1000,7 @@ export default function StorePage() {
                     {createdOrderCode}
                   </span>
                   <p className="font-label text-label-sm text-on-surface-variant">
-                    سفارش شما با محاسبه قیمت رسمی سرور ثبت شد و برای {orderingProduct.sellerName} ارسال گردید.
+                    سفارش برای {orderingProduct.sellerName} ارسال شد؛ پرداخت و پیگیری از حساب کاربری یا ربات انجام می‌شود.
                   </p>
                   <a
                     href={telegramPayload ? buildTelegramStartUrl(siteSettings, telegramPayload) : '/account?tab=orders'}
@@ -1026,16 +1015,16 @@ export default function StorePage() {
                     <Link
                       to="/account"
                       onClick={() => setOrderingProduct(null)}
-                      className="btn-cta-glass flex-1 min-h-[42px] rounded-xl font-label text-label-md flex items-center justify-center"
+                      className="btn-cta-glass flex-1 min-h-[48px] rounded-xl font-label text-label-md flex items-center justify-center"
                     >
                       پیگیری در حساب من
                     </Link>
                     <button
                       type="button"
                       onClick={() => setOrderingProduct(null)}
-                      className="min-h-[42px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md"
+                      className="min-h-[48px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md"
                     >
-                      بستن
+                      بستن و ادامه خرید
                     </button>
                   </div>
                 </div>

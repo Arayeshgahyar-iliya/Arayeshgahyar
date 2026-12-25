@@ -112,7 +112,7 @@ export function OwnerAdminsSection({
               key={tab.id}
               type="button"
               onClick={() => setAdminPresetFilter(tab.id)}
-              className={`min-h-[38px] px-3 rounded-lg font-label text-label-sm border transition-colors whitespace-nowrap ${
+              className={`min-h-[44px] px-3 rounded-lg font-label text-label-sm border transition-colors whitespace-nowrap ${
                 adminPresetFilter === tab.id
                   ? 'bg-primary text-on-primary border-primary'
                   : 'bg-surface-container border-outline-variant text-on-surface-variant hover:text-pearl'
@@ -197,14 +197,14 @@ export function OwnerAdminsSection({
                         setEditingAdminId(adm.id);
                         setEditPerms(adm.permissions);
                       }}
-                      className="min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center hover:bg-primary hover:text-on-primary transition-colors"
+                      className="min-h-[44px] px-3.5 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm inline-flex items-center hover:bg-primary hover:text-on-primary transition-colors"
                     >
                       تغییر بخش و مجوزها ({toFaDigits(adm.permissions.length)})
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleToggleAdminActive(adm.id)}
-                      className={`min-h-[38px] px-3.5 rounded-xl border font-label text-label-sm ${
+                      className={`min-h-[44px] px-3.5 rounded-xl border font-label text-label-sm ${
                         adm.is_active === 1
                           ? 'border-outline text-on-surface hover:border-error hover:text-error bg-surface-container-low'
                           : 'border-primary/40 text-primary bg-primary/10'
@@ -218,23 +218,23 @@ export function OwnerAdminsSection({
                         <button
                           type="button"
                           onClick={() => void handleDeleteAdmin(adm.id)}
-                          className="min-h-[38px] px-3 rounded-xl bg-error text-on-primary font-label text-label-sm"
+                          className="min-h-[44px] px-3.5 rounded-xl bg-error text-white font-label text-label-sm"
                         >
-                          تأیید حذف
+                          حذف مدیر {adm.full_name}
                         </button>
                         <button
                           type="button"
                           onClick={() => setConfirmDeleteAdminId(null)}
-                          className="min-h-[38px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
+                          className="min-h-[44px] px-3.5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
                         >
-                          انصراف
+                          مدیر حذف نشود
                         </button>
                       </div>
                     ) : (
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteAdminId(adm.id)}
-                        className="min-h-[38px] px-3 rounded-xl bg-surface-container-low border border-error/35 text-error font-label text-label-sm hover:bg-error/10"
+                        className="min-h-[44px] px-3 rounded-xl bg-surface-container-low border border-error/35 text-error font-label text-label-sm hover:bg-error/10"
                       >
                         حذف
                       </button>

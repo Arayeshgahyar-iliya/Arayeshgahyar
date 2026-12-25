@@ -47,6 +47,8 @@ export function SalonDetailPage() {
   const [addingProductId, setAddingProductId] = useState<string | null>(null);
   const [isSavedSalon, setIsSavedSalon] = useState(false);
   const [savingSalonBusy, setSavingSalonBusy] = useState(false);
+  const [saveSalonError, setSaveSalonError] = useState<string | null>(null);
+  const [cartError, setCartError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authUser || !salon) {
@@ -70,6 +72,7 @@ export function SalonDetailPage() {
 
   const handleToggleSaveSalon = async () => {
     if (!authUser || !salon || savingSalonBusy) return;
+    setSaveSalonError(null);
     setSavingSalonBusy(true);
     const targetId = salon.dbId || salon.id;
     try {
@@ -80,8 +83,10 @@ export function SalonDetailPage() {
         await apiFetch(`/api/v1/my/saved-salons/${encodeURIComponent(targetId)}`, { method: 'POST' });
         setIsSavedSalon(true);
       }
-    } catch {
-      // Keep UI quiet on transient errors
+    } catch (err) {
+      setSaveSalonError(
+        err instanceof Error ? err.message : 'ذخیره سالن ناموفق بود؛ دوباره تلاش کنید.'
+      );
     } finally {
       setSavingSalonBusy(false);
     }
@@ -99,8 +104,11 @@ export function SalonDetailPage() {
   if (bootstrapLoading && !salon) {
     return (
       <Layout>
-        <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md py-12 text-center text-on-surface-variant">
-          در حال دریافت اطلاعات آرایشگاه...
+        <main id="main-content" aria-busy="true" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md py-6 flex flex-col gap-4">
+          <div className="h-52 sm:h-80 rounded-2xl bg-surface-container border border-outline-variant animate-pulse" />
+          <p className="text-center font-body text-body-md text-on-surface-variant" role="status">
+            در حال دریافت اطلاعات آرایشگاه…
+          </p>
         </main>
       </Layout>
     );
@@ -117,7 +125,7 @@ export function SalonDetailPage() {
             onClick={() => void refreshBootstrap()}
             className="min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-md"
           >
-            تلاش مجدد
+            دریافت دوباره اطلاعات آرایشگاه
           </button>
         </main>
       </Layout>
@@ -156,13 +164,14 @@ export function SalonDetailPage() {
       navigator.clipboard.writeText(salon.address).catch(() => {});
     }
     setCopiedSide(true);
+    window.setTimeout(() => setCopiedSide(false), 2000);
   };
 
   return (
     <Layout hideMobileBar>
-      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md md:px-gutter-lg py-6 lg:py-10 pb-28 lg:pb-10">
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-3 sm:py-6 lg:py-10 pb-28 lg:pb-10">
         {/* Breadcrumb */}
-        <nav aria-label="مسیر صفحه" className="flex items-center gap-2 text-on-surface-variant font-label text-label-md mb-6">
+        <nav aria-label="مسیر صفحه" className="flex items-center gap-1.5 text-on-surface-variant font-label text-label-sm sm:text-label-md mb-3 min-w-0">
           <Link to="/" className="hover:text-primary">
             خانه
           </Link>
@@ -171,15 +180,15 @@ export function SalonDetailPage() {
             آرایشگاه‌های شیراز
           </Link>
           <span aria-hidden="true">/</span>
-          <span className="text-pearl">{salon.name}</span>
+          <span className="text-pearl truncate min-w-0">{salon.name}</span>
         </nav>
 
         {/* Hero Gallery */}
-        <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md mb-8">
-          <div className="lg:col-span-8 h-64 sm:h-80 lg:h-[380px] rounded-xl overflow-hidden border border-outline-variant bg-surface-container-low">
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-md mb-4">
+          <div className="lg:col-span-8 h-52 min-[400px]:h-60 sm:h-80 lg:h-[380px] rounded-2xl overflow-hidden border border-outline-variant bg-surface-container-low">
             <SafeImage src={gallery[0].src} alt={gallery[0].alt} className="w-full h-full object-cover" />
           </div>
-          <div className="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 gap-gutter-md">
+          <div className="hidden lg:grid lg:col-span-4 grid-cols-1 gap-gutter-md">
             <div className="h-32 sm:h-40 lg:h-[182px] rounded-xl overflow-hidden border border-outline-variant bg-surface-container-low">
               <SafeImage src={gallery[1].src} alt={gallery[1].alt} className="w-full h-full object-cover" />
             </div>
@@ -190,13 +199,13 @@ export function SalonDetailPage() {
         </section>
 
         {/* Salon Header */}
-        <section className="bg-surface-container/75 backdrop-blur-md border border-outline rounded-xl p-gutter-lg mb-8 flex flex-col lg:flex-row lg:items-center justify-between gap-gutter-lg">
-          <div className="flex flex-col gap-3">
+        <section className="bg-surface-container/75 backdrop-blur-md border border-outline rounded-2xl p-4 sm:p-gutter-lg mb-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4 lg:gap-gutter-lg">
+          <div className="flex flex-col gap-2 min-w-0">
             <div className="flex flex-wrap items-center gap-3">
               <SafeImage
                 src={salon.logoImageKey || resolveSiteLogo(siteSettings)}
                 alt={`لوگوی ${salon.name}`}
-                className="w-12 h-12 rounded-2xl object-cover border border-gold-verified/50 shrink-0"
+                className="w-10 h-10 sm:w-12 sm:h-12 rounded-2xl object-cover border border-gold-verified/50 shrink-0"
               />
               <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
                 {salon.name}
@@ -206,8 +215,10 @@ export function SalonDetailPage() {
                 <button
                   type="button"
                   disabled={savingSalonBusy}
+                  aria-busy={savingSalonBusy}
+                  aria-pressed={isSavedSalon}
                   onClick={() => void handleToggleSaveSalon()}
-                  className={`min-h-[40px] px-3.5 rounded-xl border font-label text-label-sm inline-flex items-center gap-1.5 transition-colors ${
+                  className={`min-h-[44px] px-3 rounded-xl border font-label text-label-sm inline-flex items-center gap-1.5 transition-colors active:scale-[0.97] ${
                     isSavedSalon
                       ? 'bg-primary/15 border-primary text-primary'
                       : 'bg-surface-container-low border-outline text-pearl hover:border-primary'
@@ -216,16 +227,19 @@ export function SalonDetailPage() {
                   <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                     {isSavedSalon ? 'bookmark_added' : 'bookmark_add'}
                   </span>
-                  <span>{isSavedSalon ? 'ذخیره‌شده' : 'ذخیره سالن'}</span>
+                  <span>{savingSalonBusy ? (isSavedSalon ? 'در حال حذف…' : 'در حال ذخیره…') : isSavedSalon ? 'ذخیره‌شده ✓' : 'ذخیره سالن'}</span>
                 </button>
               )}
             </div>
+            {saveSalonError && (
+              <p role="alert" className="font-label text-label-sm text-error">{saveSalonError}</p>
+            )}
             {salon.description && (
-              <p className="font-body text-body-md text-on-surface-variant max-w-2xl">
+              <p className="font-body text-body-sm sm:text-body-md text-on-surface-variant max-w-2xl line-clamp-3 sm:line-clamp-none">
                 {salon.description}
               </p>
             )}
-            <div className="flex flex-wrap items-center gap-4 text-on-surface-variant">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-on-surface-variant">
               <span className="inline-flex items-center gap-1 text-pearl font-label text-label-lg tabular-nums">
                 <span className="material-symbols-outlined text-title-md text-gold-verified" aria-hidden="true">
                   star
@@ -269,22 +283,23 @@ export function SalonDetailPage() {
         {/* Interactive Section Tabs — switch cleanly without long page scrolling */}
         <nav
           aria-label="بخش‌های صفحه آرایشگاه"
-          className="sticky top-[72px] z-30 bg-surface/92 backdrop-blur-md border-b border-outline-variant mb-6 -mx-gutter-md px-gutter-md md:mx-0 md:px-0 overflow-x-auto"
+          className="ay-rail sticky top-[72px] z-30 bg-surface/92 backdrop-blur-md border-b border-outline-variant mb-4 -mx-3 px-3 sm:mx-0 sm:px-0 overflow-x-auto"
         >
           <div className="flex items-center gap-2 sm:gap-4 min-w-max py-1.5">
             {[
-              { id: 'services', label: `خدمات و تعرفه (${toFaDigits((salon.services || []).length)})` },
+              { id: 'services', label: `خدمات (${toFaDigits((salon.services || []).length)})` },
               { id: 'barbers', label: `استادکاران (${toFaDigits((salon.barbers || []).length)})` },
-              { id: 'portfolio', label: 'نمونه‌کار و فضا' },
+              { id: 'portfolio', label: 'نمونه‌کار' },
               { id: 'reviews', label: `نظرات (${toFaDigits((salon.reviews || []).length)})` },
-              ...(featureFlags.store !== false ? [{ id: 'products', label: 'کالاهای سالن' }] : []),
-              { id: 'info', label: 'ساعت کاری و آدرس' },
+              ...(featureFlags.store !== false ? [{ id: 'products', label: 'کالاها' }] : []),
+              { id: 'info', label: 'آدرس و ساعت' },
             ].map((tab) => (
               <button
                 key={tab.id}
                 type="button"
+                aria-pressed={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id)}
-                className={`min-h-[42px] px-3.5 rounded-xl font-label text-label-md inline-flex items-center whitespace-nowrap transition-colors ${
+                className={`min-h-[44px] px-3.5 rounded-xl font-label text-label-md inline-flex items-center whitespace-nowrap transition-colors active:scale-[0.97] ${
                   activeTab === tab.id
                     ? 'bg-primary text-on-primary shadow-[0_4px_14px_rgba(25,230,230,0.2)]'
                     : 'bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-pearl hover:border-primary'
@@ -298,12 +313,12 @@ export function SalonDetailPage() {
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
           {/* Main Tab Panel Column */}
-          <div className="lg:col-span-8 flex flex-col gap-6">
+          <div className="lg:col-span-8 flex flex-col gap-4 min-w-0">
             {/* Services & Prices */}
             {activeTab === 'services' && (
               <section id="services" className="flex flex-col gap-gutter-md">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <h2 className="font-headline text-headline-md text-pearl">خدمات و تعرفه اعلام‌شده سالن</h2>
+                  <h2 className="font-headline text-headline-sm sm:text-headline-md text-pearl">خدمات و تعرفه اعلام‌شده سالن</h2>
                 </div>
                 <div className="bg-surface-container border border-outline-variant rounded-xl divide-y divide-outline-variant">
                   {(salon.services || []).length === 0 ? (
@@ -312,22 +327,23 @@ export function SalonDetailPage() {
                     </div>
                   ) : (
                     (salon.services || []).map((svc) => (
-                      <div key={svc.id} className="p-gutter-md sm:p-gutter-lg flex flex-wrap sm:flex-nowrap items-center justify-between gap-4">
-                        <div>
-                          <h3 className="font-title text-title-md text-pearl">{svc.name}</h3>
-                          <span className="font-body text-body-md text-on-surface-variant tabular-nums">
-                            مدت‌زمان تقریبی: {toFaDigits(svc.durationMins)} دقیقه
+                      <div key={svc.id} className="p-3.5 sm:p-gutter-lg flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <h3 className="font-title text-[15px] sm:text-title-md text-pearl leading-snug">{svc.name}</h3>
+                          <span className="font-body text-body-sm text-on-surface-variant tabular-nums">
+                            {toFaDigits(svc.durationMins)} دقیقه
                           </span>
                         </div>
-                        <div className="flex items-center gap-3 shrink-0">
-                          <span className="font-label text-label-lg text-primary tabular-nums">
+                        <div className="flex flex-col min-[400px]:flex-row min-[400px]:items-center items-end gap-1.5 min-[400px]:gap-3 shrink-0">
+                          <span className="font-label text-label-md sm:text-label-lg text-primary tabular-nums whitespace-nowrap">
                             {formatToman(svc.price)}
                           </span>
                           <Link
                             to={buildBookingUrl(salon.id, { service: svc.id })}
-                            className="min-h-[42px] px-4 rounded-xl bg-primary/15 border border-primary/50 text-primary font-label text-label-md inline-flex items-center hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap"
+                            aria-label={`رزرو ${svc.name}`}
+                            className="min-h-[44px] px-4 rounded-xl bg-primary/15 border border-primary/50 text-primary font-label text-label-md inline-flex items-center hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap active:scale-[0.97]"
                           >
-                            رزرو این خدمت
+                            رزرو
                           </Link>
                         </div>
                       </div>
@@ -341,9 +357,9 @@ export function SalonDetailPage() {
             {activeTab === 'barbers' && (
               <section id="barbers" className="flex flex-col gap-gutter-md">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <h2 className="font-headline text-headline-md text-pearl">استادکاران و آرایشگرها</h2>
+                  <h2 className="font-headline text-headline-sm sm:text-headline-md text-pearl">استادکاران و آرایشگرها</h2>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+                <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-gutter-md">
                   {(salon.barbers || []).length === 0 ? (
                     <div className="col-span-full bg-surface-container border border-outline-variant rounded-xl p-6 text-center text-on-surface-variant">
                       هنوز آرایشگری برای این سالن ثبت نشده است.
@@ -352,7 +368,7 @@ export function SalonDetailPage() {
                     (salon.barbers || []).map((barber, idx) => (
                       <article
                         key={barber.id}
-                        className="bg-surface-container border border-outline-variant rounded-xl p-gutter-md flex flex-col justify-between gap-3"
+                        className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-md flex flex-col justify-between gap-3"
                       >
                         <div className="flex items-center gap-3">
                           {barber.avatarImageKey ? (
@@ -380,7 +396,7 @@ export function SalonDetailPage() {
                         <p className="font-body text-body-md text-on-surface-variant">{barber.specialty}</p>
                         <Link
                           to={buildBookingUrl(salon.id, { barber: barber.id })}
-                          className="min-h-[40px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl hover:border-primary hover:text-primary font-label text-label-sm inline-flex items-center justify-center"
+                          className="min-h-[44px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl hover:border-primary hover:text-primary font-label text-label-sm inline-flex items-center justify-center active:scale-[0.98] transition-transform"
                         >
                           رزرو نوبت با {barber.name}
                         </Link>
@@ -395,15 +411,15 @@ export function SalonDetailPage() {
             {activeTab === 'portfolio' && (
               <section id="portfolio" className="flex flex-col gap-gutter-md">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <h2 className="font-headline text-headline-md text-pearl">نمونه‌کار و فضای سالن</h2>
+                  <h2 className="font-headline text-headline-sm sm:text-headline-md text-pearl">نمونه‌کار و فضای سالن</h2>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-gutter-md">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-gutter-md">
                   {gallery.map((img, i) => (
                     <button
                       key={i}
                       type="button"
                       onClick={() => setLightboxSrc(img.src)}
-                      className="group relative h-40 sm:h-48 rounded-xl overflow-hidden border border-outline-variant hover:border-primary"
+                      className="group relative h-32 min-[400px]:h-40 sm:h-48 rounded-2xl overflow-hidden border border-outline-variant hover:border-primary"
                     >
                       <SafeImage
                         src={img.src}
@@ -420,7 +436,7 @@ export function SalonDetailPage() {
             {activeTab === 'reviews' && (
               <section id="reviews" className="flex flex-col gap-gutter-md">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <h2 className="font-headline text-headline-md text-pearl">نظرات مشتریان واقعی</h2>
+                  <h2 className="font-headline text-headline-sm sm:text-headline-md text-pearl">نظرات مشتریان واقعی</h2>
                   <Link to="/complaints" className="font-label text-label-md text-primary hover:underline">
                     ثبت شکایت یا گزارش تخلف
                   </Link>
@@ -483,17 +499,20 @@ export function SalonDetailPage() {
             {activeTab === 'products' && featureFlags.store !== false && (
               <section id="products" className="flex flex-col gap-gutter-md">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <h2 className="font-headline text-headline-md text-pearl">کالاهای پیشنهادی فروشگاه</h2>
+                  <h2 className="font-headline text-headline-sm sm:text-headline-md text-pearl">کالاهای پیشنهادی فروشگاه</h2>
                   <Link to="/store" className="font-label text-label-md text-primary hover:underline">
                     باز کردن فروشگاه کامل ←
                   </Link>
                 </div>
+                {cartError && (
+                  <p role="alert" className="font-label text-label-sm text-error">{cartError}</p>
+                )}
                 {salonProducts.length === 0 ? (
                   <div className="bg-surface-container border border-outline-variant rounded-xl p-6 text-center text-on-surface-variant">
                     کالای فعالی برای این بخش یافت نشد.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
+                  <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-gutter-md">
                     {salonProducts.map((prod) => (
                       <article
                         key={prod.id}
@@ -506,28 +525,36 @@ export function SalonDetailPage() {
                             focal={prod.imageFocal}
                             className="aspect-[4/3] w-full border-b border-outline-variant"
                           />
-                          <div className="p-gutter-md">
-                            <h3 className="font-title text-title-md text-pearl mb-1">{prod.name}</h3>
-                            <span className="font-label text-label-lg text-primary tabular-nums">
+                          <div className="p-2.5 sm:p-gutter-md flex flex-col gap-1">
+                            <h3 className="font-title text-[13px] leading-5 sm:text-title-md text-pearl line-clamp-2 min-h-[40px]">{prod.name}</h3>
+                            <span className="font-label text-[14px] sm:text-label-lg text-primary tabular-nums whitespace-nowrap">
                               {formatToman(prod.price)}
                             </span>
                           </div>
                         </Link>
-                        <div className="p-gutter-md pt-0 flex flex-col gap-2">
+                        <div className="p-2.5 pt-0 sm:p-gutter-md sm:pt-0">
                           <button
                             type="button"
                             disabled={prod.stockQty === 0 || addingProductId === prod.id}
+                            aria-busy={addingProductId === prod.id}
                             onClick={async () => {
                               if (addingProductId === prod.id) return;
+                              setCartError(null);
                               setAddingProductId(prod.id);
                               try {
                                 await addToCart(prod.dbId || prod.id, 1);
                                 openCartDrawer();
+                              } catch (err) {
+                                setCartError(
+                                  err instanceof Error
+                                    ? err.message
+                                    : 'افزودن کالا به سبد ناموفق بود؛ دوباره تلاش کنید.'
+                                );
                               } finally {
                                 setAddingProductId(null);
                               }
                             }}
-                            className="btn-cta-emerald w-full min-h-[42px] rounded-xl font-label text-label-sm flex items-center justify-center gap-1.5 disabled:opacity-50"
+                            className="btn-cta-emerald w-full min-h-[44px] rounded-xl font-label text-label-sm flex items-center justify-center gap-1.5 disabled:opacity-50 active:scale-[0.98] transition-transform"
                           >
                             <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                               add_shopping_cart
@@ -536,16 +563,10 @@ export function SalonDetailPage() {
                               {prod.stockQty === 0
                                 ? 'ناموجود'
                                 : addingProductId === prod.id
-                                  ? 'در حال افزودن...'
-                                  : 'افزودن به سبد خرید'}
+                                  ? 'در حال افزودن…'
+                                  : 'افزودن به سبد'}
                             </span>
                           </button>
-                          <Link
-                            to={buildProductDetailUrl(prod.id)}
-                            className="w-full min-h-[40px] rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm flex items-center justify-center hover:border-primary"
-                          >
-                            مشاهده مشخصات محصول
-                          </Link>
                         </div>
                       </article>
                     ))}
@@ -557,7 +578,7 @@ export function SalonDetailPage() {
             {/* Working Hours & Amenities Tab */}
             {activeTab === 'info' && (
               <section id="info-panel" className="flex flex-col gap-gutter-md">
-                <h2 className="font-headline text-headline-md text-pearl">ساعت کاری، امکانات و موقعیت سالن</h2>
+                <h2 className="font-headline text-headline-sm sm:text-headline-md text-pearl">ساعت کاری، امکانات و موقعیت سالن</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
                   <div className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-3">
                     <h3 className="font-title text-title-lg text-pearl">ساعت کاری هفتگی</h3>
@@ -595,14 +616,16 @@ export function SalonDetailPage() {
 
           {/* Compact Side Summary Column */}
           <aside className="lg:col-span-4 flex flex-col gap-gutter-md lg:sticky lg:top-36">
-            <div className="bg-surface-container-low border border-primary/40 rounded-xl p-gutter-lg">
-              <p className="font-body text-body-md text-pearl">
-                این مرکز مدارک صنفی و بهداشتی خود را ارسال کرده و توسط آرایشگاه‌یار تأیید شده است.
-              </p>
-            </div>
+            {salon.isVerified && (
+              <div className="hidden lg:block bg-surface-container-low border border-primary/40 rounded-2xl p-gutter-lg">
+                <p className="font-body text-body-md text-pearl">
+                  مدارک صنفی و بهداشتی این مرکز بررسی و تأیید شده است.
+                </p>
+              </div>
+            )}
 
-            <div className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
-              <h3 className="font-title text-title-lg text-pearl">آدرس و مسیریابی سریع</h3>
+            <div className="bg-surface-container border border-outline-variant rounded-2xl p-4 sm:p-gutter-lg flex flex-col gap-3">
+              <h3 className="font-title text-title-md sm:text-title-lg text-pearl">آدرس</h3>
               <p className="font-body text-body-md text-on-surface-variant">{salon.address}</p>
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -610,7 +633,7 @@ export function SalonDetailPage() {
                   onClick={handleSideCopy}
                   className="min-h-[44px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md inline-flex items-center justify-center hover:border-primary whitespace-nowrap"
                 >
-                  {copiedSide ? 'کپی شد' : 'کپی آدرس'}
+                  {copiedSide ? 'آدرس کپی شد ✓' : 'کپی کردن آدرس'}
                 </button>
                 <button
                   type="button"
@@ -629,21 +652,29 @@ export function SalonDetailPage() {
               </div>
               <Link
                 to={buildBookingUrl(salon.id)}
-                className="btn-cta-gold w-full min-h-[46px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center whitespace-nowrap"
+                className="btn-cta-gold w-full min-h-[48px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center whitespace-nowrap active:scale-[0.98] transition-transform"
               >
-                شروع رزرو آنلاین نوبت
+                رزرو آنلاین نوبت
               </Link>
             </div>
           </aside>
         </div>
       </main>
 
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/92 backdrop-blur-md border-t border-outline px-3 pt-3 pb-[calc(0.75rem_+_env(safe-area-inset-bottom,0px))] flex items-center gap-2">
+      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/94 backdrop-blur-md border-t border-outline px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] flex items-center gap-2.5">
+        <div className="flex flex-col min-w-0">
+          <span className={`font-label text-[11px] ${salon.isOpen ? 'text-[#34d399]' : 'text-error'}`}>
+            {salon.isOpen ? 'باز است' : 'بسته است'}
+          </span>
+          <span className="font-label text-label-md text-gold-verified tabular-nums whitespace-nowrap">
+            از {formatToman(salon.basePrice)}
+          </span>
+        </div>
         <Link
           to={buildBookingUrl(salon.id)}
-          className="btn-cta-gold flex-1 min-h-[48px] px-3 rounded-xl font-label flex items-center justify-center text-center leading-snug"
+          className="btn-cta-gold flex-1 min-h-[52px] px-3 rounded-2xl font-label flex items-center justify-center text-center leading-snug active:scale-[0.98] transition-transform"
         >
-          <span className="font-label text-label-lg">رزرو آنلاین نوبت</span>
+          <span className="font-label text-label-lg">رزرو نوبت</span>
         </Link>
         <button
           type="button"
@@ -655,7 +686,7 @@ export function SalonDetailPage() {
               lng: salon.lng,
             })
           }
-          className="min-h-[48px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label inline-flex items-center justify-center whitespace-nowrap"
+          className="min-h-[52px] px-3.5 rounded-2xl bg-surface-container border border-outline text-pearl font-label inline-flex items-center justify-center whitespace-nowrap active:scale-[0.98] transition-transform"
         >
           <span className="font-label text-label-md">مسیریابی</span>
         </button>

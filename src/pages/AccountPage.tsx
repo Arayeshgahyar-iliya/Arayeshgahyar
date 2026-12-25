@@ -18,6 +18,7 @@ import {
   type AccountTab,
 } from '../components/account/shared';
 import { PanelToolSearch } from '../components/dashboard/PanelToolSearch';
+import { SettingsGroup, SettingsRow } from '../components/dashboard/PanelSettings';
 import { Layout } from '../components/Layout';
 import { SafeImage } from '../components/SafeImage';
 import { StatusAlert } from '../components/StatusAlert';
@@ -75,6 +76,7 @@ export function AccountPage() {
     const valid: AccountTab[] = ['profile', 'bookings', 'orders', 'activity', 'saved', 'addresses', 'notifications', 'security'];
     setActiveTabState(valid.includes(fromUrl as AccountTab) ? (fromUrl as AccountTab) : 'bookings');
   }, [searchParams, setSearchParams]);
+  const [accountNavOpen, setAccountNavOpen] = useState(false);
   const [bookingsPage, setBookingsPage] = useState(1);
   const [ordersPage, setOrdersPage] = useState(1);
   const [bookingStatusFilter, setBookingStatusFilter] = useState<'all' | 'active' | 'completed' | 'closed'>('all');
@@ -84,7 +86,8 @@ export function AccountPage() {
   const [myReviews, setMyReviews] = useState<MyReviewItem[]>([]);
   const [myComplaints, setMyComplaints] = useState<MyComplaintItem[]>([]);
   const [savedSalons, setSavedSalons] = useState<SavedSalonItem[]>([]);
-  const [confirmAction, setConfirmAction] = useState<null | 'unlink' | 'delete'>(null);
+  const [confirmAction, setConfirmAction] = useState<null | 'unlink' | 'delete' | 'cancelBooking' | 'cancelOrder' | 'deleteAddress'>(null);
+  const [confirmTargetId, setConfirmTargetId] = useState<string | null>(null);
   const [favoriteProducts, setFavoriteProducts] = useState<Array<{id:string;name:string;price:number}>>([]);
   const [addresses, setAddresses] = useState<UserAddressItem[]>([]);
   const [sessions, setSessions] = useState<UserSessionItem[]>([]);
@@ -470,7 +473,7 @@ export function AccountPage() {
     setBusyBookingId(id);
     try {
       await apiFetch(`/api/v1/my/bookings/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
-      setFeedback('نوبت با موفقیت لغو و بازه زمانی آزاد شد.');
+      setFeedback('نوبتتان لغو شد و ساعتش آزاد شد.');
       await loadAccountData();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'لغو نوبت انجام نشد.');
@@ -1018,11 +1021,70 @@ export function AccountPage() {
     return ['canceled', 'cancelled'].includes(ord.status);
   });
 
+  const accountNavGroups: Array<{
+    title: string;
+    items: Array<{ id: AccountTab; label: string; icon: string; value?: string }>;
+  }> = [
+    {
+      title: 'رزرو و خرید',
+      items: [
+        { id: 'bookings', label: 'نوبت‌های من', icon: 'calendar_month', value: toFaDigits(bookings.length) },
+        { id: 'orders', label: 'سفارش‌ها', icon: 'package_2', value: toFaDigits(orders.length) },
+        ...(authUser
+          ? [
+              {
+                id: 'notifications' as const,
+                label: 'اعلان‌ها',
+                icon: 'notifications',
+                value:
+                  unreadNotificationCount > 0
+                    ? `${toFaDigits(unreadNotificationCount)} تازه`
+                    : 'بدون اعلان تازه',
+              },
+              {
+                id: 'saved' as const,
+                label: 'ذخیره‌شده‌ها',
+                icon: 'favorite',
+                value: toFaDigits(savedSalons.length + favoriteProducts.length),
+              },
+            ]
+          : []),
+      ],
+    },
+    ...(authUser
+      ? [
+          {
+            title: 'حساب من',
+            items: [
+              { id: 'profile' as const, label: 'مشخصات من', icon: 'person', value: authUser.full_name },
+              { id: 'addresses' as const, label: 'نشانی‌ها', icon: 'location_on', value: toFaDigits(addresses.length) },
+              {
+                id: 'activity' as const,
+                label: 'نظرات و شکایات',
+                icon: 'star',
+                value: toFaDigits(myReviews.length + myComplaints.length),
+              },
+              {
+                id: 'security' as const,
+                label: 'رمز و امنیت',
+                icon: 'lock',
+                value:
+                  authUser.email_verified_at && authUser.totp_enabled ? 'کامل' : 'ناقص',
+              },
+            ],
+          },
+        ]
+      : []),
+  ];
+  const currentAccountTab = accountNavGroups
+    .flatMap((group) => group.items)
+    .find((item) => item.id === activeTab);
+
   return (
     <Layout>
-      <main id="main-content" className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-5 lg:py-10 flex flex-col gap-6">
-        <header className="bg-surface-container border border-outline-variant rounded-2xl p-4 sm:p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5 min-w-0">
+      <main id="main-content" className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-3 sm:py-6 lg:py-10 flex flex-col gap-3 sm:gap-5">
+        <header className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             {authUser && (
               <SafeImage
                 src={authUser.avatar_url || resolveSiteLogo(siteSettings)}
@@ -1030,104 +1092,98 @@ export function AccountPage() {
                 className="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl object-cover border border-outline bg-surface-container-low shrink-0"
               />
             )}
-            <div className="flex flex-col gap-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2 min-w-0">
-                <h1 className="font-headline text-title-lg sm:text-headline-md text-pearl truncate min-w-0 flex-1">
-                  {authUser ? `حساب کاربری ${authUser.full_name}` : 'پیگیری مهمان'}
-                </h1>
-                {authUser && (
-                  <span className="font-label text-label-sm text-primary">
-                    · {ROLE_LABEL_FA[authUser.role]}
-                  </span>
-                )}
-              </div>
-              <p className="font-body text-body-md text-on-surface-variant truncate">
+            <div className="flex flex-col gap-0.5 min-w-0">
+              <h1 className="font-headline text-title-md sm:text-headline-md text-pearl truncate">
+                {authUser ? authUser.full_name : 'پیگیری مهمان'}
+              </h1>
+              <p className="font-label text-[12.5px] text-on-surface-variant truncate">
                 {authUser
-                  ? `${authUser.email || 'بدون ایمیل'} · ${authUser.phone || 'بدون موبایل'}${
-                      authUser.salon_name ? ` · سالن ${authUser.salon_name}` : ''
+                  ? `${ROLE_LABEL_FA[authUser.role]} · ${authUser.email || authUser.phone || ''}${
+                      authUser.salon_name ? ` · ${authUser.salon_name}` : ''
                     }`
-                  : 'اطلاعات نشست مهمان شما در این مرورگر نمایش داده می‌شود.'}
+                  : 'نوبت و سفارش این مرورگر'}
               </p>
             </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {!authUser ? (
-              <Link
-                to="/login"
-                className="btn-press min-h-[42px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center"
-              >
-                ورود یا ثبت‌نام دائمی
-              </Link>
-            ) : (
-              <>
-                {authUser.role !== 'customer' && (
-                  <Link
-                    to={
-                      authUser.role === 'owner'
-                        ? PORTAL_ROUTES.owner
-                        : authUser.role === 'admin'
-                          ? PORTAL_ROUTES.admin
-                          : PORTAL_ROUTES.barber
-                    }
-                    className="btn-press min-h-[42px] px-4 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-md inline-flex items-center"
-                  >
-                    {authUser.role === 'owner'
-                      ? 'پنل مالک'
-                      : authUser.role === 'admin'
-                        ? 'پنل مدیریت'
-                        : 'پنل سالن و آرایشگر'}
-                  </Link>
-                )}
-                <button
-                  type="button"
-                  onClick={() => void logout()}
-                  className="btn-press min-h-[42px] px-5 rounded-xl bg-surface-container-low border border-error/40 text-error font-label text-label-md"
-                >
-                  خروج از حساب
-                </button>
-              </>
-            )}
-          </div>
+          {!authUser ? (
+            <Link
+              to="/login"
+              className="btn-press shrink-0 min-h-[44px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-md inline-flex items-center"
+            >
+              ورود / ثبت‌نام
+            </Link>
+          ) : authUser.role !== 'customer' ? (
+            <Link
+              to={
+                authUser.role === 'owner'
+                  ? PORTAL_ROUTES.owner
+                  : authUser.role === 'admin'
+                    ? PORTAL_ROUTES.admin
+                    : PORTAL_ROUTES.barber
+              }
+              className="btn-press shrink-0 min-h-[44px] px-3.5 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm inline-flex items-center gap-1"
+            >
+              {authUser.role === 'owner'
+                ? 'پنل مالک'
+                : authUser.role === 'admin'
+                  ? 'پنل مدیریت'
+                  : 'پنل سالن'}
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
+            </Link>
+          ) : null}
         </header>
 
         {authUser && (
-          <section className="grid grid-cols-2 gap-3">
+          <section className="grid grid-cols-2 gap-2" aria-label="خلاصه حساب">
             <button
               type="button"
               onClick={() => setActiveTab('bookings')}
-              className="ay-card text-right flex flex-col gap-1 hover:border-primary/50"
+              aria-current={activeTab === 'bookings' ? 'page' : undefined}
+              className={`rounded-2xl border p-3 text-right flex items-center gap-2 min-w-0 ${
+                activeTab === 'bookings'
+                  ? 'bg-primary/12 border-primary text-primary'
+                  : 'bg-surface-container border-outline-variant text-pearl hover:border-primary/50'
+              }`}
             >
-              <span className="font-label text-label-sm text-on-surface-variant">نوبت‌های من</span>
-              <strong className="font-headline text-headline-sm text-pearl tabular-nums">
-                {toFaDigits(bookings.length)}
-              </strong>
+              <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">calendar_month</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-label text-[11.5px] text-on-surface-variant">نوبت‌های من</span>
+                <strong className="font-title text-title-md tabular-nums">{toFaDigits(bookings.length)}</strong>
+              </span>
+              <span className="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0" aria-hidden="true">chevron_left</span>
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('orders')}
-              className="ay-card text-right flex flex-col gap-1 hover:border-primary/50"
+              aria-current={activeTab === 'orders' ? 'page' : undefined}
+              className={`rounded-2xl border p-3 text-right flex items-center gap-2 min-w-0 ${
+                activeTab === 'orders'
+                  ? 'bg-primary/12 border-primary text-primary'
+                  : 'bg-surface-container border-outline-variant text-pearl hover:border-primary/50'
+              }`}
             >
-              <span className="font-label text-label-sm text-on-surface-variant">سفارش‌های فروشگاه</span>
-              <strong className="font-headline text-headline-sm text-pearl tabular-nums">
-                {toFaDigits(orders.length)}
-              </strong>
+              <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">package_2</span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-label text-[11.5px] text-on-surface-variant">سفارش‌ها</span>
+                <strong className="font-title text-title-md tabular-nums">{toFaDigits(orders.length)}</strong>
+              </span>
+              <span className="material-symbols-outlined text-[18px] text-on-surface-variant shrink-0" aria-hidden="true">chevron_left</span>
             </button>
             {(!authUser.email_verified_at || !authUser.totp_enabled) && (
               <button
                 type="button"
                 onClick={() => setActiveTab('security')}
-                className="col-span-2 ay-alert ay-alert-warning text-right w-full"
+                className="col-span-2 ay-alert ay-alert-warning text-right w-full !min-h-[48px]"
               >
                 <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">
                   warning
                 </span>
-                <span className="font-label text-label-md">
-                  امنیت حساب کامل نیست:
-                  {!authUser.email_verified_at ? ' ایمیل تأیید نشده' : ''}
-                  {!authUser.email_verified_at && !authUser.totp_enabled ? ' و' : ''}
-                  {!authUser.totp_enabled ? ' ورود دو مرحله‌ای فعال نیست' : ''}
-                  {' — برای تکمیل بزنید.'}
+                <span className="font-label text-label-md flex-1">
+                  امنیت حساب کامل نیست
+                  {!authUser.email_verified_at ? ' · ایمیل تأیید نشده' : ''}
+                  {!authUser.totp_enabled ? ' · ورود دو مرحله‌ای خاموش' : ''}
                 </span>
+                <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">chevron_left</span>
               </button>
             )}
           </section>
@@ -1141,54 +1197,61 @@ export function AccountPage() {
               setFeedback(null);
               setErrorMsg(null);
             }}
-            placeholder="جستجوی سریع… مثلاً: سفارش، نشانی، رمز"
+            placeholder="جستجوی حساب… سفارش، نشانی، رمز"
           />
         )}
 
-        <div
-          role="tablist"
-          aria-label="بخش‌های حساب کاربری"
-          className="flex flex-nowrap overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible gap-2"
-        >
-          {(
-            [
-              { id: 'bookings' as const, label: '📅 نوبت‌های من' },
-              { id: 'orders' as const, label: '📦 سفارش‌ها' },
-              ...(authUser
-                ? [
-                    {
-                      id: 'notifications' as const,
-                      label:
-                        unreadNotificationCount > 0
-                          ? `اعلان‌ها (${toFaDigits(unreadNotificationCount)})`
-                          : 'اعلان‌ها',
-                    },
-                    { id: 'saved' as const, label: '❤️ ذخیره‌شده‌ها' },
-                    { id: 'activity' as const, label: '⭐ نظرات و شکایات' },
-                    { id: 'profile' as const, label: '👤 مشخصات من' },
-                    { id: 'addresses' as const, label: '📍 نشانی‌ها' },
-                    { id: 'security' as const, label: '🔐 رمز و امنیت' },
-                  ]
-                : []),
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === t.id}
-              onClick={() => {
-                setActiveTab(t.id);
-                setFeedback(null);
-                setErrorMsg(null);
-              }}
-              className={`ay-chip ${activeTab === t.id ? 'ay-chip-active' : ''}`}
+        <nav aria-label="بخش‌های حساب کاربری" className="flex flex-col gap-2">
+          <button
+            type="button"
+            aria-expanded={accountNavOpen}
+            onClick={() => setAccountNavOpen((open) => !open)}
+            className="ay-settings-group w-full !rounded-2xl px-3.5 min-h-[52px] flex items-center gap-2.5 text-right hover:border-primary/50 transition-colors"
+          >
+            <span className="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">
+              {currentAccountTab?.icon || 'menu'}
+            </span>
+            <span className="font-label text-[14px] text-pearl flex-1 min-w-0 truncate">
+              {currentAccountTab?.label || 'بخش‌های حساب'}
+            </span>
+            <span className="font-label text-[12.5px] text-on-surface-variant">همه بخش‌ها</span>
+            <span
+              className={`material-symbols-outlined text-[20px] text-on-surface-variant shrink-0 transition-transform ${accountNavOpen ? 'rotate-180' : ''}`}
+              aria-hidden="true"
             >
-              {t.label}
-            </button>
-          ))}
-        </div>
+              expand_more
+            </span>
+          </button>
+          {accountNavOpen && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-start" role="tablist" aria-label="همه بخش‌های حساب">
+              {accountNavGroups.map((group) => (
+                <SettingsGroup key={group.title} title={group.title}>
+                  {group.items.map((item) => (
+                    <SettingsRow
+                      key={item.id}
+                      label={item.label}
+                      icon={item.icon}
+                      value={item.value}
+                      active={activeTab === item.id}
+                      onClick={() => {
+                        setActiveTab(item.id);
+                        setFeedback(null);
+                        setErrorMsg(null);
+                        if (window.innerWidth < 1024) setAccountNavOpen(false);
+                      }}
+                    />
+                  ))}
+                </SettingsGroup>
+              ))}
+            </div>
+          )}
+        </nav>
 
+        {loadingData && (
+          <p role="status" aria-live="polite" className="self-start px-3 py-1.5 rounded-full bg-primary/12 border border-primary/35 font-label text-label-sm text-primary">
+            ⏳ در حال به‌روزرسانی اطلاعات حساب…
+          </p>
+        )}
         {feedback && (
           <StatusAlert variant="success" message={feedback} onDismiss={() => setFeedback(null)} />
         )}
@@ -1252,7 +1315,7 @@ export function AccountPage() {
             setReviewRating={setReviewRating}
             reviewComment={reviewComment}
             setReviewComment={setReviewComment}
-            handleCancelBooking={handleCancelBooking}
+            handleCancelBooking={async (id) => { setConfirmTargetId(id); setConfirmAction('cancelBooking'); }}
             handleOpenReschedule={handleOpenReschedule}
             handleSubmitReview={handleSubmitReview}
           />
@@ -1269,7 +1332,7 @@ export function AccountPage() {
             filteredOrders={filteredOrders}
             busyOrderId={busyOrderId}
             handleOpenOrderTracking={handleOpenOrderTracking}
-            handleCancelOrder={handleCancelOrder}
+            handleCancelOrder={async (id) => { setConfirmTargetId(id); setConfirmAction('cancelOrder'); }}
             handleCopyCode={handleCopyCode}
           />
         )}
@@ -1338,7 +1401,7 @@ export function AccountPage() {
             setAddrDefault={setAddrDefault}
             resetAddressForm={resetAddressForm}
             handleSaveAddress={handleSaveAddress}
-            handleDeleteAddress={handleDeleteAddress}
+            handleDeleteAddress={async (id) => { setConfirmTargetId(id); setConfirmAction('deleteAddress'); }}
           />
         )}
 
@@ -1429,6 +1492,12 @@ export function AccountPage() {
           />
         )}
 
+        {authUser && (
+          <SettingsGroup className="!border-error/35">
+            <SettingsRow label="خروج از حساب" icon="logout" danger onClick={() => void logout()} />
+          </SettingsGroup>
+        )}
+
         {/* Booking Reschedule Modal */}
         {rescheduleAppt && (
           <AccountRescheduleModal
@@ -1455,12 +1524,15 @@ export function AccountPage() {
             trackingError={trackingError}
             busyOrderId={busyOrderId}
             handleOpenOrderTracking={handleOpenOrderTracking}
-            handleCancelOrder={handleCancelOrder}
+            handleCancelOrder={async (id) => { setConfirmTargetId(id); setConfirmAction('cancelOrder'); }}
           />
         )}
       </main>
-      {confirmAction === 'unlink' && <ConfirmDialog title="قطع اتصال تلگرام" body="اتصال حساب سایت به ربات قطع می‌شود؛ سفارش‌ها و نوبت‌های قبلی حذف نمی‌شوند و بعداً می‌توانید دوباره متصل شوید." confirmLabel="بله، اتصال قطع شود" cancelLabel="نه، متصل بماند" onCancel={() => setConfirmAction(null)} onConfirm={() => void handleUnlinkTelegram()} />}
-      {confirmAction === 'delete' && <ConfirmDialog title="حذف همیشگی حساب" body="حساب شما برای همیشه حذف و اطلاعات شخصی ناشناس‌سازی می‌شود. این کار قابل برگشت نیست." confirmLabel="بله، حسابم حذف شود" cancelLabel="نه، حسابم بماند" onCancel={() => setConfirmAction(null)} onConfirm={() => void handleDeleteAccount()} />}
+      {confirmAction === 'cancelBooking' && confirmTargetId && <ConfirmDialog title="می‌خواهید این نوبت را لغو کنید؟" body="با لغو، ساعت نوبتتان برای مشتری‌های دیگر آزاد می‌شود و این نوبت دیگر برای شما نگه داشته نمی‌شود." confirmLabel="لغو نوبت و آزادکردن ساعت" cancelLabel="نوبتم بماند" onCancel={() => { setConfirmAction(null); setConfirmTargetId(null); }} onConfirm={() => { const id = confirmTargetId; setConfirmAction(null); setConfirmTargetId(null); void handleCancelBooking(id); }} />}
+      {confirmAction === 'cancelOrder' && confirmTargetId && <ConfirmDialog title="می‌خواهید این سفارش را لغو کنید؟" body="با لغو، سفارش پیش از ارسال متوقف می‌شود و کالاهایش به فروشگاه برمی‌گردد." confirmLabel="لغو این سفارش" cancelLabel="سفارشم بماند" onCancel={() => { setConfirmAction(null); setConfirmTargetId(null); }} onConfirm={() => { const id = confirmTargetId; setConfirmAction(null); setConfirmTargetId(null); void handleCancelOrder(id); }} />}
+      {confirmAction === 'deleteAddress' && confirmTargetId && <ConfirmDialog title="می‌خواهید این نشانی را حذف کنید؟" body="با حذف، این نشانی دیگر برای سفارش‌های بعدی پیشنهاد نمی‌شود؛ سفارش‌های قبلی تغییری نمی‌کنند." confirmLabel="حذف این نشانی" cancelLabel="نشانی بماند" onCancel={() => { setConfirmAction(null); setConfirmTargetId(null); }} onConfirm={() => { const id = confirmTargetId; setConfirmAction(null); setConfirmTargetId(null); void handleDeleteAddress(id); }} />}
+      {confirmAction === 'unlink' && <ConfirmDialog title="می‌خواهید اتصال تلگرام را قطع کنید؟" body="با قطع اتصال، ربات دیگر به حساب سایتتان وصل نیست؛ سفارش‌ها و نوبت‌های قبلی حذف نمی‌شوند و بعداً می‌توانید دوباره متصل شوید." confirmLabel="قطع اتصال تلگرام" cancelLabel="متصل بماند" onCancel={() => setConfirmAction(null)} onConfirm={() => void handleUnlinkTelegram()} />}
+      {confirmAction === 'delete' && <ConfirmDialog title="می‌خواهید حسابتان را برای همیشه حذف کنید؟" body="با حذف، اطلاعات شخصی شما ناشناس‌سازی می‌شود و دیگر نمی‌توانید وارد این حساب شوید. این کار برگشت‌پذیر نیست." confirmLabel="حذف همیشگی حساب من" cancelLabel="حسابم بماند" onCancel={() => setConfirmAction(null)} onConfirm={() => void handleDeleteAccount()} />}
     </Layout>
 
   );

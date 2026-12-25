@@ -84,8 +84,8 @@ export function ThemeToggle({ variant = 'icon' }: { variant?: 'icon' | 'row' } =
         aria-label={`تم سایت: ${current?.label ?? 'خودکار'}؛ برای تغییر بزنید`}
         title="تم سایت"
         className={variant === 'row'
-          ? 'flex w-full min-h-[52px] items-center gap-2.5 px-3 rounded-xl bg-surface-container/60 border border-outline-variant/70 text-pearl hover:border-primary transition-colors font-label text-label-md'
-          : 'inline-flex items-center justify-center w-11 h-11 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary hover:bg-surface-container-high transition-colors'}
+          ? 'ay-menu-row text-right'
+          : 'ay-icon-btn'}
       >
         <ThemeIcon preference={preference} />
         {variant === 'row' && (<>

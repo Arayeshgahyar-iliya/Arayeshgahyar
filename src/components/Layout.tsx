@@ -257,7 +257,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
       {siteSettings.showAnnouncement && siteSettings.announcementText &&
         announcementDismissed !== siteSettings.announcementText && (
-        <div className="bg-gold-verified/12 border-b border-gold-verified/35 text-gold-verified px-4 py-1.5 min-h-[36px] flex items-center justify-center gap-2 text-center font-label text-label-sm z-40">
+        <div className="ay-announcement px-3 min-h-[40px] flex items-center justify-center gap-1 text-center font-label text-label-sm z-40">
           <span className="min-w-0">{siteSettings.announcementText}</span>
           <button
             type="button"
@@ -274,8 +274,8 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       )}
 
       {/* Sticky Glassmorphic Navbar */}
-      <header className="sticky top-0 z-40 w-full bg-surface/95 sm:bg-surface/85 sm:backdrop-blur-md border-b border-outline-variant">
-        <div className="max-w-7xl mx-auto px-2.5 min-[400px]:px-3 sm:px-gutter-md md:px-gutter-lg h-14 sm:h-16 flex items-center gap-1.5 min-[400px]:gap-2 sm:gap-3">
+      <header className="ay-shell-header sticky top-0 z-40 w-full">
+        <div className="max-w-7xl mx-auto px-2 min-[400px]:px-3 sm:px-gutter-md md:px-gutter-lg h-[52px] sm:h-16 flex items-center gap-1 sm:gap-3">
           <Link
             to="/"
             className="flex items-center gap-1 min-[400px]:gap-1.5 sm:gap-3 min-w-0 shrink group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-verified rounded-md"
@@ -287,10 +287,10 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 width={44}
                 height={44}
                 eager
-                className="w-7 h-7 min-[400px]:w-8 min-[400px]:h-8 sm:w-11 sm:h-11 rounded-full object-cover border border-gold-verified/55 shadow-[0_0_16px_rgba(229,193,88,0.18)] shrink-0"
+                className="w-9 h-9 sm:w-11 sm:h-11 rounded-full object-cover border border-gold-verified/50 shrink-0"
               />
             )}
-            <span className="font-title text-[13px] min-[400px]:text-body-md sm:text-title-md text-pearl tracking-tight whitespace-nowrap truncate">
+            <span className="hidden min-[430px]:block font-title text-body-md sm:text-title-md text-pearl tracking-tight whitespace-nowrap">
               آرایشگاه‌یار
             </span>
           </Link>
@@ -298,8 +298,8 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
           <div className="hidden md:block flex-1 min-w-0 max-w-xl mx-1">
             <button type="button" onClick={() => setSearchOpen(true)} aria-label="جستجوی سراسری سایت"
-              className="flex w-full min-w-0 items-center gap-2 h-11 px-3.5 rounded-xl bg-surface-container border border-outline text-right hover:border-primary transition-colors">
-              <HeaderIcon name="search" className="w-6 h-6 text-primary" />
+              className="ay-search-trigger">
+              <HeaderIcon name="search" className="w-6 h-6 shrink-0 text-primary" />
               <span className="truncate font-label text-label-md text-on-surface-variant">جستجوی سالن، خدمت یا محصول…</span>
             </button>
           </div>
@@ -309,7 +309,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 type="button"
                 onClick={openCartDrawer}
                 aria-label="باز کردن سبد خرید"
-                className="relative inline-flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary hover:bg-surface-container-high transition-colors shrink-0"
+                className="ay-icon-btn relative w-12 h-12 shrink-0"
               >
 <HeaderIcon name="cart" className="w-8 h-8" />
                 {cartCount > 0 && (
@@ -323,7 +323,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             <Link
               to={authUser ? '/account' : '/login'}
               aria-label={authUser ? 'حساب کاربری' : 'ورود یا ثبت‌نام'}
-              className="btn-auth-header relative inline-flex items-center justify-center gap-1 min-[400px]:gap-1.5 min-h-[44px] ps-2 pe-2.5 min-[400px]:ps-2.5 min-[400px]:pe-3 sm:px-4 py-1.5 rounded-full font-label text-[12.5px] min-[400px]:text-[13px] sm:text-label-md font-semibold whitespace-nowrap shrink-0"
+              className="btn-auth-header relative inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 sm:px-4 rounded-full font-label text-[13px] sm:text-label-md font-bold whitespace-nowrap shrink-0"
             >
               <span className="hidden min-[360px]:inline-flex items-center justify-center w-6 h-6 rounded-full bg-black/15 shrink-0" aria-hidden="true">
                 <HeaderIcon name="person" className="w-[18px] h-[18px]" />
@@ -356,20 +356,20 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               aria-label="باز کردن منوی ابزارها"
               aria-expanded={drawerOpen}
               aria-controls="ay-tools-menu"
-              className="inline-flex items-center justify-center w-12 h-12 shrink-0 rounded-xl bg-surface-container border-2 border-outline text-pearl hover:border-primary transition-colors"
+              className="ay-icon-btn w-12 h-12 shrink-0"
             >
               <HeaderIcon name="menu" className="w-8 h-8" />
             </button>
           </div>
         </div>
-        <div className="md:hidden max-w-7xl mx-auto px-3 pb-2.5">
+        <div className="md:hidden max-w-7xl mx-auto px-3 pb-2">
           <button type="button" onClick={() => setSearchOpen(true)} aria-label="جستجوی سراسری سایت"
-              className="flex w-full min-w-0 items-center gap-2 h-11 px-3.5 rounded-xl bg-surface-container border border-outline text-right hover:border-primary transition-colors">
-              <HeaderIcon name="search" className="w-6 h-6 text-primary" />
+              className="ay-search-trigger">
+              <HeaderIcon name="search" className="w-6 h-6 shrink-0 text-primary" />
               <span className="truncate font-label text-label-md text-on-surface-variant">جستجوی سالن، خدمت یا محصول…</span>
             </button>
         </div>
-        <nav aria-label="دسته‌بندی‌های اصلی" className="border-t border-outline-variant/60">
+        <nav aria-label="دسته‌بندی‌های اصلی">
           <div ref={railRef} className="ay-rail ay-nav-rail relative max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg flex items-center gap-1 overflow-x-auto">
             {indicator && (
               <span aria-hidden="true" className="ay-nav-indicator" style={{ transform: `translateX(${indicator.left}px)`, width: indicator.width }} />
@@ -383,7 +383,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                   data-nav-active={active || pendingNav === item.to ? 'true' : undefined}
                   onClick={() => setPendingNav(item.to)}
                   aria-current={active ? 'page' : undefined}
-                  className={`ay-nav-link min-h-[44px] px-3.5 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 font-label text-label-md rounded-t-xl ${
+                  className={`ay-nav-link min-h-[44px] px-3 sm:px-3.5 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 font-label text-label-md rounded-t-xl ${
                     active || pendingNav === item.to
                       ? 'ay-nav-link-active text-primary font-bold'
                       : 'text-on-surface-variant hover:text-pearl'
@@ -405,7 +405,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               data-nav-active={pathname.startsWith('/booking') || pendingNav === '/booking' ? 'true' : undefined}
               onClick={() => setPendingNav('/booking')}
               aria-current={pathname.startsWith('/booking') ? 'page' : undefined}
-              className={`ay-nav-link min-h-[44px] px-3.5 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 font-label text-label-md rounded-t-xl ${
+              className={`ay-nav-link min-h-[44px] px-3 sm:px-3.5 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 font-label text-label-md rounded-t-xl ${
                 pathname.startsWith('/booking') || pendingNav === '/booking' ? 'ay-nav-link-active ay-nav-link-gold text-gold-verified font-bold' : 'text-on-surface-variant hover:text-pearl'
               }`}
             >
@@ -434,7 +434,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           onClick={() => setDrawerOpen(false)}
           className="absolute inset-0 bg-black/60"
         />
-        <div className="ay-drawer-enter relative mr-auto h-full w-[min(88vw,20rem)] max-w-full bg-surface-container-low border-r border-outline p-gutter-md sm:p-gutter-lg flex flex-col overflow-y-auto overscroll-contain">
+        <div className="ay-drawer-enter relative mr-auto h-full w-[min(88vw,20rem)] max-w-full bg-surface-container-low border-r border-outline-variant px-4 py-4 sm:px-5 flex flex-col overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-md">
             <div className="flex items-center gap-2.5 min-w-0">
               {showLogo && (
@@ -493,14 +493,14 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           ] as { title: string; rows: { to: string; label: string; value?: string; icon?: 'person'|'shield'|'bell'|'partner'|'review'|'support'|'info'|'doc'|'home'|'store'|'bag'|'calendar'; articles?: boolean }[] }[]).map((group) => (
             <section key={group.title} className="pt-gutter-md">
               <h3 className="px-1 pb-2 font-label text-label-sm font-bold text-on-surface-variant">{group.title}</h3>
-              <nav aria-label={group.title} className="flex flex-col gap-1.5">
+              <nav aria-label={group.title} className="ay-menu-group">
                 {group.rows.map((row) => {
                   const rowPath = row.to.split('?')[0]; const active = rowPath === '/' ? pathname === '/' : pathname === rowPath || pathname.startsWith(`${rowPath}/`);
                   return (
                     <Link key={`${group.title}-${row.label}`} to={row.to} onClick={() => setDrawerOpen(false)}
                       aria-current={active ? 'page' : undefined} tabIndex={drawerOpen ? 0 : -1}
-                      className={`min-h-[52px] px-3 rounded-xl flex items-center gap-2.5 font-label text-label-md border transition-colors ${active ? 'text-primary bg-primary/12 border-primary/45 font-bold' : 'text-on-surface bg-surface-container/60 border-outline-variant/70 hover:border-primary'}`}>
-                      <span className="w-9 h-9 shrink-0 rounded-lg bg-surface-container border border-outline-variant/70 inline-flex items-center justify-center text-primary" aria-hidden="true">
+                      className={`ay-menu-row ${active ? 'ay-menu-row-active' : ''}`}>
+                      <span className="w-9 h-9 shrink-0 inline-flex items-center justify-center text-primary" aria-hidden="true">
                         {row.articles ? <ArticlesIcon className="w-5 h-5" /> : <HeaderIcon name={row.icon ?? 'info'} className="w-5 h-5" />}
                       </span>
                       <span className="flex-1 min-w-0 truncate">{row.label}</span>
@@ -516,13 +516,13 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           {footerChannels.length > 0 && (
             <section className="pt-gutter-md">
               <h3 className="px-1 pb-2 font-label text-label-sm font-bold text-on-surface-variant">راه‌های ارتباطی</h3>
-              <div className="flex flex-col gap-1.5">
+              <div className="ay-menu-group">
                 {footerChannels.map((ch) => (
                   <a key={ch.key} href={ch.href} tabIndex={drawerOpen ? 0 : -1}
                     target={ch.href.startsWith('mailto:') ? undefined : '_blank'}
                     rel={ch.href.startsWith('mailto:') ? undefined : 'noopener noreferrer'}
-                    className="min-h-[52px] px-3 rounded-xl flex items-center gap-2.5 font-label text-label-md text-on-surface bg-surface-container/60 border border-outline-variant/70 hover:border-primary transition-colors">
-                    <span className="w-9 h-9 shrink-0 rounded-lg bg-surface-container border border-outline-variant/70 inline-flex items-center justify-center" aria-hidden="true">
+                    className="ay-menu-row">
+                    <span className="w-9 h-9 shrink-0 inline-flex items-center justify-center" aria-hidden="true">
                       <PlatformLogo platform={ch.platform} size="xs" />
                     </span>
                     <span className="flex-1 min-w-0 truncate">{ch.label}</span>
@@ -535,12 +535,12 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
           <section className="pt-gutter-md">
             <h3 className="px-1 pb-2 font-label text-label-sm font-bold text-on-surface-variant">ظاهر و تنظیمات</h3>
-            <div className="flex flex-col gap-1.5">
+            <div className="ay-menu-group">
               <ThemeToggle variant="row" />
               <button type="button" tabIndex={drawerOpen ? 0 : -1}
                 onClick={() => { setDrawerOpen(false); reopenConsentGate(); }}
-                className="min-h-[52px] px-3 rounded-xl flex items-center gap-2.5 font-label text-label-md text-on-surface bg-surface-container/60 border border-outline-variant/70 hover:border-primary transition-colors text-right">
-                <span className="w-9 h-9 shrink-0 rounded-lg bg-surface-container border border-outline-variant/70 inline-flex items-center justify-center text-primary" aria-hidden="true">
+                className="ay-menu-row text-right">
+                <span className="w-9 h-9 shrink-0 inline-flex items-center justify-center text-primary" aria-hidden="true">
                   <HeaderIcon name="settings" className="w-5 h-5" />
                 </span>
                 <span className="flex-1 min-w-0 truncate">تنظیمات کوکی</span>
@@ -569,7 +569,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       <div key={pathname} className="ay-page-enter flex-1 flex flex-col relative z-10">{children}</div>
 
       {/* Footer — public links only (zero unauthenticated admin/barber links) */}
-      <footer id="footer" className="bg-surface-container-low border-t border-outline-variant pt-8 pb-6 lg:pt-12 lg:pb-10 relative z-10">
+      <footer id="footer" className="bg-surface-container-low border-t border-outline-variant pt-7 pb-5 lg:pt-10 lg:pb-8 relative z-10">
         <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-6 lg:gap-gutter-xl pb-6 lg:pb-10 border-b border-outline-variant">
             <div className="md:col-span-4 flex flex-col gap-3">
@@ -593,7 +593,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
             <div className="md:col-span-3 flex flex-col gap-3">
               <h3 className="font-title text-title-md text-pearl">لینک‌های مهم</h3>
-              <ul className="flex flex-col gap-2">
+              <ul className="grid grid-cols-2 gap-x-3 sm:flex sm:flex-col">
                 <li>
                   <Link to="/salons" className="inline-flex items-center min-h-[44px] text-body-md text-on-surface-variant hover:text-primary transition-colors">
                     آرایشگاه‌های شیراز
@@ -689,7 +689,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                       href={ch.href}
                       target={ch.href.startsWith('mailto:') ? undefined : '_blank'}
                       rel={ch.href.startsWith('mailto:') ? undefined : 'noopener noreferrer'}
-                      className="px-3.5 py-2 rounded-xl bg-surface-container/65 border border-outline-variant/60 text-label-md text-on-surface hover:border-gold-verified/60 hover:text-gold-verified inline-flex items-center gap-2 transition-colors"
+                      className="ay-footer-chip"
                     >
                       <PlatformLogo platform={ch.platform} size="xs" />
                       <span>{ch.label}</span>
@@ -737,12 +737,12 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       {!hideMobileBar && (
         <nav
           aria-label="دسترسی سریع موبایل"
-          className="ay-bottom-bar lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/85 backdrop-blur-md border-t border-outline"
+          className="ay-bottom-bar lg:hidden fixed bottom-0 inset-x-0 z-40"
         >
-          <div className="grid grid-cols-4 h-14">
+          <div className="grid grid-cols-4 h-16 max-w-xl mx-auto px-1">
             <Link
               to="/"
-              className={`ay-bottom-link flex flex-col items-center justify-center gap-1 ${
+              className={`ay-bottom-link flex flex-col items-center justify-center gap-0.5 ${
                 pathname === '/' ? 'text-primary' : 'text-on-surface-variant hover:text-pearl'
               }`}
             >
@@ -751,7 +751,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             </Link>
             <Link
               to="/salons"
-              className={`ay-bottom-link flex flex-col items-center justify-center gap-1 ${
+              className={`ay-bottom-link flex flex-col items-center justify-center gap-0.5 ${
                 (pathname === '/salons' || pathname.startsWith('/salons/') || pathname.startsWith('/salon/')) ? 'text-primary' : 'text-on-surface-variant hover:text-pearl'
               }`}
             >
@@ -760,7 +760,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             </Link>
             <Link
               to={storeEnabled ? '/store' : '/booking'}
-              className={`ay-bottom-link flex flex-col items-center justify-center gap-1 ${
+              className={`ay-bottom-link flex flex-col items-center justify-center gap-0.5 ${
                 (storeEnabled
                   ? pathname.startsWith('/store') || pathname.startsWith('/product')
                   : pathname.startsWith('/booking'))
@@ -773,7 +773,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             </Link>
             <Link
               to={authUser ? '/account' : '/login'}
-              className={`ay-bottom-link flex flex-col items-center justify-center gap-1 ${
+              className={`ay-bottom-link flex flex-col items-center justify-center gap-0.5 ${
                 pathname.startsWith('/login') ||
                 pathname.startsWith('/register') ||
                 pathname.startsWith('/signup') ||

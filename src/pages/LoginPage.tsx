@@ -9,6 +9,7 @@ import { assessPassword } from '../lib/password';
 import { SafeImage } from '../components/SafeImage';
 import { StatusAlert } from '../components/StatusAlert';
 import { OtpCodeInput } from '../components/OtpCodeInput';
+import { SettingsGroup, SettingsRow } from '../components/dashboard/PanelSettings';
 import { useApp } from '../context/AppContext';
 import { apiFetch, type AuthUser, type BotProtectionPayload, type UserRole } from '../lib/api';
 import { PORTAL_ROUTES } from '../lib/routes';
@@ -534,73 +535,63 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
           : 'ورود سریع مهمان';
 
   const subtitleText = challengeToken
-    ? 'کد یک‌بارمصرف برنامه تأیید هویت را وارد کنید.'
-    : viewMode === 'signin'
-      ? 'ایمیل و رمز عبور خود را وارد کنید.'
-      : viewMode === 'register'
-        ? 'در کمتر از یک دقیقه حساب بسازید.'
-        : viewMode === 'forgot'
-          ? 'کد تأیید به ایمیل ثبت‌شده در حساب شما ارسال می‌شود.'
-          : 'بدون ساخت حساب، سریع نوبت بگیرید یا سفارش خود را ثبت کنید.';
+    ? 'کد برنامه تأیید هویت را وارد کنید.'
+    : viewMode === 'forgot'
+      ? 'کد تأیید به ایمیل حساب ارسال می‌شود.'
+      : viewMode === 'guest'
+        ? 'بدون ساخت حساب ادامه دهید.'
+        : '';
 
   return (
     <Layout withAmbientGlow>
       <main id="main-content" className="ay-auth-shell">
         {authUser ? (
-          <section className="bg-surface-container/90 backdrop-blur-md border border-primary/40 rounded-2xl p-5 sm:p-gutter-xl flex flex-col gap-5 text-center items-center shadow-2xl">
-            {!siteSettings.appearance.hideSiteLogo && (
-              <SafeImage
-                src={resolveSiteLogo(siteSettings)}
-                alt="لوگوی آرایشگاه‌یار"
-                className="w-16 h-16 rounded-full object-cover border border-gold-verified/50"
-              />
-            )}
-            <div className="flex flex-col gap-1.5">
-              <span className="inline-block self-center px-3 py-0.5 rounded-full bg-primary/15 text-primary font-label text-label-sm">
+          <section className="bg-surface-container/90 backdrop-blur-md border border-primary/40 rounded-3xl p-4 sm:p-gutter-xl flex flex-col gap-4 shadow-2xl w-full">
+            <div className="flex items-center gap-3 min-w-0">
+              {!siteSettings.appearance.hideSiteLogo && (
+                <SafeImage
+                  src={resolveSiteLogo(siteSettings)}
+                  alt="لوگوی آرایشگاه‌یار"
+                  className="w-12 h-12 rounded-full object-cover border border-gold-verified/50 shrink-0"
+                />
+              )}
+              <div className="min-w-0">
+                <h1 className="font-headline text-title-lg text-pearl truncate">
+                  {authUser.full_name}
+                </h1>
+                <p className="font-label text-label-sm text-on-surface-variant truncate" dir="ltr">
+                  {authUser.email || authUser.phone}
+                </p>
+              </div>
+              <span className="mr-auto shrink-0 px-2.5 py-1 rounded-full bg-primary/15 text-primary font-label text-label-sm">
                 {ROLE_LABEL_FA[authUser.role]}
               </span>
-              <h1 className="font-headline text-headline-md text-pearl mt-1">
-                خوش آمدید، {authUser.full_name}
-              </h1>
-              <p className="font-body text-body-md text-on-surface-variant" dir="ltr">
-                {authUser.email || authUser.phone}
-              </p>
             </div>
-
-            <div className="flex flex-col gap-2.5 w-full pt-1">
-              <Link
+            <SettingsGroup>
+              <SettingsRow
+                label={
+                  authUser.role === 'owner'
+                    ? 'پنل مالک'
+                    : authUser.role === 'admin'
+                      ? 'پنل مدیریت'
+                      : authUser.role === 'barber'
+                        ? 'پنل سالن و آرایشگر'
+                        : 'حساب کاربری و نوبت‌ها'
+                }
+                icon="dashboard"
+                value="بخش اصلی شما"
                 to={getDefaultDestinationForRole(authUser.role)}
-                className="btn-press min-h-[48px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-lg inline-flex items-center justify-center"
-              >
-                {authUser.role === 'owner'
-                  ? 'ورود به پنل مالک'
-                  : authUser.role === 'admin'
-                    ? 'ورود به پنل مدیریت'
-                    : authUser.role === 'barber'
-                      ? 'ورود به پنل سالن و آرایشگر'
-                      : 'مشاهده حساب کاربری و نوبت‌ها'}
-              </Link>
-
+              />
               {authUser.role !== 'customer' && (
-                <Link
-                  to="/account"
-                  className="btn-press min-h-[46px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md inline-flex items-center justify-center hover:border-primary"
-                >
-                  حساب کاربری، اطلاعات و امنیت
-                </Link>
+                <SettingsRow label="حساب کاربری و امنیت" icon="person" to="/account" />
               )}
-
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="btn-press min-h-[44px] px-5 rounded-xl bg-surface-container-low border border-error/40 text-error font-label text-label-md hover:bg-error/10"
-              >
-                خروج از حساب کاربری
-              </button>
-            </div>
+            </SettingsGroup>
+            <SettingsGroup className="!border-error/35">
+              <SettingsRow label="خروج از حساب" icon="logout" danger onClick={() => void logout()} />
+            </SettingsGroup>
           </section>
         ) : needsOwnerSetup ? (
-          <section className="bg-surface-container/90 backdrop-blur-md border border-primary/50 rounded-2xl p-5 sm:p-gutter-xl flex flex-col gap-5 shadow-2xl">
+          <section className="bg-surface-container/90 backdrop-blur-md border border-primary/50 rounded-3xl p-4 sm:p-gutter-xl flex flex-col gap-3 shadow-2xl w-full">
             <div className="flex items-center gap-3">
               {!siteSettings.appearance.hideSiteLogo && (
                 <SafeImage
@@ -617,12 +608,12 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
               </div>
             </div>
             <p className="font-body text-body-sm text-on-surface-variant">
-              این صفحه فقط یک بار برای ایجاد حساب مالک اصلی سایت فعال است و بلافاصله بسته می‌شود.
+              فقط برای ساخت حساب مالک؛ یک‌بار فعال است.
             </p>
             {errorMsg && (
               <StatusAlert variant="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
             )}
-            <form onSubmit={handleBootstrapOwner} className="flex flex-col gap-4">
+            <form onSubmit={handleBootstrapOwner} className="flex flex-col gap-3">
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="owner-name" className="font-label text-label-md text-on-surface">
                   نام و نام خانوادگی مالک
@@ -688,7 +679,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                 disabled={loading}
                 className="btn-cta-primary btn-press min-h-[48px] px-6 rounded-xl font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60"
               >
-                {loading ? 'در حال ثبت...' : 'ساخت حساب مالک و ورود'}
+                {loading ? 'در حال ساخت حساب مالک…' : 'ساخت حساب مالک و ورود به حساب'}
               </button>
             </form>
           </section>
@@ -704,7 +695,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
               )}
               <div className="flex flex-col items-center gap-1">
                 <h1 className="ay-auth-title">{headingText}</h1>
-                <p className="ay-auth-subtitle">{subtitleText}</p>
+                {subtitleText && <p className="ay-auth-subtitle">{subtitleText}</p>}
               </div>
             </div>
 
@@ -717,7 +708,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
             )}
 
             {challengeToken ? (
-              <form onSubmit={handleVerify2FA} className="flex flex-col gap-4">
+              <form onSubmit={handleVerify2FA} className="flex flex-col gap-3">
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="login-2fa-code" className="font-label text-label-md text-on-surface">
                     کد ۶ رقمی یا کد پشتیبان حساب
@@ -751,12 +742,12 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     disabled={loading}
                     className="btn-press flex-1 min-h-[46px] rounded-xl bg-primary text-on-primary font-label text-label-lg disabled:opacity-60"
                   >
-                    {loading ? 'در حال بررسی...' : 'تأیید و ورود'}
+                    {loading ? 'در حال بررسی کد…' : 'تأیید کد و ورود به حساب'}
                   </button>
                 </div>
               </form>
             ) : viewMode === 'signin' ? (
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-3">
                 <GoogleSignInButton
                   clientId={securityConfig.googleClientId}
                   label="ورود با google"
@@ -781,13 +772,14 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                       setDevOtpHint(null);
                       setBotResetKey((k) => k + 1);
                     }}
-                    className={`min-h-[38px] px-3 rounded-lg font-label text-label-sm transition-colors ${
+                    aria-pressed={signInMethod === 'password'}
+                    className={`min-h-[44px] px-2 rounded-lg font-label text-label-sm transition-colors ${
                       signInMethod === 'password'
-                        ? 'bg-surface-container border border-primary/50 text-primary'
+                        ? 'bg-primary text-on-primary font-bold'
                         : 'text-on-surface-variant hover:text-pearl'
                     }`}
                   >
-                    ورود با رمز عبور
+                    رمز عبور
                   </button>
                   <button
                     type="button"
@@ -799,18 +791,19 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                       setDevOtpHint(null);
                       setBotResetKey((k) => k + 1);
                     }}
-                    className={`min-h-[38px] px-3 rounded-lg font-label text-label-sm transition-colors ${
+                    aria-pressed={signInMethod === 'otp'}
+                    className={`min-h-[44px] px-2 rounded-lg font-label text-label-sm transition-colors ${
                       signInMethod === 'otp'
-                        ? 'bg-surface-container border border-primary/50 text-primary'
+                        ? 'bg-primary text-on-primary font-bold'
                         : 'text-on-surface-variant hover:text-pearl'
                     }`}
                   >
-                    کد یک‌بارمصرف ایمیل
+                    کد ایمیل
                   </button>
                 </div>
 
                 {signInMethod === 'password' ? (
-                  <form onSubmit={handlePasswordLogin} className="flex flex-col gap-4">
+                  <form onSubmit={handlePasswordLogin} className="flex flex-col gap-3">
                     <div className="flex flex-col gap-1.5">
                       <label htmlFor="login-email" className="font-label text-label-md text-on-surface">
                         ایمیل
@@ -859,7 +852,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                       disabled={loading}
                       className="btn-cta-primary btn-press min-h-[48px] px-6 rounded-xl font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60"
                     >
-                      {loading ? 'در حال بررسی...' : 'ورود'}
+                      {loading ? 'در حال ورود به حساب…' : 'ورود به حساب'}
                     </button>
                     <p className="font-label text-label-md text-on-surface-variant text-center">
                       حساب ندارید؟{' '}
@@ -873,15 +866,15 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     </p>
                   </form>
                 ) : !otpSent ? (
-                  <form onSubmit={handleRequestEmailOtp} className="flex flex-col gap-4">
+                  <form onSubmit={handleRequestEmailOtp} className="flex flex-col gap-3">
                     {securityConfig?.emailOtpReady === false && (
                       <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant font-label text-label-sm">
-                        ورود با کد یک‌بارمصرف ایمیل در حال حاضر فعال نیست؛ لطفاً با رمز عبور وارد شوید.
+                        کد ایمیل فعلاً فعال نیست؛ با رمز عبور وارد شوید.
                       </div>
                     )}
                     <div className="flex flex-col gap-1.5">
                       <label htmlFor="otp-login-email" className="font-label text-label-md text-on-surface">
-                        ایمیل ثبت‌شده حساب
+                        ایمیل
                       </label>
                       <input
                         id="otp-login-email" name="username"
@@ -901,7 +894,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                       disabled={loading}
                       className="btn-press min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60"
                     >
-                      {loading ? 'در حال ارسال کد...' : 'ارسال کد یک‌بارمصرف به ایمیل'}
+                      {loading ? 'در حال ارسال…' : 'ارسال کد به ایمیل'}
                     </button>
                     <p className="font-label text-label-md text-on-surface-variant text-center">
                       حساب ندارید؟{' '}
@@ -915,9 +908,9 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     </p>
                   </form>
                 ) : (
-                  <form onSubmit={handleVerifyEmailOtp} className="flex flex-col gap-4">
+                  <form onSubmit={handleVerifyEmailOtp} className="flex flex-col gap-3">
                     <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface-variant">
-                      کد ۶ رقمی برای <strong dir="ltr" className="text-pearl">{loginEmail}</strong> ارسال شد. در صورت نیافتن، پوشه هرزنامه را نیز بررسی کنید.
+                      کد برای <strong dir="ltr" className="text-pearl">{loginEmail}</strong> ارسال شد؛ هرزنامه را هم ببینید.
                     </div>
                     {devOtpHint && (
                       <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/40 text-primary font-label text-label-md tabular-nums">
@@ -926,12 +919,12 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     )}
                     <div className="flex flex-col gap-1.5">
                       <label htmlFor="otp-login-code" className="font-label text-label-md text-on-surface">
-                        کد ۶ رقمی ارسال‌شده به ایمیل
+                        کد ۶ رقمی
                       </label>
                       <OtpCodeInput id="otp-login-code" value={emailOtpCode} disabled={loading}
                         onChange={setEmailOtpCode}
                         onComplete={(code) => void handleVerifyEmailOtp(undefined, code)} />
-                      <p className="font-label text-label-sm text-on-surface-variant text-center">کد را بچسبانید یا تایپ کنید؛ با رقم ششم خودکار بررسی می‌شود.</p>
+                      <p className="font-label text-label-sm text-on-surface-variant text-center">با رقم ششم خودکار بررسی می‌شود.</p>
                     </div>
                     <div className="flex items-center gap-3">
                       <button
@@ -953,7 +946,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                         disabled={loading || emailOtpCode.length !== 6}
                         className="btn-press flex-1 min-h-[46px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg disabled:opacity-60"
                       >
-                        {loading ? 'در حال تأیید...' : 'تأیید و ورود'}
+                        {loading ? 'در حال تأیید کد…' : 'تأیید کد و ورود به حساب'}
                       </button>
                     </div>
                   </form>
@@ -961,7 +954,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
               </div>
             ) : viewMode === 'forgot' ? (
               !resetSent ? (
-                <form onSubmit={handleForgotRequest} className="flex flex-col gap-4">
+                <form onSubmit={handleForgotRequest} className="flex flex-col gap-3">
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="reset-email" className="font-label text-label-md text-on-surface">
                       ایمیل ثبت‌شده در حساب کاربری
@@ -992,16 +985,16 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                       disabled={loading}
                       className="btn-press flex-1 min-h-[46px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg disabled:opacity-60"
                     >
-                      {loading ? 'در حال ارسال...' : 'ارسال کد بازیابی'}
+                      {loading ? 'در حال ارسال کد بازیابی…' : 'ارسال کد بازیابی به ایمیل'}
                     </button>
                   </div>
                 </form>
               ) : (
-                <form onSubmit={handleForgotConfirm} className="flex flex-col gap-4">
+                <form onSubmit={handleForgotConfirm} className="flex flex-col gap-3">
                   {/* Lets Google Password Manager offer a strong password for this account. */}
                   <input type="hidden" name="username" autoComplete="username" value={resetEmail} readOnly />
                   <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface-variant">
-                    کد بازیابی به <strong dir="ltr" className="text-pearl">{resetEmail}</strong> ارسال شد. کد ۶ رقمی و رمز عبور جدید خود را وارد کنید.
+                    کد بازیابی به <strong dir="ltr" className="text-pearl">{resetEmail}</strong> ارسال شد.
                   </div>
                   {devResetHint && (
                     <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/40 text-primary font-label text-label-md tabular-nums">
@@ -1077,13 +1070,13 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                       disabled={loading || resetCode.length !== 6}
                       className="btn-press flex-1 min-h-[46px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg disabled:opacity-60"
                     >
-                      {loading ? 'در حال ثبت...' : 'تغییر رمز و ورود'}
+                      {loading ? 'در حال تغییر رمز…' : 'تغییر رمز و ورود به حساب'}
                     </button>
                   </div>
                 </form>
               )
             ) : viewMode === 'register' ? (
-              <form onSubmit={handleRegister} className="flex flex-col gap-4">
+              <form onSubmit={handleRegister} className="flex flex-col gap-3">
                 {legalConsentRow('با ساخت حساب،')}
                 <GoogleSignInButton
                   clientId={securityConfig.googleClientId}
@@ -1169,7 +1162,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                   disabled={loading || !acceptedPolicies}
                   className="btn-cta-primary btn-press min-h-[48px] px-6 rounded-xl font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60"
                 >
-                  {loading ? 'در حال ساخت حساب...' : 'ساخت حساب'}
+                  {loading ? 'در حال ساخت حساب…' : 'ساخت حساب و ورود'}
                 </button>
                 <p className="font-label text-label-md text-on-surface-variant text-center">
                   حساب دارید؟{' '}
@@ -1183,7 +1176,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                 </p>
               </form>
             ) : (
-              <form onSubmit={handleGuestContinue} className="flex flex-col gap-4">
+              <form onSubmit={handleGuestContinue} className="flex flex-col gap-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="guest-name" className="font-label text-label-md text-on-surface">
@@ -1228,25 +1221,17 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     disabled={loading || !acceptedPolicies}
                     className="btn-cta-primary btn-press flex-1 min-h-[46px] px-6 rounded-xl font-label text-label-lg disabled:opacity-60"
                   >
-                    {loading ? 'در حال آماده‌سازی...' : 'ادامه به‌عنوان مهمان'}
+                    {loading ? 'در حال ساخت نشست مهمان…' : 'ادامه به‌عنوان مهمان'}
                   </button>
                 </div>
               </form>
             )}
 
             {!challengeToken && (viewMode === 'signin' || viewMode === 'register') && (
-              <div className="pt-3 border-t border-outline-variant flex flex-wrap items-center justify-between gap-2 font-label text-label-sm">
-                <button
-                  type="button"
-                  onClick={() => switchView('guest')}
-                  className="text-on-surface-variant hover:text-primary transition-colors"
-                >
-                  ورود سریع به‌عنوان مهمان
-                </button>
-                <Link to="/partner-register" className="text-primary hover:underline">
-                  همکاری آرایشگاه‌ها و ثبت سالن
-                </Link>
-              </div>
+              <SettingsGroup title="راه‌های دیگر">
+                <SettingsRow label="ورود سریع مهمان" icon="person" onClick={() => switchView('guest')} />
+                <SettingsRow label="همکاری آرایشگاه‌ها و ثبت سالن" icon="storefront" to="/partner-register" />
+              </SettingsGroup>
             )}
           </section>
         )}

@@ -78,7 +78,7 @@ export function AccountProfileSection({
   return (
           <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {/* Avatar Uploader */}
-            <div className="lg:col-span-2 bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg">
+            <div className="lg:col-span-2 bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg">
               <MediaUploader
                 entityType="user_avatar"
                 entityId={authUser.id}
@@ -90,10 +90,10 @@ export function AccountProfileSection({
             </div>
 
             {/* Category 1: Identity & Contact Overview */}
-            <div className="lg:col-span-2 bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-4">
+            <div className="lg:col-span-2 bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-4">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div>
-                  <h2 className="font-title text-title-lg text-pearl">اطلاعات هویتی و حساب</h2>
+                  <h2 className="font-title text-title-md text-pearl">اطلاعات هویتی و حساب</h2>
                   <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
                     مشخصات پایه حساب، نقش کاربری و وضعیت تأیید قوانین در سامانه
                   </p>
@@ -132,7 +132,7 @@ export function AccountProfileSection({
             {/* Category 2: Edit Name & Phone */}
             <form
               onSubmit={handleUpdateProfile}
-              className="bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-4"
+              className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-4"
             >
               <div>
                 <h2 className="font-title text-title-md text-pearl">ویرایش نام و شماره موبایل</h2>
@@ -182,7 +182,7 @@ export function AccountProfileSection({
             {/* Category 3: Unified Email Verification & Management */}
             <div
               id="account-email-section"
-              className="bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-4"
+              className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-4"
             >
               <div className="flex items-start justify-between gap-2 flex-wrap">
                 <div>
@@ -226,7 +226,7 @@ export function AccountProfileSection({
                         type="button"
                         disabled={emailActionBusy || emailOtpCooldownUntil > nowTick}
                         onClick={() => void handleSendEmailOtp()}
-                        className="btn-press min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm tabular-nums disabled:opacity-60"
+                        className="btn-press min-h-[44px] px-3.5 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm tabular-nums disabled:opacity-60"
                       >
                         {emailActionBusy
                           ? 'در حال ارسال...'
@@ -263,12 +263,12 @@ export function AccountProfileSection({
                         value={emailCode}
                         onChange={(e) => setEmailCode(normalizeOtpDigits(e.target.value))}
                         placeholder="کد ۶ رقمی"
-                        className="flex-1 min-h-[42px] px-3 text-center bg-surface-container border border-outline rounded-xl text-on-surface font-body text-body-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
+                        className="flex-1 min-h-[44px] px-3 text-center bg-surface-container border border-outline rounded-xl text-on-surface font-body text-body-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
                       />
                       <button
                         type="submit"
                         disabled={emailActionBusy || emailCode.length !== 6}
-                        className="btn-press min-h-[42px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
+                        className="btn-press min-h-[44px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
                       >
                         تأیید ایمیل
                       </button>
@@ -319,7 +319,7 @@ export function AccountProfileSection({
                     <button
                       type="submit"
                       disabled={savingAction}
-                      className="btn-press self-start min-h-[42px] px-4 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm disabled:opacity-60"
+                      className="btn-press self-start min-h-[44px] px-4 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm disabled:opacity-60"
                     >
                       {savingAction ? 'در حال ارسال...' : 'ارسال کد تأیید به ایمیل جدید'}
                     </button>
@@ -374,7 +374,7 @@ export function AccountProfileSection({
                           setEmailChangeExpiresAt(0);
                           setDevEmailChangeHint(null);
                         }}
-                        className="btn-press min-h-[42px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
+                        className="btn-press min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
                       >
                         انصراف
                       </button>
@@ -382,7 +382,7 @@ export function AccountProfileSection({
                         type="button"
                         disabled={savingAction || emailChangeCooldownUntil > nowTick || !emailChangePassword}
                         onClick={(e) => void handleRequestEmailChange(e)}
-                        className="btn-press min-h-[42px] px-4 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm tabular-nums disabled:opacity-60"
+                        className="btn-press min-h-[44px] px-4 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm tabular-nums disabled:opacity-60"
                       >
                         {emailChangeCooldownUntil > nowTick
                           ? `ارسال مجدد تا ${formatCountdownFa(emailChangeCooldownUntil - nowTick)}`
@@ -391,7 +391,7 @@ export function AccountProfileSection({
                       <button
                         type="submit"
                         disabled={savingAction || emailChangeCode.length !== 6}
-                        className="btn-press min-h-[42px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
+                        className="btn-press min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
                       >
                         {savingAction ? 'در حال ثبت...' : 'تأیید و تغییر ایمیل'}
                       </button>

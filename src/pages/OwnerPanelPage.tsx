@@ -21,6 +21,7 @@ import { SeoPanel } from '../components/dashboard/seo/SeoPanel';
 import { PartnerApplicationsPanel } from '../components/dashboard/admin/PartnerApplicationsPanel';
 import { OwnerUsersPanel } from '../components/dashboard/owner/OwnerUsersPanel';
 import { PanelToolSearch } from '../components/dashboard/PanelToolSearch';
+import { PanelHeading, PanelMobileMenu, PanelStat, SettingsGroup } from '../components/dashboard/PanelSettings';
 import {
   PANEL_IDENTITY_META,
   PanelSwitcherBar,
@@ -473,7 +474,7 @@ export default function OwnerPanelPage() {
                 <span className="truncate min-w-0">پنل اصلی مالک</span>
               </span>
               <span className="font-label text-[11px] text-on-surface-variant truncate hidden md:inline">
-                {authUser?.full_name} • همه امکانات یکجا اینجاست
+                {authUser?.full_name}
               </span>
             </div>
           </div>
@@ -488,14 +489,14 @@ export default function OwnerPanelPage() {
             />
             <Link
               to="/"
-              className="min-h-[38px] px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hidden md:inline-flex items-center hover:border-[#e5c158] whitespace-nowrap"
+              className="min-h-[44px] px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hidden md:inline-flex items-center hover:border-[#e5c158] whitespace-nowrap"
             >
               سایت
             </Link>
             <button
               type="button"
               onClick={() => void logout().then(() => navigate('/login'))}
-              className="min-h-[38px] px-2.5 sm:px-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error inline-flex items-center whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-2.5 sm:px-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error inline-flex items-center whitespace-nowrap shrink-0"
             >
               خروج
             </button>
@@ -503,13 +504,11 @@ export default function OwnerPanelPage() {
         </div>
       </header>
 
-      <div className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-gutter-lg items-start">
+      <div className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-3 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-gutter-lg items-start">
         <aside className="hidden lg:flex lg:col-span-3 flex-col gap-3 bg-surface-container-low border border-[#e5c158]/30 rounded-2xl p-3 sticky top-24">
-          <div className="px-3 py-2.5 rounded-xl bg-[#e5c158]/10 border border-[#e5c158]/35">
+          <div className="px-3 py-2 rounded-xl bg-[#e5c158]/10 border border-[#e5c158]/35 flex items-center justify-between gap-2">
             <p className="font-title text-title-sm text-[#f0d680] truncate">کنسول مالک اصلی</p>
-            <p className="font-label text-[11px] text-on-surface-variant truncate">
-              تمام امکانات سایت یکجا در این پنل
-            </p>
+            <span className="material-symbols-outlined text-[18px] text-[#f0d680]" aria-hidden="true">check</span>
           </div>
           {OWNER_NAV_GROUPS.map((group) => {
             const items = OWNER_NAV.filter((n) => n.category === group.id);
@@ -580,13 +579,18 @@ export default function OwnerPanelPage() {
           })}
         </aside>
 
-        <main id="main-content" className="lg:col-span-9 min-w-0 flex flex-col gap-4 lg:gap-gutter-lg">
+        <main id="main-content" className="lg:col-span-9 min-w-0 flex flex-col gap-3 lg:gap-gutter-lg">
           <PanelToolSearch
             items={buildOwnerToolItems()}
             onSelect={(id, item) =>
               navigate(item.to ?? (id === 'overview' ? PORTAL_ROUTES.owner : `${PORTAL_ROUTES.owner}/${id}`))
             }
           />
+          {loading && data && (
+            <p role="status" aria-live="polite" className="self-start px-3 py-1.5 rounded-full bg-primary/12 border border-primary/35 font-label text-label-sm text-primary">
+              ⏳ در حال به‌روزرسانی اطلاعات پنل مالک…
+            </p>
+          )}
           {notice && (
             <StatusAlert variant="success" message={notice} onDismiss={() => setNotice(null)} />
           )}
@@ -600,9 +604,9 @@ export default function OwnerPanelPage() {
                     <button
                       type="button"
                       onClick={() => void loadDashboard()}
-                      className="min-h-[34px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary shrink-0"
+                      className="min-h-[44px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary shrink-0"
                     >
-                      تلاش مجدد
+                      دوباره اطلاعات پنل را بگیر
                     </button>
                   )}
                 </div>
@@ -722,119 +726,106 @@ export default function OwnerPanelPage() {
 
               {/* 4. FEATURE FLAGS */}
               {activeSection === 'flags' && (
-                <section className="flex flex-col gap-gutter-md">
-                  <div>
-                    <h1 className="font-headline text-headline-md text-pearl">
-                      کلیدهای کنترل امکانات سایت
-                    </h1>
-                    <p className="font-body text-body-md text-on-surface-variant mt-1">
-                      از این بخش می‌توانید بخش آرایشگاه‌های زنانه، فروشگاه، نظرات و سایر امکانات سایت را بدون تغییر کد فعال یا غیرفعال کنید.
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
+                <section className="flex flex-col gap-3">
+                  <PanelHeading
+                    title="امکانات سایت"
+                    value={`${toFaDigits(data.featureFlags.filter((f) => f.is_enabled === 1).length)} فعال از ${toFaDigits(data.featureFlags.length)}`}
+                  />
+                  <SettingsGroup title="روشن و خاموش‌کردن بخش‌ها">
                     {data.featureFlags.map((flag) => {
                       const enabled = flag.is_enabled === 1;
-                      const isWomenFlag = flag.key === 'women_section';
                       return (
-                        <article
-                          key={flag.key}
-                          className={`bg-surface-container rounded-xl p-4 flex items-center justify-between gap-4 border ${
-                            isWomenFlag ? 'border-primary/45' : 'border-outline-variant'
-                          }`}
-                        >
-                          <div>
-                            <div className="flex items-center gap-2 flex-wrap">
-                              <h2 className="font-title text-title-md text-pearl">{flag.label_fa}</h2>
-                              {isWomenFlag && (
-                                <span className="font-label text-label-sm text-primary">
-                                  · تنظیم نسخه مردانه / زنانه
-                                </span>
-                              )}
-                            </div>
-                            <p className="font-body text-body-md text-on-surface-variant">{flag.description}</p>
-                            <span dir="ltr" className="font-label text-label-sm text-primary">
-                              {flag.key}
-                            </span>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => void handleToggleFlag(flag.key, enabled)}
-                            className={`min-h-[42px] px-4 rounded-xl font-label text-label-sm shrink-0 whitespace-nowrap ${
-                              enabled
-                                ? 'bg-primary text-on-primary'
-                                : 'bg-surface-container-low border border-outline text-on-surface-variant hover:border-primary hover:text-pearl'
+                        <div key={flag.key} className="ay-settings-row !px-3.5 !py-2.5 gap-2.5">
+                          <span className="min-w-0 flex-1">
+                            <span className="block font-label text-[14px] text-pearl">{flag.label_fa}</span>
+                            {flag.description && (
+                              <span className="block font-body text-[12px] leading-snug text-on-surface-variant line-clamp-2">
+                                {flag.description}
+                              </span>
+                            )}
+                          </span>
+                          <span
+                            className={`shrink-0 px-2 py-0.5 rounded-full font-label text-[11.5px] ${
+                              enabled ? 'bg-primary/15 text-primary' : 'bg-surface-container-low text-on-surface-variant'
                             }`}
                           >
-                            {enabled ? 'فعال (غیرفعال شود)' : 'غیرفعال (فعال شود)'}
+                            {enabled ? 'فعال' : 'غیرفعال'}
+                          </span>
+                          <button
+                            type="button"
+                            aria-pressed={enabled}
+                            onClick={() => void handleToggleFlag(flag.key, enabled)}
+                            className={`min-h-[44px] px-3 rounded-xl font-label text-label-sm shrink-0 whitespace-nowrap ${
+                              enabled
+                                ? 'bg-surface-container-low border border-error/40 text-error'
+                                : 'bg-primary text-on-primary'
+                            }`}
+                          >
+                            {enabled ? 'خاموش' : 'روشن'}
                           </button>
-                        </article>
+                        </div>
                       );
                     })}
-                  </div>
+                  </SettingsGroup>
                 </section>
               )}
 
               {/* 5. INTEGRATIONS */}
               {activeSection === 'integrations' && (
-                <section className="flex flex-col gap-gutter-md">
-                  <div>
-                    <h1 className="font-headline text-headline-md text-pearl">
-                      مدیریت درگاه پرداخت و سرویس‌های خارجی
-                    </h1>
-                    <p className="font-body text-body-md text-on-surface-variant">
-                      تا زمان تنظیم کلیدهای واقعی در تنظیمات کلودفلر، سرویس‌ها در حالت ایمن غیرفعال نگه داشته می‌شوند.
-                    </p>
-                  </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-                    {data.integrations.map((item) => (
-                      <article
-                        key={item.provider}
-                        className="bg-surface-container border border-outline-variant rounded-xl p-4 flex flex-col gap-3"
-                      >
-                        <div className="flex items-center justify-between">
-                          <h2 className="font-title text-title-md text-pearl">{item.display_name}</h2>
-                          <span dir="ltr" className="font-label text-label-sm text-primary">
-                            {item.provider}
-                          </span>
+                <section className="flex flex-col gap-3">
+                  <PanelHeading title="درگاه و سرویس‌های خارجی" />
+                  <SettingsGroup title="وضعیت هر سرویس">
+                    {data.integrations.map((item) => {
+                      const current =
+                        item.status === 'active'
+                          ? 'فعال'
+                          : item.status === 'pending_approval'
+                            ? 'در انتظار تأیید'
+                            : 'غیرفعال';
+                      return (
+                        <div key={item.provider} className="px-3.5 py-3 border-t border-outline-variant/60 first:border-t-0 flex flex-col gap-2">
+                          <div className="flex items-center justify-between gap-2 min-w-0">
+                            <h2 className="font-label text-[14px] text-pearl truncate">{item.display_name}</h2>
+                            <span className="ay-settings-value !mr-0 shrink-0 text-[12.5px]">{current}</span>
+                          </div>
+                          <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-surface-container-low border border-outline-variant" role="group" aria-label={`وضعیت ${item.display_name}`}>
+                            {(
+                              [
+                                { val: 'disabled', label: 'غیرفعال' },
+                                { val: 'pending_approval', label: 'در انتظار' },
+                                { val: 'active', label: 'فعال' },
+                              ] as const
+                            ).map((opt) => (
+                              <button
+                                key={opt.val}
+                                type="button"
+                                aria-pressed={item.status === opt.val}
+                                onClick={() => void handleUpdateIntegration(item.provider, opt.val)}
+                                className={`min-h-[44px] px-1 rounded-lg font-label text-label-sm ${
+                                  item.status === opt.val
+                                    ? 'bg-primary text-on-primary font-bold'
+                                    : 'text-on-surface-variant hover:text-pearl'
+                                }`}
+                              >
+                                {opt.label}
+                              </button>
+                            ))}
+                          </div>
                         </div>
-                        <div className="flex flex-wrap gap-2">
-                          {(
-                            [
-                              { val: 'disabled', label: 'غیرفعال' },
-                              { val: 'pending_approval', label: 'در انتظار تأیید' },
-                              { val: 'active', label: 'فعال (تأیید مالک)' },
-                            ] as const
-                          ).map((opt) => (
-                            <button
-                              key={opt.val}
-                              type="button"
-                              onClick={() => void handleUpdateIntegration(item.provider, opt.val)}
-                              className={`min-h-[36px] px-3 rounded-xl border font-label text-label-sm ${
-                                item.status === opt.val
-                                  ? 'bg-primary text-on-primary border-primary'
-                                  : 'bg-surface-container-low border-outline-variant text-on-surface-variant hover:border-primary'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                      </article>
-                    ))}
-                  </div>
+                      );
+                    })}
+                  </SettingsGroup>
                 </section>
               )}
 
               {/* 6. FINANCIAL LEDGER & COMMISSIONS */}
               {activeSection === 'ledger' && (
                 <section className="flex flex-col gap-gutter-md">
-                  <h1 className="font-headline text-headline-md text-pearl">
-                    دفتر کل مالی و تنظیم نرخ کمیسیون
-                  </h1>
+                  <PanelHeading title="دفتر کل و کمیسیون" value={`${toFaDigits(commissionRateInput)}٪ کمیسیون`} />
 
                   <form
                     onSubmit={handleSaveCommission}
-                    className="bg-surface-container border border-primary/35 rounded-xl p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4"
+                    className="bg-surface-container border border-primary/35 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-end justify-between gap-3"
                   >
                     <div className="flex-1 flex flex-col gap-2">
                       <label htmlFor="owner-comm-rate" className="font-title text-title-md text-pearl">
@@ -873,81 +864,76 @@ export default function OwnerPanelPage() {
                     </button>
                   </form>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-md">
-                    <div className="bg-surface-container border border-outline-variant rounded-xl p-4">
-                      <span className="text-label-sm text-on-surface-variant">مجموع فروش</span>
-                      <p className="font-title text-title-lg text-pearl tabular-nums mt-1">
-                        {formatToman(Number(data.stats.orders?.gross ?? 0))}
-                      </p>
-                    </div>
-                    <div className="bg-surface-container border border-outline-variant rounded-xl p-4">
-                      <span className="text-label-sm text-on-surface-variant">سهم خالص آرایشگاه‌یار</span>
-                      <p className="font-title text-title-lg text-primary tabular-nums mt-1">
-                        {formatToman(Number(data.stats.orders?.net_platform ?? 0))}
-                      </p>
-                    </div>
-                    <div className="bg-surface-container border border-outline-variant rounded-xl p-4">
-                      <span className="text-label-sm text-on-surface-variant">سهم قابل تسویه آرایشگاه‌ها</span>
-                      <p className="font-title text-title-lg text-pearl tabular-nums mt-1">
-                        {formatToman(Number(data.stats.orders?.seller_payout ?? 0))}
-                      </p>
-                    </div>
+                  <div className="grid grid-cols-3 gap-2">
+                    <PanelStat label="مجموع فروش" value={formatToman(Number(data.stats.orders?.gross ?? 0))} />
+                    <PanelStat label="سهم سایت" tone="text-primary" value={formatToman(Number(data.stats.orders?.net_platform ?? 0))} />
+                    <PanelStat label="قابل تسویه" value={formatToman(Number(data.stats.orders?.seller_payout ?? 0))} />
                   </div>
-                  <div className="bg-surface-container border border-outline-variant rounded-xl overflow-x-auto">
-                    <table className="w-full min-w-[640px] text-right text-body-md">
-                      <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm">
-                        <tr>
-                          <th className="p-3">نوع سند</th>
-                          <th className="p-3">مبلغ کل</th>
-                          <th className="p-3">کمیسیون</th>
-                          <th className="p-3">سهم سایت</th>
-                          <th className="p-3">سهم فروشنده</th>
-                          <th className="p-3">تاریخ</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-outline-variant tabular-nums">
-                        {ledgerRows.length === 0 && (
-                          <tr>
-                            <td colSpan={6} className="p-6 text-center text-on-surface-variant">
-                              هنوز سند مالی ثبت نشده است.
-                            </td>
-                          </tr>
-                        )}
+                  {ledgerRows.length === 0 ? (
+                    <p className="rounded-2xl border border-outline-variant bg-surface-container p-6 text-center text-on-surface-variant">
+                      هنوز سند مالی ثبت نشده است.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="flex flex-col gap-2 sm:hidden">
                         {ledgerRows.map((row) => (
-                          <tr key={row.id}>
-                            <td className="p-3 text-pearl">{row.note}</td>
-                            <td className="p-3 text-pearl">{formatToman(row.gross_amount)}</td>
-                            <td className="p-3 text-on-surface-variant">{formatToman(row.commission_amount)}</td>
-                            <td className="p-3 text-primary">{formatToman(row.net_platform_amount)}</td>
-                            <td className="p-3 text-pearl">{formatToman(row.seller_payout_amount)}</td>
-                            <td className="p-3 text-on-surface-variant">{formatJalaliDateTime(row.created_at)}</td>
-                          </tr>
+                          <article key={row.id} className="rounded-2xl border border-outline-variant bg-surface-container p-3.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <h2 className="font-label text-[14px] text-pearl min-w-0">{row.note}</h2>
+                              <span className="font-title text-title-sm text-primary tabular-nums shrink-0">
+                                {formatToman(row.net_platform_amount)}
+                              </span>
+                            </div>
+                            <dl className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 font-label text-[12px] tabular-nums">
+                              <div className="flex justify-between gap-2"><dt className="text-on-surface-variant">مبلغ کل</dt><dd className="text-pearl">{formatToman(row.gross_amount)}</dd></div>
+                              <div className="flex justify-between gap-2"><dt className="text-on-surface-variant">کمیسیون</dt><dd className="text-pearl">{formatToman(row.commission_amount)}</dd></div>
+                              <div className="flex justify-between gap-2"><dt className="text-on-surface-variant">سهم فروشنده</dt><dd className="text-pearl">{formatToman(row.seller_payout_amount)}</dd></div>
+                              <div className="flex justify-between gap-2"><dt className="text-on-surface-variant">تاریخ</dt><dd className="text-pearl">{formatJalaliDateTime(row.created_at)}</dd></div>
+                            </dl>
+                          </article>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
+                      </div>
+                      <div className="hidden sm:block bg-surface-container border border-outline-variant rounded-2xl overflow-x-auto">
+                        <table className="w-full min-w-[640px] text-right text-body-md">
+                          <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm">
+                            <tr>
+                              <th className="p-3">نوع سند</th><th className="p-3">مبلغ کل</th><th className="p-3">کمیسیون</th>
+                              <th className="p-3">سهم سایت</th><th className="p-3">سهم فروشنده</th><th className="p-3">تاریخ</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-outline-variant tabular-nums">
+                            {ledgerRows.map((row) => (
+                              <tr key={row.id} className="hover:bg-surface-container-low">
+                                <td className="p-3 text-pearl">{row.note}</td>
+                                <td className="p-3 text-pearl">{formatToman(row.gross_amount)}</td>
+                                <td className="p-3 text-on-surface-variant">{formatToman(row.commission_amount)}</td>
+                                <td className="p-3 text-primary">{formatToman(row.net_platform_amount)}</td>
+                                <td className="p-3 text-pearl">{formatToman(row.seller_payout_amount)}</td>
+                                <td className="p-3 text-on-surface-variant whitespace-nowrap">{formatJalaliDateTime(row.created_at)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  )}
                 </section>
               )}
 
               {/* 7. AUDIT LOGS & TELEGRAM */}
               {activeSection === 'audit' && (
                 <section className="flex flex-col gap-gutter-md">
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <h1 className="font-headline text-headline-md text-pearl">
-                      گزارش رویدادهای امنیتی و تلگرام
-                    </h1>
-                    <span className="font-label text-label-sm text-primary tabular-nums">
-                      {toFaDigits(data.stats.telegramUpdatesCount)} رویداد تلگرام ·{' '}
-                      {toFaDigits(data.telegramUsers.length)} کاربر تلگرام
-                    </span>
-                  </div>
+                  <PanelHeading
+                    title="رویدادهای امنیتی و تلگرام"
+                    value={`${toFaDigits(data.stats.telegramUpdatesCount)} رویداد · ${toFaDigits(data.telegramUsers.length)} کاربر`}
+                  />
 
                   <form onSubmit={handleSearchAuditLogs} className="flex flex-col sm:flex-row gap-2">
                     <input
                       type="search"
                       value={auditQuery}
                       onChange={(e) => setAuditQuery(e.target.value)}
-                      placeholder="جست‌وجو در عملیات، شناسه هدف یا جزئیات..."
+                      placeholder="جست‌وجوی رویداد…"
                       className="flex-1 min-h-[44px] px-3.5 bg-surface-container border border-outline-variant rounded-xl text-pearl font-body text-body-md focus:border-primary focus:outline-none"
                     />
                     <select
@@ -966,49 +952,55 @@ export default function OwnerPanelPage() {
                       type="submit"
                       className="min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-sm shrink-0"
                     >
-                      فیلتر گزارش‌ها
+                      فیلتر
                     </button>
                   </form>
 
-                  <div className="bg-surface-container border border-outline-variant rounded-xl overflow-x-auto">
-                    <table className="w-full min-w-[600px] text-right text-body-md">
-                      <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm">
-                        <tr>
-                          <th className="p-3">عملیات</th>
-                          <th className="p-3">نقش</th>
-                          <th className="p-3">هدف</th>
-                          <th className="p-3">آی‌پی</th>
-                          <th className="p-3">زمان</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-outline-variant">
-                        {(filteredAuditLogs ?? data.auditLogs).length === 0 && (
-                          <tr>
-                            <td colSpan={5} className="p-6 text-center text-on-surface-variant">
-                              رویدادی با این فیلتر یافت نشد.
-                            </td>
-                          </tr>
-                        )}
+                  {(filteredAuditLogs ?? data.auditLogs).length === 0 ? (
+                    <p className="rounded-2xl border border-outline-variant bg-surface-container p-6 text-center text-on-surface-variant">
+                      رویدادی با این فیلتر یافت نشد.
+                    </p>
+                  ) : (
+                    <>
+                      <div className="flex flex-col gap-2 sm:hidden">
                         {(filteredAuditLogs ?? data.auditLogs).map((log) => (
-                          <tr key={log.id}>
-                            <td className="p-3 text-primary font-label text-label-sm" dir="ltr">
-                              {log.action}
-                            </td>
-                            <td className="p-3 text-pearl">{ROLE_LABELS_FA[log.actor_role] || log.actor_role}</td>
-                            <td className="p-3 text-on-surface-variant" dir="ltr">
-                              {log.target_type} {log.target_id ? `(${log.target_id.slice(-6)})` : ''}
-                            </td>
-                            <td className="p-3 text-on-surface-variant tabular-nums" dir="ltr">
-                              {log.ip_address || '—'}
-                            </td>
-                            <td className="p-3 text-on-surface-variant tabular-nums">
+                          <article key={log.id} className="rounded-2xl border border-outline-variant bg-surface-container p-3.5">
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="font-label text-label-sm text-primary break-all" dir="ltr">{log.action}</span>
+                              <span className="shrink-0 px-2 py-0.5 rounded-full bg-surface-container-low font-label text-[11.5px] text-pearl">
+                                {ROLE_LABELS_FA[log.actor_role] || log.actor_role}
+                              </span>
+                            </div>
+                            <p className="mt-1.5 font-label text-[12px] text-on-surface-variant tabular-nums">
                               {formatJalaliDateTime(log.created_at)}
-                            </td>
-                          </tr>
+                              {log.ip_address ? <span dir="ltr"> · {log.ip_address}</span> : null}
+                            </p>
+                            <p className="font-label text-[12px] text-on-surface-variant break-all" dir="ltr">
+                              {log.target_type} {log.target_id ? `(${log.target_id.slice(-6)})` : ''}
+                            </p>
+                          </article>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
+                      </div>
+                      <div className="hidden sm:block bg-surface-container border border-outline-variant rounded-2xl overflow-x-auto">
+                        <table className="w-full min-w-[600px] text-right text-body-md">
+                          <thead className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant font-label text-label-sm">
+                            <tr><th className="p-3">عملیات</th><th className="p-3">نقش</th><th className="p-3">هدف</th><th className="p-3">آی‌پی</th><th className="p-3">زمان</th></tr>
+                          </thead>
+                          <tbody className="divide-y divide-outline-variant">
+                            {(filteredAuditLogs ?? data.auditLogs).map((log) => (
+                              <tr key={log.id} className="hover:bg-surface-container-low">
+                                <td className="p-3 text-primary font-label text-label-sm" dir="ltr">{log.action}</td>
+                                <td className="p-3 text-pearl">{ROLE_LABELS_FA[log.actor_role] || log.actor_role}</td>
+                                <td className="p-3 text-on-surface-variant" dir="ltr">{log.target_type} {log.target_id ? `(${log.target_id.slice(-6)})` : ''}</td>
+                                <td className="p-3 text-on-surface-variant tabular-nums" dir="ltr">{log.ip_address || '—'}</td>
+                                <td className="p-3 text-on-surface-variant tabular-nums whitespace-nowrap">{formatJalaliDateTime(log.created_at)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </>
+                  )}
                 </section>
               )}
             </>
@@ -1026,13 +1018,13 @@ export default function OwnerPanelPage() {
         >
           <form
             onSubmit={handleCreateAdmin}
-            className="w-full max-w-3xl bg-surface-container border border-outline rounded-2xl p-gutter-lg flex flex-col gap-4 my-8 max-h-[90dvh] overflow-y-auto"
+            className="w-full max-w-3xl bg-surface-container border border-outline rounded-2xl p-4 sm:p-gutter-lg flex flex-col gap-3 my-4 sm:my-8 max-h-[90dvh] overflow-y-auto"
           >
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-outline-variant">
               <div>
                 <h2 className="font-title text-title-lg text-pearl">افزودن مدیر جدید و تعیین دسترسی</h2>
                 <p className="font-body text-body-sm text-on-surface-variant">
-                  مشخصات مدیر را وارد کنید، بخش مدیریتی را بزنید تا مجوزها خودکار انتخاب شوند و در صورت نیاز تغییرشان دهید.
+                  بخش مدیریتی را انتخاب کنید تا مجوزها خودکار بیایند.
                 </p>
               </div>
               <button
@@ -1125,14 +1117,14 @@ export default function OwnerPanelPage() {
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                className="min-h-[42px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md"
+                className="min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md"
               >
-                انصراف
+                مدیر ساخته نشود
               </button>
               <button
                 type="submit"
                 disabled={savingAdmin}
-                className="min-h-[42px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-50"
+                className="min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-50"
               >
                 {savingAdmin ? 'در حال ایجاد حساب...' : 'ثبت و ایجاد مدیر'}
               </button>
@@ -1149,14 +1141,14 @@ export default function OwnerPanelPage() {
           aria-modal="true"
           aria-label="ویرایش بخش و مجوزهای مدیر"
         >
-          <div className="w-full max-w-3xl bg-surface-container border border-outline rounded-2xl p-gutter-lg flex flex-col gap-4 my-8 max-h-[90dvh] overflow-y-auto">
+          <div className="w-full max-w-3xl bg-surface-container border border-outline rounded-2xl p-4 sm:p-gutter-lg flex flex-col gap-3 my-4 sm:my-8 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-outline-variant">
               <div>
                 <h2 className="font-title text-title-lg text-pearl">
                   تنظیم بخش و مجوزهای {editingAdmin?.full_name || 'مدیر'}
                 </h2>
                 <p className="font-body text-body-sm text-on-surface-variant">
-                  بخش مدیریتی جدید را انتخاب کنید یا تیک مجوزها را به‌صورت دستی تغییر دهید.
+                  بخش یا مجوزها را تغییر دهید.
                 </p>
               </div>
               <button
@@ -1181,15 +1173,15 @@ export default function OwnerPanelPage() {
               <button
                 type="button"
                 onClick={() => setEditingAdminId(null)}
-                className="min-h-[42px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md"
+                className="min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md"
               >
-                انصراف
+                مجوزها تغییر نکند
               </button>
               <button
                 type="button"
                 disabled={savingAdmin}
                 onClick={() => void handleSavePermissions()}
-                className="min-h-[42px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-50"
+                className="min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-50"
               >
                 {savingAdmin ? 'در حال ذخیره...' : 'ذخیره تغییرات مجوزها'}
               </button>
@@ -1221,7 +1213,6 @@ export default function OwnerPanelPage() {
         />
       )}
 
-      {/* Mobile Slide-Up Menu Drawer (Categorized) */}
       {mobileMenuOpen && (
         <div
           className="lg:hidden fixed inset-0 z-50 bg-surface/80 backdrop-blur-sm flex items-end"
@@ -1230,57 +1221,50 @@ export default function OwnerPanelPage() {
           aria-label="فهرست کامل بخش‌های پنل مالک"
           onClick={() => setMobileMenuOpen(false)}
         >
-          <div
-            className="w-full bg-surface-container border-t border-outline rounded-t-2xl p-4 flex flex-col gap-3 max-h-[82dvh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-2 border-b border-outline-variant">
-              <span className="font-title text-title-md text-pearl">بخش‌های کنسول مالک</span>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                className="min-h-[44px] px-3 rounded-xl text-on-surface-variant hover:text-pearl"
-              >
-                بستن
-              </button>
-            </div>
-            {OWNER_NAV_GROUPS.map((group) => (
-              <div key={group.id} className="flex flex-col gap-1.5">
-                <span className="font-label text-label-sm text-on-surface-variant px-1">
-                  {group.title}
-                </span>
-                <div className="grid grid-cols-2 gap-2">
-                  {OWNER_NAV.filter((n) => n.category === group.id).map((item) => {
-                    const active = activeSection === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => {
-                          setMobileMenuOpen(false);
-                          navigate(
-                            item.id === 'overview'
-                              ? PORTAL_ROUTES.owner
-                              : `${PORTAL_ROUTES.owner}/${item.id}`
-                          );
-                        }}
-                        className={`min-h-[46px] px-3 rounded-xl font-label text-label-sm flex items-center gap-2 text-right border ${
-                          active
-                            ? 'bg-primary/15 border-primary text-primary'
-                            : 'bg-surface-container-low border-outline-variant text-pearl'
-                        }`}
-                      >
-                        {item.id === 'seo' ? <GoogleLogo size={18} /> : (
-                          <span className="material-symbols-outlined text-title-sm shrink-0" aria-hidden="true">{item.icon}</span>
-                        )}
-                        <span className="truncate">{item.shortLabel}</span>
-                      </button>
+          <PanelMobileMenu
+            title="بخش‌های کنسول مالک"
+            onClose={() => setMobileMenuOpen(false)}
+            onLogout={() => void logout().then(() => navigate('/login'))}
+            groups={OWNER_NAV_GROUPS.map((group) => ({
+              title: group.title,
+              items: OWNER_NAV.filter((n) => n.category === group.id).map((item) => {
+                const badgeCount =
+                  item.id === 'admins'
+                    ? data?.admins.length
+                    : item.id === 'supervision'
+                      ? data?.salonsOverview?.length
+                      : item.id === 'users'
+                        ? data?.customersOverview?.length
+                        : item.id === 'partners'
+                          ? pendingPartnersCount
+                          : item.id === 'orders'
+                            ? pendingOrdersCount
+                            : item.id === 'support'
+                              ? openSupportCount
+                              : item.id === 'flags'
+                                ? data?.featureFlags.filter((f) => f.is_enabled === 1).length
+                                : undefined;
+                return {
+                  id: item.id,
+                  label: item.shortLabel,
+                  icon: item.icon,
+                  active: activeSection === item.id,
+                  value:
+                    typeof badgeCount === 'number' && badgeCount > 0
+                      ? toFaDigits(badgeCount)
+                      : undefined,
+                  onClick: () => {
+                    setMobileMenuOpen(false);
+                    navigate(
+                      item.id === 'overview'
+                        ? PORTAL_ROUTES.owner
+                        : `${PORTAL_ROUTES.owner}/${item.id}`
                     );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
+                  },
+                };
+              }),
+            }))}
+          />
         </div>
       )}
 
@@ -1303,8 +1287,9 @@ export default function OwnerPanelPage() {
                       : `${PORTAL_ROUTES.owner}/${item.id}`
                   )
                 }
-                className={`min-h-[44px] px-1 rounded-xl font-label text-[11px] flex flex-col items-center justify-center gap-0.5 ${
-                  active ? 'text-primary bg-primary/15' : 'text-on-surface-variant'
+                aria-current={active ? 'page' : undefined}
+                className={`min-h-[52px] px-1 rounded-2xl font-label text-[11px] flex flex-col items-center justify-center gap-0.5 ${
+                  active ? 'bg-primary text-on-primary font-bold' : 'text-on-surface-variant'
                 }`}
               >
                 <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
@@ -1317,9 +1302,14 @@ export default function OwnerPanelPage() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className={`min-h-[44px] px-1 rounded-xl font-label text-[11px] flex flex-col items-center justify-center gap-0.5 ${
+            aria-current={
               !['overview', 'supervision', 'orders', 'support'].includes(activeSection)
-                ? 'text-primary bg-primary/15'
+                ? 'page'
+                : undefined
+            }
+            className={`min-h-[52px] px-1 rounded-2xl font-label text-[11px] flex flex-col items-center justify-center gap-0.5 ${
+              !['overview', 'supervision', 'orders', 'support'].includes(activeSection)
+                ? 'bg-primary text-on-primary font-bold'
                 : 'text-on-surface-variant'
             }`}
           >

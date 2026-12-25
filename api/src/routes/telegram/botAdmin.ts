@@ -8,7 +8,7 @@ import {
 import { checkRateLimit, writeAuditLog } from '../../security';
 import { sendTelegramMessage } from '../../payments';
 import type { AppContext } from '../../types';
-import { reply, cachedCardSettings } from './shared';
+import { reply, errorReply, cachedCardSettings } from './shared';
 
 /** The single bot owner (registered numeric id), never a manager/support. */
 export async function isBotAdmin(c: AppContext, telegramUserId: string): Promise<boolean> {
@@ -40,8 +40,8 @@ export async function reviewReceipt(
       id: string; order_group_id: string; telegram_user_id: string;
       status: string; order_code: string;
     }>();
-  if (!receipt) return 'رسید یافت نشد.';
-  if (receipt.status !== 'pending') return 'این رسید قبلاً بررسی شده است.';
+  if (!receipt) return 'پرداخت تأیید نشد؛ رسید یافت نشد.';
+  if (receipt.status !== 'pending') return 'بررسی تازه‌ای انجام نشد؛ این رسید قبلاً بررسی شده است.';
 
   // Same guarded path as the site panel: payable check, conditional
   // transition, audit fields. Reviewer site-user id when linked.
@@ -61,8 +61,8 @@ export async function reviewReceipt(
   );
   if (!result.ok) {
     return result.error === 'order_not_payable'
-      ? 'این سفارش لغو یا منقضی شده است و رسید آن قابل تأیید نیست؛ در صورت واریز واقعی، مبلغ باید به مشتری برگردانده شود.'
-      : 'این رسید قبلاً بررسی شده است.';
+      ? 'پرداخت تأیید نشد؛ این سفارش لغو یا منقضی شده است. اگر واریز واقعی انجام شده، مبلغ باید به مشتری برگردانده شود.'
+      : 'بررسی تازه‌ای انجام نشد؛ این رسید قبلاً بررسی شده است.';
   }
   await writeAuditLog(c, {
     actorUserId: adminLink?.linked_user_id ?? null,
@@ -104,14 +104,14 @@ export async function reviewReceipt(
         `پرداخت سفارش ${receipt.order_code} تأیید شد و سفارش در حال آماده‌سازی است.`
       );
     }
-    return `پرداخت سفارش ${receipt.order_code} تأیید شد. ✅`;
+    return `پرداخت سفارش ${receipt.order_code} تأیید شد و سفارش در مسیر آماده‌سازی قرار گرفت.`;
   }
   await sendTelegramMessage(
     c.env,
     receipt.telegram_user_id,
-    `رسید سفارش ${receipt.order_code} تأیید نشد. لطفاً رسید صحیح واریز را دوباره ارسال کنید یا با پشتیبانی در تماس باشید.`
+    `⛔ رسید سفارش ${receipt.order_code} رد شد و پرداخت تأیید نشد. رسید صحیح واریز را دوباره بفرستید یا با پشتیبانی در تماس باشید.`
   );
-  return `رسید سفارش ${receipt.order_code} رد شد.`;
+  return `رسید سفارش ${receipt.order_code} رد شد و مشتری از رد آن باخبر شد.`;
 }
 
 export const REQUIRED_CHANNEL = '@arayeshgahyar';
@@ -207,24 +207,24 @@ export async function channelGate(
 ): Promise<Response | null> {
   if (explicitCheck &&
       !(await checkRateLimit(c, 'telegram_channel_check', telegramUserId, 5, 60))) {
-    return reply(c, chatId,
-      '⏳ بررسی عضویت چند بار انجام شد؛ یک دقیقه صبر کنید، عضویت واقعی در کانال را کامل کنید و دوباره دکمه بررسی را بزنید.',
+    return errorReply(c, chatId,
+      'عضویت شما هنوز بررسی نشد؛ بررسی چند بار انجام شده است. یک دقیقه صبر کنید، عضویت واقعی در کانال را کامل کنید و دوباره «عضو شدم، بررسی کن» را بزنید.',
       { inline_keyboard: [
         [{ text: '📣 عضویت در کانال رسمی', style: 'primary', url: REQUIRED_CHANNEL_URL }],
         [{ text: '✅ عضو شدم، بررسی کن', style: 'success', callback_data: 'channel_check' }],
-      ] }, undefined, { fresh: true });
+      ] });
   }
   const membership = await checkChannelMembership(c, telegramUserId, explicitCheck);
   if (membership.state === 'member') return null;
   const text = membership.state === 'unavailable'
-    ? '⚠️ بررسی عضویت کانال موقتاً ممکن نیست؛ برای امنیت فعلاً ورود بسته است. کمی بعد دوباره بررسی کنید. مالک از این مشکل باخبر شد.'
-    : '📣 برای استفاده از ربات، ابتدا در کانال رسمی آرایشگاه‌یار عضو شوید.\n\nعضویت واقعاً از تلگرام بررسی می‌شود؛ فقط زدن دکمه کافی نیست.';
-  return reply(c, chatId, text, {
+    ? 'ورود به ربات انجام نشد؛ بررسی عضویت کانال موقتاً ممکن نیست و برای امنیت ورود بسته است. کمی بعد دوباره «عضو شدم، بررسی کن» را بزنید؛ مالک از این مشکل باخبر شد.'
+    : 'ورود به ربات انجام نشد؛ ابتدا در کانال رسمی آرایشگاه‌یار عضو شوید، بعد «عضو شدم، بررسی کن» را بزنید. عضویت واقعاً از تلگرام بررسی می‌شود و فقط زدن دکمه کافی نیست.';
+  return errorReply(c, chatId, text, {
     inline_keyboard: [
       [{ text: '📣 عضویت در کانال رسمی', style: 'primary', url: REQUIRED_CHANNEL_URL }],
       [{ text: '✅ عضو شدم، بررسی کن', style: 'success', callback_data: 'channel_check' }],
     ],
-  }, undefined, { fresh: true });
+  });
 }
 
 /** Distinct owner panel: full bot control, visible to the owner only. */

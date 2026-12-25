@@ -499,24 +499,25 @@ export function PartnerApplicationsPanel({
                   {confirmRejectId === appId && (
                     <div className="ay-alert ay-alert-error flex-wrap items-center justify-between gap-3">
                       <span className="font-label text-label-sm">
-                        آیا از رد کردن درخواست سالن «{String(req.salon_name)}» مطمئن هستید؟ متن بالا به‌عنوان دلیل رد ثبت می‌شود.
+                        می‌خواهید درخواست سالن «{String(req.salon_name)}» را رد کنید؟ متن بالا به‌عنوان دلیل رد برای متقاضی ثبت می‌شود.
                       </span>
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           disabled={isBusy}
                           onClick={() => void handleReject(appId)}
-                          className="min-h-[36px] px-4 rounded-lg bg-[#e11d48] text-white font-label text-label-sm font-semibold hover:bg-[#be123c] transition-colors disabled:opacity-50"
+                          className="min-h-[44px] px-4 rounded-xl bg-[#e11d48] text-white font-label text-label-sm font-semibold hover:bg-[#be123c] transition-colors disabled:opacity-50"
+                          aria-busy={isBusy}
                         >
-                          تأیید رد درخواست
+                          {isBusy ? 'در حال ردکردن درخواست…' : 'ردکردن درخواست سالن'}
                         </button>
                         <button
                           type="button"
                           disabled={isBusy}
                           onClick={() => setConfirmRejectId(null)}
-                          className="min-h-[36px] px-3 rounded-lg bg-surface-container border border-outline text-pearl font-label text-label-sm"
+                          className="min-h-[44px] px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm"
                         >
-                          انصراف
+                          درخواست رد نشود
                         </button>
                       </div>
                     </div>

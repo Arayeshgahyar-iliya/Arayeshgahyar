@@ -36,6 +36,8 @@ import {
   FREE_SHIPPING_FROM_TOMAN,
   reply,
   confirmationReply,
+  errorReply,
+  processingNotice,
   faNum,
   cachedCardSettings,
   IRAN_PROVINCES,
@@ -110,7 +112,7 @@ export function provinceKeyboard(): ReplyMarkup {
       text: name, callback_data: `prov:${i + j}`,
     })));
   }
-  rows.push([{ text: 'انصراف', callback_data: 'menu' }]);
+  rows.push([{ text: 'انصراف از ثبت سفارش', callback_data: 'menu' }]);
   return { inline_keyboard: rows };
 }
 
@@ -133,7 +135,7 @@ export async function startCheckout(
     }>();
   if (p && p.delivery_type !== 'physical') quantity = 1;
   if (!p || (p.delivery_type === 'physical' && p.stock_qty < quantity)) {
-    return reply(c, chatId, 'موجودی این محصول برای تعداد انتخابی کافی نیست.', mainMenu(c), callbackQueryId);
+    return errorReply(c, chatId, 'ثبت سفارش شروع نشد؛ موجودی این محصول برای تعداد انتخابی کافی نیست.', mainMenu(c), callbackQueryId);
   }
   return beginCheckoutFlow(c, chatId, telegramUserId,
     { mode: 'single', productId, quantity },
@@ -178,7 +180,7 @@ export async function beginCheckoutFlow(
   }
   if (!hasPhysical && !hasService) {
     return createBotOrder(c, chatId, telegramUserId, user.display_name ?? '', user.phone,
-      'تحویل دیجیتال', state);
+      'تحویل دیجیتال', state, '', callbackQueryId);
   }
   if (hasPhysical) {
     await setState(c, telegramUserId, { ...state, step: 'awaiting_province' });
@@ -190,7 +192,7 @@ export async function beginCheckoutFlow(
           ...saved.map((a) => [{ text: `${a.title} — ${a.address.slice(0, 40)}`,
             callback_data: `addr:${a.id}` }]),
           [{ text: 'نشانی جدید', callback_data: 'newaddr' }],
-          [{ text: 'انصراف', callback_data: 'menu' }],
+          [{ text: 'انصراف از ثبت سفارش', callback_data: 'menu' }],
         ] }, callbackQueryId);
     }
     return reply(c, chatId, `${summary}\n\nاستان تحویل را انتخاب کنید:`,
@@ -198,8 +200,8 @@ export async function beginCheckoutFlow(
   }
   await setState(c, telegramUserId, { ...state, step: 'awaiting_details' });
   return reply(c, chatId,
-    `${summary}\n\nجزئیات موردنیاز برای انجام خدمت را بنویسید و بفرستید. برای انصراف /cancel را بزنید.`,
-    undefined, callbackQueryId);
+    `${summary}\n\nجزئیات موردنیاز برای انجام خدمت را بنویسید و بفرستید.`,
+    { inline_keyboard: [[{ text: 'انصراف از ثبت سفارش', callback_data: 'menu' }]] }, callbackQueryId);
 }
 
 export async function createBotOrder(
@@ -210,8 +212,10 @@ export async function createBotOrder(
   phone: string,
   address: string,
   state: BotState,
-  details = ''
+  details = '',
+  callbackQueryId?: string
 ) {
+  await processingNotice(c, chatId, 'ثبت سفارش و رزرو موجودی', callbackQueryId);
   if (!customerName.trim()) customerName = 'کاربر تلگرام';
   const pendingCount = await c.env.DB.prepare(
     `SELECT COUNT(DISTINCT g.id) AS n FROM order_groups g
@@ -222,9 +226,9 @@ export async function createBotOrder(
   ).bind(telegramUserId).first<{ n: number }>();
   if ((pendingCount?.n ?? 0) >= 3) {
     await setState(c, telegramUserId, {});
-    return reply(c, chatId,
-      'شما چند سفارش پرداخت‌نشده دارید. ابتدا از «سفارش‌های من» آن‌ها را پرداخت کنید، سپس سفارش جدید ثبت کنید.',
-      mainMenu(c));
+    return errorReply(c, chatId,
+      'سفارش تازه ثبت نشد؛ چند سفارش پرداخت‌نشده دارید. اول از «سفارش‌های من» آن‌ها را پرداخت کنید، سپس سفارش تازه ثبت کنید.',
+      mainMenu(c), callbackQueryId);
   }
 
   // Resolve the item list server-side; prices/stock are never trusted
@@ -238,7 +242,7 @@ export async function createBotOrder(
       : [{ productId: state.productId ?? '', quantity: Math.max(1, Math.min(50, Math.floor(state.quantity ?? 1))) }];
   if (!wanted.length) {
     await setState(c, telegramUserId, {});
-    return reply(c, chatId, 'سبد خرید شما خالی است.', mainMenu(c));
+    return errorReply(c, chatId, 'سفارش ثبت نشد؛ سبد خرید شما خالی است.', mainMenu(c), callbackQueryId);
   }
   const products: Array<{ p: ProductRow; quantity: number }> = [];
   for (const w of wanted) {
@@ -250,7 +254,7 @@ export async function createBotOrder(
     ).bind(w.productId).first<ProductRow>();
     if (!p) {
       await setState(c, telegramUserId, {});
-      return reply(c, chatId, 'یکی از محصولات سبد دیگر در دسترس نیست؛ سبد را بررسی کنید.', mainMenu(c));
+      return errorReply(c, chatId, 'سفارش ثبت نشد؛ یکی از محصولات سبد دیگر در دسترس نیست. آن را از سبد حذف کنید و دوباره تلاش کنید.', mainMenu(c), callbackQueryId);
     }
     products.push({ p, quantity: p.delivery_type === 'physical' ? w.quantity : 1 });
   }
@@ -265,7 +269,7 @@ export async function createBotOrder(
     ).bind(JSON.stringify({ ...state, step: 'processing', at: Date.now() }), nowUtcIso(),
       telegramUserId, state.checkoutNonce).run();
     if (claim.meta.changes !== 1) {
-      return reply(c, chatId, '⏳ این سفارش در حال ثبت است؛ لطفاً صبر کنید و دوباره کلیک نکنید.', mainMenu(c));
+      return reply(c, chatId, '⏳ سفارش شما در حال ثبت است؛ دوباره کلیک نکنید تا سفارش تکراری ساخته نشود. نتیجه همین پایین چت می‌آید.', mainMenu(c), callbackQueryId, { fresh: true });
     }
   }
   const now = nowUtcIso();
@@ -280,8 +284,8 @@ export async function createBotOrder(
       const attemptIds = [`tg:${telegramUserId}`];
       if (!(await discountAttemptsAllowed(c, attemptIds))) {
         await setState(c, telegramUserId, {});
-        return reply(c, chatId,
-          'تلاش‌های ناموفق زیادی برای کد تخفیف ثبت شده است؛ کمی بعد دوباره تلاش کنید.',
+        return errorReply(c, chatId,
+          'سفارش ثبت نشد؛ تلاش‌های ناموفق زیادی برای کد تخفیف ثبت شده است. کمی بعد دوباره تلاش کنید.',
           { inline_keyboard: [
             [{ text: 'حذف کد تخفیف', callback_data: 'discountdel' },
              { text: 'سبد خرید', callback_data: 'cart' }],
@@ -310,8 +314,8 @@ export async function createBotOrder(
         if (err instanceof DiscountError) {
           await recordFailedDiscountAttempt(c, attemptIds);
           await setState(c, telegramUserId, {});
-          return reply(c, chatId,
-            `️ ${err.message}\nسفارش ثبت نشد. کد تخفیف را حذف کنید یا سبد را اصلاح کنید و دوباره تلاش کنید.`,
+          return errorReply(c, chatId,
+            `سفارش ثبت نشد؛ ${err.message} کد تخفیف را حذف کنید یا سبد را اصلاح کنید و دوباره تلاش کنید.`,
             { inline_keyboard: [
               [{ text: 'حذف کد تخفیف', callback_data: 'discountdel' },
                { text: 'سبد خرید', callback_data: 'cart' }],
@@ -447,10 +451,10 @@ export async function createBotOrder(
       ).bind(l.p.id).first<{ stock_qty: number; is_active: number; deleted_at: string | null }>()
         .catch(() => null);
       if (!fresh || fresh.is_active !== 1 || fresh.deleted_at || fresh.stock_qty < l.quantity) {
-        return reply(c, chatId, `موجودی «${l.p.name}» هم‌اکنون کافی نیست؛ کاربر دیگری همین لحظه آن را رزرو کرد. سفارش شما ثبت نشد و مبلغی کم نشد.`, mainMenu(c));
+        return errorReply(c, chatId, `سفارش ثبت نشد؛ موجودی «${l.p.name}» هم‌اکنون کافی نیست و کاربر دیگری همین لحظه آن را رزرو کرد. مبلغی از شما کم نشد.`, mainMenu(c), callbackQueryId);
       }
     }
-    return reply(c, chatId, 'ثبت سفارش انجام نشد؛ موجودی کم نشد و کد تخفیف برگردانده شد. لطفاً دوباره تلاش کنید.', mainMenu(c));
+    return errorReply(c, chatId, 'سفارش ثبت نشد؛ موجودی کم نشد، کد تخفیف برگردانده شد و مبلغی کم نشد. دوباره تلاش کنید.', mainMenu(c), callbackQueryId);
   }
 
   await writeAuditLog(c, {
@@ -472,7 +476,7 @@ export async function createBotOrder(
   if (adminChat && adminChat !== telegramUserId) {
     await sendTelegramMessage(c.env, adminChat,
       `سفارش جدید ${lines[0].orderCode} — ${faNum(total)} تومان (${faNum(lines.length)} قلم)`,
-      { inline_keyboard: [[{ text: 'سفارش‌های در انتظار', callback_data: 'adm_orders' }]] }
+      { inline_keyboard: [[{ text: '🚚 سفارش‌های در انتظار ارسال', style: 'primary', callback_data: 'adm_orders' }]] }
     ).catch(() => undefined);
   }
   const summary = [
@@ -490,9 +494,9 @@ export async function createBotOrder(
     const payment = await createPaymentForOrderGroup(c.env.DB, c.env, groupId, 'telegram_bot');
     if (payment.ok && payment.payUrl) {
       await setState(c, telegramUserId, {});
-      return confirmationReply(c, chatId, `${summary}\n\nبرای پرداخت روی دکمه زیر بزنید:`, {
+      return confirmationReply(c, chatId, `${summary}\n\nبرای پرداخت سفارش روی دکمه زیر بزنید:`, {
         inline_keyboard: [
-          [{ text: 'پرداخت آنلاین', url: payment.payUrl }],
+          [{ text: 'پرداخت آنلاین سفارش', url: payment.payUrl }],
           [{ text: 'سفارش‌های من', callback_data: 'myorders' }],
         ],
       });
@@ -505,6 +509,6 @@ export async function createBotOrder(
   }
   await setState(c, telegramUserId, {});
   return confirmationReply(c, chatId,
-    `${summary}\n\nپرداخت آنلاین در این ربات هنوز فعال نیست؛ کد سفارش را نگه دارید و برای هماهنگی پرداخت از بخش «تماس با ما» در سایت اقدام کنید.`,
+    `${summary}\n\nپرداخت در این ربات هنوز فعال نیست؛ سفارش ثبت شده است. کد سفارش را نگه دارید و برای هماهنگی پرداخت از بخش «تماس با ما» در سایت اقدام کنید.`,
     mainMenu(c));
 }

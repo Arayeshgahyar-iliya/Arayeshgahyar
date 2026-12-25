@@ -19,6 +19,8 @@ import {
   normalizePhone,
   reply,
   confirmationReply,
+  errorReply,
+  processingNotice,
   faNum,
   cachedCardSettings,
   PHONE_RE,
@@ -39,12 +41,12 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
       const mime = String(doc.mime_type ?? '');
       const size = Number(doc.file_size ?? 0);
       if (!['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(mime) || (size > 0 && size > 10 * 1024 * 1024)) {
-        return reply(c, chatId, 'فقط عکس (JPG/PNG/WebP) یا PDF حداکثر ۱۰ مگابایت برای پشتیبانی قابل قبول است.', mainMenu(c));
+        return errorReply(c, chatId, 'پیام پشتیبانی ثبت نشد؛ فقط عکس (JPG/PNG/WebP) یا PDF حداکثر ۱۰ مگابایت پذیرفته می‌شود.', mainMenu(c));
       }
     }
     if (!(await checkRateLimit(c, 'support_ticket', telegramUserId, 5, 3600))) {
       await setState(c, telegramUserId, {});
-      return reply(c, chatId, 'تعداد تیکت‌های پشتیبانی شما زیاد است؛ کمی بعد دوباره تلاش کنید.', mainMenu(c));
+      return errorReply(c, chatId, 'پیام پشتیبانی ثبت نشد؛ تعداد تیکت‌های شما زیاد است. کمی بعد دوباره تلاش کنید.', mainMenu(c));
     }
     const file = sizes?.length ? sizes[sizes.length - 1] : doc;
     const ticketCode = await generateUniqueCode(c.env.DB, 'support_tickets.ticket_code', 'T', 1, 8);
@@ -70,10 +72,10 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
         c.env,
         card.telegramAdminChatId,
         `تیکت پشتیبانی جدید ${ticketCode} از کاربر ${telegramUserId}`,
-        { inline_keyboard: [[{ text: 'مشاهده تیکت‌ها', callback_data: 'adm_tickets' }]] }
+        { inline_keyboard: [[{ text: '💬 مشاهده تیکت‌ها', style: 'primary', callback_data: 'adm_tickets' }]] }
       );
     }
-    return confirmationReply(c, chatId, `پیام شما ثبت شد. کد پیگیری پشتیبانی: ${ticketCode}`, mainMenu(c));
+    return confirmationReply(c, chatId, `پیام پشتیبانی شما ثبت شد. کد پیگیری: ${ticketCode}؛ پاسخ همین‌جا می‌آید.`, mainMenu(c));
   }
 
 
@@ -86,6 +88,7 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
       ? document
       : null;
   if (receiptFile?.file_id && receiptFile?.file_unique_id) {
+    await processingNotice(c, chatId, 'بررسی عکس رسید و ثبت آن برای بررسی پرداخت');
     let groupId = state.step === 'awaiting_receipt' ? state.groupId : undefined;
     if (!groupId) {
       const latest = await c.env.DB.prepare(
@@ -101,7 +104,7 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
       groupId = latest?.id;
     }
     if (!groupId) {
-      return reply(c, chatId, 'سفارش پرداخت‌نشده‌ای برای ثبت رسید پیدا نشد.', mainMenu(c));
+      return errorReply(c, chatId, 'رسید ثبت نشد؛ سفارش پرداخت‌نشده‌ای برای این رسید پیدا نشد.', mainMenu(c));
     }
     const owned = await c.env.DB.prepare(
       `SELECT g.total_amount, g.payment_status,
@@ -115,12 +118,12 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
       .bind(groupId, telegramUserId)
       .first<{ total_amount: number; payment_status: string; order_code: string }>();
     if (!owned || owned.payment_status === 'paid') {
-      return reply(c, chatId, 'این سفارش قبلاً پرداخت شده یا یافت نشد.', mainMenu(c));
+      return errorReply(c, chatId, 'رسید ثبت نشد؛ این سفارش قبلاً پرداخت شده یا یافت نشد.', mainMenu(c));
     }
     const payableReceipt = await getPayableGroup(c.env.DB, groupId);
     if (!payableReceipt?.payable) {
       await setState(c, telegramUserId, {});
-      return reply(c, chatId, 'مهلت پرداخت این سفارش گذشته یا سفارش لغو شده است؛ رسید برای آن ثبت نمی‌شود.', mainMenu(c));
+      return errorReply(c, chatId, 'رسید ثبت نشد؛ مهلت پرداخت این سفارش گذشته یا سفارش لغو شده است.', mainMenu(c));
     }
     // Receipt is an image only: genuine PNG/JPG/WebP, verified by content
     // on the server below. PDF/document/executable/fake files are rejected.
@@ -128,11 +131,11 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
       const mime = String(document.mime_type ?? '');
       const size = Number(document.file_size ?? 0);
       if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime) || size <= 0 || size > MAX_RECEIPT_BYTES) {
-        return reply(c, chatId, '⛔ فقط عکس واقعی رسید با قالب JPG یا PNG یا WebP و حداکثر ۵ مگابایت پذیرفته می‌شود؛ PDF و فایل دیگر نه.', mainMenu(c), undefined, { fresh: true });
+        return errorReply(c, chatId, 'رسید ثبت نشد؛ فقط عکس واقعی رسید با قالب JPG یا PNG یا WebP و حداکثر ۵ مگابایت پذیرفته می‌شود، نه PDF یا فایل دیگر.', mainMenu(c));
       }
     }
     if (!(await checkRateLimit(c, 'telegram_receipt', telegramUserId, 5, 3600))) {
-      return reply(c, chatId, 'تعداد رسیدهای ارسالی زیاد است؛ کمی بعد دوباره تلاش کنید.', mainMenu(c), undefined, { fresh: true });
+      return errorReply(c, chatId, 'رسید ثبت نشد؛ تعداد رسیدهای ارسالی زیاد است. کمی بعد دوباره تلاش کنید.', mainMenu(c));
     }
     // Open the real file on the server, validate content, strip metadata,
     // rename randomly. Fail closed: no token / download / bad content.
@@ -154,7 +157,7 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
       } catch { sanitized = null; }
     }
     if (!sanitized) {
-      return reply(c, chatId, '⛔ این فایل عکس واقعی رسید (JPG/PNG/WebP) نیست یا قابل بررسی نبود؛ عکس رسید را دوباره به‌صورت عکس بفرستید.', mainMenu(c), undefined, { fresh: true });
+      return errorReply(c, chatId, 'رسید ثبت نشد؛ این فایل عکس واقعی رسید (JPG/PNG/WebP) نیست یا قابل بررسی نبود. عکس رسید را دوباره به‌صورت عکس بفرستید.', mainMenu(c));
     }
     const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', sanitized.bytes as BufferSource)))
       .map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -172,11 +175,11 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
       .bind(String(receiptFile.file_unique_id), sha)
       .first();
     if (duplicate) {
-      return reply(
+      return errorReply(
         c,
         chatId,
-        '⛔ این عکس رسید قبلاً ثبت شده است و نمی‌توان آن را دوباره ارسال کرد؛ هر رسید فقط برای یک سفارش قابل استفاده است. اگر واریز جدیدی انجام داده‌اید، عکس رسید جدید را بفرستید.',
-        mainMenu(c), undefined, { fresh: true }
+        'رسید تازه ثبت نشد؛ این عکس رسید قبلاً ثبت شده و هر رسید فقط برای یک سفارش قابل استفاده است. اگر واریز تازه‌ای انجام داده‌اید، عکس رسید تازه را بفرستید.',
+        mainMenu(c)
       );
     }
     // file_unique_id still has a legacy global UNIQUE: if this exact
@@ -195,10 +198,10 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
       .bind(groupId)
       .first();
     if (pendingReceipt) {
-      return reply(c, chatId, 'یک رسید برای این سفارش در انتظار بررسی است؛ نتیجه آن به شما اطلاع داده می‌شود.', mainMenu(c));
+      return errorReply(c, chatId, 'رسید تازه ثبت نشد؛ یک رسید برای این سفارش در انتظار بررسی است و نتیجه آن همین‌جا اطلاع داده می‌شود.', mainMenu(c));
     }
     if (await hasLiveGatewayAttempt(c.env.DB, groupId)) {
-      return reply(c, chatId, 'پرداخت درگاهی این سفارش در حال انجام است؛ رسید کارت‌به‌کارت هم‌زمان پذیرفته نمی‌شود. ابتدا نتیجه درگاه مشخص شود.', mainMenu(c));
+      return errorReply(c, chatId, 'رسید کارت‌به‌کارت ثبت نشد؛ پرداخت درگاهی این سفارش در حال انجام است. اول نتیجه درگاه مشخص شود.', mainMenu(c));
     }
     const receiptId = newUlid();
     const receiptNow = nowUtcIso();
@@ -239,13 +242,13 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
             WHERE stored_sha256 = ? AND status IN ('pending', 'approved') LIMIT 1`
         ).bind(sha).first().catch(() => null);
         if (dupNow) {
-          return reply(c, chatId, '⛔ این عکس رسید قبلاً ثبت شده است و نمی‌توان آن را دوباره ارسال کرد؛ هر رسید فقط برای یک سفارش قابل استفاده است. اگر واریز جدیدی انجام داده‌اید، عکس رسید جدید را بفرستید.', mainMenu(c), undefined, { fresh: true });
+          return errorReply(c, chatId, 'رسید تازه ثبت نشد؛ این عکس رسید قبلاً ثبت شده و هر رسید فقط برای یک سفارش قابل استفاده است. اگر واریز تازه‌ای انجام داده‌اید، عکس رسید تازه را بفرستید.', mainMenu(c));
         }
         const pendingNow = await c.env.DB.prepare(
           `SELECT id FROM payment_receipts WHERE order_group_id = ? AND status = 'pending' LIMIT 1`
         ).bind(groupId).first().catch(() => null);
-        if (pendingNow) return reply(c, chatId, 'یک رسید برای این سفارش در انتظار بررسی است؛ نتیجه آن به شما اطلاع داده می‌شود.', mainMenu(c));
-        return reply(c, chatId, 'پرداخت دیگری برای این سفارش در حال انجام است؛ رسید هم‌زمان پذیرفته نمی‌شود.', mainMenu(c));
+        if (pendingNow) return errorReply(c, chatId, 'رسید تازه ثبت نشد؛ یک رسید برای این سفارش در انتظار بررسی است و نتیجه آن همین‌جا اطلاع داده می‌شود.', mainMenu(c));
+        return errorReply(c, chatId, 'رسید ثبت نشد؛ پرداخت دیگری برای این سفارش در حال انجام است و رسید هم‌زمان پذیرفته نمی‌شود.', mainMenu(c));
       }
     } catch {
       // Concurrent duplicate: the stored_sha256 partial UNIQUE index
@@ -261,17 +264,17 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
         .first()
         .catch(() => null);
       if (dup) {
-        return reply(
+        return errorReply(
           c,
           chatId,
-          '⛔ این عکس رسید قبلاً ثبت شده است و نمی‌توان آن را دوباره ارسال کرد؛ هر رسید فقط برای یک سفارش قابل استفاده است. اگر واریز جدیدی انجام داده‌اید، عکس رسید جدید را بفرستید.',
-          mainMenu(c), undefined, { fresh: true }
+          'رسید تازه ثبت نشد؛ این عکس رسید قبلاً ثبت شده و هر رسید فقط برای یک سفارش قابل استفاده است. اگر واریز تازه‌ای انجام داده‌اید، عکس رسید تازه را بفرستید.',
+          mainMenu(c)
         );
       }
       const pendingNow = await c.env.DB.prepare(
         `SELECT id FROM payment_receipts WHERE order_group_id = ? AND status = 'pending' LIMIT 1`
       ).bind(groupId).first().catch(() => null);
-      if (pendingNow) return reply(c, chatId, 'یک رسید برای این سفارش در انتظار بررسی است؛ نتیجه آن به شما اطلاع داده می‌شود.', mainMenu(c));
+      if (pendingNow) return errorReply(c, chatId, 'رسید تازه ثبت نشد؛ یک رسید برای این سفارش در انتظار بررسی است و نتیجه آن همین‌جا اطلاع داده می‌شود.', mainMenu(c));
       throw new Error('receipt_insert_failed');
     }
     await setState(c, telegramUserId, {});
@@ -286,11 +289,11 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
     if (card.telegramAdminChatId) {
       const adminMarkup = {
         inline_keyboard: [[
-          { text: 'تأیید پرداخت', callback_data: `adm_ok:${receiptId}` },
-          { text: 'رد رسید', callback_data: `adm_no:${receiptId}` },
+          { text: '✅ پرداخت را تأیید کن', style: 'success', callback_data: `adm_ok:${receiptId}` },
+          { text: '⛔ رسید را رد کن', style: 'danger', callback_data: `adm_no:${receiptId}` },
         ]],
       };
-      const caption = `رسید کارت‌به‌کارت جدید\nسفارش: ${owned.order_code}\nمبلغ: ${faNum(owned.total_amount)} تومان\nقبل از تأیید، مبلغ و شماره کارت مقصد روی رسید را با سفارش تطبیق دهید.`;
+      const caption = `🧾 رسید کارت‌به‌کارت تازه\nسفارش: ${owned.order_code}\nمبلغ: ${faNum(owned.total_amount)} تومان\n⚠️ با «پرداخت را تأیید کن» سفارش پرداخت‌شده ثبت می‌شود؛ با «رسید را رد کن» مشتری باید رسید صحیح بفرستد. پیش از انتخاب، مبلغ و شماره کارت مقصد روی رسید را با سفارش و حساب بانکی تطبیق دهید.`;
       // The admin must SEE the receipt before approving; fall back to a
       // text notice (panel review) if media forwarding fails.
       let forwarded = false;
@@ -316,7 +319,7 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
     return confirmationReply(
       c,
       chatId,
-      `رسید شما برای سفارش ${owned.order_code} ثبت شد و در انتظار بررسی است. 🧾\nنتیجه تأیید یا رد پرداخت در همین ربات به شما اطلاع داده می‌شود.`,
+      `عکس رسید سفارش ${owned.order_code} ثبت شد؛ پرداخت هنوز تأیید نشده و در انتظار بررسی است.\nنتیجه تأیید یا رد پرداخت همین پایین چت اطلاع داده می‌شود.`,
       mainMenu(c)
     );
   }
@@ -326,11 +329,11 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
   const contact = msg?.contact as Record<string, unknown> | undefined;
   if (contact?.phone_number) {
     if (String(contact.user_id ?? '') !== telegramUserId) {
-      return reply(c, chatId, 'لطفاً شماره تماس خودتان را با دکمه ارسال شماره به اشتراک بگذارید.');
+      return errorReply(c, chatId, 'شماره تماس ثبت نشد؛ شماره تماس خودتان را با دکمه «ارسال شماره تماس» به اشتراک بگذارید.');
     }
     const phone = normalizePhone(String(contact.phone_number));
     if (!PHONE_RE.test(phone)) {
-      return reply(c, chatId, 'شماره تماس معتبر نیست؛ شماره موبایل ایرانی خود را به اشتراک بگذارید.');
+      return errorReply(c, chatId, 'شماره تماس ثبت نشد؛ شماره موبایل ایرانی معتبر خود را به اشتراک بگذارید.');
     }
     await c.env.DB.prepare(
       `UPDATE telegram_users SET phone = ?, updated_at = ? WHERE telegram_user_id = ?`
@@ -349,12 +352,12 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
       }
       if (types.includes('physical')) {
         await setState(c, telegramUserId, { ...state, step: 'awaiting_province' });
-        return reply(c, chatId, 'شماره شما ثبت شد. ✅\nاستان تحویل را انتخاب کنید:',
+        return reply(c, chatId, '✅ شماره تماس شما ثبت شد.\nاستان تحویل را انتخاب کنید:',
           provinceKeyboard());
       }
       await setState(c, telegramUserId, { ...state, step: 'awaiting_details' });
       return reply(c, chatId,
-        'شماره شما ثبت شد. ✅\nجزئیات موردنیاز برای انجام خدمت را بنویسید و بفرستید. برای انصراف /cancel را بزنید.',
+        '✅ شماره تماس شما ثبت شد.\nجزئیات موردنیاز برای انجام خدمت را بنویسید و بفرستید.',
         removeReplyKeyboard());
     }
     return confirmationReply(c, chatId, 'شماره تماس شما ثبت شد.', mainMenu(c));

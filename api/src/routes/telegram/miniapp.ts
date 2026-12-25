@@ -78,7 +78,7 @@ export function registerMiniAppRoutes(router: TelegramRouter) {
     // not a side door around the gate. Owner bypasses inside the check.
     if (body?.channelRecheck === true &&
         !(await checkRateLimit(c, 'telegram_channel_check', tg.id, 5, 60))) {
-      return c.json({ error: 'rate_limited', message: 'بررسی عضویت چند بار انجام شد؛ یک دقیقه صبر کنید و دوباره بررسی کنید.', channelUrl: REQUIRED_CHANNEL_URL }, 429);
+      return c.json({ error: 'rate_limited', message: 'عضویت شما هنوز بررسی نشد؛ یک دقیقه صبر کنید، عضویت واقعی در کانال را کامل کنید و دوباره بررسی کنید.', channelUrl: REQUIRED_CHANNEL_URL }, 429);
     }
     const membership = await checkChannelMembership(c, tg.id, body?.channelRecheck === true);
     if (membership.state !== 'member') {
@@ -181,13 +181,13 @@ export function registerMiniAppRoutes(router: TelegramRouter) {
         c.env,
         card.telegramAdminChatId,
         `تیکت پشتیبانی جدید ${ticketCode} (مینی‌اپ):\n${mv.value.slice(0, 500)}`,
-        { inline_keyboard: [[{ text: 'مشاهده تیکت‌ها', callback_data: 'adm_tickets' }]] }
+        { inline_keyboard: [[{ text: '💬 مشاهده تیکت‌ها', style: 'primary', callback_data: 'adm_tickets' }]] }
       ).catch(() => false);
     }
     return c.json({
       ok: true,
       ticketCode,
-      message: `پیام شما ثبت شد. کد پیگیری پشتیبانی: ${ticketCode}`,
+      message: `✅ پیام پشتیبانی شما ثبت شد. کد پیگیری: ${ticketCode}؛ پاسخ در تلگرام می‌آید.`,
     }, 201);
   });
 
@@ -229,8 +229,8 @@ export function registerMiniAppRoutes(router: TelegramRouter) {
       await sendTelegramMessage(c.env, card.telegramAdminChatId,
         `🧾 رسید متنی تازه (مینی‌اپ) برای سفارش ${result.orderCode} ثبت شد (پیگیری ${result.maskedTracking}، خطر ${result.riskScore} از ۱۰۰). پرداخت تأیید نشده است؛ با بانک تطبیق دهید.`,
         { inline_keyboard: [[
-          { text: '✅ تأیید پرداخت', callback_data: `adm_ok:${result.receiptId}` },
-          { text: '⛔ رد رسید', callback_data: `adm_no:${result.receiptId}` },
+          { text: '✅ پرداخت را تأیید کن', style: 'success', callback_data: `adm_ok:${result.receiptId}` },
+          { text: '⛔ رسید را رد کن', style: 'danger', callback_data: `adm_no:${result.receiptId}` },
         ]] }).catch(() => false);
     }
     return c.json({ ok: true, message: `✅ رسید متنی سفارش ${result.orderCode} برای بررسی ثبت شد؛ پرداخت هنوز تأیید نشده و نتیجه در تلگرام اطلاع داده می‌شود.` }, 201);

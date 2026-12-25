@@ -78,7 +78,7 @@ export function AccountBookingsSection({
                       setBookingStatusFilter(f.id);
                       setBookingsPage(1);
                     }}
-                    className={`min-h-[40px] px-3.5 rounded-xl font-label text-label-sm border whitespace-nowrap shrink-0 transition-colors ${
+                    className={`min-h-[44px] px-3.5 rounded-xl font-label text-label-sm border whitespace-nowrap shrink-0 transition-colors ${
                       bookingStatusFilter === f.id
                         ? 'bg-primary text-on-primary border-primary'
                         : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
@@ -108,7 +108,7 @@ export function AccountBookingsSection({
                 {filteredBookings.slice((bookingsPage - 1) * 4, bookingsPage * 4).map((appt) => (
                   <article
                     key={appt.id}
-                    className="bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-3"
+                    className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-3"
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
@@ -192,7 +192,7 @@ export function AccountBookingsSection({
                             id={`review-rating-${appt.id}`}
                             value={reviewRating}
                             onChange={(e) => setReviewRating(Number(e.target.value))}
-                            className="min-h-[42px] px-3 bg-surface-container border border-outline rounded-lg text-on-surface"
+                            className="min-h-[44px] px-3 bg-surface-container border border-outline rounded-lg text-on-surface"
                           >
                             {[5, 4, 3, 2, 1].map((r) => (
                               <option key={r} value={r}>
@@ -220,14 +220,14 @@ export function AccountBookingsSection({
                           <button
                             type="button"
                             onClick={() => setReviewApptId(null)}
-                            className="min-h-[42px] px-4 rounded-xl bg-surface-container border border-outline text-secondary"
+                            className="min-h-[44px] px-4 rounded-xl bg-surface-container border border-outline text-secondary"
                           >
                             انصراف
                           </button>
                           <button
                             type="submit"
                             disabled={submittingReview}
-                            className="min-h-[42px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
+                            className="min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
                           >
                             {submittingReview ? 'در حال ارسال...' : 'ارسال نظر'}
                           </button>
@@ -242,7 +242,7 @@ export function AccountBookingsSection({
                       type="button"
                       disabled={bookingsPage <= 1}
                       onClick={() => setBookingsPage((p) => Math.max(1, p - 1))}
-                      className="min-h-[42px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-md disabled:opacity-40"
+                      className="min-h-[44px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-md disabled:opacity-40"
                     >
                       صفحه قبل
                     </button>
@@ -253,7 +253,7 @@ export function AccountBookingsSection({
                       type="button"
                       disabled={bookingsPage >= Math.ceil(filteredBookings.length / 4)}
                       onClick={() => setBookingsPage((p) => Math.min(Math.ceil(filteredBookings.length / 4), p + 1))}
-                      className="min-h-[42px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-md disabled:opacity-40"
+                      className="min-h-[44px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-md disabled:opacity-40"
                     >
                       صفحه بعد
                     </button>

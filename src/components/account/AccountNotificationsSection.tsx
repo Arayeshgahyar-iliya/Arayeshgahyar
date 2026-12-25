@@ -27,7 +27,7 @@ export function AccountNotificationsSection({
                   type="button"
                   disabled={markingAllRead}
                   onClick={() => void handleMarkAllRead()}
-                  className="btn-press min-h-[40px] px-4 rounded-xl bg-primary/15 border border-primary/45 text-primary font-label text-label-sm disabled:opacity-50"
+                  className="btn-press min-h-[44px] px-4 rounded-xl bg-primary/15 border border-primary/45 text-primary font-label text-label-sm disabled:opacity-50"
                 >
                   {markingAllRead ? 'در حال ثبت...' : 'علامت‌گذاری همه به‌عنوان خوانده‌شده'}
                 </button>
@@ -56,7 +56,7 @@ export function AccountNotificationsSection({
                     <button
                       type="button"
                       onClick={() => void markNotificationRead(n.id)}
-                      className="btn-press min-h-[36px] px-3.5 rounded-xl bg-primary text-on-primary font-label text-label-sm shrink-0"
+                      className="btn-press min-h-[44px] px-3.5 rounded-xl bg-primary text-on-primary font-label text-label-sm shrink-0"
                     >
                       خواندم
                     </button>

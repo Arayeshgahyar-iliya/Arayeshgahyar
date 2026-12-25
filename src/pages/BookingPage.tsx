@@ -113,7 +113,7 @@ export default function BookingPage() {
       setSlots(data.slots || []);
     } catch {
       setSlots([]);
-      setSlotsError('دریافت بازه‌های زمانی ناموفق بود؛ اتصال را بررسی و دوباره تلاش کنید.');
+      setSlotsError('ساعت‌های آزاد دریافت نشد؛ اتصال اینترنت را بررسی کنید و دوباره دریافت کنید.');
     } finally {
       setSlotsLoading(false);
     }
@@ -184,8 +184,12 @@ export default function BookingPage() {
   if (bootstrapLoading && !salon) {
     return (
       <Layout hideMobileBar>
-        <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-gutter-md py-12 text-center text-on-surface-variant">
-          در حال بارگذاری اطلاعات رزرو...
+        <main id="main-content" aria-busy="true" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md py-6 flex flex-col gap-4">
+          <div className="h-24 rounded-2xl bg-surface-container border border-outline-variant animate-pulse" />
+          <div className="h-64 rounded-2xl bg-surface-container border border-outline-variant animate-pulse" />
+          <p className="text-center font-body text-body-md text-on-surface-variant" role="status">
+            در حال دریافت اطلاعات رزرو…
+          </p>
         </main>
       </Layout>
     );
@@ -202,7 +206,7 @@ export default function BookingPage() {
             onClick={() => void refreshBootstrap()}
             className="min-h-[44px] px-6 rounded-full bg-primary text-on-primary font-label text-label-md"
           >
-            تلاش مجدد
+            دریافت دوباره اطلاعات رزرو
           </button>
         </main>
       </Layout>
@@ -212,7 +216,7 @@ export default function BookingPage() {
   if (!salon) {
     return (
       <Layout hideMobileBar>
-        <main id="main-content" className="flex-1 max-w-3xl w-full mx-auto px-gutter-md py-12 flex flex-col gap-6">
+        <main id="main-content" className="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-gutter-md py-6 sm:py-12 flex flex-col gap-5">
           <div className="text-center flex flex-col gap-2">
             <h1 className="font-headline text-headline-md text-pearl">
               {requestedSalonKey ? 'سالن یافت نشد' : 'برای رزرو نوبت، آرایشگاه را انتخاب کنید'}
@@ -233,11 +237,16 @@ export default function BookingPage() {
                 <li key={item.id}>
                   <Link
                     to={`/booking/${encodeURIComponent(item.id)}`}
-                    className="flex items-center justify-between gap-3 min-h-[56px] px-5 py-3 rounded-xl bg-surface-container border border-outline-variant hover:border-primary transition-colors"
+                    className="flex items-center justify-between gap-3 min-h-[64px] px-4 py-3 rounded-2xl bg-surface-container border border-outline-variant hover:border-primary transition-colors active:scale-[0.99]"
                   >
-                    <span className="font-title text-title-md text-pearl">{item.name}</span>
-                    <span className="font-label text-label-md text-on-surface-variant shrink-0">
-                      {item.neighborhood}، شیراز
+                    <span className="flex flex-col gap-0.5 min-w-0">
+                      <span className="font-title text-[15px] sm:text-title-md text-pearl truncate">{item.name}</span>
+                      <span className="font-label text-label-sm text-on-surface-variant truncate">
+                        {item.neighborhood} · ⭐ {item.ratingFa}
+                      </span>
+                    </span>
+                    <span className="font-label text-label-md text-gold-verified tabular-nums shrink-0 whitespace-nowrap">
+                      از {formatToman(item.basePrice)}
                     </span>
                   </Link>
                 </li>
@@ -327,7 +336,7 @@ export default function BookingPage() {
 
   return (
     <Layout hideMobileBar>
-      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-5 sm:py-8 lg:py-12">
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-3 sm:py-8 lg:py-12">
         {!authUser ? (
           <div className="py-6">
             <AuthRequiredGate
@@ -343,13 +352,13 @@ export default function BookingPage() {
         ) : !confirmedBooking ? (
           <div id="booking-wizard">
             {/* Header & Progress */}
-            <div className="mb-8 flex flex-col gap-3">
+            <div className="mb-4 flex flex-col gap-3">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="mb-2">
                     <Link
                       to={`/salon/${salon.id}`}
-                      className="inline-flex items-center text-label-md font-label text-primary hover:underline"
+                      className="inline-flex items-center min-h-[44px] text-label-md font-label text-primary hover:underline underline-offset-4"
                     >
                       بازگشت به {salon.name}
                     </Link>
@@ -359,15 +368,15 @@ export default function BookingPage() {
                       <SafeImage
                         src={resolveSiteLogo(siteSettings)}
                         alt="لوگوی آرایشگاه‌یار"
-                        className="w-11 h-11 rounded-full object-cover border border-gold-verified/50 shrink-0"
+                        className="hidden sm:block w-11 h-11 rounded-full object-cover border border-gold-verified/50 shrink-0"
                       />
                     )}
                     <div>
                       <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-pearl">
                         رزرو نوبت در {salon.name}
                       </h1>
-                      <p className="font-body text-body-md text-on-surface-variant">
-                        {salon.neighborhood}، شیراز • رزرو لحظه‌ای با جلوگیری از تداخل زمانی
+                      <p className="font-body text-body-sm sm:text-body-md text-on-surface-variant truncate">
+                        {salon.neighborhood}، شیراز · ⭐ {salon.ratingFa}
                       </p>
                     </div>
                   </div>
@@ -375,22 +384,43 @@ export default function BookingPage() {
                 {salon.isVerified && <VerifiedBadge />}
               </div>
 
-              <div className="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-md">
-                <div className="grid grid-cols-4 gap-2 mb-2 text-center font-label text-label-sm sm:text-label-md">
-                  <button type="button" onClick={() => setStep(1)} className={step >= 1 ? 'text-primary' : 'text-on-surface-variant'}>
-                    ۱. انتخاب خدمت
-                  </button>
-                  <button type="button" onClick={() => setStep(2)} className={step >= 2 ? 'text-primary' : 'text-on-surface-variant'}>
-                    ۲. انتخاب آرایشگر
-                  </button>
-                  <button type="button" onClick={() => setStep(3)} className={step >= 3 ? 'text-primary' : 'text-on-surface-variant'}>
-                    ۳. روز و ساعت
-                  </button>
-                  <button type="button" onClick={() => setStep(4)} className={step >= 4 ? 'text-primary' : 'text-on-surface-variant'}>
-                    ۴. مشخصات
-                  </button>
-                </div>
-                <div className="h-2 w-full rounded-full bg-surface-container overflow-hidden">
+              <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-2.5 sm:p-gutter-md">
+                <ol className="grid grid-cols-4 gap-1 mb-2.5 text-center font-label text-label-sm sm:text-label-md" aria-label="مراحل رزرو">
+                  {([
+                    { n: 1, label: 'خدمت' },
+                    { n: 2, label: 'آرایشگر' },
+                    { n: 3, label: 'ساعت' },
+                    { n: 4, label: 'مشخصات' },
+                  ] as const).map((item) => (
+                    <li key={item.n}>
+                      <button
+                        type="button"
+                        onClick={() => setStep(item.n)}
+                        aria-current={step === item.n ? 'step' : undefined}
+                        className={`w-full min-h-[44px] rounded-xl flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 px-1 transition-colors ${
+                          step === item.n
+                            ? 'bg-primary/15 text-primary'
+                            : step > item.n
+                              ? 'text-pearl'
+                              : 'text-on-surface-variant'
+                        }`}
+                      >
+                        <span className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] tabular-nums shrink-0 ${step >= item.n ? 'bg-primary text-on-primary' : 'bg-surface-container-high'}`} aria-hidden="true">
+                          {step > item.n ? '✓' : toFaDigits(item.n)}
+                        </span>
+                        {item.label}
+                      </button>
+                    </li>
+                  ))}
+                </ol>
+                <div
+                  className="h-2 w-full rounded-full bg-surface-container overflow-hidden"
+                  role="progressbar"
+                  aria-label={`مرحله ${toFaDigits(step)} از ۴`}
+                  aria-valuemin={1}
+                  aria-valuemax={4}
+                  aria-valuenow={step}
+                >
                   <div
                     style={{ transform: `scaleX(${step / 4})` }}
                     className="h-full w-full origin-right bg-gradient-to-l from-primary to-primary-deep rounded-full transition-transform duration-300"
@@ -408,24 +438,37 @@ export default function BookingPage() {
               />
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
-              <div className="lg:col-span-8 flex flex-col gap-gutter-lg">
+            <div
+              className="lg:hidden mb-3 rounded-2xl border border-primary/35 bg-surface-container px-3.5 py-2.5 flex items-center justify-between gap-3"
+              aria-live="polite"
+            >
+              <span className="font-label text-label-sm text-on-surface-variant truncate min-w-0">
+                {servicesText}
+                {selectedSlot ? ` · ${formatJalaliDateTime(selectedSlot.start_at)}` : ''}
+              </span>
+              <span className="font-label text-label-md text-primary tabular-nums whitespace-nowrap shrink-0">
+                {formatToman(totalPrice)}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-gutter-xl items-start">
+              <div className="lg:col-span-8 flex flex-col gap-4 min-w-0">
                 {/* STEP 1 */}
                 {step === 1 && (
-                  <section className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+                  <section className="bg-surface-container border border-outline-variant rounded-2xl p-4 sm:p-gutter-lg flex flex-col gap-4">
                     <div>
-                      <h2 className="font-title text-title-lg text-pearl">
-                        ۱. انتخاب خدمت (امکان انتخاب چند خدمت هم‌زمان)
+                      <h2 className="font-title text-title-md sm:text-title-lg text-pearl">
+                        خدمت را انتخاب کنید
                       </h2>
                     </div>
-                    <div className="flex flex-col gap-3">
+                    <div className="flex flex-col gap-2.5">
                       {salon.services.map((svc) => {
                         const checked = selectedServiceIds.includes(svc.id);
                         return (
                           <label
                             key={svc.id}
-                            className={`cursor-pointer p-gutter-md rounded-xl bg-surface-container-low border flex items-center justify-between gap-3 transition-colors ${
-                              checked ? 'border-primary/60 bg-primary/5' : 'border-outline-variant hover:border-outline'
+                            className={`cursor-pointer min-h-[64px] p-3.5 sm:p-gutter-md rounded-2xl bg-surface-container-low border flex items-center justify-between gap-3 transition-colors active:scale-[0.99] ${
+                              checked ? 'border-primary bg-primary/8 ring-1 ring-primary/50' : 'border-outline-variant hover:border-outline'
                             }`}
                           >
                             <div className="flex items-center gap-3">
@@ -433,11 +476,11 @@ export default function BookingPage() {
                                 type="checkbox"
                                 checked={checked}
                                 onChange={() => toggleService(svc.id)}
-                                className="w-5 h-5 rounded border-outline bg-surface-container text-primary focus:ring-primary accent-[#19e6e6]"
+                                className="w-6 h-6 rounded border-outline bg-surface-container text-primary focus:ring-primary accent-[#19e6e6] shrink-0"
                               />
-                              <div>
-                                <p className="font-title text-title-md text-pearl">{svc.name}</p>
-                                <p className="font-body text-body-md text-on-surface-variant tabular-nums">
+                              <div className="min-w-0">
+                                <p className="font-title text-[15px] sm:text-title-md text-pearl leading-snug">{svc.name}</p>
+                                <p className="font-body text-body-sm text-on-surface-variant tabular-nums">
                                   {toFaDigits(svc.durationMins)} دقیقه
                                 </p>
                               </div>
@@ -449,14 +492,19 @@ export default function BookingPage() {
                         );
                       })}
                     </div>
-                    <div className="flex justify-end pt-2">
+                    {selectedServices.length === 0 && (
+                      <p role="status" className="font-label text-label-sm text-on-surface-variant">
+                        برای ادامه، دست‌کم یک خدمت انتخاب کنید.
+                      </p>
+                    )}
+                    <div className="flex justify-end pt-1">
                       <button
                         type="button"
                         disabled={selectedServices.length === 0}
                         onClick={() => setStep(2)}
-                        className="btn-cta-primary w-full sm:w-auto min-h-[48px] px-7 rounded-xl font-label text-label-md inline-flex items-center justify-center disabled:opacity-50"
+                        className="btn-cta-primary w-full sm:w-auto min-h-[52px] px-7 rounded-2xl font-label text-label-lg inline-flex items-center justify-center disabled:opacity-50 active:scale-[0.98] transition-transform"
                       >
-                        مرحله بعد: انتخاب آرایشگر
+                        ادامه: انتخاب آرایشگر
                       </button>
                     </div>
                   </section>
@@ -464,17 +512,17 @@ export default function BookingPage() {
 
                 {/* STEP 2 */}
                 {step === 2 && (
-                  <section className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+                  <section className="bg-surface-container border border-outline-variant rounded-2xl p-4 sm:p-gutter-lg flex flex-col gap-4">
                     <div>
-                      <h2 className="font-title text-title-lg text-pearl">۲. انتخاب آرایشگر (اختیاری)</h2>
+                      <h2 className="font-title text-title-md sm:text-title-lg text-pearl">آرایشگر را انتخاب کنید</h2>
                     </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-gutter-md">
                       <button
                         type="button"
                         onClick={() => setSelectedBarberId('any')}
-                        className={`text-right p-gutter-md rounded-xl bg-surface-container-low border flex items-center gap-3 transition-colors ${
+                        className={`text-right min-h-[64px] p-3.5 sm:p-gutter-md rounded-2xl bg-surface-container-low border flex items-center gap-3 transition-colors active:scale-[0.99] ${
                           selectedBarberId === 'any'
-                            ? 'border-primary bg-primary/5'
+                            ? 'border-primary bg-primary/8 ring-1 ring-primary/50'
                             : 'border-outline-variant hover:border-outline'
                         }`}
                       >
@@ -496,9 +544,9 @@ export default function BookingPage() {
                             key={barber.id}
                             type="button"
                             onClick={() => setSelectedBarberId(barber.id)}
-                            className={`text-right p-gutter-md rounded-xl bg-surface-container-low border flex items-center gap-3 transition-colors ${
+                            className={`text-right min-h-[64px] p-3.5 sm:p-gutter-md rounded-2xl bg-surface-container-low border flex items-center gap-3 transition-colors active:scale-[0.99] ${
                               active
-                                ? 'border-primary bg-primary/5'
+                                ? 'border-primary bg-primary/8 ring-1 ring-primary/50'
                                 : 'border-outline-variant hover:border-outline'
                             }`}
                           >
@@ -519,16 +567,16 @@ export default function BookingPage() {
                       <button
                         type="button"
                         onClick={() => setStep(1)}
-                        className="w-full sm:w-auto min-h-[44px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md inline-flex items-center justify-center"
+                        className="w-full sm:w-auto min-h-[48px] px-5 rounded-2xl bg-surface-container-low border border-outline text-pearl font-label text-label-md inline-flex items-center justify-center active:scale-[0.98] transition-transform"
                       >
-                        مرحله قبل: انتخاب خدمت
+                        بازگشت
                       </button>
                       <button
                         type="button"
                         onClick={() => setStep(3)}
-                        className="btn-cta-primary w-full sm:w-auto min-h-[48px] px-7 rounded-xl font-label text-label-md inline-flex items-center justify-center"
+                        className="btn-cta-primary w-full sm:w-auto min-h-[52px] px-7 rounded-2xl font-label text-label-lg inline-flex items-center justify-center active:scale-[0.98] transition-transform"
                       >
-                        مرحله بعد: روز و ساعت آزاد
+                        ادامه: روز و ساعت
                       </button>
                     </div>
                   </section>
@@ -536,25 +584,31 @@ export default function BookingPage() {
 
                 {/* STEP 3: LIVE SERVER SLOTS */}
                 {step === 3 && (
-                  <section className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+                  <section className="bg-surface-container border border-outline-variant rounded-2xl p-4 sm:p-gutter-lg flex flex-col gap-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h2 className="font-title text-title-lg text-pearl">۳. انتخاب روز و ساعت آزاد</h2>
+                        <h2 className="font-title text-title-md sm:text-title-lg text-pearl">روز و ساعت آزاد</h2>
                       </div>
                       <button
                         type="button"
+                        disabled={slotsLoading}
+                        aria-busy={slotsLoading}
                         onClick={() => void loadSlots()}
-                        className="min-h-[40px] px-3.5 rounded-xl bg-surface-container-low border border-outline text-primary font-label text-label-sm whitespace-nowrap"
+                        className="min-h-[44px] px-3.5 rounded-xl bg-surface-container-low border border-outline text-primary font-label text-label-sm whitespace-nowrap active:scale-[0.97] transition-transform disabled:opacity-60"
                       >
-                        به‌روزرسانی ساعت‌های آزاد
+                        {slotsLoading ? 'در حال دریافت…' : 'دریافت دوباره ساعت‌ها'}
                       </button>
                     </div>
 
-                    {slotsLoading ? (
-                      <p className="font-body text-body-md text-on-surface-variant py-6 text-center">
-                        در حال دریافت بازه‌های زمانی آزاد از سرور...
+                    {slotsError && dayGroups.length > 0 && (
+                      <StatusAlert variant="error" message={slotsError} onDismiss={() => setSlotsError(null)} />
+                    )}
+                    {slotsLoading && dayGroups.length === 0 ? (
+                      <p className="font-body text-body-md text-on-surface-variant py-6 text-center flex items-center justify-center gap-2" role="status" aria-busy="true">
+                        <span className="w-4 h-4 rounded-full border-2 border-primary border-t-transparent animate-spin" aria-hidden="true" />
+                        در حال دریافت ساعت‌های آزاد…
                       </p>
-                    ) : slotsError ? (
+                    ) : slotsError && dayGroups.length === 0 ? (
                       <div className="flex flex-col gap-3">
                         <StatusAlert variant="error" message={slotsError} />
                         <button
@@ -562,7 +616,7 @@ export default function BookingPage() {
                           onClick={() => void loadSlots()}
                           className="self-center min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md"
                         >
-                          تلاش مجدد
+                          دریافت دوباره ساعت‌های آزاد
                         </button>
                       </div>
                     ) : dayGroups.length === 0 ? (
@@ -576,15 +630,16 @@ export default function BookingPage() {
                       </div>
                     ) : (
                       <>
-                        <div className="flex flex-wrap gap-2">
+                        <div className="ay-rail flex gap-2 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0 pb-1" role="group" aria-label="انتخاب روز">
                           {dayGroups.map((group) => (
                             <button
                               key={group.key}
                               type="button"
+                              aria-pressed={selectedDayKey === group.key}
                               onClick={() => setSelectedDayKey(group.key)}
-                              className={`py-2.5 px-4 rounded-md border font-label text-label-sm transition-colors ${
+                              className={`shrink-0 min-h-[44px] px-4 rounded-full border font-label text-label-md whitespace-nowrap transition-colors active:scale-[0.97] ${
                                 selectedDayKey === group.key
-                                  ? 'bg-primary/15 border-primary text-primary'
+                                  ? 'bg-primary text-on-primary border-primary'
                                   : 'bg-surface-container-low border-outline-variant text-pearl hover:border-primary'
                               }`}
                             >
@@ -593,7 +648,7 @@ export default function BookingPage() {
                           ))}
                         </div>
 
-                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2">
+                        <div className="grid grid-cols-3 min-[430px]:grid-cols-4 gap-2 pt-1" role="group" aria-label="ساعت‌های آزاد">
                           {activeDaySlots.map((slot) => {
                             const active = selectedSlotId === slot.id;
                             return (
@@ -601,16 +656,17 @@ export default function BookingPage() {
                                 key={slot.id}
                                 type="button"
                                 onClick={() => setSelectedSlotId(slot.id)}
-                                className={`min-h-[54px] px-3 py-2 rounded-md border text-center transition-colors flex flex-col items-center justify-center ${
+                                aria-pressed={active}
+                                className={`min-h-[56px] px-1.5 py-2 rounded-2xl border text-center transition-colors flex flex-col items-center justify-center active:scale-[0.97] ${
                                   active
-                                    ? 'bg-primary/15 border-primary text-primary'
+                                    ? 'bg-primary text-on-primary border-primary'
                                     : 'bg-surface-container-low border-outline-variant text-pearl hover:border-primary'
                                 }`}
                               >
                                 <span className="font-label text-label-lg tabular-nums">
                                   {formatJalaliTime(slot.start_at)}
                                 </span>
-                                <span className="font-body text-label-sm text-on-surface-variant truncate max-w-full">
+                                <span className={`font-body text-[11px] truncate max-w-full ${active ? 'text-on-primary/85' : 'text-on-surface-variant'}`}>
                                   {slot.barber_name}
                                 </span>
                               </button>
@@ -620,21 +676,26 @@ export default function BookingPage() {
                       </>
                     )}
 
-                    <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between pt-2 gap-2.5">
+                    {!selectedSlot && dayGroups.length > 0 && (
+                      <p role="status" className="font-label text-label-sm text-on-surface-variant">
+                        برای ادامه، یک ساعت آزاد انتخاب کنید.
+                      </p>
+                    )}
+                    <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between pt-1 gap-2.5">
                       <button
                         type="button"
                         onClick={() => setStep(2)}
-                        className="w-full sm:w-auto min-h-[44px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md inline-flex items-center justify-center"
+                        className="w-full sm:w-auto min-h-[48px] px-5 rounded-2xl bg-surface-container-low border border-outline text-pearl font-label text-label-md inline-flex items-center justify-center active:scale-[0.98] transition-transform"
                       >
-                        مرحله قبل: آرایشگر
+                        بازگشت
                       </button>
                       <button
                         type="button"
                         disabled={!selectedSlot}
                         onClick={() => setStep(4)}
-                        className="btn-cta-primary w-full sm:w-auto min-h-[48px] px-7 rounded-xl font-label text-label-md inline-flex items-center justify-center disabled:opacity-50"
+                        className="btn-cta-primary w-full sm:w-auto min-h-[52px] px-7 rounded-2xl font-label text-label-lg inline-flex items-center justify-center disabled:opacity-50 active:scale-[0.98] transition-transform"
                       >
-                        مرحله بعد: ثبت مشخصات شما
+                        ادامه: مشخصات
                       </button>
                     </div>
                   </section>
@@ -642,12 +703,9 @@ export default function BookingPage() {
 
                 {/* STEP 4 */}
                 {step === 4 && (
-                  <section className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+                  <section className="bg-surface-container border border-outline-variant rounded-2xl p-4 sm:p-gutter-lg flex flex-col gap-4">
                     <div>
-                      <h2 className="font-title text-title-lg text-pearl">۴. تکمیل مشخصات و تأیید نوبت</h2>
-                      <p className="font-label text-label-sm text-primary mt-1">
-                        شماره تماس خود را دقیق وارد کنید تا کد پیگیری نوبت در حساب شما ثبت شود.
-                      </p>
+                      <h2 className="font-title text-title-md sm:text-title-lg text-pearl">مشخصات و تأیید نوبت</h2>
                     </div>
                     <form onSubmit={handleSubmit} className="flex flex-col gap-gutter-md">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md">
@@ -662,7 +720,7 @@ export default function BookingPage() {
                             value={custName}
                             onChange={(e) => setCustName(e.target.value)}
                             placeholder="مثلاً رضا کریمی"
-                            className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                            className="min-h-[52px] px-3.5 bg-surface-container-low border border-outline-variant rounded-2xl text-on-surface font-body text-body-md focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                           />
                         </div>
                         <div className="flex flex-col gap-1.5">
@@ -677,7 +735,7 @@ export default function BookingPage() {
                             value={custPhone}
                             onChange={(e) => setCustPhone(e.target.value)}
                             placeholder="09171234567"
-                            className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none"
+                            className="min-h-[52px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-2xl text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                           />
                           <span className="font-label text-label-sm text-on-surface-variant">
                             ۱۱ رقم با ۰۹، بدون فاصله
@@ -696,11 +754,8 @@ export default function BookingPage() {
                           placeholder="@username"
                           value={custTelegram}
                           onChange={(e) => setCustTelegram(e.target.value)}
-                          className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
+                          className="min-h-[52px] px-3.5 text-right bg-surface-container-low border border-outline-variant rounded-2xl text-on-surface font-body text-body-md focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
                         />
-                        <span className="font-label text-label-sm text-on-surface-variant">
-                          با @ و حروف انگلیسی بنویسید
-                        </span>
                         <label className="inline-flex items-center gap-2 cursor-pointer pt-1">
                           <input
                             type="checkbox"
@@ -745,16 +800,17 @@ export default function BookingPage() {
                         <button
                           type="button"
                           onClick={() => setStep(3)}
-                          className="w-full sm:w-auto min-h-[44px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md inline-flex items-center justify-center"
+                          className="w-full sm:w-auto min-h-[48px] px-5 rounded-2xl bg-surface-container-low border border-outline text-pearl font-label text-label-md inline-flex items-center justify-center active:scale-[0.98] transition-transform"
                         >
-                          مرحله قبل: ساعت نوبت
+                          بازگشت
                         </button>
                         <button
                           type="submit"
                           disabled={submitting}
-                          className="btn-cta-gold w-full sm:w-auto min-h-[48px] px-7 rounded-xl font-label text-label-md inline-flex items-center justify-center disabled:opacity-60"
+                          aria-busy={submitting}
+                          className="btn-cta-gold w-full sm:w-auto min-h-[52px] px-7 rounded-2xl font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60 active:scale-[0.98] transition-transform"
                         >
-                          {submitting ? 'در حال ثبت قطعی...' : 'تأیید و ثبت نهایی نوبت'}
+                          {submitting ? 'در حال ثبت…' : `ثبت نوبت · ${formatToman(totalPrice)}`}
                         </button>
                       </div>
                     </form>
@@ -763,7 +819,7 @@ export default function BookingPage() {
               </div>
 
               {/* Order Summary Aside */}
-              <aside className="lg:col-span-4 lg:sticky lg:top-24">
+              <aside className="hidden lg:block lg:col-span-4 lg:sticky lg:top-24">
                 <div className="bg-surface-container/85 backdrop-blur-md border border-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-md shadow-xl">
                   <div className="flex items-center justify-between border-b border-outline-variant pb-3">
                     <h3 className="font-title text-title-lg text-pearl">خلاصه سفارش</h3>
@@ -801,7 +857,7 @@ export default function BookingPage() {
           </div>
         ) : (
           <section className="max-w-2xl mx-auto flex flex-col gap-gutter-lg">
-            <div className="bg-surface-container/90 backdrop-blur-md border border-[#10b981]/50 rounded-2xl p-8 text-center flex flex-col items-center gap-gutter-md shadow-[0_14px_40px_-18px_rgba(16,185,129,0.45)]">
+            <div className="bg-surface-container/90 backdrop-blur-md border border-[#10b981]/50 rounded-3xl p-5 sm:p-8 text-center flex flex-col items-center gap-4 shadow-[0_14px_40px_-18px_rgba(16,185,129,0.45)]">
               <div className="w-16 h-16 rounded-full bg-[#10b981]/15 border border-[#34d399]/50 flex items-center justify-center text-[#34d399]">
                 <span className="material-symbols-outlined text-headline-lg" aria-hidden="true">
                   check_circle
@@ -810,8 +866,8 @@ export default function BookingPage() {
               <h1 className="font-headline text-headline-lg-mobile md:text-headline-lg text-[#86efac]">
                 نوبت شما با کد {confirmedBooking.booking_code} ثبت شد
               </h1>
-              <p className="font-body text-body-md text-on-surface-variant">
-                بازه زمانی انتخابی شما به‌صورت قطعی در سامانه رزرو شد و در انتظار تأیید آرایشگر است.
+              <p className="font-body text-body-sm sm:text-body-md text-on-surface-variant">
+                ساعت شما رزرو شد و در انتظار تأیید آرایشگر است.
               </p>
 
               <div className="w-full bg-surface-container-low border border-outline-variant rounded-lg p-gutter-md text-right flex flex-col gap-2 text-body-md">

@@ -155,7 +155,7 @@ export function OwnerSupervisionSection({
                         type="button"
                         disabled={busy}
                         onClick={() => setDetailSalonId(s.id)}
-                        className="min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap"
+                        className="min-h-[44px] px-3.5 rounded-xl bg-primary/15 border border-primary/40 text-primary font-label text-label-sm hover:bg-primary hover:text-on-primary transition-colors whitespace-nowrap"
                       >
                         پرونده و ویرایش
                       </button>
@@ -163,7 +163,7 @@ export function OwnerSupervisionSection({
                         type="button"
                         disabled={busy}
                         onClick={() => void handleToggleSalonOpen(s.id, isOpen)}
-                        className={`min-h-[38px] px-3 rounded-xl border font-label text-label-sm whitespace-nowrap ${
+                        className={`min-h-[44px] px-3 rounded-xl border font-label text-label-sm whitespace-nowrap ${
                           isOpen
                             ? 'border-outline text-pearl bg-surface-container-low'
                             : 'border-error/40 text-error bg-error/10'
@@ -175,7 +175,7 @@ export function OwnerSupervisionSection({
                         type="button"
                         disabled={busy}
                         onClick={() => void handleToggleSalonArchive(s.id, isArchived)}
-                        className="min-h-[38px] px-3 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface font-label text-label-sm hover:border-primary whitespace-nowrap"
+                        className="min-h-[44px] px-3 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface font-label text-label-sm hover:border-primary whitespace-nowrap"
                       >
                         {isArchived ? 'بازگردانی' : 'بایگانی'}
                       </button>
@@ -184,7 +184,7 @@ export function OwnerSupervisionSection({
                           type="button"
                           disabled={busy}
                           onClick={() => setConfirmDeleteSalonId(s.id)}
-                          className="min-h-[38px] px-3 rounded-xl bg-surface-container-low border border-error/40 text-error font-label text-label-sm hover:bg-error/10 whitespace-nowrap"
+                          className="min-h-[44px] px-3 rounded-xl bg-surface-container-low border border-error/40 text-error font-label text-label-sm hover:bg-error/10 whitespace-nowrap"
                         >
                           حذف
                         </button>
@@ -195,14 +195,14 @@ export function OwnerSupervisionSection({
                   {isConfirming && (
                     <div className="pt-3 border-t border-error/25 flex flex-wrap items-center justify-between gap-2">
                       <span className="font-label text-label-sm text-pearl">
-                        روش حذف «{s.name}» را انتخاب کنید:
+                        می‌خواهید «{s.name}» را حذف کنید؟ حذف از سایت آن را از فهرست عمومی برمی‌دارد؛ پاک‌سازی دائمی برگشت‌پذیر نیست.
                       </span>
                       <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           disabled={busy}
                           onClick={() => void handleDeleteSalon(s.id, 'soft')}
-                          className="min-h-[38px] px-3.5 rounded-xl bg-error text-on-primary font-label text-label-sm disabled:opacity-50"
+                          className="min-h-[44px] px-3.5 rounded-xl bg-error text-on-primary font-label text-label-sm disabled:opacity-50"
                         >
                           حذف از سایت
                         </button>
@@ -210,7 +210,7 @@ export function OwnerSupervisionSection({
                           type="button"
                           disabled={busy}
                           onClick={() => void handleDeleteSalon(s.id, 'permanent')}
-                          className="min-h-[38px] px-3.5 rounded-xl bg-surface-container-low border border-error text-error font-label text-label-sm hover:bg-error/15 disabled:opacity-50"
+                          className="min-h-[44px] px-3.5 rounded-xl bg-surface-container-low border border-error text-error font-label text-label-sm hover:bg-error/15 disabled:opacity-50"
                         >
                           پاک‌سازی دائمی
                         </button>
@@ -218,9 +218,9 @@ export function OwnerSupervisionSection({
                           type="button"
                           disabled={busy}
                           onClick={() => setConfirmDeleteSalonId(null)}
-                          className="min-h-[38px] px-3.5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
+                          className="min-h-[44px] px-3.5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
                         >
-                          انصراف
+                          سالن حذف نشود
                         </button>
                       </div>
                     </div>
@@ -406,7 +406,7 @@ export function OwnerSupervisionSection({
               <button
                 type="button"
                 onClick={() => navigate(`${PORTAL_ROUTES.owner}/orders`)}
-                className="min-h-[38px] px-4 rounded-xl bg-surface-container border border-primary/40 text-primary font-label text-label-sm inline-flex items-center hover:bg-primary hover:text-on-primary transition-colors"
+                className="min-h-[44px] px-4 rounded-xl bg-surface-container border border-primary/40 text-primary font-label text-label-sm inline-flex items-center hover:bg-primary hover:text-on-primary transition-colors"
               >
                 مدیریت کامل سفارش‌ها و پیگیری ارسال
               </button>

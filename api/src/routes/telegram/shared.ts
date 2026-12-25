@@ -187,11 +187,20 @@ const BUTTON_EMOJI: Record<string, string> = {
   'تأیید پرداخت': '✅', 'تحویل شد': '📦', 'تغییر کد تخفیف': '🎟️',
   'تیکت‌ها': '💬', 'تیکت‌های باز': '💬', 'ثبت سفارش و پرداخت': '💳',
   'جستجو': '🔍', 'جستجوی دیگر': '🔍', 'حذف کد تخفیف': '🗑️',
-  'خالی‌کردن سبد': '🗑️', 'خرید': '🛒', 'خلاصه امروز': '📊',
+  'خالی‌کردن سبد': '🗑️', 'خالی‌کردن سبد خرید': '🗑️', 'خرید': '🛒', 'خلاصه امروز': '📊',
   'دسته‌بندی‌ها': '🗂️', 'راهنمای خرید': '📖', 'رد رسید': '⛔',
   'رزرو نوبت': '📅', 'سبد خرید': '🧺', 'سفارش‌های در انتظار ارسال': '🚚',
   'سفارش‌های در انتظار': '⏳', 'سفارش‌های من': '📦',
   'عضو شدم، بررسی کن': '✅', 'عضویت در کانال': '📣',
+  'پرداخت را تأیید کن': '✅', 'رسید را رد کن': '⛔',
+  'نوبت را لغو کن': '🗑️', 'نوبت را نگه دار': '🗓️',
+  'پیام را برای کاربران ارسال کن': '📣', 'پیام را ارسال نکن': '↩️',
+  'ثبت ارسال سفارش': '🚚', 'ثبت تحویل سفارش': '📦',
+  'علاقه‌مندی‌ها': '❤️', 'علاقه‌مندی': '❤️', 'ویرایش نام': '✏️',
+  'پاسخ به تیکت': '💬', 'قطع اتصال حساب سایت': '🔌',
+  'انصراف از پشتیبانی': '↩️', 'انصراف از جستجو': '↩️',
+  'انصراف از پیگیری سفارش': '↩️', 'انصراف از ثبت سفارش': '↩️',
+  'خرید همین محصول': '🛒', 'درخواست جابه‌جایی نوبت': '🔁',
   'قطع اتصال سایت': '🔌', 'خانه': '🏠', 'لغو': '↩️', 'محصولات': '🛍️',
   'مشاهده تیکت‌ها': '💬', 'مشاهده در سایت': '🌐', 'مشاهده محصولات': '🛍️',
   'نشانی جدید': '📍', 'نه': '↩️', 'نوبت‌های من': '🗓️',
@@ -212,15 +221,16 @@ export function styleButtons(markup?: ReplyMarkup): ReplyMarkup | undefined {
   return {
     inline_keyboard: markup.inline_keyboard.map((row) =>
       row.map((button) => {
-        const plain = button.text.replace(/(?:🔵|🔴|🟢)\s*/gu, '').trim();
+        const plain = button.text.replace(/(?:🔵|🔴|🟢)\s*/gu, '')
+          .replace(/^[\uFE0F\s]+/u, '').trim();
         const emoji = BUTTON_EMOJI[plain];
         const text = emoji ? `${emoji} ${plain}` : plain;
         if (button.style) return { ...button, text };
         const cb = button.callback_data ?? '';
         let style: InlineButton['style'];
-        if (/بازگشت|انصراف|لغو|حذف|رد رسید|خانه|این من نیستم|قطع اتصال|خالی‌کردن/.test(plain) || /cancel|delete|reject|unlink|clear/.test(cb) || plain === '🗑') {
+        if (/بازگشت|انصراف|لغو|حذف|رد رسید|رسید را رد کن|پیام را ارسال نکن|خانه|این من نیستم|قطع اتصال|خالی‌کردن/.test(plain) || /cancel|delete|reject|unlink|clear/.test(cb) || plain === '🗑') {
           style = 'danger';
-        } else if (/تأیید|پرداخت|ثبت سفارش|ارسال شد|تحویل شد|^خرید|افزودن به سبد|عضو شدم/.test(plain) || cb === 'checkout') {
+        } else if (/تأیید|پرداخت|ثبت سفارش|ثبت ارسال|ثبت تحویل|ارسال شد|تحویل شد|نوبت را نگه دار|پیام را برای کاربران ارسال کن|^خرید|افزودن به سبد|عضو شدم/.test(plain) || cb === 'checkout') {
           style = 'success';
         } else if (PRIMARY_CALLBACKS.has(cb) || button.url || button.web_app || button.callback_data || button.copy_text) {
           style = 'primary';
@@ -288,9 +298,12 @@ export async function reply(
   });
 }
 
-/** Confirmation always lands as a NEW message at the bottom of the chat
- * (mobile users never scroll up to find an edited old message), with a
- * clear success heading and official coloured buttons via styleButtons. */
+/**
+ * Live feedback, always as a NEW message at the bottom of the chat so a
+ * mobile user never scrolls up to find an edited old message. Success
+ * and error carry the exact verb that happened (never a generic
+ * "تأیید شد" / "خطا"), with official coloured buttons via styleButtons.
+ */
 export function confirmationReply(
   c: AppContext,
   chatId: string,
@@ -298,8 +311,85 @@ export function confirmationReply(
   replyMarkup?: ReplyMarkup,
   callbackQueryId?: string
 ) {
-  const clean = text.replace(/^(?:✅|🧾|🚚|📦)\s*/u, '');
-  return reply(c, chatId, `✅ تأیید شد\n${clean}`, replyMarkup, callbackQueryId, { fresh: true });
+  const clean = text.replace(/^(?:✅|🧾|🚚|📦)\s*/u, '').trim();
+  const body = /^\p{Extended_Pictographic}/u.test(clean) ? clean : `✅ ${clean}`;
+  return reply(c, chatId, body, replyMarkup, callbackQueryId, { fresh: true });
+}
+
+/** Failure lands fresh at the bottom too, naming what did NOT happen. */
+export function errorReply(
+  c: AppContext,
+  chatId: string,
+  text: string,
+  replyMarkup?: ReplyMarkup,
+  callbackQueryId?: string
+) {
+  const clean = text.replace(/^(?:⛔|⚠️|️)\s*/u, '').trim();
+  return reply(c, chatId, `⛔ ${clean}`, replyMarkup, callbackQueryId, { fresh: true });
+}
+
+/**
+ * Immediate "in progress" feedback before heavy work (order creation,
+ * receipt check, broadcast, payment review): the tap is answered at
+ * once, Telegram shows typing, and a fresh message at the bottom says
+ * exactly what is running. Returns the progress message id so long
+ * jobs can edit in their progress; the final success/error is still a
+ * fresh message below it. No token (tests/dev) is a no-op.
+ */
+export async function processingNotice(
+  c: AppContext,
+  chatId: string,
+  action: string,
+  callbackQueryId?: string
+): Promise<number | null> {
+  const token = c.env.TELEGRAM_BOT_TOKEN?.trim();
+  if (!token) return null;
+  const api = `https://api.telegram.org/bot${token}`;
+  const post = (method: string, payload: Record<string, unknown>) =>
+    fetch(`${api}/${method}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }).catch(() => undefined);
+  const jobs: Array<Promise<unknown>> = [
+    post('sendChatAction', { chat_id: chatId, action: 'typing' }),
+  ];
+  if (callbackQueryId) {
+    jobs.push(post('answerCallbackQuery', {
+      callback_query_id: callbackQueryId,
+      text: `⏳ در حال ${action}…`,
+    }));
+  }
+  const sent = post('sendMessage', {
+    chat_id: chatId,
+    text: `⏳ در حال ${action}…\nنتیجه همین پایین چت می‌آید؛ لطفاً دوباره دکمه را نزنید.`,
+  });
+  const [, res] = await Promise.all([Promise.all(jobs), sent]);
+  const data = res ? await res.json().catch(() => null) as
+    { result?: { message_id?: number } } | null : null;
+  return typeof data?.result?.message_id === 'number' ? data.result.message_id : null;
+}
+
+/** Edit the in-progress message with real progress (done of total). */
+export async function progressNotice(
+  c: AppContext,
+  chatId: string,
+  messageId: number | null,
+  action: string,
+  done: number,
+  total: number
+): Promise<void> {
+  const token = c.env.TELEGRAM_BOT_TOKEN?.trim();
+  if (!token || !messageId) return;
+  await fetch(`https://api.telegram.org/bot${token}/editMessageText`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      chat_id: chatId,
+      message_id: messageId,
+      text: `⏳ در حال ${action}…\nپیشرفت: ${faNum(done)} از ${faNum(total)}`,
+    }),
+  }).catch(() => undefined);
 }
 
 export const REPLY_KEYBOARD_LABELS = [
@@ -354,10 +444,6 @@ export function miniAppUrl(c: AppContext, tab?: string, productId?: string): str
 export const MAIN_MENU_TEXT = [
   '✂️ آرایشگاه‌یار',
   'پیدا کن، مقایسه کن، نوبت بگیر',
-  '',
-  'از پنل زیر انتخاب کنید:',
-  '🛍️ خرید و فروشگاه   📅 رزرو و نوبت',
-  '📦 سفارش‌ها   👤 حساب   💬 پشتیبانی',
 ].join('\n');
 
 /**
@@ -432,7 +518,9 @@ export async function cardPaymentInstructions(
     card.cardHolderName ? `به نام: ${card.cardHolderName}` : '',
     card.cardBankName ? `بانک: ${card.cardBankName}` : '',
     '',
-    `پس از واریز، عکس رسید را همین‌جا بفرستید؛ یا رسید متنی را دقیقاً با شماره پیگیری، مبلغ، تاریخ و ساعت واریز و چهار رقم آخر کارت خودتان بفرستید. رسید متنی فقط برای بررسی ثبت می‌شود و پرداخت را خودکار تأیید نمی‌کند. موجودی تا ${faNum(card.expiryMinutes)} دقیقه برای شما رزرو است؛ پس از آن سفارش پرداخت‌نشده لغو می‌شود.`,
+    'پس از واریز، عکس رسید را همین‌جا بفرستید؛ یا رسید متنی را با شماره پیگیری، مبلغ، تاریخ و ساعت واریز و چهار رقم آخر کارت خودتان بفرستید.',
+    'رسید فقط برای بررسی ثبت می‌شود؛ پرداخت پس از تطبیق با حساب بانکی تأیید می‌شود.',
+    `موجودی تا ${faNum(card.expiryMinutes)} دقیقه برای شما رزرو است؛ پس از آن سفارش پرداخت‌نشده لغو و موجودی آزاد می‌شود.`,
   ]
     .filter(Boolean)
     .join('\n');

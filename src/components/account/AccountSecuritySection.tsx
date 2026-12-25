@@ -3,6 +3,7 @@ import { PasswordInput } from '../PasswordInput';
 import { toFaDigits } from '../../data/mockData';
 import { formatJalaliDateTime, type AuthUser, type UserSessionItem } from '../../lib/api';
 import { formatCountdownFa, normalizeOtpDigits, type AccountTab } from './shared';
+import { SettingsGroup, SettingsRow } from '../dashboard/PanelSettings';
 
 export interface AccountSecuritySectionProps {
   authUser: AuthUser;
@@ -154,51 +155,53 @@ export function AccountSecuritySection({
   handleLogoutAll,
 }: AccountSecuritySectionProps) {
   return (
-          <section className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Security Snapshot */}
-            <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">وضعیت ایمیل</span>
-                <span
-                  className={`font-label text-label-md ${
-                    !authUser.email
-                      ? 'text-on-surface-variant'
-                      : authUser.email_verified_at
-                        ? 'text-[#32C48D]'
-                        : 'text-[#F4B860]'
-                  }`}
-                >
-                  {!authUser.email
-                    ? 'ثبت‌نشده'
-                    : authUser.email_verified_at
-                      ? 'تأییدشده'
-                      : 'نیاز به تأیید'}
-                </span>
-              </div>
-              <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">آخرین ورود</span>
-                <span className="font-body text-body-md text-pearl tabular-nums">
-                  {formatJalaliDateTime(authUser.last_login_at)}
-                </span>
-              </div>
-              <div className="p-3.5 rounded-xl bg-surface-container border border-outline-variant flex flex-col gap-1">
-                <span className="font-label text-label-sm text-on-surface-variant">آخرین تغییر رمز عبور</span>
-                <span className="font-body text-body-md text-pearl tabular-nums">
-                  {formatJalaliDateTime(authUser.password_changed_at)}
-                </span>
-              </div>
+          <section className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {/* Security Snapshot: current value of every setting */}
+            <div className="md:col-span-2">
+              <SettingsGroup title="وضعیت فعلی امنیت">
+                <SettingsRow
+                  label="ایمیل"
+                  icon="mail"
+                  value={!authUser.email ? 'ثبت‌نشده' : authUser.email_verified_at ? 'تأییدشده' : 'نیاز به تأیید'}
+                />
+                <SettingsRow
+                  label="ورود دو مرحله‌ای"
+                  icon="phonelink_lock"
+                  value={authUser.totp_enabled ? 'فعال' : 'غیرفعال'}
+                />
+                <SettingsRow
+                  label="اتصال تلگرام"
+                  icon="send"
+                  value={telegramLinked ? 'متصل' : 'متصل نیست'}
+                />
+                <SettingsRow
+                  label="نشست‌های فعال"
+                  icon="devices"
+                  value={toFaDigits(sessions.length)}
+                />
+                <SettingsRow
+                  label="آخرین ورود"
+                  icon="login"
+                  value={formatJalaliDateTime(authUser.last_login_at)}
+                />
+                <SettingsRow
+                  label="آخرین تغییر رمز"
+                  icon="key"
+                  value={formatJalaliDateTime(authUser.password_changed_at)}
+                />
+              </SettingsGroup>
             </div>
 
             {/* Change Password (Password OR Email OTP) */}
             <form
               onSubmit={handleChangePassword}
-              className="md:col-span-2 bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-4"
+              className="md:col-span-2 bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-4"
             >
               <div className="flex items-start justify-between flex-wrap gap-3">
                 <div>
                   <h2 className="font-title text-title-md text-pearl">تغییر رمز عبور حساب</h2>
                   <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-                    حداقل {toFaDigits(minPasswordLen)} کاراکتر انتخاب کنید. پس از تغییر رمز، سایر دستگاه‌های متصل به‌طور خودکار خارج می‌شوند.
+                    حداقل {toFaDigits(minPasswordLen)} کاراکتر؛ بقیه دستگاه‌ها خارج می‌شوند.
                   </p>
                 </div>
                 <div className="inline-flex p-1 rounded-xl bg-surface-container-low border border-outline-variant gap-1">
@@ -208,7 +211,7 @@ export function AccountSecuritySection({
                       setPwChangeMode('password');
                       setErrorMsg(null);
                     }}
-                    className={`min-h-[34px] px-3 rounded-lg font-label text-label-sm transition-colors ${
+                    className={`min-h-[44px] px-3 rounded-lg font-label text-label-sm transition-colors ${
                       pwChangeMode === 'password'
                         ? 'bg-primary text-on-primary'
                         : 'text-on-surface-variant hover:text-pearl'
@@ -223,7 +226,7 @@ export function AccountSecuritySection({
                       setPwChangeMode('email_otp');
                       setErrorMsg(null);
                     }}
-                    className={`min-h-[34px] px-3 rounded-lg font-label text-label-sm transition-colors disabled:opacity-50 ${
+                    className={`min-h-[44px] px-3 rounded-lg font-label text-label-sm transition-colors disabled:opacity-50 ${
                       pwChangeMode === 'email_otp'
                         ? 'bg-primary text-on-primary'
                         : 'text-on-surface-variant hover:text-pearl'
@@ -244,7 +247,7 @@ export function AccountSecuritySection({
                       type="button"
                       disabled={pwChangeOtpBusy || pwChangeOtpCooldownUntil > nowTick}
                       onClick={() => void handleRequestPwChangeOtp()}
-                      className="btn-press min-h-[38px] px-3.5 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm tabular-nums disabled:opacity-60"
+                      className="btn-press min-h-[44px] px-3.5 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm tabular-nums disabled:opacity-60"
                     >
                       {pwChangeOtpBusy
                         ? 'در حال ارسال...'
@@ -350,7 +353,7 @@ export function AccountSecuritySection({
             </form>
 
             {/* Current Email Verification */}
-            <div className="bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-3">
+            <div className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <h2 className="font-title text-title-md text-pearl">تأیید و مدیریت ایمیل</h2>
                 <button
@@ -379,7 +382,7 @@ export function AccountSecuritySection({
                       type="button"
                       disabled={emailActionBusy || emailOtpCooldownUntil > nowTick}
                       onClick={() => void handleSendEmailOtp()}
-                      className="btn-press self-start min-h-[42px] px-4 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm tabular-nums disabled:opacity-60"
+                      className="btn-press self-start min-h-[44px] px-4 rounded-xl bg-primary/15 border border-primary text-primary font-label text-label-sm tabular-nums disabled:opacity-60"
                     >
                       {emailActionBusy
                         ? 'در حال ارسال...'
@@ -421,14 +424,14 @@ export function AccountSecuritySection({
                         value={emailCode}
                         onChange={(e) => setEmailCode(normalizeOtpDigits(e.target.value))}
                         placeholder="123456"
-                        className="flex-1 min-h-[42px] px-3 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
+                        className="flex-1 min-h-[44px] px-3 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
                       />
                       <button
                         type="submit"
                         disabled={emailActionBusy || emailCode.length !== 6}
-                        className="btn-press min-h-[42px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
+                        className="btn-press min-h-[44px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
                       >
-                        تأیید
+                        {emailActionBusy ? 'در حال تأیید ایمیل…' : 'تأیید ایمیل با این کد'}
                       </button>
                     </div>
                   </form>
@@ -437,7 +440,7 @@ export function AccountSecuritySection({
             </div>
 
             {/* Two-Factor Authentication */}
-            <div className="bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-3">
+            <div className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-3">
               <h2 className="font-title text-title-md text-pearl">ورود دو مرحله‌ای</h2>
               {authUser.totp_enabled ? (
                 <>
@@ -467,7 +470,7 @@ export function AccountSecuritySection({
                     <button
                       type="submit"
                       disabled={twoFaBusy}
-                      className="btn-press self-start min-h-[42px] px-4 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm disabled:opacity-60"
+                      className="btn-press self-start min-h-[44px] px-4 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm disabled:opacity-60"
                     >
                       {twoFaBusy ? 'در حال انجام...' : 'غیرفعال کردن ورود دو مرحله‌ای'}
                     </button>
@@ -541,14 +544,14 @@ export function AccountSecuritySection({
                         value={totpConfirmCode}
                         onChange={(e) => setTotpConfirmCode(normalizeOtpDigits(e.target.value))}
                         placeholder="123456"
-                        className="flex-1 min-h-[42px] px-3 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
+                        className="flex-1 min-h-[44px] px-3 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
                       />
                       <button
                         type="submit"
                         disabled={twoFaBusy || totpConfirmCode.length !== 6}
-                        className="btn-press min-h-[42px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
+                        className="btn-press min-h-[44px] px-4 rounded-xl bg-primary text-on-primary font-label text-label-sm disabled:opacity-60"
                       >
-                        {twoFaBusy ? '...' : 'فعال‌سازی'}
+                        {twoFaBusy ? 'در حال فعال‌کردن…' : 'فعال‌کردن ورود دو مرحله‌ای'}
                       </button>
                     </div>
                   </div>
@@ -574,7 +577,7 @@ export function AccountSecuritySection({
                     type="button"
                     disabled={twoFaBusy}
                     onClick={() => void handleStart2FA()}
-                    className="btn-press self-start min-h-[42px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
+                    className="btn-press self-start min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
                   >
                     {twoFaBusy ? 'در حال آماده‌سازی...' : 'فعال‌سازی ورود دو مرحله‌ای'}
                   </button>
@@ -753,14 +756,14 @@ export function AccountSecuritySection({
             </div>
 
             {/* Active Sessions */}
-            <div className="md:col-span-2 bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-3">
+            <div className="md:col-span-2 bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <h2 className="font-title text-title-md text-pearl">نشست‌های فعال</h2>
+                <h2 className="font-title text-title-md text-pearl">نشست‌های فعال <span className="font-label text-label-sm text-primary tabular-nums">({toFaDigits(sessions.length)})</span></h2>
                 <button
                   type="button"
                   disabled={Boolean(busySessionId)}
                   onClick={() => void handleLogoutAll()}
-                  className="btn-press min-h-[42px] px-4 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm disabled:opacity-60"
+                  className="btn-press min-h-[44px] px-4 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm disabled:opacity-60"
                 >
                   {busySessionId === 'all' ? 'در حال خروج...' : 'خروج از همه دستگاه‌ها'}
                 </button>
@@ -782,7 +785,7 @@ export function AccountSecuritySection({
                         type="button"
                         disabled={Boolean(busySessionId)}
                         onClick={() => void handleRevokeSession(s.id)}
-                        className="btn-press min-h-[40px] px-3.5 rounded-xl bg-surface-container-low border border-outline text-error font-label text-label-sm self-start disabled:opacity-60"
+                        className="btn-press min-h-[44px] px-3.5 rounded-xl bg-surface-container-low border border-outline text-error font-label text-label-sm self-start disabled:opacity-60"
                       >
                         {busySessionId === s.id ? 'در حال لغو...' : 'لغو نشست'}
                       </button>
@@ -793,12 +796,10 @@ export function AccountSecuritySection({
             </div>
 
             {/* Delete Account */}
-            <div className="md:col-span-2 bg-surface-container border border-error/40 rounded-2xl p-gutter-lg flex flex-col gap-3">
+            <div className="md:col-span-2 bg-surface-container border border-error/40 rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-3">
               <h2 className="font-title text-title-md text-error">حذف حساب کاربری</h2>
               <p className="font-body text-body-sm text-on-surface-variant">
-                با حذف حساب، اطلاعات شخصی شما (نام، ایمیل، موبایل، نشانی‌ها و نشست‌ها) حذف یا
-                ناشناس‌سازی می‌شود. سوابق مالی سفارش‌ها بدون اطلاعات هویتی برای حسابداری نگه داشته می‌شود.
-                این کار برگشت‌پذیر نیست.
+                اطلاعات شخصی حذف یا ناشناس می‌شود؛ برگشت‌پذیر نیست.
               </p>
               <form onSubmit={handleDeleteAccount} className="flex flex-col sm:flex-row gap-2.5">
                 <PasswordInput
@@ -806,12 +807,12 @@ export function AccountSecuritySection({
                   value={deletePassword}
                   onChange={(e) => setDeletePassword(e.target.value)}
                   placeholder="رمز عبور فعلی (اگر رمز ندارید خالی بگذارید)"
-                  inputClassName="min-h-[44px] rounded-xl"
+                  inputClassName="min-h-[48px] rounded-xl"
                 />
                 <button
                   type="submit"
                   disabled={deleteBusy}
-                  className="btn-press min-h-[44px] px-5 rounded-xl bg-error text-white font-label text-label-md disabled:opacity-60"
+                  className="btn-press min-h-[48px] px-5 rounded-xl bg-error text-white font-label text-label-md disabled:opacity-60"
                 >
                   {deleteBusy ? 'در حال حذف...' : 'حذف همیشگی حساب'}
                 </button>

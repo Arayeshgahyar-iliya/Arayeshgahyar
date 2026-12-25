@@ -64,7 +64,7 @@ export function AccountOrdersSection({
                       setOrderStatusFilter(f.id);
                       setOrdersPage(1);
                     }}
-                    className={`min-h-[40px] px-3.5 rounded-xl font-label text-label-sm border whitespace-nowrap shrink-0 transition-colors ${
+                    className={`min-h-[44px] px-3.5 rounded-xl font-label text-label-sm border whitespace-nowrap shrink-0 transition-colors ${
                       orderStatusFilter === f.id
                         ? 'bg-primary text-on-primary border-primary'
                         : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
@@ -92,7 +92,7 @@ export function AccountOrdersSection({
                 {filteredOrders.slice((ordersPage - 1) * 4, ordersPage * 4).map((ord) => (
                   <article
                     key={ord.id}
-                    className="bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col gap-2"
+                    className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-2"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>

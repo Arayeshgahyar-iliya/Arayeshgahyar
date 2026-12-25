@@ -994,20 +994,20 @@ export function SiteAppearanceManager({ onSaved }: SiteAppearanceManagerProps) {
         ) : (
           <div className="flex items-center gap-2 flex-wrap p-2 rounded-xl bg-error/10 border border-error/40">
             <span className="font-label text-label-sm text-error">
-              مطمئن هستید؟ لوگو و تنظیمات ظاهری به حالت کارخانه برمی‌گردد:
+              می‌خواهید ظاهر سایت را به پیش‌فرض برگردانید؟ لوگو و تنظیمات ظاهری فعلی حذف می‌شود:
             </span>
             <button
               type="button"
               disabled={saving}
               onClick={() => void handleResetDefaults()}
-              className="min-h-[36px] px-3 rounded-lg bg-error text-on-error font-label text-label-sm"
+              className="min-h-[44px] px-3 rounded-lg bg-error text-on-error font-label text-label-sm"
             >
-              تأیید بازنشانی
+              برگرداندن ظاهر به پیش‌فرض
             </button>
             <button
               type="button"
               onClick={() => setConfirmReset(false)}
-              className="min-h-[36px] px-3 rounded-lg bg-surface-container border border-outline text-pearl font-label text-label-sm"
+              className="min-h-[44px] px-3 rounded-lg bg-surface-container border border-outline text-pearl font-label text-label-sm"
             >
               انصراف
             </button>

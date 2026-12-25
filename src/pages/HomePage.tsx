@@ -5,6 +5,7 @@ import { PaginationControls } from '../components/PaginationControls';
 import { PlatformLogo } from '../components/PlatformLogo';
 import { ProductImage } from '../components/ProductImage';
 import { SafeImage } from '../components/SafeImage';
+import { StatusAlert } from '../components/StatusAlert';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
@@ -62,6 +63,7 @@ export function HomePage() {
   const [salonPage, setSalonPage] = useState(1);
   const [productPage, setProductPage] = useState(1);
   const [addingProductId, setAddingProductId] = useState<string | null>(null);
+  const [cartError, setCartError] = useState<string | null>(null);
 
   const storeEnabled = featureFlags.store !== false;
   const womenEnabled = featureFlags.women_section === true;
@@ -139,10 +141,16 @@ export function HomePage() {
   };
 
   const handleQuickAddCart = async (productId: string) => {
+    if (addingProductId) return;
+    setCartError(null);
     setAddingProductId(productId);
     try {
       await addToCart(productId, 1);
       openCartDrawer();
+    } catch (err) {
+      setCartError(
+        err instanceof Error ? err.message : 'افزودن کالا به سبد ناموفق بود؛ دوباره تلاش کنید.'
+      );
     } finally {
       setAddingProductId(null);
     }
@@ -150,9 +158,9 @@ export function HomePage() {
 
   return (
     <Layout withAmbientGlow>
-      <main id="main-content" className="flex-1 flex flex-col gap-8 lg:gap-14 pb-12 lg:pb-20">
+      <main id="main-content" className="flex-1 flex flex-col gap-6 lg:gap-14 pb-10 lg:pb-20">
         {/* 1. COMPACT FOCUSED HERO */}
-        <section className="max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg pt-4 sm:pt-8 lg:pt-12">
+        <section className="max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg pt-3 sm:pt-8 lg:pt-12">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-gutter-xl items-stretch">
             {/* Right Column: Headline, Quick Search, Self-Guiding CTAs */}
             <div
@@ -160,7 +168,7 @@ export function HomePage() {
                 appearance.showHeroFeaturedCard !== false ? 'lg:col-span-7' : 'lg:col-span-12'
               } flex flex-col justify-between gap-gutter-md`}
             >
-              <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-2">
                 {appearance.heroEyebrow && (
                   <span className="font-label text-label-md text-gold-verified">
                     {appearance.heroEyebrow}
@@ -173,7 +181,7 @@ export function HomePage() {
                 </h1>
 
                 {appearance.heroSubtitle && (
-                  <p className="font-body text-body-lg text-on-surface-variant text-pretty max-w-prose">
+                  <p className="font-body text-body-md sm:text-body-lg text-on-surface-variant text-pretty max-w-prose line-clamp-2 sm:line-clamp-none">
                     {appearance.heroSubtitle}
                   </p>
                 )}
@@ -183,14 +191,15 @@ export function HomePage() {
               {appearance.showHeroQuickSearch !== false && (
                 <form
                   onSubmit={handleQuickSearch}
-                  className="bg-surface-container/75 backdrop-blur-md border border-outline/75 rounded-xl p-2 grid grid-cols-2 sm:grid-cols-12 gap-2 shadow-lg"
+                  aria-label="جست‌وجوی سریع آرایشگاه"
+                  className="bg-surface-container/75 backdrop-blur-md border border-outline/75 rounded-2xl p-2.5 grid grid-cols-2 sm:grid-cols-12 gap-2 shadow-lg"
                 >
                   <div className="sm:col-span-5 min-w-0">
                     <select
                       value={neighborhood}
                       onChange={(e) => setNeighborhood(e.target.value)}
                       aria-label="انتخاب محله در شیراز"
-                      className="w-full min-w-0 min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-lg text-on-surface font-body text-body-sm sm:text-body-md focus:border-gold-verified focus:outline-none"
+                      className="w-full min-w-0 min-h-[48px] px-2.5 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface font-body text-body-sm sm:text-body-md focus:border-gold-verified focus:outline-none truncate"
                     >
                       <option value="all">همه محله‌های شیراز</option>
                       {neighborhoodOptions.map((nh) => (
@@ -206,7 +215,7 @@ export function HomePage() {
                       value={service}
                       onChange={(e) => setService(e.target.value)}
                       aria-label="انتخاب نوع خدمت"
-                      className="w-full min-w-0 min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-lg text-on-surface font-body text-body-sm sm:text-body-md focus:border-gold-verified focus:outline-none"
+                      className="w-full min-w-0 min-h-[48px] px-2.5 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface font-body text-body-sm sm:text-body-md focus:border-gold-verified focus:outline-none truncate"
                     >
                       <option value="all">همه خدمات آرایشی</option>
                       <option value="اصلاح سر">اصلاح سر — از ۱۸۰٬۰۰۰ تومان</option>
@@ -220,38 +229,42 @@ export function HomePage() {
                   <div className="col-span-2 sm:col-span-3">
                     <button
                       type="submit"
-                      className="btn-cta-primary w-full sm:w-full min-h-[44px] px-4 rounded-lg font-label flex items-center justify-center whitespace-nowrap"
+                      className="btn-cta-primary w-full min-h-[48px] px-4 rounded-xl font-label flex items-center justify-center whitespace-nowrap active:scale-[0.98] transition-transform"
                     >
-                      <span className="font-label text-label-md">نمایش نتایج</span>
+                      <span className="font-label text-label-lg">نمایش آرایشگاه‌ها</span>
                     </button>
                   </div>
                 </form>
               )}
 
               {/* Primary Hero CTAs */}
-              <div className="flex flex-wrap items-center gap-2.5">
+              <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
                 <Link
                   to="/booking"
-                  className="inline-flex items-center justify-center text-center min-h-[48px] px-5 py-2.5 rounded-xl border border-outline text-pearl font-label hover:border-primary"
+                  className="inline-flex items-center min-h-[44px] font-label text-label-md text-primary hover:underline underline-offset-4"
                 >
-                  <span className="font-label text-label-lg">
-                    {appearance.heroPrimaryCtaLabel || 'رزرو آنلاین نوبت'}
-                  </span>
+                  {appearance.heroPrimaryCtaLabel || 'رزرو آنلاین نوبت'} ←
                 </Link>
                 <Link
                   to={salonsHref}
-                  className="inline-flex items-center justify-center text-center min-h-[44px] px-3 py-2.5 font-label text-on-surface-variant hover:text-pearl transition-colors"
+                  className="inline-flex items-center min-h-[44px] font-label text-label-md text-on-surface-variant hover:text-pearl transition-colors"
                 >
-                  <span className="font-label text-label-lg">
-                    {appearance.heroSecondaryCtaLabel || 'جست‌وجوی سالن‌ها روی نقشه'}
-                  </span>
+                  {appearance.heroSecondaryCtaLabel || 'مشاهده روی نقشه'}
                 </Link>
+                {storeEnabled && (
+                  <Link
+                    to="/store"
+                    className="inline-flex items-center min-h-[44px] font-label text-label-md text-on-surface-variant hover:text-pearl transition-colors"
+                  >
+                    فروشگاه
+                  </Link>
+                )}
               </div>
             </div>
 
             {/* Left Column: Live Featured Preview */}
             {appearance.showHeroFeaturedCard !== false && (
-              <div className="lg:col-span-5">
+              <div className="hidden lg:block lg:col-span-5">
                 <div className="relative h-full rounded-xl bg-surface-container-low border border-outline p-4 lg:p-gutter-lg min-h-[180px] lg:min-h-[300px] flex flex-col justify-between gap-3 overflow-hidden">
                   <svg
                     viewBox="0 0 460 420"
@@ -399,44 +412,47 @@ export function HomePage() {
         >
           <h2 className="sr-only">آرایشگاه‌ها و محصولات منتخب</h2>
           {/* Switchable Section Header */}
-          <div className="border-b border-outline-variant/75 pb-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-            <div className="ay-rail flex items-center gap-2 overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+            <div role="group" aria-label="بخش‌های صفحه اصلی" className="grid grid-cols-3 lg:flex items-center gap-1 p-1 rounded-2xl bg-surface-container/70 border border-outline-variant/60">
               <button
                 type="button"
                 onClick={() => setActiveShowcase('salons')}
-                className={`min-h-[44px] px-3.5 py-2 rounded-full font-label text-label-sm sm:text-label-md inline-flex items-center whitespace-nowrap shrink-0 ${
+                aria-pressed={activeShowcase === 'salons'}
+                className={`min-h-[44px] px-2 py-2 rounded-xl font-label text-label-sm sm:text-label-md inline-flex items-center justify-center text-center whitespace-nowrap active:scale-[0.98] transition-transform ${
                   activeShowcase === 'salons'
                     ? 'btn-cta-primary shadow-sm'
-                    : 'bg-surface-container/70 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
+                    : 'text-on-surface-variant hover:text-pearl hover:bg-surface-container'
                 }`}
               >
-                <span>آرایشگاه‌های منتخب (<span className="inline-block min-w-[2ch] text-center tabular-nums">{bootstrapLoading ? '…' : toFaDigits(visibleSalons.length)}</span>)</span>
+                <span>آرایشگاه‌ها (<span className="inline-block min-w-[2ch] text-center tabular-nums">{bootstrapLoading ? '…' : toFaDigits(visibleSalons.length)}</span>)</span>
               </button>
 
               {storeEnabled && (
                 <button
                   type="button"
                   onClick={() => setActiveShowcase('store')}
-                  className={`min-h-[44px] px-3.5 py-2 rounded-full font-label text-label-sm sm:text-label-md inline-flex items-center whitespace-nowrap shrink-0 ${
+                aria-pressed={activeShowcase === 'store'}
+                  className={`min-h-[44px] px-2 py-2 rounded-xl font-label text-label-sm sm:text-label-md inline-flex items-center justify-center text-center whitespace-nowrap active:scale-[0.98] transition-transform ${
                     activeShowcase === 'store'
                       ? 'btn-cta-primary shadow-sm'
-                      : 'bg-surface-container/70 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
+                      : 'text-on-surface-variant hover:text-pearl hover:bg-surface-container'
                   }`}
                 >
-                  <span>فروشگاه برگزیده (<span className="inline-block min-w-[2ch] text-center tabular-nums">{bootstrapLoading ? '…' : toFaDigits(products.length)}</span>)</span>
+                  <span>فروشگاه (<span className="inline-block min-w-[2ch] text-center tabular-nums">{bootstrapLoading ? '…' : toFaDigits(products.length)}</span>)</span>
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={() => setActiveShowcase('trust')}
-                className={`min-h-[44px] px-3.5 py-2 rounded-full font-label text-label-sm sm:text-label-md inline-flex items-center whitespace-nowrap shrink-0 ${
+                aria-pressed={activeShowcase === 'trust'}
+                className={`min-h-[44px] px-2 py-2 rounded-xl font-label text-label-sm sm:text-label-md inline-flex items-center justify-center text-center whitespace-nowrap active:scale-[0.98] transition-transform ${
                   activeShowcase === 'trust'
                     ? 'btn-cta-primary shadow-sm'
-                    : 'bg-surface-container/70 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
+                    : 'text-on-surface-variant hover:text-pearl hover:bg-surface-container'
                 }`}
               >
-                <span>اعتبارسنجی، نظرات و همکاری</span>
+                <span>اعتماد و نظرات</span>
               </button>
             </div>
 
@@ -452,7 +468,7 @@ export function HomePage() {
                       setService('all');
                       setSalonPage(1);
                     }}
-                    className="min-h-[38px] px-3 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm whitespace-nowrap"
+                    className="min-h-[44px] px-3 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm whitespace-nowrap"
                   >
                     حذف فیلتر جست‌وجو
                   </button>
@@ -465,14 +481,14 @@ export function HomePage() {
                       ? '/verified'
                       : salonsHref
                 }
-                className="min-h-[38px] px-4 rounded-xl bg-surface-container/75 border border-outline/70 text-primary hover:border-primary font-label text-label-md inline-flex items-center whitespace-nowrap"
+                className="min-h-[44px] px-3 font-label text-label-md text-primary hover:underline underline-offset-4 inline-flex items-center whitespace-nowrap"
               >
                 <span>
                   {activeShowcase === 'store'
-                    ? 'مشاهده کامل فروشگاه'
+                    ? 'همه محصولات ←'
                     : activeShowcase === 'trust'
-                      ? 'استاندارد اعتماد'
-                      : 'مشاهده کامل آرایشگاه‌ها'}
+                      ? 'استاندارد اعتماد ←'
+                      : 'همه آرایشگاه‌ها ←'}
                 </span>
               </Link>
             </div>
@@ -481,14 +497,6 @@ export function HomePage() {
           {/* PANEL 1: PAGINATED SALONS */}
           {activeShowcase === 'salons' && (
             <div className="flex flex-col gap-4">
-              {!womenEnabled && (
-                <div className="flex justify-end">
-                  <span className="px-3 py-1 rounded-full bg-surface-container-low/80 border border-outline-variant/60 text-secondary font-label text-label-sm whitespace-nowrap">
-                    نسخه مردانه فعال • بخش زنانه به‌زودی
-                  </span>
-                </div>
-              )}
-
               {bootstrapLoading && salons.length === 0 ? (
                 <div
                   className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-gutter-lg"
@@ -513,7 +521,7 @@ export function HomePage() {
                     onClick={() => void refreshBootstrap()}
                     className="min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md"
                   >
-                    تلاش مجدد
+                    دریافت دوباره آرایشگاه‌ها
                   </button>
                 </div>
               ) : pagedSalons.length === 0 ? (
@@ -542,8 +550,8 @@ export function HomePage() {
                       key={salon.id}
                       className="bg-surface-container border border-outline-variant rounded-xl overflow-hidden flex flex-row md:flex-col justify-between transition-transform duration-card-hover ease-card-hover hover:-translate-y-1 hover:border-primary/50"
                     >
-                      <Link to={`/salon/${salon.id}`} aria-label={`مشاهده ${salon.name}`} className="relative w-28 shrink-0 md:w-full md:h-40 bg-surface-container-low overflow-hidden block">
-                        <div className="relative h-full min-h-[132px] md:h-40 bg-surface-container-low overflow-hidden">
+                      <Link to={`/salon/${salon.id}`} aria-label={`مشاهده ${salon.name}`} className="relative w-24 min-[400px]:w-28 shrink-0 md:w-full md:h-40 bg-surface-container-low overflow-hidden block">
+                        <div className="relative h-full min-h-[148px] md:h-40 bg-surface-container-low overflow-hidden">
                           <SafeImage
                             src={salon.image}
                             alt={`فضای ${salon.name}`}
@@ -561,9 +569,9 @@ export function HomePage() {
                       </Link>
 
                       <div className="flex-1 min-w-0 flex flex-col justify-between">
-                        <div className="p-3 md:p-gutter-lg flex flex-col gap-1.5">
+                        <div className="p-3 md:p-gutter-lg flex flex-col gap-1">
                           <div className="flex items-start justify-between gap-2">
-                            <h2 className="font-title text-title-md md:text-title-lg text-pearl leading-snug"><Link to={`/salon/${salon.id}`} className="hover:text-primary">{salon.name}</Link></h2>
+                            <h2 className="font-title text-[15px] md:text-title-lg text-pearl leading-snug line-clamp-2 min-w-0"><Link to={`/salon/${salon.id}`} className="hover:text-primary">{salon.name}</Link></h2>
                             <span className="font-label text-label-md text-pearl tabular-nums inline-flex items-center gap-1 shrink-0">
                               <span className="material-symbols-outlined text-label-md text-gold-verified" aria-hidden="true">
                                 star
@@ -571,15 +579,15 @@ export function HomePage() {
                               {salon.ratingFa}
                             </span>
                           </div>
-                          <p className="font-body text-body-md text-on-surface-variant">
-                            شیراز، {salon.neighborhood} ·{' '}
+                          <p className="font-body text-body-sm md:text-body-md text-on-surface-variant truncate">
+                            {salon.neighborhood} ·{' '}
                             <span className={salon.isOpen ? 'text-[#34d399]' : 'text-error'}>
-                              {salon.isOpen ? 'اکنون باز است' : 'اکنون بسته'}
-                            </span>{' '}
-                            · {salon.hoursLabel}
+                              {salon.isOpen ? 'باز است' : 'بسته است'}
+                            </span>
+                            <span className="hidden min-[400px]:inline"> · {salon.hoursLabel}</span>
                           </p>
-                          <p className="font-label text-label-lg text-gold-verified tabular-nums">
-                            شروع تعرفه از {formatToman(salon.basePrice)}
+                          <p className="font-label text-label-md md:text-label-lg text-gold-verified tabular-nums">
+                            از {formatToman(salon.basePrice)}
                           </p>
                         </div>
 
@@ -587,9 +595,9 @@ export function HomePage() {
                         <Link
                           to={`/salon/${salon.id}`}
                           aria-label={`مشاهده خدمات و نوبت ${salon.name}`}
-                          className="btn-cta-gold flex-1 min-h-[40px] px-3 rounded-lg font-label text-label-sm sm:text-label-md flex items-center justify-center whitespace-nowrap"
+                          className="btn-cta-gold flex-1 min-w-0 min-h-[44px] px-2 rounded-xl font-label text-label-md flex items-center justify-center whitespace-nowrap active:scale-[0.98] transition-transform"
                         >
-                          مشاهده و رزرو
+                          رزرو نوبت
                         </Link>
                         <button
                           type="button"
@@ -602,7 +610,7 @@ export function HomePage() {
                             })
                           }
                           aria-label={`مسیریابی تا ${salon.name}`}
-                          className="min-h-[40px] px-3 rounded-lg bg-surface-container-low border border-outline text-secondary hover:text-primary hover:border-primary transition-colors inline-flex items-center whitespace-nowrap shrink-0"
+                          className="min-h-[44px] px-2.5 rounded-xl bg-surface-container-low border border-outline text-secondary hover:text-primary hover:border-primary transition-colors inline-flex items-center whitespace-nowrap shrink-0"
                         >
                           <span className="font-label text-label-md">مسیریابی</span>
                         </button>
@@ -631,6 +639,9 @@ export function HomePage() {
           {/* PANEL 2: PAGINATED FEATURED PRODUCTS */}
           {activeShowcase === 'store' && storeEnabled && (
             <div className="flex flex-col gap-4">
+              {cartError && (
+                <StatusAlert variant="error" message={cartError} onDismiss={() => setCartError(null)} />
+              )}
               {bootstrapLoading && products.length === 0 ? (
                 <div
                   className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-gutter-lg"
@@ -653,7 +664,7 @@ export function HomePage() {
                     onClick={() => void refreshBootstrap()}
                     className="min-h-[44px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md"
                   >
-                    تلاش مجدد
+                    دریافت دوباره محصولات
                   </button>
                 </div>
               ) : (
@@ -677,11 +688,18 @@ export function HomePage() {
                             {product.category} ·{' '}
                             {product.supplyType === 'warehouse' ? 'انبار مرکزی' : product.sellerName}
                           </span>
-                          <h2 className="font-title text-label-lg sm:text-title-md text-pearl line-clamp-3 break-words min-h-[40px] sm:min-h-0">
+                          <h2 className="font-title text-[13px] leading-5 sm:text-title-md text-pearl line-clamp-2 break-words min-h-[40px]">
                             {product.name}
                           </h2>
-                          <span className="font-label text-[13px] sm:text-label-lg text-primary tabular-nums whitespace-nowrap">
+                          <span className="font-label text-[14px] sm:text-label-lg text-primary tabular-nums whitespace-nowrap">
                             {formatToman(product.price)}
+                          </span>
+                          <span className="font-label text-[11px] text-on-surface-variant truncate">
+                            {outOfStock
+                              ? 'ناموجود'
+                              : product.supplyType === 'warehouse'
+                                ? 'ارسال مستقیم از انبار'
+                                : 'تحویل در سالن همکار'}
                           </span>
                         </div>
                       </Link>
@@ -690,14 +708,15 @@ export function HomePage() {
                         <button
                           type="button"
                           disabled={outOfStock || addingProductId === product.id}
+                          aria-busy={addingProductId === product.id}
                           onClick={() => void handleQuickAddCart(product.dbId || product.id)}
-                          className="btn-cta-primary flex-1 min-w-0 min-h-[44px] px-1 rounded-lg font-label text-[12px] sm:text-label-sm flex items-center justify-center whitespace-nowrap disabled:opacity-50"
+                          className="btn-cta-primary flex-1 min-w-0 min-h-[44px] px-1 rounded-xl font-label text-[12px] sm:text-label-sm flex items-center justify-center whitespace-nowrap disabled:opacity-50 active:scale-[0.98] transition-transform"
                         >
                           <span className="truncate">
                             {outOfStock
                               ? 'ناموجود'
                               : addingProductId === product.id
-                                ? 'در حال افزودن...'
+                                ? 'در حال افزودن…'
                                 : 'افزودن به سبد'}
                           </span>
                         </button>
@@ -708,7 +727,7 @@ export function HomePage() {
                           onClick={() => void handleQuickAddCart(product.dbId || product.id)}
                           aria-label="ثبت اطلاعات در سایت و پرداخت در ربات"
                           title="ثبت اطلاعات در سایت و پرداخت در ربات"
-                          className="btn-cta-telegram w-11 h-11 shrink-0 rounded-lg flex items-center justify-center"
+                          className="btn-cta-telegram w-11 h-11 shrink-0 rounded-xl flex items-center justify-center active:scale-[0.96] transition-transform"
                         >
                           <PlatformLogo platform="telegram" size="xs" />
                         </button>
@@ -733,15 +752,15 @@ export function HomePage() {
           {activeShowcase === 'trust' && (
             <div className="flex flex-col gap-6">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-gutter-md">
-                <article className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-2">
+                <article className="bg-surface-container border border-outline-variant rounded-xl p-4 sm:p-gutter-lg flex flex-col gap-1.5">
                   <span className="font-label text-label-sm text-primary">۰۱. احراز مدارک</span>
                   <h3 className="font-title text-title-md text-pearl">بررسی پروانه کسب و هویت</h3>
                 </article>
-                <article className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-2">
+                <article className="bg-surface-container border border-outline-variant rounded-xl p-4 sm:p-gutter-lg flex flex-col gap-1.5">
                   <span className="font-label text-label-sm text-primary">۰۲. نظرات واقعی</span>
                   <h3 className="font-title text-title-md text-pearl">ثبت امتیاز فقط پس از مراجعه</h3>
                 </article>
-                <article className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-2">
+                <article className="bg-surface-container border border-outline-variant rounded-xl p-4 sm:p-gutter-lg flex flex-col gap-1.5">
                   <span className="font-label text-label-sm text-primary">۰۳. عضویت سالن‌ها</span>
                   <h3 className="font-title text-title-md text-pearl">
                     {womenEnabled ? 'پذیرش سالن‌های مردانه و زنانه' : 'ثبت رایگان آرایشگاه در شیراز'}
@@ -779,7 +798,7 @@ export function HomePage() {
                 </div>
               )}
 
-              <div className="bg-surface-container border border-gold-verified/35 rounded-xl p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="bg-surface-container border border-gold-verified/35 rounded-xl p-4 sm:p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <h3 className="font-title text-title-lg text-pearl">همکاری با آرایشگاه‌یار</h3>
                 </div>

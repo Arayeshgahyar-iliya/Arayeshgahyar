@@ -15,7 +15,7 @@ import { maybeSendAppointmentReminders } from './account';
 import { channelGate } from './botAdmin';
 import { handleCallback } from './callbacks';
 import { handleMediaUploads } from './media';
-import { reply, setState, telegramWebhookSecretToken } from './shared';
+import { errorReply, setState, telegramWebhookSecretToken } from './shared';
 import type { BotState, TelegramRouter, WebhookContext } from './shared';
 import { handleTextMessage } from './textCommands';
 
@@ -123,7 +123,7 @@ export function registerTelegramWebhook(router: TelegramRouter): void {
     // parallel are unaffected; one flooding account is throttled).
     if (!(await checkRateLimit(c, 'telegram_burst', telegramUserId, 60, 10))
       || !(await checkRateLimit(c, 'telegram', telegramUserId, 90, 60))) {
-      return reply(c, chatId, 'درخواست‌های زیادی ارسال شده است؛ کمی صبر کنید و دوباره تلاش کنید.');
+      return errorReply(c, chatId, 'درخواست شما انجام نشد؛ درخواست‌های زیادی در زمان کوتاه ارسال شده است. کمی صبر کنید و دوباره تلاش کنید.');
     }
 
     await maybeSendAppointmentReminders(c, telegramUserId).catch(() => undefined);
@@ -161,7 +161,7 @@ export function registerTelegramWebhook(router: TelegramRouter): void {
     const rawCb = typeof callback?.data === 'string' ? callback.data : '';
     if (rawText.length > 4000 || rawCaption.length > 1000 || rawCb.length > 128
       || (rawCb && !/^[A-Za-z0-9_:\-\.]+$/.test(rawCb))) {
-      return reply(c, chatId, '⛔ این پیام یا دکمه معتبر نیست.', undefined, undefined, { fresh: true });
+      return errorReply(c, chatId, 'کاری انجام نشد؛ این پیام یا دکمه معتبر نیست. از منوی ربات دوباره انتخاب کنید.');
     }
     const ctx: WebhookContext = {
       c, callback, msg, from, telegramUserId, chatId, tgUser, state, customerName,

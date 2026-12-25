@@ -26,11 +26,11 @@ const PUBLIC_COMMANDS = [
   { command: 'address', description: 'نشانی‌های تحویل من' },
   { command: 'channel', description: 'کانال رسمی آرایشگاه‌یار' },
   { command: 'website', description: 'وب‌سایت آرایشگاه‌یار' },
-  { command: 'unlink', description: 'قطع اتصال حساب سایت' },
-  { command: 'forget', description: 'حذف اطلاعات من از ربات' },
+  { command: 'unlink', description: 'قطع اتصال حساب سایت از تلگرام' },
+  { command: 'forget', description: 'حذف شماره، سبد و اتصال من از ربات' },
   { command: 'stop', description: 'توقف پیام‌های همگانی' },
   { command: 'subscribe', description: 'دریافت پیام‌های همگانی' },
-  { command: 'cancel', description: 'لغو عملیات جاری' },
+  { command: 'cancel', description: 'لغو عملیات جاری بدون ثبت چیزی' },
 ];
 const SUPPORT_COMMANDS = [
   ...PUBLIC_COMMANDS,
@@ -41,10 +41,10 @@ const OWNER_COMMANDS = [
   { command: 'owner', description: 'پنل مالک ربات' },
   { command: 'admin', description: 'پنل مالک ربات' },
   { command: 'stats', description: 'آمار و گزارش مالک' },
-  { command: 'broadcast', description: 'ارسال پیام همگانی' },
+  { command: 'broadcast', description: 'نوشتن و ارسال پیام همگانی به کاربران' },
   { command: 'support_code', description: 'ساخت کد دعوت پشتیبان' },
   { command: 'support_list', description: 'فهرست پشتیبان‌های ربات' },
-  { command: 'support_revoke', description: 'لغو دسترسی پشتیبان' },
+  { command: 'support_revoke', description: 'لغو فوری دسترسی پشتیبان ربات' },
 ];
 
 async function telegramCall(c: AppContext, method: string, payload: Record<string, unknown>) {

@@ -346,10 +346,13 @@ export function StoreOrdersSection({
                             </div>
 
                             {isConfirmingCancel && (
-                              <div className="ay-alert ay-alert-error flex-col gap-2">
+                              <div className="ay-alert ay-alert-error flex-col gap-2" role="alert">
+                                <p className="font-label text-label-sm">
+                                  می‌خواهید این سفارش را لغو کنید؟ موجودی کالاهایش به فروشگاه برمی‌گردد.
+                                </p>
                                 <input
                                   type="text"
-                                  placeholder="دلیل لغو سفارش (اختیاری)..."
+                                  placeholder="دلیل لغو این سفارش (اختیاری)" aria-label="دلیل لغو سفارش"
                                   value={orderCancelDrafts[ord.id] ?? ''}
                                   onChange={(e) =>
                                     setOrderCancelDrafts((prev) => ({
@@ -357,23 +360,24 @@ export function StoreOrdersSection({
                                       [ord.id]: e.target.value,
                                     }))
                                   }
-                                  className="min-h-[38px] w-full px-3 bg-surface-container border border-outline-variant rounded-lg text-on-surface text-body-sm"
+                                  className="min-h-[44px] w-full px-3 bg-surface-container border border-outline-variant rounded-xl text-on-surface text-body-sm"
                                 />
                                 <div className="flex items-center gap-2">
                                   <button
                                     type="button"
                                     onClick={() => setConfirmCancelOrderId(null)}
-                                    className="min-h-[34px] px-3 rounded-lg bg-surface-container border border-outline text-pearl font-label text-label-sm"
+                                    className="min-h-[44px] px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm"
                                   >
-                                    انصراف
+                                    سفارش لغو نشود
                                   </button>
                                   <button
                                     type="button"
                                     disabled={busyId === `ord-${ord.id}`}
                                     onClick={() => void handleOrderStatus(ord, 'canceled')}
-                                    className="min-h-[34px] px-4 rounded-lg bg-[#e11d48] text-white font-label text-label-sm font-semibold hover:bg-[#be123c]"
+                                    className="min-h-[44px] px-3.5 rounded-xl bg-[#e11d48] text-white font-label text-label-sm font-semibold hover:bg-[#be123c] disabled:opacity-60"
+                                    aria-busy={busyId === `ord-${ord.id}`}
                                   >
-                                    تأیید لغو و بازگرداندن موجودی
+                                    {busyId === `ord-${ord.id}` ? 'در حال لغو سفارش…' : 'لغو سفارش و بازگرداندن موجودی'}
                                   </button>
                                 </div>
                               </div>

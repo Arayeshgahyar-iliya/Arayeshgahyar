@@ -293,7 +293,14 @@ test('appointments and notifications require link; cancel frees slot', async () 
   assert.equal(stored.sender_role, 'customer');
   assert.doesNotMatch(stored.body, /09171234567/);
   const ask = await cb(env, 'apptcancel:appt-1');
-  assert.match(String(ask.data.text), /لغو شود/);
+  assert.match(String(ask.data.text), /آیا می‌خواهی نوبت BK-1 .* را لغو کنی؟/);
+  assert.match(String(ask.data.text), /با لغو نوبت، این ساعت آزاد می‌شود/);
+  assert.doesNotMatch(String(ask.data.text), /مطمئن/);
+  const askButtons = JSON.stringify(ask.data.reply_markup);
+  assert.match(askButtons, /نوبت را لغو کن/);
+  assert.match(askButtons, /نوبت را نگه دار/);
+  assert.match(askButtons, /"style":"danger"/);
+  assert.match(askButtons, /"style":"success"/);
   const done = await cb(env, 'apptcancelok:appt-1');
   assert.match(String(done.data.text), /لغو شد/);
   const appt = sqlite.prepare(`SELECT status FROM appointments WHERE id = 'appt-1'`).get() as { status: string };
@@ -802,7 +809,7 @@ test('/start in-chat menu is the primary experience: every button works, no dead
   ];
   for (const who of roles) {
     const start = await msg(env, '/start', who);
-    assert.match(String(start.data.text), /از پنل زیر انتخاب کنید/);
+    assert.match(String(start.data.text), /آرایشگاه‌یار/);
     const rows = ((start.data.reply_markup as { inline_keyboard?: unknown[][] } | undefined)?.inline_keyboard ?? []) as Array<Array<Record<string, unknown>>>;
     const buttons = rows.flat();
     assert.ok(buttons.length >= 12, 'full in-chat menu on /start');

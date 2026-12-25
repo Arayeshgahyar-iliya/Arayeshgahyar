@@ -27,6 +27,7 @@ import { DiscountCodesPanel } from '../components/dashboard/admin/DiscountCodesP
 import { SeoPanel } from '../components/dashboard/seo/SeoPanel';
 import { PartnerApplicationsPanel } from '../components/dashboard/admin/PartnerApplicationsPanel';
 import { PanelToolSearch } from '../components/dashboard/PanelToolSearch';
+import { PanelHeading, PanelMobileMenu, PanelStat, SettingsGroup, SettingsRow } from '../components/dashboard/PanelSettings';
 import {
   PANEL_IDENTITY_META,
   PanelSwitcherBar,
@@ -878,7 +879,7 @@ export default function AdminPanelPage() {
                 <span className="truncate min-w-0">پنل مدیریت عملیات</span>
               </span>
               <span className="font-label text-[11px] text-on-surface-variant truncate hidden md:inline">
-                {authUser?.full_name} • میز کار روزانه مدیران
+                {authUser?.full_name}
               </span>
             </div>
           </div>
@@ -895,14 +896,14 @@ export default function AdminPanelPage() {
             />
             <Link
               to="/"
-              className="min-h-[38px] px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hidden md:inline-flex items-center hover:border-[#19e6e6] whitespace-nowrap"
+              className="min-h-[44px] px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hidden md:inline-flex items-center hover:border-[#19e6e6] whitespace-nowrap"
             >
               سایت
             </Link>
             <button
               type="button"
               onClick={() => void logout().then(() => navigate('/login'))}
-              className="min-h-[38px] px-2.5 sm:px-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error whitespace-nowrap shrink-0"
+              className="min-h-[44px] px-2.5 sm:px-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error whitespace-nowrap shrink-0"
             >
               خروج
             </button>
@@ -910,7 +911,7 @@ export default function AdminPanelPage() {
         </div>
       </header>
 
-      <div className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-4 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-gutter-lg items-start">
+      <div className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-3 sm:py-6 grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-gutter-lg items-start">
         {/* Sidebar */}
         <aside className="hidden lg:flex lg:col-span-3 flex-col gap-3 bg-surface-container-low border border-outline-variant rounded-xl p-3 sticky top-24">
           {visibleNavGroups.map((group) => (
@@ -967,13 +968,18 @@ export default function AdminPanelPage() {
         </aside>
 
         {/* Main Content */}
-        <main id="main-content" className="lg:col-span-9 min-w-0 flex flex-col gap-4 lg:gap-gutter-lg">
+        <main id="main-content" className="lg:col-span-9 min-w-0 flex flex-col gap-3 lg:gap-gutter-lg">
           <PanelToolSearch
             items={buildAdminToolItems(visibleNav)}
             onSelect={(id, item) =>
               navigate(item.to ?? (id === 'overview' ? PORTAL_ROUTES.admin : `${PORTAL_ROUTES.admin}/${id}`))
             }
           />
+          {loading && data && (
+            <p role="status" aria-live="polite" className="self-start px-3 py-1.5 rounded-full bg-primary/12 border border-primary/35 font-label text-label-sm text-primary">
+              ⏳ در حال به‌روزرسانی اطلاعات پنل مدیریت…
+            </p>
+          )}
           {notice && (
             <StatusAlert variant="success" message={notice} onDismiss={() => setNotice(null)} />
           )}
@@ -989,7 +995,7 @@ export default function AdminPanelPage() {
                       onClick={() => void loadDashboard()}
                       className="min-h-[44px] px-4 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary shrink-0"
                     >
-                      تلاش مجدد
+                      دوباره اطلاعات پنل را بگیر
                     </button>
                   )}
                 </div>
@@ -1004,62 +1010,31 @@ export default function AdminPanelPage() {
             <>
               {/* 1. OVERVIEW */}
               {activeSection === 'overview' && (
-                <section className="flex flex-col gap-gutter-lg">
-                  <div className="flex items-center justify-between flex-wrap gap-3">
-                    <h1 className="font-headline text-headline-md text-pearl">داشبورد کل پلتفرم</h1>
-                    <button
-                      type="button"
-                      onClick={() => void loadDashboard()}
-                      className="min-h-[40px] px-4 rounded-full bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary"
-                    >
-                      به‌روزرسانی داده‌ها
-                    </button>
+                <section className="flex flex-col gap-3">
+                  <PanelHeading
+                    title="داشبورد پلتفرم"
+                    action={
+                      <button
+                        type="button"
+                        onClick={() => void loadDashboard()}
+                        className="min-h-[44px] px-3 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hover:border-primary inline-flex items-center gap-1.5"
+                      >
+                        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">refresh</span>
+                        به‌روزرسانی
+                      </button>
+                    }
+                  />
+                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
+                    <PanelStat label="آرایشگاه فعال" value={toFaDigits(salons.length)} />
+                    <PanelStat label="همکاری در انتظار" tone="text-primary" value={toFaDigits(pendingPartnersCount)} />
+                    <PanelStat label="کل نوبت‌ها" value={toFaDigits(appointments.length)} />
+                    <PanelStat label="سهم خالص فروشگاه" tone="text-primary" value={formatToman(orderTotals.netPlatform)} />
                   </div>
-
-                  <div className="grid grid-cols-2 lg:grid-cols-4 gap-gutter-md">
-                    <div className="bg-surface-container border border-outline-variant rounded-lg p-4">
-                      <span className="text-label-sm text-on-surface-variant">آرایشگاه‌های فعال</span>
-                      <p className="font-display text-headline-md text-pearl tabular-nums mt-1">
-                        {toFaDigits(salons.length)}
-                      </p>
-                    </div>
-                    <div className="bg-surface-container border border-outline-variant rounded-lg p-4">
-                      <span className="text-label-sm text-on-surface-variant">همکاری در انتظار</span>
-                      <p className="font-display text-headline-md text-primary tabular-nums mt-1">
-                        {toFaDigits(pendingPartnersCount)}
-                      </p>
-                    </div>
-                    <div className="bg-surface-container border border-outline-variant rounded-lg p-4">
-                      <span className="text-label-sm text-on-surface-variant">کل نوبت‌ها</span>
-                      <p className="font-display text-headline-md text-pearl tabular-nums mt-1">
-                        {toFaDigits(appointments.length)}
-                      </p>
-                    </div>
-                    <div className="bg-surface-container border border-outline-variant rounded-lg p-4">
-                      <span className="text-label-sm text-on-surface-variant">سهم خالص فروشگاه</span>
-                      <p className="font-title text-title-lg text-primary tabular-nums mt-1">
-                        {formatToman(orderTotals.netPlatform)}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-3">
-                    <h2 className="font-title text-title-lg text-pearl">دسترسی سریع به صفحات سایت</h2>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
-                      {PUBLIC_SITE_PAGES.map((pg) => (
-                        <Link
-                          key={pg.to}
-                          to={pg.to}
-                          className="p-3 rounded-lg bg-surface-container-low border border-outline-variant hover:border-primary flex items-center gap-2.5 text-pearl font-label text-label-md"
-                        >
-                          <span className="material-symbols-outlined text-primary text-title-md" aria-hidden="true">
-                            {pg.icon}
-                          </span>
-                          <span>{pg.label}</span>
-                        </Link>
-                      ))}
-                    </div>
-                  </div>
+                  <SettingsGroup title="صفحه‌های سایت">
+                    {PUBLIC_SITE_PAGES.map((pg) => (
+                      <SettingsRow key={pg.to} label={pg.label} icon={pg.icon} to={pg.to} />
+                    ))}
+                  </SettingsGroup>
                 </section>
               )}
 
@@ -1136,9 +1111,9 @@ export default function AdminPanelPage() {
 
               {/* 4. BOOKINGS MANAGEMENT */}
               {activeSection === 'bookings' && (
-                <section className="flex flex-col gap-gutter-md">
-                  <h1 className="font-headline text-headline-md text-pearl">مدیریت نوبت‌های رزروشده</h1>
-                  <div className="flex flex-wrap gap-2">
+                <section className="flex flex-col gap-3">
+                  <PanelHeading title="نوبت‌ها" value={`${toFaDigits(filteredBookings.length)} نوبت`} />
+                  <div className="flex gap-1.5 overflow-x-auto pb-1 -mx-3 px-3 sm:mx-0 sm:px-0 sm:flex-wrap" role="group" aria-label="فیلتر وضعیت نوبت">
                     {(
                       [
                         { id: 'all', label: 'همه' },
@@ -1152,9 +1127,10 @@ export default function AdminPanelPage() {
                         key={f.id}
                         type="button"
                         onClick={() => setBookingFilter(f.id)}
-                        className={`min-h-[36px] px-4 rounded-full border font-label text-label-sm ${
+                        aria-pressed={bookingFilter === f.id}
+                        className={`shrink-0 min-h-[44px] px-3.5 rounded-full border font-label text-label-sm ${
                           bookingFilter === f.id
-                            ? 'bg-primary text-on-primary border-primary'
+                            ? 'bg-primary text-on-primary border-primary font-bold'
                             : 'bg-surface-container border-outline-variant text-pearl'
                         }`}
                       >
@@ -1164,15 +1140,15 @@ export default function AdminPanelPage() {
                   </div>
                   <input
                     type="search"
-                    placeholder="جست‌وجو با کد پیگیری، نام مشتری یا سالن..."
+                    placeholder="جست‌وجو: کد، مشتری، سالن…"
                     value={bookingQuery}
                     onChange={(e) => setBookingQuery(e.target.value)}
-                    className="min-h-[44px] px-3.5 bg-surface-container border border-outline-variant rounded-md text-on-surface"
+                    className="min-h-[48px] px-3.5 bg-surface-container border border-outline-variant rounded-2xl text-on-surface focus:border-primary focus:outline-none"
                   />
                   <div className="flex flex-col gap-3">
                     {filteredBookings.length === 0 ? (
-                      <div className="bg-surface-container border border-outline-variant rounded-xl p-8 text-center text-on-surface-variant font-body text-body-md">
-                        نوبتی مطابق فیلتر انتخاب‌شده یافت نشد.
+                      <div className="bg-surface-container border border-outline-variant rounded-2xl p-6 text-center text-on-surface-variant font-body text-body-md">
+                        نوبتی نیست.
                       </div>
                     ) : (
                       filteredBookings.map((b) => {
@@ -1203,7 +1179,7 @@ export default function AdminPanelPage() {
                         return (
                           <article
                             key={bid}
-                            className="bg-surface-container border border-outline-variant rounded-lg p-4 flex flex-col gap-2"
+                            className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 flex flex-col gap-2"
                           >
                             <div className="flex items-center justify-between flex-wrap gap-2">
                               <div className="flex items-center gap-2 flex-wrap">
@@ -1220,20 +1196,20 @@ export default function AdminPanelPage() {
                                 {statusFa}
                               </span>
                             </div>
-                            <p className="text-body-md text-on-surface-variant">
-                              {String(b.salon_name)} • {String(b.services_text)} • آرایشگر:{' '}
-                              {String(b.barber_name)} • {formatJalaliDateTime(String(b.start_at))} •{' '}
-                              <span className="text-primary tabular-nums">
-                                {formatToman(Number(b.price))}
-                              </span>
-                            </p>
-                            <div className="flex flex-wrap gap-2 pt-1">
+                            <dl className="grid grid-cols-2 gap-x-3 gap-y-1 font-label text-[12.5px]">
+                              <div className="min-w-0"><dt className="text-on-surface-variant">سالن</dt><dd className="text-pearl truncate">{String(b.salon_name)}</dd></div>
+                              <div className="min-w-0"><dt className="text-on-surface-variant">خدمت و آرایشگر</dt><dd className="text-pearl truncate">{String(b.services_text)} · {String(b.barber_name)}</dd></div>
+                              <div className="min-w-0"><dt className="text-on-surface-variant">زمان</dt><dd className="text-pearl tabular-nums">{formatJalaliDateTime(String(b.start_at))}</dd></div>
+                              <div className="min-w-0"><dt className="text-on-surface-variant">مبلغ</dt><dd className="text-primary tabular-nums">{formatToman(Number(b.price))}</dd></div>
+                            </dl>
+                            <div className="grid grid-cols-4 gap-1.5 pt-1 border-t border-outline-variant/60">
                               {(['approved', 'completed', 'canceled', 'rejected'] as const).map((st) => (
                                 <button
                                   key={st}
                                   type="button"
                                   onClick={() => void handleAppointmentStatus(bid, st)}
-                                  className={`min-h-[34px] px-3 rounded-full border font-label text-label-sm ${
+                                  aria-pressed={status === st}
+                                  className={`min-h-[44px] px-1 rounded-xl border font-label text-label-sm ${
                                     status === st
                                       ? 'bg-primary text-on-primary border-primary'
                                       : st === 'canceled' || st === 'rejected'
@@ -1307,9 +1283,9 @@ export default function AdminPanelPage() {
 
               {/* 10. REPORTS & NEIGHBORHOODS */}
               {activeSection === 'reports' && (
-                <section className="flex flex-col gap-gutter-md">
-                  <div className="flex items-center justify-between flex-wrap gap-3">
-                    <h1 className="font-headline text-headline-md text-pearl">آمار محله‌ها و دفتر کل</h1>
+                <section className="flex flex-col gap-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <h1 className="font-headline text-title-lg sm:text-headline-sm text-pearl truncate">محله‌ها و دفتر کل</h1>
                     {hasPermission('salons.manage') && (
                       <button
                         type="button"
@@ -1317,69 +1293,63 @@ export default function AdminPanelPage() {
                           setNhModalError(null);
                           setNeighborhoodsOpen(true);
                         }}
-                        className="min-h-[40px] px-4 rounded-full bg-primary/15 border border-primary/45 text-primary font-label text-label-sm inline-flex items-center gap-1.5 hover:bg-primary hover:text-on-primary transition-colors"
+                        className="min-h-[44px] px-4 rounded-full bg-primary/15 border border-primary/45 text-primary font-label text-label-sm inline-flex items-center gap-1.5 hover:bg-primary hover:text-on-primary transition-colors"
                       >
                         <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
                           location_city
                         </span>
-                        <span>افزودن یا ویرایش محله‌های شیراز</span>
+                        <span>محله‌ها</span>
                       </button>
                     )}
                   </div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
-                    <div className="bg-surface-container border border-outline-variant rounded-lg p-4 flex flex-col gap-2">
-                      <h2 className="font-title text-title-md text-pearl">توزیع سالن‌ها در محله‌های شیراز</h2>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3 items-start">
+                    <SettingsGroup title="سالن‌ها به تفکیک محله">
+                      {neighborhoodStats.length === 0 && <SettingsRow label="داده‌ای نیست" />}
                       {neighborhoodStats.map(([nh, count]) => (
-                        <div key={nh} className="flex justify-between text-body-md">
-                          <span className="text-on-surface-variant">{nh}</span>
-                          <span className="text-primary tabular-nums">{toFaDigits(count)} سالن</span>
-                        </div>
+                        <SettingsRow key={nh} label={nh} value={`${toFaDigits(count)} سالن`} />
                       ))}
-                    </div>
-                    <div className="bg-surface-container border border-outline-variant rounded-lg p-4 flex flex-col gap-2">
-                      <h2 className="font-title text-title-md text-pearl">آخرین اسناد دفتر کل مالی</h2>
+                    </SettingsGroup>
+                    <SettingsGroup title="آخرین اسناد دفتر کل">
+                      {ledger.length === 0 && <SettingsRow label="سندی ثبت نشده است" />}
                       {ledger.slice(0, 6).map((l) => (
-                        <div key={l.id} className="flex justify-between text-label-sm border-b border-outline-variant pb-1.5">
-                          <span className="text-pearl">{l.note}</span>
-                          <span className="text-primary tabular-nums">{formatToman(l.net_platform_amount)}</span>
-                        </div>
+                        <SettingsRow key={l.id} label={l.note} value={formatToman(l.net_platform_amount)} />
                       ))}
-                    </div>
+                    </SettingsGroup>
                   </div>
                 </section>
               )}
 
               {/* 11. CONTENT & BROADCAST NOTIFICATIONS */}
               {activeSection === 'content' && (
-                <section className="flex flex-col gap-gutter-lg">
-                  <h1 className="font-headline text-headline-md text-pearl">محتوا و ارسال اعلان</h1>
+                <section className="flex flex-col gap-3">
+                  <PanelHeading title="اعلان" />
 
                   {hasPermission('notifications.send') && (
                     <form
                       onSubmit={handleSendNotification}
-                      className="bg-surface-container border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-3"
+                      className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-3"
                     >
-                      <h2 className="font-title text-title-md text-pearl">ارسال پیام / اعلان درون‌برنامه‌ای</h2>
+                      <h2 className="font-title text-title-sm text-pearl">اعلان تازه</h2>
                       <input
                         type="text"
                         required
                         placeholder="عنوان اعلان"
                         value={notifTitle}
                         onChange={(e) => setNotifTitle(e.target.value)}
-                        className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                        className="min-h-[48px] px-3 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface focus:border-primary focus:outline-none"
                       />
                       <textarea
                         rows={3}
                         required
-                        placeholder="متن پیام برای همه کاربران یا کاربر مشخص..."
+                        placeholder="متن اعلان…"
                         value={notifBody}
                         onChange={(e) => setNotifBody(e.target.value)}
-                        className="p-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                        className="p-3 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface focus:border-primary focus:outline-none"
                       />
                       <select
                         value={notifUserId}
                         onChange={(e) => setNotifUserId(e.target.value)}
-                        className="min-h-[42px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
+                        className="min-h-[48px] px-3 bg-surface-container-low border border-outline-variant rounded-xl text-on-surface focus:border-primary focus:outline-none"
                       >
                         <option value="">ارسال همگانی به همه کاربران فعال</option>
                         {users.map((u) => (
@@ -1390,7 +1360,7 @@ export default function AdminPanelPage() {
                       </select>
                       <button
                         type="submit"
-                        className="self-start min-h-[42px] px-6 rounded-full bg-primary text-on-primary font-label text-label-md"
+                        className="min-h-[48px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-md sm:self-start"
                       >
                         ارسال اعلان
                       </button>
@@ -1556,7 +1526,6 @@ export default function AdminPanelPage() {
         />
       )}
 
-      {/* Mobile Slide-Up Menu Drawer */}
       {mobileMenuOpen && (
         <div
           className="lg:hidden fixed inset-0 z-50 bg-surface/80 backdrop-blur-sm flex items-end"
@@ -1565,59 +1534,41 @@ export default function AdminPanelPage() {
           aria-label="فهرست کامل بخش‌های پنل مدیریت"
           onClick={() => setMobileMenuOpen(false)}
         >
-          <div
-            className="w-full bg-surface-container border-t border-outline rounded-t-2xl p-4 flex flex-col gap-2 max-h-[82dvh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-2 border-b border-outline-variant">
-              <span className="font-title text-title-md text-pearl">بخش‌های پنل مدیریت کل</span>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                className="min-h-[44px] px-3 rounded-xl text-on-surface-variant hover:text-pearl"
-              >
-                بستن
-              </button>
-            </div>
-            <div className="flex flex-col gap-4">
-              {visibleNavGroups.map((group) => (
-                <div key={group.title} className="flex flex-col gap-2">
-                  <span className="font-label text-label-sm text-on-surface-variant px-1">
-                    {group.title}
-                  </span>
-                  <div className="grid grid-cols-2 gap-2">
-                    {group.items.map((item) => {
-                      const active = activeSection === item.id;
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={() => {
-                            setMobileMenuOpen(false);
-                            navigate(
-                              item.id === 'overview'
-                                ? PORTAL_ROUTES.admin
-                                : `${PORTAL_ROUTES.admin}/${item.id}`
-                            );
-                          }}
-                          className={`min-h-[46px] px-3 rounded-xl font-label text-label-sm flex items-center gap-2 text-right border ${
-                            active
-                              ? 'bg-primary/15 border-primary text-primary'
-                              : 'bg-surface-container-low border-outline-variant text-pearl'
-                          }`}
-                        >
-                          {item.id === 'seo' ? <GoogleLogo size={18} /> : (
-                            <span className="material-symbols-outlined text-title-sm shrink-0" aria-hidden="true">{item.icon}</span>
-                          )}
-                          <span className="truncate">{item.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          <PanelMobileMenu
+            title="بخش‌های پنل مدیریت"
+            onClose={() => setMobileMenuOpen(false)}
+            onLogout={() => void logout().then(() => navigate('/login'))}
+            groups={visibleNavGroups.map((group) => ({
+              title: group.title,
+              items: group.items.map((item) => {
+                const badge =
+                  item.id === 'partners'
+                    ? pendingPartnersCount
+                    : item.id === 'orders'
+                      ? pendingOrdersCount
+                      : item.id === 'complaints'
+                        ? openComplaintsCount
+                        : item.id === 'messages'
+                          ? unreadMessagesCount
+                          : 0;
+                return {
+                  id: item.id,
+                  label: item.label,
+                  icon: item.icon,
+                  active: activeSection === item.id,
+                  value: badge > 0 ? toFaDigits(badge) : undefined,
+                  onClick: () => {
+                    setMobileMenuOpen(false);
+                    navigate(
+                      item.id === 'overview'
+                        ? PORTAL_ROUTES.admin
+                        : `${PORTAL_ROUTES.admin}/${item.id}`
+                    );
+                  },
+                };
+              }),
+            }))}
+          />
         </div>
       )}
 
@@ -1640,8 +1591,9 @@ export default function AdminPanelPage() {
                       : `${PORTAL_ROUTES.admin}/${item.id}`
                   )
                 }
-                className={`min-h-[44px] px-1 rounded-xl font-label text-[11px] flex flex-col items-center justify-center gap-0.5 ${
-                  active ? 'text-primary bg-primary/15' : 'text-on-surface-variant'
+                aria-current={active ? 'page' : undefined}
+                className={`min-h-[52px] px-1 rounded-2xl font-label text-[11px] flex flex-col items-center justify-center gap-0.5 ${
+                  active ? 'bg-primary text-on-primary font-bold' : 'text-on-surface-variant'
                 }`}
               >
                 <span className="material-symbols-outlined text-title-sm" aria-hidden="true">
@@ -1654,9 +1606,14 @@ export default function AdminPanelPage() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen(true)}
-            className={`min-h-[44px] px-1 rounded-xl font-label text-[11px] flex flex-col items-center justify-center gap-0.5 ${
+            aria-current={
               visibleNav.length > 4 && !['overview', 'bookings', 'orders', 'complaints'].includes(activeSection)
-                ? 'text-primary bg-primary/15'
+                ? 'page'
+                : undefined
+            }
+            className={`min-h-[52px] px-1 rounded-2xl font-label text-[11px] flex flex-col items-center justify-center gap-0.5 ${
+              visibleNav.length > 4 && !['overview', 'bookings', 'orders', 'complaints'].includes(activeSection)
+                ? 'bg-primary text-on-primary font-bold'
                 : 'text-on-surface-variant'
             }`}
           >

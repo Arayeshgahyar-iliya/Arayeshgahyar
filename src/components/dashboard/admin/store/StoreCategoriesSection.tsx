@@ -269,14 +269,14 @@ export function StoreCategoriesSection({
                           <div className="flex flex-col gap-1">
                             <span className="font-body text-body-sm text-pearl">
                               {cat.productCount > 0
-                                ? `این دسته شامل ${toFaDigits(cat.productCount)} محصول است. پیش از حذف، مقصد انتقال محصولات را انتخاب کنید:`
-                                : `آیا از حذف دسته‌بندی «${cat.name}» مطمئن هستید؟`}
+                                ? `می‌خواهید دسته «${cat.name}» را حذف کنید؟ ${toFaDigits(cat.productCount)} محصولش اول به دسته‌ای که انتخاب می‌کنید منتقل می‌شود:`
+                                : `می‌خواهید دسته «${cat.name}» را حذف کنید؟ از فروشگاه برداشته می‌شود.`}
                             </span>
                             {cat.productCount > 0 && (
                               <select
                                 value={reassignCatName}
                                 onChange={(e) => setReassignCatName(e.target.value)}
-                                className="min-h-[38px] max-w-xs px-3 rounded-lg bg-surface-container border border-outline text-pearl"
+                                className="min-h-[44px] w-full sm:max-w-xs px-3 rounded-xl bg-surface-container border border-outline text-pearl"
                               >
                                 {otherCategoryNames.map((name) => (
                                   <option key={name} value={name}>
@@ -293,9 +293,9 @@ export function StoreCategoriesSection({
                                 setDeletingCatId(null);
                                 setReassignCatName('');
                               }}
-                              className="min-h-[36px] px-3 rounded-lg bg-surface-container border border-outline text-pearl font-label text-label-sm"
+                              className="min-h-[44px] px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm"
                             >
-                              انصراف
+                              دسته حذف نشود
                             </button>
                             <button
                               type="button"
@@ -304,9 +304,10 @@ export function StoreCategoriesSection({
                                 (cat.productCount > 0 && !reassignCatName)
                               }
                               onClick={() => void handleDeleteCategory(cat)}
-                              className="min-h-[36px] px-4 rounded-lg bg-error text-on-primary font-label text-label-sm disabled:opacity-50"
+                              className="min-h-[44px] px-3.5 rounded-xl bg-error text-white font-label text-label-sm disabled:opacity-50"
+                              aria-busy={busyId === `cat-del-${cat.id}`}
                             >
-                              تأیید حذف
+                              {busyId === `cat-del-${cat.id}` ? 'در حال حذف دسته…' : 'حذف دسته‌بندی'}
                             </button>
                           </div>
                         </div>

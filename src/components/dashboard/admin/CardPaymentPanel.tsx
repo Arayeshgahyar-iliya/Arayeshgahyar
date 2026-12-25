@@ -504,8 +504,8 @@ export function CardPaymentPanel() {
         <ConfirmDialog
           title={`تأیید پرداخت سفارش ${confirmTextApprove.order_code}؟`}
           body={`رسید متنی فقط ادعای پرداخت است. شماره پیگیری ${confirmTextApprove.text_tracking ?? confirmTextApprove.text_tracking_masked ?? ''} و مبلغ ${confirmTextApprove.text_amount_toman != null ? formatToman(confirmTextApprove.text_amount_toman) : ''} را با صورت‌حساب بانک تطبیق داده‌اید؟ با تأیید، سفارش پرداخت‌شده می‌شود.`}
-          confirmLabel="بله، با بانک تطبیق دادم؛ تأیید کن"
-          cancelLabel="نه، هنوز بررسی می‌کنم"
+          confirmLabel="با بانک تطبیق دادم؛ پرداخت را تأیید کن"
+          cancelLabel="هنوز بررسی می‌کنم"
           onCancel={() => setConfirmTextApprove(null)}
           onConfirm={() => { const r = confirmTextApprove; setConfirmTextApprove(null); void review(r, 'approved'); }}
         />

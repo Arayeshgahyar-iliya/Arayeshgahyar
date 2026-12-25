@@ -269,7 +269,7 @@ export function BarberTeamSection({
                     onClick={() => void handleRemoveBarber(barber.id)}
                     className="min-h-[38px] px-3 rounded-full bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error shrink-0"
                   >
-                    {busyBarberId === barber.id ? '...' : 'حذف'}
+                    {busyBarberId === barber.id ? 'در حال حذف آرایشگر…' : 'حذف آرایشگر'}
                   </button>
                 </div>
 

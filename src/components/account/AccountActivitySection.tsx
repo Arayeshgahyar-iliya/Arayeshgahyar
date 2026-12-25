@@ -19,7 +19,7 @@ export function AccountActivitySection({
             {/* My Reviews */}
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-title text-title-lg text-pearl">
+                <h2 className="font-title text-title-md text-pearl">
                   نظرات ثبت‌شده من ({toFaDigits(myReviews.length)})
                 </h2>
                 <Link
@@ -83,7 +83,7 @@ export function AccountActivitySection({
             {/* My Complaints */}
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-title text-title-lg text-pearl">
+                <h2 className="font-title text-title-md text-pearl">
                   شکایات و پیگیری‌ها ({toFaDigits(myComplaints.length)})
                 </h2>
                 <Link
@@ -143,7 +143,7 @@ export function AccountActivitySection({
                       <button
                         type="button"
                         onClick={() => void handleCopyCode(cmp.tracking_code, 'کد پیگیری شکایت')}
-                        className="min-h-[38px] px-3 rounded-xl bg-surface-container-low border border-outline-variant text-pearl font-label text-label-sm hover:border-primary"
+                        className="min-h-[44px] px-3 rounded-xl bg-surface-container-low border border-outline-variant text-pearl font-label text-label-sm hover:border-primary"
                       >
                         کپی کد پیگیری
                       </button>

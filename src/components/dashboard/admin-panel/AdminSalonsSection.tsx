@@ -329,15 +329,14 @@ export function AdminSalonsSection({
               {isConfirmingDelete && (
                 <div className="p-3 rounded-xl bg-error/10 border border-error/40 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <p className="font-body text-body-sm text-pearl">
-                    آرایشگاه «{String(s.name)}» از سایت حذف شود؟
-                    {isOwnerUser && ' اگر این سالن هیچ نوبت یا سفارشی نداشته باشد، می‌توانید آن را کاملاً پاک کنید.'}
+                    می‌خواهید آرایشگاه «{String(s.name)}» را از سایت حذف کنید؟ دیگر در فهرست عمومی دیده نمی‌شود.{isOwnerUser && ' پاک‌سازی دائمی فقط وقتی ممکن است که سالن هیچ نوبت یا سفارشی نداشته باشد.'}
                   </p>
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
                     <button
                       type="button"
                       disabled={isBusy}
                       onClick={() => void handleDeleteSalon(sid, 'soft')}
-                      className="min-h-[38px] px-3.5 rounded-xl bg-error text-white font-label text-label-sm disabled:opacity-50"
+                      className="min-h-[44px] px-3.5 rounded-xl bg-error text-white font-label text-label-sm disabled:opacity-50"
                     >
                       حذف از سایت
                     </button>
@@ -346,7 +345,7 @@ export function AdminSalonsSection({
                         type="button"
                         disabled={isBusy}
                         onClick={() => void handleDeleteSalon(sid, 'permanent')}
-                        className="min-h-[38px] px-3.5 rounded-xl bg-surface-container border border-error text-error font-label text-label-sm disabled:opacity-50"
+                        className="min-h-[44px] px-3.5 rounded-xl bg-surface-container border border-error text-error font-label text-label-sm disabled:opacity-50"
                       >
                         پاک‌سازی دائمی
                       </button>
@@ -355,9 +354,9 @@ export function AdminSalonsSection({
                       type="button"
                       disabled={isBusy}
                       onClick={() => setConfirmDeleteSalonId(null)}
-                      className="min-h-[38px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
+                      className="min-h-[44px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
                     >
-                      انصراف
+                      سالن حذف نشود
                     </button>
                   </div>
                 </div>
@@ -476,7 +475,7 @@ export function AdminSalonsSection({
                       onClick={() => setEditingSalonId(null)}
                       className="min-h-[40px] px-4 rounded-full bg-surface-container-low border border-outline text-pearl font-label text-label-sm"
                     >
-                      انصراف
+                      سالن حذف نشود
                     </button>
                     <button
                       type="button"

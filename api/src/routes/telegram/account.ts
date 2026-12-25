@@ -11,7 +11,7 @@ import {
 } from '../../security';
 import { claimBotOrdersAndSyncFavorites, finalizeTelegramLink } from '../../telegramLink';
 import type { AppContext } from '../../types';
-import { mainMenu, homeRow, reply, faNum, setState } from './shared';
+import { mainMenu, homeRow, reply, confirmationReply, errorReply, faNum, setState } from './shared';
 import type { InlineButton } from './shared';
 
 export async function linkedUserId(c: AppContext, telegramUserId: string): Promise<string | null> {
@@ -85,7 +85,7 @@ export async function showAppointments(c: AppContext, chatId: string, telegramUs
   const buttons: InlineButton[][] = rows.results.flatMap((a) => [
     [
       { text: `💬 پیام به آرایشگر ${a.booking_code}`, callback_data: `apptmsg:${a.id}` },
-      { text: `🔁 درخواست جابه‌جایی`, callback_data: `apptrq:${a.id}` },
+      { text: 'درخواست جابه‌جایی نوبت', callback_data: `apptrq:${a.id}` },
     ],
     [{ text: `❌ لغو نوبت ${a.booking_code}`, callback_data: `apptcancel:${a.id}` }],
   ]);
@@ -154,7 +154,7 @@ export async function redeemLinkCode(
   const code = rawCode.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   if (!(await checkRateLimit(c, 'telegram_link', telegramUserId, 5, 600))) {
     await setState(c, telegramUserId, {});
-    return reply(c, chatId, 'تلاش‌های زیادی انجام شده است؛ کمی بعد دوباره تلاش کنید.', mainMenu(c));
+    return reply(c, chatId, 'اتصال حساب انجام نشد؛ تلاش‌های زیادی ثبت شده است. کمی بعد دوباره تلاش کنید.', mainMenu(c));
   }
   if (code.length !== 8) {
     return reply(c, chatId, 'کد اتصال باید ۸ نویسه باشد؛ دوباره بفرستید یا /cancel را بزنید.');
@@ -173,8 +173,8 @@ export async function redeemLinkCode(
         `UPDATE telegram_link_codes SET attempts = attempts + 1 WHERE id = ?`
       ).bind(row.id).run().catch(() => undefined);
     }
-    return reply(c, chatId,
-      'این کد نامعتبر یا منقضی شده است؛ در سایت کد تازه بگیرید و دوباره بفرستید.',
+    return errorReply(c, chatId,
+      'اتصال حساب انجام نشد؛ این کد نامعتبر یا منقضی شده است. در سایت کد تازه بگیرید و دوباره بفرستید.',
       mainMenu(c));
   }
   // Single-use claim first, then link; a race can only win once.
@@ -182,7 +182,7 @@ export async function redeemLinkCode(
     `UPDATE telegram_link_codes SET used_at = ? WHERE id = ? AND used_at IS NULL`
   ).bind(nowUtcIso(), row.id).run();
   if (claim.meta.changes !== 1) {
-    return reply(c, chatId, 'این کد قبلاً استفاده شده است؛ کد تازه بگیرید.', mainMenu(c));
+    return errorReply(c, chatId, 'اتصال حساب انجام نشد؛ این کد قبلاً استفاده شده است. در سایت کد تازه بگیرید.', mainMenu(c));
   }
   await c.env.DB.batch([
     c.env.DB.prepare(
@@ -203,8 +203,8 @@ export async function redeemLinkCode(
     action: 'TELEGRAM_ACCOUNT_LINKED', targetType: 'users', targetId: row.user_id,
     metadata: { telegramUserId },
   });
-  return reply(c, chatId,
-    'حساب تلگرام شما به حساب سایت متصل شد. سفارش‌های ربات از این پس در حساب سایت هم دیده می‌شوند.',
+  return confirmationReply(c, chatId,
+    'حساب تلگرام شما به حساب سایت متصل شد؛ سفارش‌ها و نوبت‌ها از این پس در سایت و ربات یکسان دیده می‌شوند.',
     mainMenu(c));
 }
 
@@ -253,7 +253,7 @@ export async function handleLinkRequestButton(
   requestId: string, approve: boolean, callbackId?: string
 ) {
   if (!(await checkRateLimit(c, 'telegram_link', telegramUserId, 5, 600))) {
-    return reply(c, chatId, 'تلاش‌های زیادی انجام شده است؛ کمی بعد دوباره تلاش کنید.',
+    return reply(c, chatId, 'اتصال حساب انجام نشد؛ تلاش‌های زیادی ثبت شده است. کمی بعد دوباره تلاش کنید.',
       mainMenu(c), callbackId);
   }
   const row = await c.env.DB.prepare(
@@ -276,8 +276,8 @@ export async function handleLinkRequestButton(
       actorUserId: row.user_id, actorRole: 'customer',
       action: 'TELEGRAM_LINK_REJECTED', targetType: 'users', targetId: row.user_id,
     });
-    return reply(c, chatId,
-      'درخواست اتصال رد شد و هیچ اتصالی انجام نشد. اگر در سایت درخواست نداده بودید، جای نگرانی نیست.',
+    return confirmationReply(c, chatId,
+      'درخواست اتصال حساب رد شد و هیچ اتصالی انجام نشد. اگر در سایت درخواست نداده بودید، جای نگرانی نیست.',
       mainMenu(c), callbackId);
   }
   const result = await claimLinkRequest(c, row, telegramUserId, null, 'bot_confirm_button');
@@ -289,7 +289,7 @@ export async function handleLinkRequestButton(
   if (result === 'used') {
     return reply(c, chatId, 'این درخواست قبلاً استفاده شده است.', mainMenu(c), callbackId);
   }
-  return reply(c, chatId, LINK_WELCOME, mainMenu(c), callbackId);
+  return confirmationReply(c, chatId, LINK_WELCOME, mainMenu(c), callbackId);
 }
 
 /**
@@ -304,7 +304,7 @@ export async function redeemLinkDeepLink(
   username: string | null, rawCode: string
 ) {
   if (!(await checkRateLimit(c, 'telegram_link', telegramUserId, 5, 600))) {
-    return reply(c, chatId, 'تلاش‌های زیادی انجام شده است؛ کمی بعد دوباره تلاش کنید.', mainMenu(c));
+    return reply(c, chatId, 'اتصال حساب انجام نشد؛ تلاش‌های زیادی ثبت شده است. کمی بعد دوباره تلاش کنید.', mainMenu(c));
   }
   const code = rawCode.replace(/[^A-Za-z0-9]/g, '').toUpperCase();
   const codeHash = await hashWithPepper(`telegram-link-req:${code}`, c.env.SESSION_PEPPER);
@@ -341,5 +341,5 @@ export async function redeemLinkDeepLink(
   if (result === 'used') {
     return reply(c, chatId, 'این لینک اتصال قبلاً استفاده شده است.', mainMenu(c));
   }
-  return reply(c, chatId, LINK_WELCOME, mainMenu(c));
+  return confirmationReply(c, chatId, LINK_WELCOME, mainMenu(c));
 }

@@ -19,7 +19,7 @@ interface PanelToolSearchProps {
 export function PanelToolSearch({
   items,
   onSelect,
-  placeholder = 'جستجوی سریع ابزار… مثلاً: رسید، کمیسیون، نوبت',
+  placeholder = 'جستجوی ابزار… رسید، کارت‌به‌کارت، نوبت',
   ariaLabel = 'جستجوی سریع ابزارهای پنل',
 }: PanelToolSearchProps) {
   const [query, setQuery] = useState('');
@@ -105,7 +105,7 @@ export function PanelToolSearch({
   if (!items.length) return null;
 
   return (
-    <div ref={rootRef} className="relative w-full">
+    <div ref={rootRef} className="relative w-full" data-panel-tool-search>
       <div className="relative">
         <svg
           viewBox="0 0 24 24"
@@ -114,7 +114,7 @@ export function PanelToolSearch({
           strokeWidth="2"
           strokeLinecap="round"
           aria-hidden="true"
-          className="w-5 h-5 absolute right-3.5 top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none"
+          className="w-5 h-5 absolute right-3.5 top-1/2 -translate-y-1/2 text-primary pointer-events-none"
         >
           <circle cx="11" cy="11" r="7" />
           <path d="m20 20-3.8-3.8" />
@@ -136,7 +136,7 @@ export function PanelToolSearch({
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          className="ay-input w-full min-h-[46px] pr-11 pl-12"
+          className="ay-input w-full !min-h-[52px] pr-11 pl-12 !rounded-2xl !border-primary/45 !bg-surface-container shadow-[0_6px_20px_-12px_rgba(0,0,0,0.7)] text-[15px] placeholder:text-on-surface-variant/80 focus:!border-primary"
         />
         {query && (
           <button
@@ -163,7 +163,7 @@ export function PanelToolSearch({
         >
           {results.length === 0 ? (
             <li className="px-3.5 py-3 font-body text-body-sm text-on-surface-variant">
-              ابزاری با این نام پیدا نشد؛ کلمه‌ی دیگری امتحان کنید.
+              ابزاری پیدا نشد.
             </li>
           ) : (
             results.map((item, index) => {
@@ -178,8 +178,10 @@ export function PanelToolSearch({
                     aria-selected={active}
                     onMouseEnter={() => setHighlighted(index)}
                     onClick={() => choose(item)}
-                    className={`w-full min-h-[46px] px-3 py-2 rounded-xl flex items-center gap-2.5 text-right transition-colors ${
-                      active ? 'bg-primary/12 text-primary' : 'text-on-surface hover:bg-surface-container'
+                    className={`w-full min-h-[50px] px-3 py-2 rounded-xl flex items-center gap-2.5 text-right transition-colors ${
+                      active
+                        ? 'bg-primary text-on-primary font-bold shadow-[0_6px_16px_-8px_var(--color-primary)]'
+                        : 'text-on-surface hover:bg-surface-container'
                     }`}
                   >
                     {item.icon && (
@@ -193,8 +195,20 @@ export function PanelToolSearch({
                     <span className="flex-1 min-w-0 truncate font-label text-label-md">
                       {item.label}
                     </span>
-                    <span className="shrink-0 font-label text-[11px] text-on-surface-variant">
+                    <span
+                      className={`shrink-0 max-w-[34%] truncate px-2 py-0.5 rounded-full font-label text-[11px] ${
+                        active ? 'bg-on-primary/15 text-on-primary' : 'bg-surface-container text-on-surface-variant'
+                      }`}
+                    >
                       {item.group}
+                    </span>
+                    <span
+                      className={`material-symbols-outlined text-[18px] shrink-0 ${
+                        active ? 'text-on-primary' : 'text-on-surface-variant'
+                      }`}
+                      aria-hidden="true"
+                    >
+                      chevron_left
                     </span>
                   </button>
                 </li>

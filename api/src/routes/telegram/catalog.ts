@@ -1,6 +1,6 @@
 import type { AppContext } from '../../types';
 import { syncLinkedFavorites } from '../../favorites';
-import { mainMenu, miniAppUrl, listCategories, homeRow, effectivePrice, reply, faNum, styleButtons, shortText, chunkText } from './shared';
+import { mainMenu, miniAppUrl, listCategories, homeRow, effectivePrice, reply, errorReply, faNum, styleButtons, shortText, chunkText } from './shared';
 import type { InlineButton, ProductRow } from './shared';
 
 interface ProductFilter { category?: string; categoryId?: string; query?: string }
@@ -74,7 +74,7 @@ export async function showProducts(
       ? `دسته «${filter.category}»`
       : 'محصولات فروشگاه آرایشگاه‌یار';
   if (items.length === 0) {
-    return reply(c, chatId, `${title}: محصولی پیدا نشد.`, {
+    return errorReply(c, chatId, `${title}: محصولی پیدا نشد. دسته دیگری را ببینید یا جستجوی تازه‌ای انجام دهید.`, {
       inline_keyboard: [
         [{ text: 'دسته‌بندی‌ها', callback_data: 'cats' }, { text: 'جستجوی دیگر', callback_data: 'search' }],
         homeRow,
@@ -134,7 +134,7 @@ export async function showFavorites(c: AppContext, chatId: string, telegramUserI
       ORDER BY f.created_at DESC LIMIT 20`
   ).bind(telegramUserId).all<{ id: string; name: string; price: number; discount_price: number | null }>();
   if (!rows.results.length) {
-    return reply(c, chatId, '️ هنوز محصولی به علاقه‌مندی‌ها اضافه نکرده‌اید. روی صفحه هر محصول دکمه قلب را بزنید.', {
+    return reply(c, chatId, '❤️ هنوز محصولی به علاقه‌مندی‌ها اضافه نکرده‌اید؛ روی صفحه هر محصول دکمه «علاقه‌مندی» را بزنید.', {
       inline_keyboard: [[{ text: 'محصولات', callback_data: 'products' }], homeRow],
     }, callbackQueryId);
   }
@@ -143,7 +143,7 @@ export async function showFavorites(c: AppContext, chatId: string, telegramUserI
     { text: '➕', callback_data: `cartadd:${p.id}` },
   ]);
   buttons.push([{ text: 'سبد خرید', callback_data: 'cart' }], homeRow);
-  return reply(c, chatId, '️ علاقه‌مندی‌های شما:', { inline_keyboard: buttons }, callbackQueryId);
+  return reply(c, chatId, '❤️ علاقه‌مندی‌های شما:', { inline_keyboard: buttons }, callbackQueryId);
 }
 
 export async function showProduct(c: AppContext, chatId: string, productId: string, callbackQueryId?: string) {
@@ -155,7 +155,7 @@ export async function showProduct(c: AppContext, chatId: string, productId: stri
   )
     .bind(productId)
     .first<ProductRow>();
-  if (!p) return reply(c, chatId, 'این محصول یافت نشد یا غیرفعال شده است.', mainMenu(c), callbackQueryId);
+  if (!p) return errorReply(c, chatId, 'محصول نمایش داده نشد؛ این محصول یافت نشد یا غیرفعال شده است.', mainMenu(c), callbackQueryId);
 
   const price = effectivePrice(p);
   const typeFa = { physical: 'فیزیکی', digital: 'دیجیتال', service: 'خدماتی' }[p.delivery_type];
@@ -176,13 +176,13 @@ export async function showProduct(c: AppContext, chatId: string, productId: stri
   ].filter((line, i, arr) => line !== '' || (i > 0 && arr[i - 1] !== ''));
   const buttons: InlineButton[][] = [];
   if (p.delivery_type !== 'physical') {
-    buttons.push([{ text: 'خرید', callback_data: `buy:${p.id}:1` }]);
+    buttons.push([{ text: 'خرید همین محصول', callback_data: `buy:${p.id}:1` }]);
   } else if (p.stock_qty > 0) {
     buttons.push([1, 2, 3].map((q) => ({ text: `خرید ${faNum(q)} عدد`, callback_data: `buy:${p.id}:${q}` })));
   }
   buttons.push([
     { text: 'افزودن به سبد', callback_data: `cartadd:${p.id}` },
-    { text: '️ علاقه‌مندی', callback_data: `fav:${p.id}` },
+    { text: 'علاقه‌مندی', callback_data: `fav:${p.id}` },
   ]);
   buttons.push([{ text: '✨ خرید همین محصول در مینی‌اپ', web_app: { url: miniAppUrl(c, 'shop', p.id) } }]);
   buttons.push([
