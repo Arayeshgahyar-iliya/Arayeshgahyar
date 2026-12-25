@@ -269,6 +269,7 @@ export interface SiteAppearanceConfig {
   themeColors: SiteThemeColors;
   showAmbientGlow: boolean;
   glowColor: string;
+  announcementBarColor: string;
   glowIntensity: number;
   glowSize: number;
   hideSiteLogo: boolean;
@@ -305,6 +306,7 @@ export const DEFAULT_SITE_APPEARANCE: SiteAppearanceConfig = {
   },
   showAmbientGlow: true,
   glowColor: '#e5c158',
+  announcementBarColor: '#e5c158',
   glowIntensity: 55,
   glowSize: 520,
   hideSiteLogo: false,
@@ -407,6 +409,7 @@ export function normalizeAppearanceInput(raw: unknown): SiteAppearanceConfig {
         },
     showAmbientGlow: typeof obj.showAmbientGlow === 'boolean' ? obj.showAmbientGlow : base.showAmbientGlow,
     glowColor: typeof obj.glowColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(obj.glowColor) ? obj.glowColor.toLowerCase() : base.glowColor,
+    announcementBarColor: typeof obj.announcementBarColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(obj.announcementBarColor) ? obj.announcementBarColor.toLowerCase() : base.announcementBarColor,
     glowIntensity: Number.isFinite(Number(obj.glowIntensity)) ? Math.max(0, Math.min(100, Math.round(Number(obj.glowIntensity)))) : base.glowIntensity,
     glowSize: Number.isFinite(Number(obj.glowSize)) ? Math.max(240, Math.min(900, Math.round(Number(obj.glowSize)))) : base.glowSize,
     hideSiteLogo: typeof obj.hideSiteLogo === 'boolean' ? obj.hideSiteLogo : base.hideSiteLogo,
