@@ -951,3 +951,21 @@ img, video, canvas, svg { max-width: 100%; }
 @media (prefers-reduced-motion: reduce) {
   .ay-dialog, .ay-toast, .ay-slideover, .ay-stagger > *, .ay-card-hover { animation: none !important; transition: none !important; transform: none !important; }
 }
+
+/* Auth pages, Cloudflare-login inspired: one narrow centered card,
+   logo and title first, generous spacing, one primary action, quiet
+   secondary links. Site blue/gold identity in both themes. */
+@layer components {
+  .ay-auth-shell { @apply flex-1 w-full max-w-[430px] mx-auto px-4 py-8 sm:py-14 flex flex-col justify-center; }
+  .ay-auth-card { @apply rounded-3xl border border-outline-variant bg-surface-container p-6 sm:p-9 flex flex-col gap-6 shadow-[0_24px_60px_-28px_rgba(0,0,0,.55)]; }
+  .ay-auth-head { @apply flex flex-col items-center text-center gap-3; }
+  .ay-auth-logo { @apply w-14 h-14 rounded-2xl object-cover border border-gold-verified/60 shadow-sm; }
+  .ay-auth-title { @apply font-headline text-[26px] leading-9 text-pearl; }
+  .ay-auth-subtitle { @apply font-body text-body-sm text-on-surface-variant leading-6 max-w-[320px]; }
+  .ay-auth-tabs { @apply grid grid-cols-2 border-b border-outline-variant; }
+  .ay-auth-tab { @apply min-h-[48px] px-4 font-label text-label-md text-on-surface-variant border-b-2 border-transparent -mb-px transition-colors; }
+  .ay-auth-tab[aria-selected="true"] { @apply text-primary border-primary font-bold; }
+  .ay-auth-divider { @apply flex items-center gap-3 text-on-surface-variant font-label text-label-sm; }
+  .ay-auth-divider::before, .ay-auth-divider::after { content: ""; @apply h-px flex-1 bg-outline-variant; }
+  .ay-auth-foot { @apply text-center font-label text-label-sm text-on-surface-variant leading-6; }
+}

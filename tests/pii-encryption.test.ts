@@ -59,3 +59,13 @@ test('address autocomplete standard tokens in site and mini-app forms', () => {
   assert.match(read('docs/DATA_ENCRYPTION_FA.md'), /DATA_ENCRYPTION_KEY/);
   assert.match(read('migrations/0034_pii_encryption.sql'), /email_fp/);
 });
+
+test('auth page: Cloudflare-inspired centered card, exact Google label', () => {
+  const read = (p: string) => readFileSync(p, 'utf8');
+  assert.match(read('src/pages/LoginPage.tsx'), /ay-auth-card/);
+  assert.match(read('src/pages/LoginPage.tsx'), /label="ورود با google"/);
+  assert.match(read('src/components/GoogleSignInButton.tsx'), /label = 'ورود با google'/);
+  assert.doesNotMatch(read('src/pages/LoginPage.tsx'), /ادامه دادن با Google|ثبت‌نام و ادامه/);
+  assert.match(read('src/index.css'), /ay-auth-shell/);
+  assert.match(read('src/pages/LoginPage.tsx'), /name="username"/);
+});

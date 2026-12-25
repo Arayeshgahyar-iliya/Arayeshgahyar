@@ -81,7 +81,7 @@ export function GoogleSignInButton({
   onSuccess,
   onRequires2FA,
   onError,
-  label = 'ادامه دادن با Google',
+  label = 'ورود با google',
   disabled = false,
 }: GoogleSignInButtonProps) {
   const effectiveClientId = (clientId || import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
@@ -191,9 +191,9 @@ export function GoogleSignInButton({
         type="button"
         onClick={handleClick}
         disabled={disabled || busy}
-        className="w-full min-h-[48px] px-4 rounded-full bg-[#1a73e8] hover:bg-[#1765cc] active:bg-[#1558b0] text-white font-label text-label-md flex items-center justify-center gap-3 transition-colors shadow-[0_6px_18px_rgba(26,115,232,0.28)] disabled:opacity-60"
+        className="w-full min-h-[52px] px-6 rounded-xl bg-surface-container-low hover:border-primary/70 active:scale-[.99] text-pearl border border-outline font-label text-label-lg flex items-center justify-center gap-3 transition disabled:opacity-60"
       >
-        <span className="w-8 h-8 rounded-full bg-white flex items-center justify-center shrink-0 shadow-sm">
+        <span className="w-7 h-7 rounded-full bg-white flex items-center justify-center shrink-0">
           <svg viewBox="0 0 24 24" className="w-4.5 h-4.5" aria-hidden="true">
             <path
               fill="#EA4335"
@@ -222,7 +222,7 @@ export function GoogleSignInButton({
         <div
           ref={hiddenBtnRef}
           aria-hidden="true"
-          className={`absolute inset-0 flex items-center justify-center overflow-hidden rounded-full ${
+          className={`absolute inset-0 flex items-center justify-center overflow-hidden rounded-xl ${
             gisReady && !busy && !disabled ? 'opacity-[0.015] cursor-pointer' : 'pointer-events-none opacity-0'
           }`}
         />
