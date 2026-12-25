@@ -53,7 +53,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
   useLayoutEffect(() => {
     const el = topBarRef.current;
     if (!el) return;
-    const measure = () => setTopBarHeight(el.offsetHeight);
+    const measure = () => setTopBarHeight(el.offsetHeight + 16);
     measure();
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
     observer?.observe(el);

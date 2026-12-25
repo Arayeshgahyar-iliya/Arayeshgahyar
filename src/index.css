@@ -1181,15 +1181,23 @@ button > .material-symbols-outlined, a > .material-symbols-outlined { margin-blo
   --ay-hairline: color-mix(in srgb, var(--color-outline-variant) 85%, transparent);
 }
 
-/* --- Shell: frozen header, search is the hero --- */
+/* --- Shell: frozen floating header, search is the hero --- */
 .ay-fixed-top {
-  /* Fixed, not sticky: sticky broke under overflow-x clip on html in
-     some mobile browsers and the header scrolled away. The measured
-     spacer in Layout keeps content clear of this frame. */
+  /* Frozen and floating: fixed (sticky broke under overflow-x clip on
+     html in some mobile browsers), lifted off the edges with rounded
+     corners and a soft shadow. The measured spacer in Layout keeps
+     content clear of this frame. */
   position: fixed;
-  top: 0;
-  inset-inline: 0;
+  top: calc(.5rem + env(safe-area-inset-top, 0px));
+  inset-inline: clamp(.5rem, 2dvw, 1.25rem);
   z-index: 40;
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 28%, var(--ay-hairline));
+  box-shadow: 0 18px 44px -18px rgba(2,10,24,.75), 0 0 0 1px rgba(25,230,230,.10), inset 0 1px 0 rgba(255,255,255,.14);
+}
+html[data-theme="light"] .ay-fixed-top {
+  box-shadow: 0 18px 40px -20px rgba(11,39,72,.45), 0 0 0 1px rgba(2,132,199,.12), inset 0 1px 0 rgba(255,255,255,.6);
 }
 .ay-shell-header {
   position: relative;
@@ -1410,53 +1418,21 @@ html[data-theme="light"] .ay-card, html[data-theme="light"] .ay-table-wrap {
   isolation: isolate;
   overflow: hidden;
   color: #ffffff;
-  /* A chic wave of colour: dark purple cresting into deep navy, with a
-     soft lavender light at the top and a navy swell rising from below
-     (the ::after layer), so the button reads purple and navy at once
-     on phones and desktop, in both themes. */
-  background:
-    radial-gradient(120% 150% at 16% -10%, rgba(233,213,255,.55) 0%, rgba(233,213,255,0) 44%),
-    radial-gradient(130% 120% at 88% 118%, rgba(30,64,175,.55) 0%, rgba(30,64,175,0) 58%),
-    linear-gradient(122deg, #9333ea 0%, #6d28d9 30%, #4c1d95 52%, #312e81 74%, #172554 90%, #0a1f44 100%);
-  border: 1.5px solid rgba(167,139,250,.85);
+  /* Simple, chic, professional: one calm deep-purple gradient, a fine
+     lavender rim and a soft shadow. No wave, no extra layers. */
+  background: linear-gradient(145deg, #7c3aed 0%, #6d28d9 55%, #5b21b6 100%);
+  border: 1.5px solid rgba(196,181,253,.75);
   box-shadow:
-    0 18px 38px -16px rgba(76,29,149,.8),
-    0 0 24px -10px rgba(124,93,217,.75),
-    inset 0 1px 0 rgba(255,255,255,.65),
-    inset 0 -12px 24px rgba(10,31,68,.45);
-  transition: transform 180ms cubic-bezier(0,0,.2,1);
+    0 14px 32px -14px rgba(91,33,182,.85),
+    inset 0 1px 0 rgba(255,255,255,.35);
+  transition: transform 180ms cubic-bezier(0,0,.2,1), box-shadow 180ms cubic-bezier(0,0,.2,1);
 }
-.ay-support-btn::after {
-  /* The wave itself: a broad navy swell with a curved crest sweeping
-     across the lower half, edged with a faint violet light. */
-  content: "";
-  position: absolute;
-  width: 175%; height: 105%;
-  left: -38%; bottom: -62%;
-  border-radius: 46% 54% 52% 48% / 58% 62% 38% 42%;
-  background: linear-gradient(180deg, rgba(56,89,199,.5) 0%, rgba(23,37,84,.72) 42%, rgba(10,31,68,.92) 100%);
-  box-shadow: 0 -1px 0 rgba(196,181,253,.55), inset 0 10px 18px rgba(147,197,253,.18);
-  transform: rotate(-7deg);
-  pointer-events: none; z-index: -1;
-}
-.ay-support-btn::before {
-  content: "";
-  position: absolute; inset: 1px 1px auto 1px; height: 48%;
-  border-radius: 999px 999px 55% 55%;
-  background: linear-gradient(180deg, rgba(255,255,255,.34), rgba(255,255,255,0));
-  pointer-events: none; z-index: -1;
-}
-.ay-support-btn:hover { transform: translateY(-1px); box-shadow: 0 22px 44px -18px rgba(76,29,149,.9), 0 0 30px -9px rgba(124,93,217,.85), inset 0 1px 0 rgba(255,255,255,.75), inset 0 -12px 24px rgba(10,31,68,.5); }
+.ay-support-btn:hover { transform: translateY(-1px); box-shadow: 0 18px 38px -14px rgba(91,33,182,.95), inset 0 1px 0 rgba(255,255,255,.45); }
 .ay-support-btn:active { transform: scale(.97); }
 html[data-theme="light"] .ay-support-btn {
-  /* Same purple-to-navy wave, a shade brighter so it stays chic and
-     clearly purple against the light page. */
-  background:
-    radial-gradient(120% 150% at 16% -10%, rgba(245,208,254,.75) 0%, rgba(245,208,254,0) 46%),
-    radial-gradient(130% 120% at 88% 118%, rgba(37,99,235,.5) 0%, rgba(37,99,235,0) 58%),
-    linear-gradient(122deg, #a855f7 0%, #7c3aed 30%, #5b21b6 52%, #3730a3 74%, #1e3a8a 90%, #12275c 100%);
-  border-color: rgba(139,92,246,.8);
-  box-shadow: 0 18px 36px -18px rgba(91,33,182,.75), 0 0 22px -10px rgba(139,92,246,.8), inset 0 1px 0 rgba(255,255,255,.65), inset 0 -12px 24px rgba(18,39,92,.42);
+  background: linear-gradient(145deg, #8b5cf6 0%, #7c3aed 55%, #6d28d9 100%);
+  border-color: rgba(167,139,250,.85);
+  box-shadow: 0 14px 30px -14px rgba(109,40,217,.75), inset 0 1px 0 rgba(255,255,255,.4);
 }
 .ay-support-menu {
   border-radius: var(--ay-radius-lg);
@@ -1747,7 +1723,7 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
        on the left, and a 54px height so it reads as a dock, not a line. */
     right: calc(1rem + var(--ay-safe-right));
     left: auto;
-    width: min(calc(100dvw - 5.625rem - var(--ay-safe-left) - var(--ay-safe-right)), 400px);
+    width: min(calc(100dvw - 5.25rem - var(--ay-safe-left) - var(--ay-safe-right)), 400px);
     bottom: calc(.375rem + env(safe-area-inset-bottom, 0px));
     padding: 0;
     /* Distinct raised surface in both themes: a blue-tinted gradient a
@@ -1769,14 +1745,14 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
     border-color: #1d6fb8;
     box-shadow: 0 18px 40px -16px rgba(11,39,72,.55), 0 0 0 1px rgba(29,111,184,.4), 0 0 20px -8px rgba(29,111,184,.65), inset 0 1px 0 rgba(147,197,253,.5), inset 0 -12px 24px rgba(0,0,0,.38);
   }
-  .ay-mobile-dock-inner { height: 54px; padding: 0 4px; gap: 0; }
+  .ay-mobile-dock-inner { height: 48px; padding: 0 4px; gap: 0; }
   .ay-mobile-dock .ay-bottom-link {
-    min-height: 54px;
+    min-height: 48px;
     margin: 0;
     border-radius: 999px;
     gap: 0;
   }
-  .ay-mobile-dock .ay-bottom-link svg { width: 24px; height: 24px; }
+  .ay-mobile-dock .ay-bottom-link svg { width: 22px; height: 22px; }
   .ay-mobile-dock .ay-bottom-link { color: #b9d2ea; }
   .ay-mobile-dock .ay-bottom-link:hover { color: #ffffff; }
   .ay-mobile-dock .ay-bottom-link.text-primary {
@@ -1794,7 +1770,7 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
   }
   .ay-mobile-dock .ay-bottom-link.text-primary svg { filter: drop-shadow(0 1px 3px rgba(3,32,43,.55)); }
   .ay-support-fab { left: calc(.375rem + var(--ay-safe-left)); }
-  /* Support circle matches the taller dock height and keeps a clear
+  /* Support circle matches the compact dock height and keeps a clear
      purple edge against the page in both themes. */
   .ay-support-fab-docked .ay-support-btn { border-width: 1.5px; }
 }

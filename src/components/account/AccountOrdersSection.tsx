@@ -6,6 +6,19 @@ import type { SiteSettings, StoreOrderRow } from '../../lib/api';
 import { buildTelegramStartUrl } from '../../lib/telegram';
 import { ORDER_STATUS_FA } from './shared';
 
+/** Order status pill colours: one clear colour per state so the status
+ *  catches the eye beside the action buttons, compact on phones. */
+const ORDER_STATUS_STYLE: Record<string, string> = {
+  pending: 'bg-amber-400/20 text-amber-300 border-amber-400/60',
+  confirmed: 'bg-cyan-400/20 text-cyan-300 border-cyan-400/60',
+  paid: 'bg-cyan-400/20 text-cyan-300 border-cyan-400/60',
+  preparing: 'bg-violet-400/20 text-violet-300 border-violet-400/60',
+  shipped: 'bg-blue-400/20 text-blue-300 border-blue-400/60',
+  delivered: 'bg-emerald-400/20 text-emerald-300 border-emerald-400/60',
+  canceled: 'bg-rose-400/20 text-rose-300 border-rose-400/60',
+  cancelled: 'bg-rose-400/20 text-rose-300 border-rose-400/60',
+};
+
 export interface AccountOrdersSectionProps {
   siteSettings: SiteSettings;
   ordersPage: number;
@@ -120,17 +133,27 @@ export function AccountOrdersSection({
                       تأمین‌کننده: {ord.seller_name} ·{' '}
                       {ord.delivery_method === 'salon_pickup' ? 'تحویل حضوری' : 'پیک شهری شیراز'}
                     </p>
-                    <p className="font-label text-label-sm text-pearl">
-                      وضعیت: {ORDER_STATUS_FA[ord.status] || ord.status}
-                      {ord.tracking_code_post ? ` · کد رهگیری پستی: ${ord.tracking_code_post}` : ''}
-                      {ord.tracking_note ? ` · ${ord.tracking_note}` : ''}
-                    </p>
+                    {(ord.tracking_code_post || ord.tracking_note) && (
+                      <p className="font-label text-label-sm text-on-surface-variant">
+                        {ord.tracking_code_post ? `کد رهگیری پستی: ${ord.tracking_code_post}` : ''}
+                        {ord.tracking_code_post && ord.tracking_note ? ' · ' : ''}
+                        {ord.tracking_note || ''}
+                      </p>
+                    )}
                     {ord.rejection_reason && (
                       <p className="font-body text-body-sm text-error">
                         علت لغو: {ord.rejection_reason}
                       </p>
                     )}
-                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-outline-variant">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-2 border-t border-outline-variant">
+                      <span
+                        role="status"
+                        aria-label={`وضعیت سفارش: ${ORDER_STATUS_FA[ord.status] || ord.status}`}
+                        className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 sm:px-3.5 rounded-full border font-label text-[12.5px] sm:text-label-sm font-bold whitespace-nowrap ${ORDER_STATUS_STYLE[ord.status] || 'bg-primary/20 text-primary border-primary/60'}`}
+                      >
+                        <span className="w-2 h-2 rounded-full bg-current shrink-0" aria-hidden="true" />
+                        {ORDER_STATUS_FA[ord.status] || ord.status}
+                      </span>
                       {ord.payment_status !== 'paid' &&
                         !['canceled', 'cancelled', 'delivered'].includes(ord.status) && (
                           <a
@@ -149,14 +172,14 @@ export function AccountOrdersSection({
                       <button
                         type="button"
                         onClick={() => void handleOpenOrderTracking(ord)}
-                        className="btn-press min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary"
+                        className="btn-press min-h-[44px] px-3 sm:px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-[12.5px] sm:text-label-sm hover:border-primary"
                       >
                         پیگیری مراحل سفارش
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleCopyCode(ord.order_code, 'کد سفارش')}
-                        className="btn-press min-h-[44px] px-4 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-pearl font-label text-label-sm"
+                        className="btn-press min-h-[44px] px-3 sm:px-4 rounded-xl bg-surface-container-low border border-outline-variant text-on-surface-variant hover:text-pearl font-label text-[12.5px] sm:text-label-sm"
                       >
                         کپی کد سفارش
                       </button>

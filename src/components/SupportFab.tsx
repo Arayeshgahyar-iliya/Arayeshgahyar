@@ -111,9 +111,9 @@ export function SupportFab({ docked = true }: { docked?: boolean }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={authUser ? "پشتیبانی" : "ورود برای پشتیبانی"}
-        className="ay-support-btn inline-flex h-[54px] w-[54px] min-h-[54px] items-center justify-center gap-2 rounded-full p-0 font-label text-label-md font-bold lg:h-12 lg:w-auto lg:min-h-[48px] lg:justify-start lg:ps-2 lg:pe-4"
+        className="ay-support-btn inline-flex h-[48px] w-[48px] min-h-[48px] items-center justify-center gap-2 rounded-full p-0 font-label text-label-md font-bold lg:h-12 lg:w-auto lg:min-h-[48px] lg:justify-start lg:ps-2 lg:pe-4"
       >
-        <span className="relative w-9 h-9 lg:w-8 lg:h-8 rounded-full border border-white/45 bg-gradient-to-br from-white/40 via-white/18 to-fuchsia-300/25 shadow-[inset_0_1px_0_rgba(255,255,255,.65),0_5px_14px_-6px_rgba(124,93,191,.55)] flex items-center justify-center shrink-0">
+        <span className="relative w-8 h-8 rounded-full border border-white/45 bg-gradient-to-br from-white/40 via-white/18 to-fuchsia-300/25 shadow-[inset_0_1px_0_rgba(255,255,255,.65),0_5px_14px_-6px_rgba(124,93,191,.55)] flex items-center justify-center shrink-0">
           <HeaderIcon name="support" className="w-6 h-6 lg:w-5 lg:h-5 drop-shadow-[0_1px_3px_rgba(124,93,191,.45)]" />
           <span className="absolute -bottom-0.5 -left-0.5 w-2.5 h-2.5 rounded-full bg-emerald-300 border-2 border-[#b794e6] shadow-[0_0_8px_rgba(110,231,183,.95)]" aria-hidden="true" />
         </span>
