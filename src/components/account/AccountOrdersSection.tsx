@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from 'react';
+import { useState, type Dispatch, type SetStateAction } from 'react';
 import { Link } from 'react-router-dom';
 import { PlatformLogo } from '../PlatformLogo';
 import { formatToman, toFaDigits } from '../../data/mockData';
@@ -33,46 +33,55 @@ export function AccountOrdersSection({
   handleCancelOrder,
   handleCopyCode,
 }: AccountOrdersSectionProps) {
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterOptions = [
+    { id: 'all', label: `همه (${toFaDigits(orders.length)})` },
+    { id: 'active', label: `در حال پردازش (${toFaDigits(orders.filter((o) => ['pending', 'confirmed', 'paid', 'preparing', 'shipped'].includes(o.status)).length)})` },
+    { id: 'delivered', label: `تحویل‌شده (${toFaDigits(orders.filter((o) => o.status === 'delivered').length)})` },
+    { id: 'canceled', label: `لغوشده (${toFaDigits(orders.filter((o) => ['canceled', 'cancelled'].includes(o.status)).length)})` },
+  ] as const;
+  const selectedFilter = filterOptions.find((f) => f.id === orderStatusFilter) ?? filterOptions[0];
   return (
           <section className="flex flex-col gap-3">
             <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant font-body text-body-md text-on-surface-variant">
               وضعیت آماده‌سازی و ارسال سفارش‌های فروشگاه شما در این بخش دیده می‌شود.
             </div>
             {orders.length > 0 && (
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                {(
-                  [
-                    { id: 'all', label: `همه (${toFaDigits(orders.length)})` },
-                    {
-                      id: 'active',
-                      label: `در حال پردازش (${toFaDigits(orders.filter((o) => ['pending', 'confirmed', 'paid', 'preparing', 'shipped'].includes(o.status)).length)})`,
-                    },
-                    {
-                      id: 'delivered',
-                      label: `تحویل‌شده (${toFaDigits(orders.filter((o) => o.status === 'delivered').length)})`,
-                    },
-                    {
-                      id: 'canceled',
-                      label: `لغوشده (${toFaDigits(orders.filter((o) => ['canceled', 'cancelled'].includes(o.status)).length)})`,
-                    },
-                  ] as const
-                ).map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => {
-                      setOrderStatusFilter(f.id);
-                      setOrdersPage(1);
-                    }}
-                    className={`min-h-[44px] px-3.5 rounded-xl font-label text-label-sm border whitespace-nowrap shrink-0 transition-colors ${
-                      orderStatusFilter === f.id
-                        ? 'bg-primary text-on-primary border-primary'
-                        : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
+              <div className="relative w-full sm:max-w-xs">
+                <button
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded={filterOpen}
+                  aria-label="نمایش سفارش‌ها بر اساس وضعیت"
+                  onClick={() => setFilterOpen((v) => !v)}
+                  className={`btn-press w-full min-h-[44px] px-3 rounded-xl border font-label text-label-md flex items-center justify-between gap-2 transition-colors ${filterOpen ? 'bg-surface-container border-primary ring-1 ring-primary' : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'}`}
+                >
+                  <span className="truncate">نمایش سفارش‌ها: {selectedFilter.label}</span>
+                  <span className={`material-symbols-outlined text-[20px] shrink-0 transition-transform ${filterOpen ? 'rotate-180' : ''}`} aria-hidden="true">expand_more</span>
+                </button>
+                {filterOpen && (
+                  <>
+                    <button type="button" aria-label="بستن منوی وضعیت سفارش‌ها" className="fixed inset-0 z-40 cursor-default" onClick={() => setFilterOpen(false)} />
+                    <div role="listbox" aria-label="وضعیت سفارش‌ها" className="absolute inset-x-0 top-[calc(100%+0.4rem)] z-50 rounded-2xl border border-outline bg-surface-container-low shadow-2xl p-1.5">
+                      {filterOptions.map((f) => {
+                        const active = orderStatusFilter === f.id;
+                        return (
+                          <button
+                            key={f.id}
+                            type="button"
+                            role="option"
+                            aria-selected={active}
+                            onClick={() => { setOrderStatusFilter(f.id); setOrdersPage(1); setFilterOpen(false); }}
+                            className={`w-full min-h-[44px] px-2.5 rounded-xl font-label text-label-md flex items-center justify-between gap-2 text-right ${active ? 'bg-primary text-on-primary' : 'text-pearl hover:bg-surface-container'}`}
+                          >
+                            <span className="truncate">{f.label}</span>
+                            {active && <span className="material-symbols-outlined text-[19px] shrink-0" aria-hidden="true">check</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
               </div>
             )}
             {filteredOrders.length === 0 ? (

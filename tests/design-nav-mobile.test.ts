@@ -357,6 +357,9 @@ test('account panel: every section visible in one simple menu', () => {
   assert.ok(bookings.includes('نمایش نوبت‌ها: {selectedFilter.label}'));
   assert.ok(bookings.includes('aria-haspopup="listbox"'));
   assert.ok(!bookings.includes('overflow-x-auto pb-0.5'));
+  const orders = readFileSync(new URL('../src/components/account/AccountOrdersSection.tsx', import.meta.url), 'utf8');
+  assert.ok(orders.includes('نمایش سفارش‌ها: {selectedFilter.label}'));
+  assert.ok(!orders.includes('overflow-x-auto pb-0.5'));
 });
 
 test('header shows the logged-in name beside the account button', () => {
