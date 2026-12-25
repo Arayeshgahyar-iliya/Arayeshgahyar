@@ -332,8 +332,9 @@ test('account panel: every section visible in one simple menu', () => {
   assert.ok(src.includes("title: 'رزرو و خرید'"));
   assert.ok(src.includes("title: 'حساب من'"));
   assert.ok(src.includes('accountNavGroups.map((group)'));
-  assert.ok(src.includes('ay-rail flex items-stretch gap-2 overflow-x-auto'));
-  assert.ok(src.includes('shrink-0 snap-start min-h-[52px]'));
+  assert.ok(src.includes('ay-rail flex items-center gap-1.5 overflow-x-auto'));
+  assert.ok(src.includes('shrink-0 snap-start min-h-[44px]'));
+  assert.ok(!src.includes('item.value'));
   assert.ok(src.includes('accent:'));
   assert.ok(!src.includes('grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4'));
   assert.ok(!src.includes('aria-label="خلاصه حساب"'));
