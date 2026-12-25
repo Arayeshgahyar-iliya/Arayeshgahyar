@@ -434,7 +434,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           onClick={() => setDrawerOpen(false)}
           className="absolute inset-0 bg-black/60"
         />
-        <div className="ay-drawer-enter relative mr-auto h-full w-[min(88vw,20rem)] max-w-full bg-surface-container-low border-r border-outline-variant px-4 py-4 sm:px-5 flex flex-col overflow-y-auto overscroll-contain">
+        <div className="ay-drawer-enter ay-tools-drawer absolute left-0 top-0 bottom-0 bg-surface-container-low border-r border-outline-variant flex flex-col overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-md">
             <div className="flex items-center gap-2.5 min-w-0">
               {showLogo && (

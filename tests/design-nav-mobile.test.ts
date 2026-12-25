@@ -188,3 +188,13 @@ test('salons mobile: full sort label, specialty dropdown, no auto-scroll, map se
   assert.match(layout, /ay-icon-btn ay-menu-btn/);
   assert.match(css, /\.ay-menu-btn \{[^}]*border: 2px solid/);
 });
+
+test('fluid responsive sizing and left-attached drawer', () => {
+  assert.match(css, /--ay-page-gutter: clamp\(10px, 3\.4dvw, 24px\)/);
+  assert.match(css, /--ay-touch: clamp\(44px, 12dvw, 48px\)/);
+  assert.match(css, /--ay-drawer-w: min\(88dvw, 20rem\)/);
+  assert.match(css, /safe-area-inset-left/);
+  assert.match(layout, /ay-tools-drawer absolute left-0 top-0 bottom-0/);
+  assert.doesNotMatch(layout, /ay-drawer-enter relative mr-auto/);
+  assert.match(css, /\[role="dialog"\] > \.ay-tools-drawer \{ max-width: none; margin: 0; \}/);
+});
