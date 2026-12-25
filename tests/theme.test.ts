@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resolveTheme } from '../src/lib/theme';
@@ -119,4 +120,14 @@ test('owner glow settings are validated and clamped', async () => {
   const bad = normalizeAppearanceInput({ glowColor: 'red;evil', glowIntensity: 'x', glowSize: 1 });
   assert.equal(bad.glowColor, '#e5c158');
   assert.equal(bad.glowSize, 240);
+});
+
+test('owner manages the top announcement bar colour end to end', () => {
+  const manager = readFileSync(new URL('../src/components/SiteAppearanceManager.tsx', import.meta.url), 'utf8');
+  const layout = readFileSync(new URL('../src/components/Layout.tsx', import.meta.url), 'utf8');
+  const security = readFileSync(new URL('../api/src/security.ts', import.meta.url), 'utf8');
+  assert.ok(manager.includes('رنگ بند بالای سایت'));
+  assert.ok(manager.includes("updateAppearance('announcementBarColor'"));
+  assert.ok(layout.includes('appearance.announcementBarColor'));
+  assert.ok(security.includes('announcementBarColor'));
 });

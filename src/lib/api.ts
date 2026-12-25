@@ -271,6 +271,7 @@ export interface SiteAppearanceConfig {
   themeColors: SiteThemeColors;
   showAmbientGlow: boolean;
   glowColor: string;
+  announcementBarColor: string;
   glowIntensity: number;
   glowSize: number;
   hideSiteLogo: boolean;

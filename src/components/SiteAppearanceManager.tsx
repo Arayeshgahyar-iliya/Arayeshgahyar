@@ -649,6 +649,20 @@ export function SiteAppearanceManager({ onSaved }: SiteAppearanceManagerProps) {
           </button>
         </div>
 
+        <div className="flex flex-col gap-2">
+          <label className="flex flex-col gap-2 text-label-sm">رنگ بند بالای سایت
+            <span className="flex items-center gap-2 flex-wrap">
+              <input type="color" value={appearance.announcementBarColor || '#e5c158'} onChange={(e) => updateAppearance('announcementBarColor', e.target.value)} className="w-14 h-11 rounded-lg bg-transparent cursor-pointer shrink-0" aria-label="انتخاب رنگ بند بالای سایت" />
+              <input dir="ltr" value={appearance.announcementBarColor || '#e5c158'} onChange={(e) => updateAppearance('announcementBarColor', e.target.value)} className="min-h-[44px] flex-1 min-w-[120px] px-3 rounded-xl bg-surface-container-low border border-outline-variant" aria-label="کد رنگ بند بالای سایت" />
+              <button type="button" className="min-h-[44px] px-4 rounded-xl border border-outline shrink-0" onClick={() => updateAppearance('announcementBarColor', '#e5c158')}>برگشت به پیش‌فرض</button>
+            </span>
+          </label>
+          <div aria-hidden="true" className="min-h-[40px] rounded-xl flex items-center justify-center px-3 text-center font-label text-label-sm" style={{ backgroundColor: appearance.announcementBarColor || '#e5c158', color: readableOn(appearance.announcementBarColor || '#e5c158') }}>
+            {draft.announcementText || 'پیش‌نمایش بند بالای سایت'}
+          </div>
+          <p className="text-body-sm text-on-surface-variant">رنگ متن بند خودکار خوانا می‌شود و با ذخیره روی موبایل و دسکتاپ اعمال می‌شود.</p>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div className="flex flex-col gap-1">
             <label className="text-label-sm text-on-surface-variant">پیام بخش آرایشگاه‌های زنانه</label>

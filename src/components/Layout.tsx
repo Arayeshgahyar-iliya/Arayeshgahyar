@@ -13,6 +13,7 @@ import { SupportFab } from './SupportFab';
 import { ArticlesIcon } from './ArticlesIcon';
 import { HeaderIcon } from './HeaderIcon';
 import { glowStyle } from '../lib/glow';
+import { normalizeHexColor, readableOn } from '../lib/themeColors';
 import { useDialogFocus } from './useDialogFocus';
 
 // Heavy overlays load on first open, never with the homepage: cart drawer
@@ -306,7 +307,10 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
       {siteSettings.showAnnouncement && siteSettings.announcementText &&
         announcementDismissed !== siteSettings.announcementText && (
-        <div className="ay-announcement px-3 min-h-[40px] flex items-center justify-center gap-1 text-center font-label text-label-sm z-40">
+        <div
+          className="ay-announcement px-3 min-h-[40px] flex items-center justify-center gap-1 text-center font-label text-label-sm z-40"
+          style={(() => { const c = normalizeHexColor(appearance.announcementBarColor); return c ? { backgroundColor: c, color: readableOn(c), borderBottomColor: c } : undefined; })()}
+        >
           <span className="min-w-0">{siteSettings.announcementText}</span>
           <button
             type="button"

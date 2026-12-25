@@ -35,6 +35,7 @@ export const DEFAULT_SITE_APPEARANCE: SiteAppearanceConfig = {
   },
   showAmbientGlow: true,
   glowColor: '#e5c158',
+  announcementBarColor: '#e5c158',
   glowIntensity: 55,
   glowSize: 520,
   hideSiteLogo: false,
