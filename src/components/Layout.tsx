@@ -53,12 +53,34 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
   useLayoutEffect(() => {
     const el = topBarRef.current;
     if (!el) return;
-    const measure = () => setTopBarHeight(el.offsetHeight + 16);
+    const measure = () => setTopBarHeight((prev) => Math.max(prev, el.offsetHeight + 16));
     measure();
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
     observer?.observe(el);
     window.addEventListener('resize', measure);
     return () => { observer?.disconnect(); window.removeEventListener('resize', measure); };
+  }, []);
+  // On phones, scrolling down keeps only logo + search frozen: the
+  // header nav rail collapses and the bottom dock slides away for
+  // breathing room; scrolling up (or reaching the top) brings them back.
+  const [chromeHidden, setChromeHidden] = useState(false);
+  useEffect(() => {
+    let lastY = window.scrollY;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const y = window.scrollY;
+        if (y < 40) setChromeHidden(false);
+        else if (y > lastY + 6 && y > 120) setChromeHidden(true);
+        else if (y < lastY - 6) setChromeHidden(false);
+        lastY = y;
+        ticking = false;
+      });
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
   }, []);
   // Internal links managed in the SEO panel, shown in the footer.
   const [seoLinks, setSeoLinks] = useState<SeoInternalLink[]>([]);
@@ -446,7 +468,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               <span className="truncate font-label text-label-md text-on-surface-variant">جستجوی سالن، خدمت یا محصول…</span>
             </button>
         </div>
-        <nav aria-label="دسته‌بندی‌های اصلی">
+        <nav aria-label="دسته‌بندی‌های اصلی" className={`ay-header-nav ${chromeHidden ? 'ay-header-nav-hidden' : ''}`}>
           <div ref={railRef} className="ay-rail ay-nav-rail ay-shell-pad relative max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg flex items-center lg:justify-center gap-1 overflow-x-auto">
             {indicator && (
               <span aria-hidden="true" className="ay-nav-indicator" style={{ transform: `translateX(${indicator.left}px) scaleX(${indicator.width / 100})` }} />
@@ -816,9 +838,9 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       {!hideMobileBar && (
         <nav
           aria-label="دسترسی سریع موبایل"
-          className="ay-bottom-bar ay-mobile-dock lg:hidden fixed z-40"
+          className={`ay-bottom-bar ay-mobile-dock lg:hidden fixed z-40 ${chromeHidden ? 'ay-dock-hidden' : ''}`}
         >
-          <div className="ay-mobile-dock-inner grid grid-cols-4">
+          <div className="ay-mobile-dock-inner grid grid-cols-5">
             <Link
               to="/"
               aria-label="خانه"
@@ -855,6 +877,17 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             >
 <HeaderIcon name={storeEnabled ? 'bag' : 'calendar'} className="w-6 h-6" />
               <span className="sr-only">{storeEnabled ? 'فروشگاه' : 'رزرو'}</span>
+            </Link>
+            <Link
+              to="/booking"
+              aria-label="رزرو نوبت"
+              aria-current={pathname.startsWith('/booking') ? 'page' : undefined}
+              className={`ay-bottom-link flex flex-col items-center justify-center gap-0.5 ${
+                pathname.startsWith('/booking') ? 'text-primary' : 'text-on-surface-variant hover:text-pearl'
+              }`}
+            >
+              <HeaderIcon name="calendar" className="w-6 h-6" />
+              <span className="sr-only">رزرو نوبت</span>
             </Link>
             <Link
               to={authUser ? '/account' : '/login'}
@@ -898,7 +931,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           </button>
         </div>
       )}
-      <SupportFab docked={!hideMobileBar} />
+      <SupportFab docked={!hideMobileBar} hidden={chromeHidden} />
       {cartEverOpened && (
         <Suspense fallback={null}><CartDrawer /></Suspense>
       )}

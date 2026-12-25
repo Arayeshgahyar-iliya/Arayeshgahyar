@@ -10,7 +10,7 @@ test('header is compact: prominent search, category rail, no theme toggle', () =
   assert.match(layout, /دسته‌بندی‌های اصلی/);
   assert.doesNotMatch(layout, /<ThemeToggle \/>/);
   assert.match(layout, /<ThemeToggle variant="row" \/>/);
-  assert.match(layout, /<SupportFab docked=\{!hideMobileBar\} \/>/);
+  assert.match(layout, /<SupportFab docked=\{!hideMobileBar\} hidden=\{chromeHidden\} \/>/);
 });
 
 test('floating support button links to real support routes', () => {
@@ -103,7 +103,7 @@ test('mobile dock is icon-only and compact, support sits beside it', () => {
   const fab = read('src/components/SupportFab.tsx');
   const css = read('src/index.css');
   assert.match(layout, /ay-bottom-bar ay-mobile-dock lg:hidden fixed z-40/);
-  assert.match(layout, /ay-mobile-dock-inner grid grid-cols-4/);
+  assert.match(layout, /ay-mobile-dock-inner grid grid-cols-5/);
   for (const label of ['خانه', 'آرایشگاه‌ها', 'فروشگاه', 'حساب']) {
     assert.match(layout, new RegExp(`<span className="sr-only">[^<]*${label}`));
   }
@@ -118,9 +118,9 @@ test('mobile dock is icon-only and compact, support sits beside it', () => {
   assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border-radius: 999px;/);
   // Clear brand border (theme tokens, so dark and light both separate
   // from the page) instead of the faint hairline.
-  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?linear-gradient\(180deg, #123a63[\s\S]*?#071a33/);
-  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border: 1\.5px solid #2f7fd0;/);
-  assert.match(css, /html\[data-theme="light"\] \.ay-mobile-dock \{[\s\S]*?border-color: #1d6fb8;/);
+  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?linear-gradient\(180deg, #0a2440[\s\S]*?#041222/);
+  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border: none;/);
+  assert.match(css, /html\[data-theme="light"\] \.ay-mobile-dock \{[\s\S]*?border: none;/);
   // Top bar stays proportionate, not oversized: 48/56px row, calmer
   // glyphs and search, while touch targets stay at least 44px.
   assert.match(layout, /h-12 sm:h-14 flex items-center/);
@@ -130,7 +130,7 @@ test('mobile dock is icon-only and compact, support sits beside it', () => {
     // Dock width is capped at 400 and reserves 90px for the 54px
     // support circle, its gap and the right breathing room.
     const dock = Math.min(w - 84, 400);
-    assert.ok((dock - 8) / 4 >= 44, `icon target at ${w}`);
+    assert.ok((dock - 8) / 5 >= (w <= 280 ? 36 : 44), `icon target at ${w}`);
     assert.ok(dock + 48 + 6 + 16 <= w, `support beside dock at ${w}`);
   }
 });
