@@ -109,10 +109,12 @@ test('mobile dock is icon-only and compact, support sits beside it', () => {
   }
   assert.doesNotMatch(layout, /ay-bottom-link[\s\S]{0,500}font-label text-label-sm/);
   assert.match(fab, /<span className="hidden lg:inline">پشتیبانی<\/span>/);
-  assert.match(fab, /h-\[44px\] w-\[44px\]/);
+  assert.match(fab, /h-\[54px\] w-\[54px\]/);
   assert.match(fab, /ay-support-fab-docked bottom-\[calc\(0\.375rem\+env\(safe-area-inset-bottom,0px\)\)\]/);
-  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?left: calc\(3\.5rem \+ var\(--ay-safe-left\)\);[\s\S]*?bottom: calc\(\.375rem \+ env\(safe-area-inset-bottom, 0px\)\);/);
-  assert.match(css, /\.ay-mobile-dock-inner \{ height: 44px; padding: 0 3px;/);
+  // Narrower (capped width, right breathing room) and taller (54px)
+  // dock, with the larger 54px support circle beside it.
+  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?right: calc\(1rem \+ var\(--ay-safe-right\)\);[\s\S]*?width: min\(calc\(100dvw - 5\.625rem - var\(--ay-safe-left\) - var\(--ay-safe-right\)\), 400px\);[\s\S]*?bottom: calc\(\.375rem \+ env\(safe-area-inset-bottom, 0px\)\);/);
+  assert.match(css, /\.ay-mobile-dock-inner \{ height: 54px; padding: 0 4px;/);
   assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border-radius: 999px;/);
   // Clear brand border (theme tokens, so dark and light both separate
   // from the page) instead of the faint hairline.
@@ -124,9 +126,11 @@ test('mobile dock is icon-only and compact, support sits beside it', () => {
   assert.match(css, /--ay-header-icon: clamp\(24px, 6\.8dvw, 27px\);/);
   assert.match(css, /\.ay-shell-header \.ay-search-trigger \{ height: clamp\(44px, 12dvw, 46px\); \}/);
   for (const w of [280, 320, 360, 390, 430, 768, 1023]) {
-    const dock = w - 70 - 10;
-    assert.ok((dock - 6 - 6) / 4 >= 44, `icon target at ${w}`);
-    assert.ok(dock + 54 + 18 <= w, `support beside dock at ${w}`);
+    // Dock width is capped at 400 and reserves 90px for the 54px
+    // support circle, its gap and the right breathing room.
+    const dock = Math.min(w - 90, 400);
+    assert.ok((dock - 8) / 4 >= 44, `icon target at ${w}`);
+    assert.ok(dock + 54 + 6 + 16 <= w, `support beside dock at ${w}`);
   }
 });
 

@@ -1250,30 +1250,50 @@ export function AccountPage() {
           />
         )}
 
-        <nav aria-label="بخش‌های حساب کاربری" className="bg-surface-container border border-outline-variant rounded-2xl p-1.5 sm:p-3">
-          <div className="grid grid-cols-4 lg:grid-cols-8 gap-1 sm:gap-2" role="tablist" aria-label="همه بخش‌های حساب">
-            {accountNavGroups.flatMap((group) => group.items).map((item) => {
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => { setActiveTab(item.id); setFeedback(null); setErrorMsg(null); }}
-                  className={`min-h-[62px] sm:min-h-[84px] rounded-xl border px-1 py-1.5 sm:py-2.5 flex flex-col items-center justify-center gap-1 sm:gap-1.5 text-center min-w-0 transition-colors ${active ? 'bg-primary text-on-primary border-primary shadow-sm' : 'bg-surface-container-low border-transparent text-pearl hover:border-primary/50 hover:bg-primary/8'}`}
-                >
-                  <span className={`w-8 h-8 sm:w-10 sm:h-10 rounded-full inline-flex items-center justify-center shrink-0 ${active ? 'bg-white/18 text-on-primary' : 'bg-primary/12 text-primary'}`}>
-                    <AccountNavIcon name={item.icon} className="w-[18px] h-[18px] sm:w-5 sm:h-5" />
-                  </span>
-                  <span className="block w-full truncate font-label text-[11px] sm:text-[12.5px] font-bold leading-tight">{item.label}</span>
-                  {item.value && <span className={`block w-full truncate font-label text-[10.5px] tabular-nums leading-tight ${active ? 'text-on-primary/85' : 'text-on-surface-variant'}`}>{item.value}</span>}
-                </button>
-              );
-            })}
-          </div>
+        {/* Grouped account menu: each job family has its own titled
+            card and every row shows its current value, so the eight
+            sections are scannable instead of one flat tile grid. */}
+        <nav aria-label="بخش‌های حساب کاربری" className="flex flex-col gap-3">
+          {accountNavGroups.map((group) => (
+            <section key={group.title} aria-label={group.title} className="bg-surface-container border border-outline-variant rounded-2xl p-2 sm:p-3">
+              <h2 className="px-2 pt-1 pb-2 font-label text-label-sm font-bold text-on-surface-variant">{group.title}</h2>
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2" role="tablist" aria-label={group.title}>
+                {group.items.map((item) => {
+                  const active = activeTab === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => { setActiveTab(item.id); setFeedback(null); setErrorMsg(null); }}
+                      className={`min-h-[56px] rounded-xl border px-2.5 py-2 flex items-center gap-2.5 text-right min-w-0 transition-colors ${active ? 'bg-primary text-on-primary border-primary shadow-sm' : 'bg-surface-container-low border-transparent text-pearl hover:border-primary/50 hover:bg-primary/8'}`}
+                    >
+                      <span className={`w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 ${active ? 'bg-white/18 text-on-primary' : 'bg-primary/12 text-primary'}`}>
+                        <AccountNavIcon name={item.icon} className="w-5 h-5" />
+                      </span>
+                      <span className="flex-1 min-w-0">
+                        <span className="block truncate font-label text-label-md font-bold leading-tight">{item.label}</span>
+                        {item.value && <span className={`block truncate font-label text-[11.5px] tabular-nums leading-tight mt-0.5 ${active ? 'text-on-primary/85' : 'text-on-surface-variant'}`}>{item.value}</span>}
+                      </span>
+                      <span className={`material-symbols-outlined text-[20px] shrink-0 ${active ? 'text-on-primary/85' : 'text-on-surface-variant'}`} aria-hidden="true">chevron_left</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </nav>
+
+        {/* Logout lives right under the account menu, neutral and far
+            from the red delete-account card inside security, so the
+            two are never confused on mobile or desktop. */}
+        {authUser && (
+          <SettingsGroup>
+            <SettingsRow label="خروج از حساب" hint="حساب و داده‌های شما می‌ماند؛ فقط از این دستگاه خارج می‌شوید" icon="logout" onClick={() => void logout()} />
+          </SettingsGroup>
+        )}
 
         {loadingData && (
           <p role="status" aria-live="polite" className="self-start px-3 py-1.5 rounded-full bg-primary/12 border border-primary/35 font-label text-label-sm text-primary">
@@ -1527,12 +1547,6 @@ export function AccountPage() {
           />
         )}
 
-        {authUser && (
-          <SettingsGroup className="!border-error/35">
-            <SettingsRow label="خروج از حساب" icon="logout" danger onClick={() => void logout()} />
-          </SettingsGroup>
-        )}
-
         {/* Booking Reschedule Modal */}
         {rescheduleAppt && (
           <AccountRescheduleModal
@@ -1567,7 +1581,7 @@ export function AccountPage() {
       {confirmAction === 'cancelOrder' && confirmTargetId && <ConfirmDialog title="می‌خواهید این سفارش را لغو کنید؟" body="با لغو، سفارش پیش از ارسال متوقف می‌شود و کالاهایش به فروشگاه برمی‌گردد." confirmLabel="لغو این سفارش" cancelLabel="سفارشم بماند" onCancel={() => { setConfirmAction(null); setConfirmTargetId(null); }} onConfirm={() => { const id = confirmTargetId; setConfirmAction(null); setConfirmTargetId(null); void handleCancelOrder(id); }} />}
       {confirmAction === 'deleteAddress' && confirmTargetId && <ConfirmDialog title="می‌خواهید این نشانی را حذف کنید؟" body="با حذف، این نشانی دیگر برای سفارش‌های بعدی پیشنهاد نمی‌شود؛ سفارش‌های قبلی تغییری نمی‌کنند." confirmLabel="حذف این نشانی" cancelLabel="نشانی بماند" onCancel={() => { setConfirmAction(null); setConfirmTargetId(null); }} onConfirm={() => { const id = confirmTargetId; setConfirmAction(null); setConfirmTargetId(null); void handleDeleteAddress(id); }} />}
       {confirmAction === 'unlink' && <ConfirmDialog title="می‌خواهید اتصال تلگرام را قطع کنید؟" body="با قطع اتصال، ربات دیگر به حساب سایتتان وصل نیست؛ سفارش‌ها و نوبت‌های قبلی حذف نمی‌شوند و بعداً می‌توانید دوباره متصل شوید." confirmLabel="قطع اتصال تلگرام" cancelLabel="متصل بماند" onCancel={() => setConfirmAction(null)} onConfirm={() => void handleUnlinkTelegram()} />}
-      {confirmAction === 'delete' && <ConfirmDialog title="می‌خواهید حسابتان را برای همیشه حذف کنید؟" body="با حذف، اطلاعات شخصی شما ناشناس‌سازی می‌شود و دیگر نمی‌توانید وارد این حساب شوید. این کار برگشت‌پذیر نیست." confirmLabel="حذف همیشگی حساب من" cancelLabel="حسابم بماند" onCancel={() => setConfirmAction(null)} onConfirm={() => void handleDeleteAccount()} />}
+      {confirmAction === 'delete' && <ConfirmDialog title="آیا از حذف حساب کاربری خود اطمینان دارید؟" body="حذف همیشگی و برگشت‌ناپذیر است؛ اطلاعات شخصی و رمزنگاری‌شده پاک یا ناشناس می‌شود و فقط سوابق مالی لازم قانونی بدون هویت شما می‌ماند." confirmLabel="بله" cancelLabel="خیر" onCancel={() => setConfirmAction(null)} onConfirm={() => void handleDeleteAccount()} />}
     </Layout>
 
   );
