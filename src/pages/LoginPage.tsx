@@ -4,6 +4,8 @@ import { BotProtectionWidget, preloadTurnstileScript } from '../components/BotPr
 import { GoogleSignInButton } from '../components/GoogleSignInButton';
 import { Layout } from '../components/Layout';
 import { PasswordInput } from '../components/PasswordInput';
+import { PasswordStrength } from '../components/PasswordStrength';
+import { assessPassword } from '../lib/password';
 import { SafeImage } from '../components/SafeImage';
 import { StatusAlert } from '../components/StatusAlert';
 import { OtpCodeInput } from '../components/OtpCodeInput';
@@ -55,11 +57,12 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
   const returnTo = (location.state as { from?: string } | null)?.from || safeNextParam;
   const queryMode = searchParams.get('mode');
   const resolvedInitialView: ViewMode =
-    queryMode === 'register' || queryMode === 'forgot' || queryMode === 'guest' || queryMode === 'signin'
+    queryMode === 'forgot' || queryMode === 'guest' || queryMode === 'signin'
       ? queryMode
       : initialView;
 
-  const [viewMode, setViewMode] = useState<ViewMode>(resolvedInitialView);
+  const [viewMode, setViewMode] = useState<ViewMode>(resolvedInitialView === 'register' ? 'signin' : resolvedInitialView);
+  const [showRegisterFields, setShowRegisterFields] = useState(false);
   const [signInMethod, setSignInMethod] = useState<SignInMethod>('password');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -110,10 +113,10 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
   useEffect(() => {
     const modeParam = searchParams.get('mode');
     const targetView: ViewMode =
-      modeParam === 'register' || modeParam === 'forgot' || modeParam === 'guest' || modeParam === 'signin'
+      modeParam === 'forgot' || modeParam === 'guest' || modeParam === 'signin'
         ? modeParam
         : initialView;
-    setViewMode(targetView);
+    setViewMode(targetView === 'register' ? 'signin' : targetView);
     setErrorMsg(null);
     setInfoMsg(null);
   }, [initialView, searchParams, location.pathname]);
@@ -212,6 +215,10 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
     e.preventDefault();
     setErrorMsg(null);
     setInfoMsg(null);
+    if (/\s/.test(loginPassword) || loginPassword.length < 6) {
+      setErrorMsg('رمز عبور کمتر از ۶ کاراکتر یا دارای فاصله پذیرفته نمی‌شود.');
+      return;
+    }
     if (!ensurePolicyChecked()) return;
     setLoading(true);
     try {
@@ -244,7 +251,35 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
         navigateAfterAuth(res.user);
       }
     } catch (err) {
+      // Unified flow: no account yet + name/phone completed = register
+      // with the same email and password, in this one form.
+      if (showRegisterFields && regName.trim() && regPhone.trim()) {
+        const pw = assessPassword(loginPassword, 8);
+        if (!pw.valid) { setErrorMsg(pw.message); setLoading(false); return; }
+        try {
+          const res = await apiFetch<{ user: AuthUser }>('/api/v1/auth/register', {
+            method: 'POST',
+            body: JSON.stringify({
+              full_name: regName.trim(), phone: regPhone.trim(),
+              email: loginEmail.trim(), password: loginPassword,
+              accept_policies: true,
+              cookies_preferences: cookieConsent?.cookiesPreferences ?? true,
+              ...botPayload,
+            }),
+          });
+          await refreshAuth();
+          navigateAfterAuth(res.user);
+          return;
+        } catch (regErr) {
+          setBotResetKey((k) => k + 1);
+          setErrorMsg(regErr instanceof Error ? regErr.message : 'ثبت‌نام انجام نشد.');
+          setLoading(false);
+          return;
+        }
+      }
+      setShowRegisterFields(true);
       setBotResetKey((k) => k + 1);
+      setInfoMsg('اگر حساب ندارید، نام و موبایل را کامل کنید و دوباره «ادامه» را بزنید تا حسابتان ساخته شود.');
       setErrorMsg(err instanceof Error ? err.message : 'ورود با خطا مواجه شد.');
     } finally {
       setLoading(false);
@@ -384,6 +419,8 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
     e.preventDefault();
     setErrorMsg(null);
     setInfoMsg(null);
+    const resetPw = assessPassword(resetNewPassword, 8);
+    if (!resetPw.valid) { setErrorMsg(resetPw.message); return; }
     if (resetNewPassword !== resetConfirmPassword) {
       setErrorMsg('رمز عبور جدید و تکرار آن یکسان نیستند.');
       return;
@@ -420,6 +457,8 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
     e.preventDefault();
     setErrorMsg(null);
     setInfoMsg(null);
+    const pw = assessPassword(regPassword, 8);
+    if (!pw.valid) { setErrorMsg(pw.message); return; }
     if (!ensurePolicyChecked()) return;
     setLoading(true);
     try {
@@ -541,7 +580,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
   const headingText = challengeToken
     ? 'تأیید دو مرحله‌ای'
     : viewMode === 'signin'
-      ? 'ورود به آرایشگاه‌یار'
+      ? 'ورود / ثبت‌نام'
       : viewMode === 'register'
         ? 'ساخت حساب کاربری'
         : viewMode === 'forgot'
@@ -551,7 +590,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
   const subtitleText = challengeToken
     ? 'کد یک‌بارمصرف برنامه تأیید هویت را وارد کنید.'
     : viewMode === 'signin'
-      ? 'مشتریان، آرایشگران و مدیران با همین فرم به پنل خود هدایت می‌شوند.'
+      ? 'با یک فرم ادامه دهید؛ اگر حساب دارید وارد می‌شوید و اگر ندارید حسابتان ساخته می‌شود.'
       : viewMode === 'register'
         ? 'برای رزرو نوبت، خرید کالا و مدیریت سوابق خود حساب بسازید.'
         : viewMode === 'forgot'
@@ -723,27 +762,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
               </div>
             </div>
 
-            {!challengeToken && (viewMode === 'signin' || viewMode === 'register') && (
-              <div className="ay-auth-tabs" role="tablist" aria-label="ورود یا ثبت‌نام">
-                <button
-                  type="button"
-                  onClick={() => switchView('signin')}
-                  role="tab" aria-selected={viewMode === 'signin'}
-                  className="ay-auth-tab"
-                >
-                  ورود به حساب
-                </button>
-                <button
-                  type="button"
-                  onClick={() => switchView('register')}
-                  role="tab" aria-selected={viewMode === 'register'}
-                  className="ay-auth-tab"
-                >
-                  ثبت‌نام جدید
-                </button>
-              </div>
-            )}
-
+            
             {errorMsg && (
               <StatusAlert variant="error" message={errorMsg} onDismiss={() => setErrorMsg(null)} />
             )}
@@ -883,7 +902,15 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                         placeholder="رمز عبور خود را وارد کنید"
                         inputClassName="rounded-xl"
                       />
+                      <PasswordStrength password={loginPassword} minLength={8} />
                     </div>
+                    {showRegisterFields && (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-3.5">
+                        <p className="sm:col-span-2 font-label text-label-sm text-on-surface-variant">حساب ندارید؟ نام و موبایل را کامل کنید تا با همین ایمیل و رمز ثبت‌نام شوید.</p>
+                        <input type="text" name="name" autoComplete="name" value={regName} onChange={(e) => setRegName(e.target.value)} placeholder="نام و نام خانوادگی" className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md focus:border-primary focus:outline-none" />
+                        <input type="tel" name="tel" autoComplete="tel" inputMode="tel" dir="ltr" value={regPhone} onChange={(e) => setRegPhone(e.target.value)} placeholder="09171234567" className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none" />
+                      </div>
+                    )}
 
                     {legalConsentRow}
                     <BotProtectionWidget onChange={setBotPayload} resetKey={botResetKey} compact />
@@ -893,7 +920,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                       disabled={loading}
                       className="btn-cta-primary btn-press min-h-[48px] px-6 rounded-xl font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60"
                     >
-                      {loading ? 'در حال بررسی...' : 'ورود به حساب'}
+                      {loading ? 'در حال بررسی...' : 'ادامه'}
                     </button>
                   </form>
                 ) : !otpSent ? (
@@ -1054,6 +1081,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                       placeholder="رمز عبور جدید را وارد کنید"
                       inputClassName="rounded-xl"
                     />
+                    <PasswordStrength password={resetNewPassword} minLength={8} />
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="reset-confirm-pass" className="font-label text-label-md text-on-surface">
@@ -1168,7 +1196,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     autoComplete="new-password"
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
-                    placeholder="حداقل ۸ کاراکتر انگلیسی و عدد"
+                    placeholder="حداقل ۸ کاراکتر، بدون فاصله"
                     inputClassName="rounded-xl"
                   />
                 </div>

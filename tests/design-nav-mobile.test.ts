@@ -23,3 +23,18 @@ test('mobile: buttons complete, wrap, touch target, no page overflow', () => {
   assert.match(css, /white-space: normal/);
   assert.match(css, /scroll-snap-type/);
 });
+
+test('unified auth and password rules', async () => {
+  const { assessPassword } = await import('../src/lib/password');
+  assert.equal(assessPassword('abc').valid, false);
+  assert.equal(assessPassword('abc def1').valid, false);
+  assert.equal(assessPassword('12345678').valid, false);
+  assert.equal(assessPassword('Strong1!pass').valid, true);
+  const login = readFileSync(new URL('../src/pages/LoginPage.tsx', import.meta.url), 'utf8');
+  assert.match(login, /ورود \/ ثبت‌نام/);
+  assert.match(login, /PasswordStrength/);
+  assert.doesNotMatch(login, /ay-auth-tabs/);
+  const auth = readFileSync(new URL('../api/src/routes/auth.ts', import.meta.url), 'utf8');
+  assert.match(auth, /passwordProblem/);
+  assert.match(auth, /کمتر از ۶ کاراکتر یا دارای فاصله/);
+});
