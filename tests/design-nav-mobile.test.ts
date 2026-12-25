@@ -116,3 +116,17 @@ test('no secure-login footer claim; address plaintext cleared', () => {
   assert.match(owner, /recipient_name = '', phone = '', address = ''/);
   assert.match(owner, /plaintextRemaining/);
 });
+
+test('shiraz neighborhoods alphabetical with real coordinates', async () => {
+  const { DEFAULT_SHIRAZ_NEIGHBORHOODS } = await import('../api/src/neighborhoods');
+  assert.ok(DEFAULT_SHIRAZ_NEIGHBORHOODS.length >= 240);
+  const names = DEFAULT_SHIRAZ_NEIGHBORHOODS.map((n) => n.name);
+  assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b, 'fa')));
+  for (const n of DEFAULT_SHIRAZ_NEIGHBORHOODS) {
+    assert.ok(n.lat > 29.4 && n.lat < 29.9 && n.lng > 52.3 && n.lng < 52.7, n.name);
+  }
+  const mig = readFileSync(new URL('../migrations/0035_shiraz_neighborhoods_osm.sql', import.meta.url), 'utf8');
+  assert.match(mig, /OpenStreetMap/);
+  assert.match(mig, /SET is_active = 0/);
+  assert.doesNotMatch(mig, /DROP TABLE|DELETE FROM shiraz_neighborhoods/);
+});

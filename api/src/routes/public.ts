@@ -33,7 +33,7 @@ import {
 import { stripImageMetadata } from '../media';
 import { storePrivateDocument, validateFileMagicBytes } from '../storage';
 import { isEmailOtpReady } from '../email';
-import { listNeighborhoods } from '../neighborhoods';
+import { listNeighborhoods, normalizePersianNeighborhoodName } from '../neighborhoods';
 import {
   canonicalIranCity,
   canonicalIranProvince,
@@ -2743,7 +2743,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       // Old clients sent only a Shiraz neighbourhood; that is a real,
       // server-known place, so the address keeps working as فارس/شیراز.
       const known = (await listNeighborhoods(c.env.DB, true).catch(() => []))
-        .find((n) => n.name === neighborhood);
+        .find((n) => normalizePersianNeighborhoodName(n.name) === normalizePersianNeighborhoodName(neighborhood));
       if (known) {
         province = 'فارس';
         city = known.cityType === 'nearby_city' && canonicalIranCity('فارس', known.name)
