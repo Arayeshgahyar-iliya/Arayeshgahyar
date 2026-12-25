@@ -9,7 +9,7 @@ let activeFlyer: HTMLElement | null = null;
 let activeAnimation: Animation | null = null;
 let pulseTimer = 0;
 
-export async function flyCartIconToHeader(source: HTMLElement | null): Promise<void> {
+export async function flyCartIconToHeader(source: HTMLElement | null, direction: 'add' | 'remove' = 'add'): Promise<void> {
   let flyer: HTMLElement | null = null;
   let icon: HTMLElement | null = null;
   let target: HTMLElement | null = null;
@@ -32,8 +32,8 @@ export async function flyCartIconToHeader(source: HTMLElement | null): Promise<v
 
     const plan = cartFlight(
       { width: window.innerWidth || 390, height: window.innerHeight || 700 },
-      from,
-      to,
+      direction === 'add' ? from : to,
+      direction === 'add' ? to : from,
     );
     const { duration, firstLift, liftY, midX, peakScale } = plan;
     const startX = plan.from.x;
@@ -43,7 +43,7 @@ export async function flyCartIconToHeader(source: HTMLElement | null): Promise<v
     const isDesktop = (window.innerWidth || 390) >= 768;
 
     flyer = document.createElement('div');
-    flyer.className = 'ay-fly-cart';
+    flyer.className = direction === 'add' ? 'ay-fly-cart' : 'ay-fly-cart ay-fly-cart-return';
     const flyerSize = plan.size;
     flyer.style.width = `${flyerSize}px`;
     flyer.style.height = `${flyerSize}px`;
@@ -73,10 +73,15 @@ export async function flyCartIconToHeader(source: HTMLElement | null): Promise<v
     );
     activeAnimation = animation;
     // Original icon lifts a little and visibly returns to its place.
-    const iconAnimation = icon.animate(
-      [{ transform: 'translateY(0) scale(1)' }, { transform: 'translateY(-7px) scale(1.14)' }, { transform: 'translateY(0) scale(1)' }],
-      { duration: 620, easing: 'cubic-bezier(.34,1.56,.64,1)' },
-    );
+    const iconAnimation = direction === 'add'
+      ? icon.animate(
+          [{ transform: 'translateY(0) scale(1)', opacity: 1 }, { transform: 'translateY(-26px) scale(1.12)', opacity: 0 }],
+          { duration: 520, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' },
+        )
+      : icon.animate(
+          [{ transform: 'translateY(-26px) scale(1.12)', opacity: 0, offset: 0 }, { transform: 'translateY(-26px) scale(1.12)', opacity: 0, offset: 0.72 }, { transform: 'translateY(0) scale(1)', opacity: 1, offset: 1 }],
+          { duration, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' },
+        );
     // Safety timeout: the promise always settles, even if the browser
     // drops the animation (tab switch, node removal, rapid taps).
     await Promise.race([

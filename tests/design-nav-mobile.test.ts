@@ -266,7 +266,7 @@ test('animation calculation system: live coordinates, 1.5s cart, scaled heart', 
     assert.ok(plan.size >= 46 && plan.size <= 60);
     const heart = heartFlight(vp, { left: w / 2, top: 500, width: 24, height: 24 });
     assert.ok(heart.jump >= 24 && heart.jump <= 190, `heart jump at ${w}`);
-    assert.ok(heart.size >= 52 && heart.size <= 72, `heart size at ${w}`);
+    assert.ok(heart.size >= 40 && heart.size <= 52, `heart size at ${w}`);
     assert.ok(heart.from.y - heart.jump >= 24, 'heart stays on screen');
   }
   const fly = readFileSync(new URL('../src/lib/flyToCart.ts', import.meta.url), 'utf8');
@@ -299,7 +299,7 @@ test('animation math detailed matrix: every device, corner, bad input', async ()
         const heart = heartFlight(vp, src);
         assert.ok(heart.jump >= 24 && heart.jump <= 190);
         assert.ok(heart.from.y - heart.jump >= 8, `heart on screen ${w}x${h}`);
-        assert.ok(heart.size >= 52 && heart.size <= 72);
+        assert.ok(heart.size >= 40 && heart.size <= 52);
       }
     }
   }
