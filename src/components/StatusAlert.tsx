@@ -62,7 +62,7 @@ export function StatusAlert({
       onBlur={schedule}
       role={meta.role}
       aria-live={variant === 'error' ? 'assertive' : 'polite'}
-      className={`${meta.container} ${className}`.trim()}
+      className={`${meta.container} ay-status-alert ${className}`.trim()}
     >
       <span
         className={`material-symbols-outlined text-[20px] shrink-0 mt-0.5 ${meta.iconColor}`}
