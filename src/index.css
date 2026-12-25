@@ -1013,8 +1013,8 @@ img, video, canvas, svg { max-width: 100%; }
    logo and title first, generous spacing, one primary action, quiet
    secondary links. Site blue/gold identity in both themes. */
 @layer components {
-  .ay-auth-shell { @apply flex-1 w-full max-w-[430px] lg:max-w-[560px] mx-auto px-4 py-8 sm:py-10 lg:py-8 flex flex-col justify-center; }
-  .ay-auth-card { @apply rounded-3xl border border-outline-variant bg-surface-container p-6 sm:p-8 lg:p-8 flex flex-col gap-5 lg:gap-4 shadow-[0_24px_60px_-28px_rgba(0,0,0,.55)]; }
+  .ay-auth-shell { @apply flex-1 w-full max-w-[430px] sm:max-w-[560px] lg:max-w-[760px] mx-auto px-4 py-5 sm:py-7 lg:py-5 flex flex-col justify-center; }
+  .ay-auth-card { @apply rounded-3xl border border-outline-variant bg-surface-container p-5 sm:p-7 lg:px-10 lg:py-6 flex flex-col gap-4 lg:gap-3 shadow-[0_24px_60px_-28px_rgba(0,0,0,.55)]; }
   .ay-auth-head { @apply flex flex-col items-center text-center gap-3 lg:flex-row lg:text-right lg:gap-4; }
   .ay-auth-logo { @apply w-14 h-14 lg:w-12 lg:h-12 shrink-0 rounded-2xl object-cover border border-gold-verified/60 shadow-sm; }
   .ay-auth-title { @apply font-headline text-[26px] lg:text-[24px] leading-9 lg:leading-8 text-pearl; }
@@ -1798,4 +1798,21 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
     filter: brightness(1.07);
     box-shadow: inset 0 1px 0 rgba(255,255,255,.42), 0 14px 28px -14px color-mix(in srgb, var(--ay-button) 85%, transparent);
   }
+}
+
+/* Owner console on phones: one vertical page scroll, no sticky/fixed blur
+   repaint jank, no scroll-anchor jumps when dashboard data refreshes, and
+   horizontal rails/tables keep both axes available to touch. */
+.ay-owner-console { overflow-x: clip; }
+.ay-owner-console #main-content { min-width: 0; overflow-anchor: none; }
+.ay-panel-mobile-menu { -webkit-overflow-scrolling: touch; touch-action: pan-y; }
+@media (max-width: 1023px) {
+  .ay-owner-console { touch-action: pan-y pinch-zoom; }
+  .ay-owner-console header, .ay-owner-console .ay-bottom-bar { transform: translateZ(0); }
+  .ay-owner-console [class*="overflow-x-auto"] {
+    touch-action: pan-x pan-y;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ay-owner-console [class*="overflow-y-auto"] { overscroll-behavior: contain; }
 }

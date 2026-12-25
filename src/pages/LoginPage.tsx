@@ -591,7 +591,7 @@ setInfoMsg(res.devOtpHint ? `کد آزمایشی محیط توسعه: ${res.devO
     <Layout withAmbientGlow>
       <main id="main-content" className="ay-auth-shell">
         {authUser ? (
-          <section className="bg-surface-container/90 backdrop-blur-md border border-primary/40 rounded-3xl p-4 sm:p-gutter-xl flex flex-col gap-4 shadow-2xl w-full">
+          <section className="bg-surface-container/90 backdrop-blur-md border border-primary/40 rounded-3xl p-4 sm:p-6 lg:px-10 lg:py-6 flex flex-col gap-3 shadow-2xl w-full">
             <div className="flex items-center gap-3 min-w-0">
               {!siteSettings.appearance.hideSiteLogo && (
                 <SafeImage
@@ -636,7 +636,7 @@ setInfoMsg(res.devOtpHint ? `کد آزمایشی محیط توسعه: ${res.devO
             </SettingsGroup>
           </section>
         ) : needsOwnerSetup ? (
-          <section className="bg-surface-container/90 backdrop-blur-md border border-primary/50 rounded-3xl p-4 sm:p-gutter-xl flex flex-col gap-3 shadow-2xl w-full">
+          <section className="bg-surface-container/90 backdrop-blur-md border border-primary/50 rounded-3xl p-4 sm:p-6 lg:px-10 lg:py-6 flex flex-col gap-3 shadow-2xl w-full">
             <div className="flex items-center gap-3">
               {!siteSettings.appearance.hideSiteLogo && (
                 <SafeImage

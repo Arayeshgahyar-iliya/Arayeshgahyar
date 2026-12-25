@@ -76,6 +76,7 @@ export interface AccountSecuritySectionProps {
   devEmailOtp2faHint: string | null;
   handleRequestEmailOtp2FA: () => Promise<void>;
   handleEnableEmailOtp2FA: (e?: FormEvent, codeOverride?: string) => Promise<void>;
+  handleToggleEmailOtp2FA: (nextEnabled: boolean) => Promise<void>;
   loadTelegramLinkStatus: () => Promise<void>;
   handleCreateTelegramLinkCode: () => Promise<void>;
   handleCopyTelegramLinkCode: () => Promise<void>;
@@ -157,6 +158,7 @@ export function AccountSecuritySection({
   devEmailOtp2faHint,
   handleRequestEmailOtp2FA,
   handleEnableEmailOtp2FA,
+  handleToggleEmailOtp2FA,
   loadTelegramLinkStatus,
   handleCreateTelegramLinkCode,
   handleCopyTelegramLinkCode,
@@ -465,15 +467,36 @@ export function AccountSecuritySection({
                   value={authUser.totp_enabled ? 'فعال' : 'غیرفعال'}
                   active={Boolean(authUser.totp_enabled)}
                 />
-                <SettingsRow
-                  label="کد ایمیل"
-                  icon="mail"
-                  value={authUser.otp_2fa_enabled ? 'فعال' : 'غیرفعال'}
-                  active={Boolean(authUser.otp_2fa_enabled)}
-                />
+                <div className={`ay-settings-row !min-h-[52px] !px-3.5 !py-2.5 gap-2.5 text-[14px] leading-snug ${authUser.otp_2fa_enabled ? '!bg-primary/12 text-primary font-bold shadow-[inset_3px_0_0_var(--color-primary,#19e6e6)]' : 'text-pearl'}`}>
+                  <span className={`material-symbols-outlined text-[20px] shrink-0 ${authUser.otp_2fa_enabled ? 'text-primary' : 'text-on-surface-variant'}`} aria-hidden="true">mail</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">سوئیچ OTP کد ایمیل</span>
+                    <span className="block truncate font-label text-[11px] font-normal text-on-surface-variant">
+                      {authUser.totp_enabled
+                        ? 'همراه برنامه کدساز خودکار فعال است'
+                        : authUser.email_verified_at
+                          ? 'با فعال‌کردن برنامه کدساز خودکار روشن می‌شود'
+                          : 'اول ایمیل حساب را تأیید کنید'}
+                    </span>
+                  </span>
+                  <span className={`ay-settings-value !mr-0 text-[12.5px] ${authUser.otp_2fa_enabled ? '!text-primary' : ''}`}>
+                    {authUser.otp_2fa_enabled ? 'فعال' : 'غیرفعال'}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={Boolean(authUser.otp_2fa_enabled)}
+                    aria-label="سوئیچ OTP کد ایمیل برای ورود دو مرحله‌ای"
+                    disabled={twoFaBusy || (!authUser.otp_2fa_enabled && !authUser.email_verified_at)}
+                    onClick={() => void handleToggleEmailOtp2FA(!authUser.otp_2fa_enabled)}
+                    className={`relative h-8 w-14 shrink-0 rounded-full border transition-colors disabled:opacity-50 ${authUser.otp_2fa_enabled ? 'border-primary bg-primary' : 'border-outline bg-surface-container-low'}`}
+                  >
+                    <span className={`absolute top-1/2 h-6 w-6 -translate-y-1/2 rounded-full bg-white shadow transition-all ${authUser.otp_2fa_enabled ? 'right-1' : 'right-7'}`} aria-hidden="true" />
+                  </button>
+                </div>
               </SettingsGroup>
               <p className="font-body text-body-sm text-on-surface-variant">
-                برنامه کدساز قوی‌ترین روش است؛ کد ایمیل روش دوم است و هنگام ورود می‌توانید هرکدام را انتخاب کنید.
+                برنامه کدساز قوی‌ترین روش است. با فعال‌کردن آن، سوئیچ OTP کد ایمیل هم خودکار روشن می‌شود و هنگام ورود می‌توانید هرکدام را انتخاب کنید.
               </p>
               {totpSetupData && (
                 <form onSubmit={handleEnable2FA} className="flex flex-col gap-3.5">
@@ -604,16 +627,7 @@ export function AccountSecuritySection({
                       {twoFaBusy ? 'در حال فعال‌کردن…' : 'فعال‌کردن کد ایمیل'}
                     </button>
                   </form>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={twoFaBusy}
-                    onClick={() => void handleRequestEmailOtp2FA()}
-                    className="btn-press self-start min-h-[44px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md disabled:opacity-60"
-                  >
-                    {twoFaBusy ? 'در حال ارسال کد…' : 'ارسال کد و فعال‌کردن کد ایمیل'}
-                  </button>
-                )
+                ) : null
               )}
               {recoveryCodes && (
                 <div className="p-3 rounded-xl bg-primary/10 border border-primary/40 flex flex-col gap-2">

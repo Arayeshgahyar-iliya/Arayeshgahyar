@@ -1125,3 +1125,57 @@ test('Email OTP second factor: enable, challenge, wrong/replayed code, login', a
   assert.notEqual(again.status, 200);
   sqlite.close();
 });
+
+test('OTP switch auto-enables with authenticator app and toggles safely', async () => {
+  const sqlite = new DatabaseSync(':memory:');
+  applyAllMigrations(sqlite);
+  const env = makeTestEnv(sqlite);
+  const client = new TestClient(env, '127.0.0.32');
+  const reg = await client.json('/api/v1/auth/register', 'POST', {
+    full_name: 'کاربر سوئیچ OTP',
+    email: 'otpswitch@arayeshgahyar.ir',
+    phone: '09170000032',
+    password: 'StrongPass123!',
+    accept_policies: true,
+    ...(await client.solveBotChallenge()),
+  });
+  assert.equal(reg.status, 201);
+  sqlite.prepare(`UPDATE users SET email_verified_at = ? WHERE email = ?`)
+    .run(new Date().toISOString(), 'otpswitch@arayeshgahyar.ir');
+
+  // Without the app, the switch cannot bypass mailbox proof.
+  const directOn = await client.json('/api/v1/auth/2fa/email-otp/switch', 'POST', { enabled: true });
+  assert.equal(directOn.status, 400);
+
+  const setup = await client.json('/api/v1/auth/2fa/setup', 'POST', {});
+  assert.equal(setup.status, 200);
+  const secret = String(setup.data.secret ?? '');
+  assert.ok(secret.length >= 16);
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  let bits = 0; let value = 0; const bytes: number[] = [];
+  for (const ch of secret.replace(/=+$/, '')) {
+    value = (value << 5) | alphabet.indexOf(ch); bits += 5;
+    if (bits >= 8) { bytes.push((value >>> (bits - 8)) & 0xff); bits -= 8; }
+  }
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000)));
+  const digest = crypto.createHmac('sha1', Buffer.from(bytes)).update(counter).digest();
+  const offset = digest[digest.length - 1] & 0x0f;
+  const code = String(((digest.readUInt32BE(offset) & 0x7fffffff) % 1000000)).padStart(6, '0');
+
+  const enable = await client.json('/api/v1/auth/2fa/enable', 'POST', { code });
+  assert.equal(enable.status, 200);
+  assert.equal(enable.data.emailOtpAutoEnabled, true);
+  assert.equal(enable.data.emailOtpEnabled, true);
+  const row = sqlite.prepare(`SELECT totp_enabled, otp_2fa_enabled FROM users WHERE email = ?`)
+    .get('otpswitch@arayeshgahyar.ir') as { totp_enabled: number; otp_2fa_enabled: number };
+  assert.deepEqual({ ...row }, { totp_enabled: 1, otp_2fa_enabled: 1 });
+
+  const off = await client.json('/api/v1/auth/2fa/email-otp/switch', 'POST', { enabled: false });
+  assert.equal(off.status, 200);
+  assert.equal(off.data.otp_2fa_enabled, false);
+  const on = await client.json('/api/v1/auth/2fa/email-otp/switch', 'POST', { enabled: true });
+  assert.equal(on.status, 200);
+  assert.equal(on.data.otp_2fa_enabled, true);
+  sqlite.close();
+});

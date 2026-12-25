@@ -454,8 +454,8 @@ export default function OwnerPanelPage() {
   );
 
   return (
-    <div className="min-h-screen flex flex-col bg-surface text-on-surface ay-page-bottom-pad">
-      <header className="sticky top-0 z-40 w-full bg-surface/92 backdrop-blur-md border-b border-[#e5c158]/35">
+    <div className="ay-owner-console min-h-dvh flex flex-col bg-surface text-on-surface ay-page-bottom-pad">
+      <header className="sticky top-0 z-40 w-full bg-surface sm:bg-surface/92 sm:backdrop-blur-md border-b border-[#e5c158]/35">
         <div className={`h-1 w-full ${PANEL_IDENTITY_META.owner.accentBarClass}`} aria-hidden="true" />
         <div className="max-w-7xl mx-auto px-2.5 min-[400px]:px-3 sm:px-gutter-md md:px-gutter-lg h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
@@ -489,9 +489,12 @@ export default function OwnerPanelPage() {
             />
             <Link
               to="/"
-              className="min-h-[44px] px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm hidden md:inline-flex items-center hover:border-[#e5c158] whitespace-nowrap"
+              aria-label="بازگشت به سایت"
+              className="min-h-[44px] px-2.5 sm:px-3.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm inline-flex items-center gap-1 hover:border-[#e5c158] whitespace-nowrap shrink-0"
             >
-              سایت
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="w-[18px] h-[18px]" aria-hidden="true"><path d="m3 10 9-7 9 7" /><path d="M5 9v11h14V9M9 20v-6h6v6" /></svg>
+              <span className="hidden min-[400px]:inline">بازگشت به سایت</span>
+              <span className="min-[400px]:hidden">سایت</span>
             </Link>
             <button
               type="button"
@@ -1011,7 +1014,7 @@ export default function OwnerPanelPage() {
       {/* Create Admin Modal */}
       {createOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-sm p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-surface/85 p-4 overflow-y-auto overscroll-contain"
           role="dialog"
           aria-modal="true"
           aria-label="ایجاد حساب مدیر جدید"
@@ -1136,7 +1139,7 @@ export default function OwnerPanelPage() {
       {/* Edit Permissions Modal */}
       {editingAdminId && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-surface/80 backdrop-blur-sm p-4 overflow-y-auto"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-surface/85 p-4 overflow-y-auto overscroll-contain"
           role="dialog"
           aria-modal="true"
           aria-label="ویرایش بخش و مجوزهای مدیر"
@@ -1215,7 +1218,7 @@ export default function OwnerPanelPage() {
 
       {mobileMenuOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-50 bg-surface/80 backdrop-blur-sm flex items-end"
+          className="lg:hidden fixed inset-0 z-50 bg-surface/85 flex items-end overscroll-contain"
           role="dialog"
           aria-modal="true"
           aria-label="فهرست کامل بخش‌های پنل مالک"
@@ -1271,7 +1274,7 @@ export default function OwnerPanelPage() {
       {/* Mobile Bottom Nav */}
       <nav
         aria-label="منوی پنل مالک"
-        className="ay-bottom-bar lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/95 backdrop-blur-md border-t border-outline"
+        className="ay-bottom-bar lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-outline"
       >
         <div className="grid grid-cols-5 h-16 px-1 gap-1 items-center">
           {OWNER_NAV.filter((n) => ['overview', 'supervision', 'orders', 'support'].includes(n.id)).map((item) => {

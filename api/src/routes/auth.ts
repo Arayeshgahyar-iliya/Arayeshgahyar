@@ -883,6 +883,38 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     return c.json({ ok: true, maskedEmail: maskEmailFor2fa(user.email), devOtpHint: sent.devOtpHint });
   });
 
+  // OTP switch: turning it on is instant only when the authenticator app
+  // is already enabled (the session has therefore proved the second
+  // factor). Without the app, the emailed-code flow below must prove the
+  // mailbox first. Turning it off is allowed only while the app remains
+  // enabled, so the switch can never strip the account's only 2FA method.
+  router.post('/2fa/email-otp/switch', requireAuth(), async (c: AppContext) => {
+    const authUser = c.get('authUser')!;
+    const allowed = await checkRateLimit(c, '2fa_email_switch', authUser.id, 10, 600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تلاش بیش از حد مجاز.' }, 429);
+    const body = await readJsonBody(c);
+    const enabled = body?.enabled === true;
+    if (enabled) {
+      if (!authUser.email || !authUser.email_verified_at) {
+        return c.json({ error: 'email_not_verified', message: 'اول ایمیل حساب را تأیید کنید، بعد سوئیچ OTP را روشن کنید.' }, 400);
+      }
+      if (!authUser.totp_enabled) {
+        return c.json({ error: 'email_code_required', message: 'برای روشن‌کردن سوئیچ OTP بدون برنامه کدساز، کد ارسال‌شده به ایمیل را وارد کنید.' }, 400);
+      }
+    } else if (!authUser.totp_enabled) {
+      return c.json({ error: 'totp_required', message: 'کد ایمیل تنها روش ورود دو مرحله‌ای شماست؛ برای خاموش‌کردن آن از بخش غیرفعال‌کردن هر دو روش استفاده کنید.' }, 400);
+    }
+    const now = nowUtcIso();
+    await c.env.DB.prepare(`UPDATE users SET otp_2fa_enabled = ?, updated_at = ? WHERE id = ?`)
+      .bind(enabled ? 1 : 0, now, authUser.id).run();
+    await writeAuditLog(c, {
+      actorUserId: authUser.id, actorRole: authUser.role,
+      action: enabled ? '2FA_EMAIL_OTP_SWITCH_ON' : '2FA_EMAIL_OTP_SWITCH_OFF',
+      targetType: 'users', targetId: authUser.id,
+    });
+    return c.json({ ok: true, otp_2fa_enabled: enabled });
+  });
+
   router.post('/2fa/email-otp/request-enable', requireAuth(), async (c: AppContext) => {
     const authUser = c.get('authUser')!;
     const allowed = await checkRateLimit(c, '2fa_email_enable_req', authUser.id, 3, 600);
@@ -958,9 +990,11 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const body = await readJsonBody(c);
     const code = normalizeDigits(String(body?.code ?? '')).replace(/\s+/g, '');
 
-    const row = await c.env.DB.prepare(`SELECT totp_secret_enc FROM users WHERE id = ?`)
+    const row = await c.env.DB.prepare(
+      `SELECT totp_secret_enc, email, email_verified_at, otp_2fa_enabled FROM users WHERE id = ?`
+    )
       .bind(user.id)
-      .first<{ totp_secret_enc: string | null }>();
+      .first<{ totp_secret_enc: string | null; email: string | null; email_verified_at: string | null; otp_2fa_enabled: number }>();
 
     if (!row?.totp_secret_enc) {
       return c.json({ error: 'no_totp_setup', message: 'ابتدا راه‌اندازی کد دو مرحله‌ای را شروع کنید.' }, 400);
@@ -975,8 +1009,13 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
     const recoveryCodes = generateRecoveryCodes(8);
     const now = nowUtcIso();
+    // The OTP switch turns itself on together with the authenticator app,
+    // provided the mailbox is already verified. An unverified mailbox is
+    // never silently promoted to a second factor.
+    const emailOtpAutoEnabled = Boolean(row.email && row.email_verified_at);
     const stmts = [
-      c.env.DB.prepare(`UPDATE users SET totp_enabled = 1, updated_at = ? WHERE id = ?`).bind(now, user.id),
+      c.env.DB.prepare(`UPDATE users SET totp_enabled = 1, otp_2fa_enabled = ?, updated_at = ? WHERE id = ?`)
+        .bind(emailOtpAutoEnabled ? 1 : row.otp_2fa_enabled, now, user.id),
       c.env.DB.prepare(`UPDATE sessions SET totp_verified = 1 WHERE id = ?`).bind(user.session_id),
       c.env.DB.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id != ? AND revoked_at IS NULL`).bind(now, user.id, user.session_id),
       c.env.DB.prepare(`DELETE FROM totp_recovery_codes WHERE user_id = ?`).bind(user.id),
@@ -1000,7 +1039,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       targetId: user.id,
     });
 
-    return c.json({ ok: true, recoveryCodes });
+    return c.json({ ok: true, recoveryCodes, emailOtpEnabled: emailOtpAutoEnabled || row.otp_2fa_enabled === 1, emailOtpAutoEnabled });
   });
 
   router.post('/2fa/disable', requireAuth(), async (c: AppContext) => {
