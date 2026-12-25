@@ -65,3 +65,19 @@ export function heartFlight(viewport: ViewportLike, source: RectLike) {
     peakScale: clamp(1 + minSide / 3000, 1.08, 1.18),
   };
 }
+
+
+/** Quadratic flight curve: exact start/end, lifted middle. */
+export function cartFlightPoint(
+  progress: number,
+  start: { x: number; y: number },
+  control: { x: number; y: number },
+  end: { x: number; y: number },
+) {
+  const t = clamp(finite(progress, 0), 0, 1);
+  const rest = 1 - t;
+  return {
+    x: rest * rest * start.x + 2 * rest * t * control.x + t * t * end.x,
+    y: rest * rest * start.y + 2 * rest * t * control.y + t * t * end.y,
+  };
+}

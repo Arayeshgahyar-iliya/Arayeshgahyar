@@ -868,7 +868,7 @@ export function HomePage() {
                           onClick={(event) => void handleQuickAddCart(product, event.currentTarget, true)}
                           aria-label="ثبت اطلاعات در سایت و پرداخت در ربات"
                           title="ثبت اطلاعات در سایت و پرداخت در ربات"
-                          className="btn-cta-telegram pointer-events-auto relative z-[2] w-11 h-11 shrink-0 rounded-xl flex items-center justify-center active:scale-[0.96] transition-transform"
+                          className="btn-cta-telegram ay-cart-telegram-icon-btn pointer-events-auto relative z-[2] shrink-0 rounded-xl flex items-center justify-center active:scale-[0.96] transition-transform"
                         >
                           <PlatformLogo platform="telegram" size="xs" />
                         </button>

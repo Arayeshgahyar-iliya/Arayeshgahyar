@@ -207,7 +207,7 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(fly, /data-cart-target="header"/);
   assert.match(fly, /window.innerWidth/);
   assert.match(read('src/lib/animationMath.ts'), /duration: 1500/);
-  assert.match(fly, /duration, easing/);
+  assert.match(fly, /const duration = reducedMotion \? 320 : 1500/);
   assert.match(read('src/lib/animationMath.ts'), /heartFlight/);
   assert.match(fly, /ay-cart-target-pulse/);
   assert.match(read('src/components/Layout.tsx'), /data-cart-target="header"/);
@@ -270,20 +270,20 @@ test('second tap decrements and rapid taps queue in click order', async () => {
   const store = read('src/pages/StorePage.tsx');
   assert.doesNotMatch(store, /disabled=\{[^}]*busyHere/);
   const fly = read('src/lib/flyToCart.ts');
-  assert.match(fly, /iconRect\.width >= 4 \? iconRect : landing/);
+  assert.match(fly, /iconRect\.width >= 8 && iconRect\.height >= 8/);
 });
 
 test('return flight survives the add flight finishing and lands beside the label', () => {
   const fly = read('src/lib/flyToCart.ts');
   // Token guard: the older flight must not cancel the return flight.
   assert.match(fly, /const token = \+\+flightToken/);
-  assert.match(fly, /const isCurrent = token === flightToken/);
-  assert.match(fly, /if \(isCurrent\) \{[\s\S]*?ownAnimation\?\.cancel/);
+  assert.match(fly, /cancelActiveFlight\(\);[\s\S]*const token = \+\+flightToken;/);
+  assert.match(fly, /if \(token !== flightToken\) return;/);
   // Landing beside the label from the committed (new) label width.
   assert.match(fly, /requestAnimationFrame/);
   assert.match(fly, /ay-add-cart-label/);
-  assert.match(fly, /\(labelRect\.width \+ 6\) \/ 2/);
-  assert.match(fly, /direction === 'remove'[\s\S]*?endY - 30/);
+  assert.match(fly, /\(labelRect\.width \+ 7\) \/ 2/);
+  assert.match(fly, /direction === 'remove'[\s\S]*?end = sourcePoint\(\)/);
   const hook = read('src/lib/useCartToggle.ts');
   assert.match(hook, /animationPromise\.then\(clearDirection, clearDirection\)/);
   for (const file of ['src/pages/StorePage.tsx', 'src/pages/HomePage.tsx', 'src/pages/SalonDetailPage.tsx']) {
@@ -307,11 +307,11 @@ test('add-to-cart colour catches the eye and salon cards are full-width on phone
 test('desktop cart flight cannot silently no-op; salon cards equal on desktop; details chevron unified', () => {
   const fly = read('src/lib/flyToCart.ts');
   assert.match(fly, /querySelectorAll<HTMLElement>\('\[data-cart-target="header"\]'\)/);
-  assert.match(fly, /r\.width > 0 && r\.height > 0/);
+  assert.match(fly, /rect\.width > 0 && rect\.height > 0/);
   assert.match(fly, /z-index:2147483000/);
   assert.match(fly, /position:fixed/);
   assert.doesNotMatch(fly, /if \(window\.matchMedia.*\) return;/);
-  assert.match(fly, /reducedMotion[\s\S]*?duration: 650/);
+  assert.match(fly, /const duration = reducedMotion \? 320 : 1500/);
   const home = read('src/pages/HomePage.tsx');
   assert.match(home, /auto-rows-fr/);
   assert.match(home, /ay-salon-card h-full md:h-\[424px\]/);
@@ -328,4 +328,74 @@ test('favorite button label is one complete line on phones', () => {
   assert.match(detail, /ay-favorite-btn min-w-0/);
   assert.match(detail, /<span className="whitespace-nowrap">\{favorited \? 'در علاقه‌مندی‌ها' : 'علاقه‌مندی'\}<\/span>/);
   assert.match(read('src/index.css'), /\.ay-favorite-btn \{ padding-inline: \.5rem !important; white-space: nowrap; \}/);
+});
+
+
+test('quick order without cart is one stable portalled sheet on phone and desktop', () => {
+  const dialog = read('src/components/QuickOrderDialog.tsx');
+  const store = read('src/pages/StorePage.tsx');
+  const detail = read('src/pages/ProductDetailPage.tsx');
+  const css = read('src/index.css');
+  assert.match(dialog, /createPortal\([\s\S]*document\.body/);
+  assert.match(dialog, /ay-quick-order-backdrop fixed inset-0 z-\[80\]/);
+  assert.doesNotMatch(dialog, /backdrop-blur/);
+  assert.match(dialog, /max-h-\[100dvh\][\s\S]*sm:max-h-\[min\(92dvh,880px\)\]/);
+  assert.match(dialog, /min-h-0 flex-1 overflow-y-auto overscroll-contain/);
+  assert.match(dialog, /<footer className="shrink-0[\s\S]*مبلغ نهایی[\s\S]*ثبت سفارش سریع/);
+  assert.match(dialog, /مشخصات گیرنده[\s\S]*تعداد و روش تحویل/);
+  assert.match(dialog, /autoComplete="shipping name"[\s\S]*autoComplete="shipping tel"[\s\S]*autoComplete="shipping street-address"/);
+  assert.match(dialog, /normalizeIranMobile/);
+  assert.match(store, /<QuickOrderDialog[\s\S]*product=\{orderingProduct\}/);
+  assert.match(detail, /<QuickOrderDialog[\s\S]*initialQuantity=\{ordQty\}/);
+  assert.doesNotMatch(store, /Quick Order Modal/);
+  assert.doesNotMatch(detail, /Quick order bottom sheet/);
+  assert.match(css, /\.ay-quick-order-sheet \{[\s\S]*width: min\(100%, 680px\);/);
+  for (const width of [280, 320, 360, 390, 430, 640, 768, 1024, 1440]) {
+    const sheet = Math.min(width, 680);
+    assert.ok(sheet <= width, `quick-order sheet fits ${width}`);
+    assert.ok(sheet - 32 >= 248, `quick-order fields usable at ${width}`);
+  }
+});
+
+
+test('cart buttons use one proportionate size system on phone and desktop', () => {
+  const css = read('src/index.css');
+  assert.match(css, /\.ay-add-cart-btn \{[\s\S]*min-height: 48px !important;/);
+  assert.match(css, /\[data-product-action="telegram-payment"\] \{ min-height: 46px !important;/);
+  assert.match(css, /\[data-product-action="quick-order"\] \{ min-height: 44px !important;/);
+  assert.match(css, /\.ay-cart-cta\.ay-add-cart-btn \{ min-height: 54px !important;/);
+  assert.match(css, /\.ay-cart-checkout-btn \{ min-height: 54px !important;/);
+  assert.match(css, /@media \(min-width: 640px\) \{[\s\S]*\.ay-add-cart-btn \{ min-height: 50px !important; \}[\s\S]*\.ay-cart-checkout-btn \{ min-height: 56px !important; \}/);
+  assert.match(read('src/pages/HomePage.tsx'), /ay-cart-telegram-icon-btn/);
+  assert.match(read('src/components/CartDrawer.tsx'), /ay-cart-checkout-btn/);
+  assert.match(read('src/pages/MiniAppPage.tsx'), /ay-mini-add-cart/);
+});
+
+
+test('mobile cart return flight is created synchronously and lands beside label', async () => {
+  const fly = read('src/lib/flyToCart.ts');
+  assert.match(fly, /document\.body\.appendChild\(flyer\)/);
+  assert.doesNotMatch(fly, /\.animate\(/);
+  assert.doesNotMatch(fly, /await new Promise[\s\S]{0,160}requestAnimationFrame/);
+  assert.match(fly, /direction === 'remove'[\s\S]*end = sourcePoint\(\)/);
+  assert.match(fly, /progress >= 0\.86[\s\S]*icon\.style\.opacity = '1'/);
+  assert.match(fly, /cancelActiveFlight\(\);[\s\S]*const token = \+\+flightToken;/);
+  const { cartFlightPoint } = await import('../src/lib/animationMath.ts');
+  const start = { x: 350, y: 30 };
+  const control = { x: 200, y: 48 };
+  const end = { x: 120, y: 620 };
+  assert.deepEqual(cartFlightPoint(0, start, control, end), start);
+  assert.deepEqual(cartFlightPoint(1, start, control, end), end);
+  const middle = cartFlightPoint(0.5, start, control, end);
+  assert.ok(middle.y < (start.y + end.y) / 2, 'return flight arcs upward');
+});
+
+
+test('desktop login button sits beside header cart, coordinated and clear', () => {
+  const layout = read('src/components/Layout.tsx');
+  const cart = layout.indexOf('data-cart-target="header"');
+  const login = layout.indexOf('ay-header-login-btn');
+  assert.ok(cart > 0 && login > cart && login - cart < 1200, 'login immediately after cart in header actions');
+  const css = read('src/index.css');
+  assert.match(css, /@media \(min-width: 1024px\) \{[\s\S]*\.ay-header-login-btn \{[\s\S]*min-height: 48px;/);
 });

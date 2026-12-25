@@ -357,7 +357,7 @@ export default function MiniAppPage() {
                   </span>
                 </div>
                 <button disabled={(p.stockQty ?? 1) <= 0} onClick={async () => { await addToCart(p.dbId || p.id); showNotice('✅ محصول به سبد خرید اضافه شد.'); }}
-                  className="mt-3 w-full min-w-0 min-h-[44px] px-1 rounded-full bg-primary text-on-primary font-bold text-[13px] sm:text-base disabled:opacity-40"><span className="block truncate">🧺 افزودن به سبد</span></button>
+                  className="ay-mini-add-cart mt-3 w-full min-w-0 min-h-[48px] px-2 rounded-2xl bg-primary text-on-primary font-bold text-[13.5px] sm:text-base disabled:opacity-40"><span className="block truncate">افزودن به سبد</span></button>
                 <button className="mt-2 w-full min-w-0 min-h-[44px] px-1 rounded-full border border-outline flex items-center justify-center text-[12.5px] sm:text-sm text-center"
                   onClick={async () => { window.location.href = await fetchBotEntryUrl(siteSettings, 'miniapp', p.dbId || p.id, 1); }}>⚡ خرید سریع در ربات</button>
               </div></article>)}

@@ -236,9 +236,9 @@ test('cart icons, calm stable fly animation, drawer hierarchy, full add label', 
   assert.match(css, /ay-cart-btn svg \{ width: clamp\(25px/);
   // Calm flight, clone always removed, icon restored, promise settles.
   assert.match(fly, /cartFlight/);
-  assert.match(fly, /Promise\.race/);
-  assert.match(fly, /flyer\?\.remove\(\)/);
-  assert.match(fly, /icon\.style\.transform = prev\.transform/);
+  assert.match(fly, /duration \+ 500/);
+  assert.match(fly, /flyer\.remove\(\);/);
+  assert.match(fly, /restoreIcon\(icon\);/);
   // Blue/gold identity, no orange.
   assert.doesNotMatch(css, /#f97316|249, 115, 22/);
   assert.match(css, /ay-fly-cart \{[\s\S]*?#19b8d6/);

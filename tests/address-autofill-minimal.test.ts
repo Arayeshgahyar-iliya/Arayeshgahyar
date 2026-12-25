@@ -58,8 +58,7 @@ test('every address form: dropdowns, standard tokens, no country field', () => {
   const forms = [
     'src/components/account/AccountAddressesSection.tsx',
     'src/components/CartDrawer.tsx',
-    'src/pages/StorePage.tsx',
-    'src/pages/ProductDetailPage.tsx',
+    'src/components/QuickOrderDialog.tsx',
     'src/pages/MiniAppPage.tsx',
   ];
   for (const form of forms) {

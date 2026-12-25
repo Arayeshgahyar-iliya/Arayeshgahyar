@@ -315,7 +315,7 @@ export function CartDrawer() {
                   }
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn-cta-telegram min-h-[44px] py-2.5 px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center gap-2 text-center leading-snug"
+                  className="btn-cta-telegram ay-cart-checkout-secondary min-h-[50px] py-2.5 px-4 rounded-2xl font-label text-label-md font-bold inline-flex items-center justify-center gap-2 text-center leading-snug"
                 >
                   <PlatformLogo platform="telegram" size="xs" />
                   <span>{siteSettings.appearance.storeTelegramPaymentLabel || 'پرداخت محصول در ربات تلگرام'}</span>
@@ -326,7 +326,7 @@ export function CartDrawer() {
                     setSuccessInfo(null);
                     closeCartDrawer();
                   }}
-                  className="btn-cta-glass min-h-[40px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center"
+                  className="btn-cta-glass ay-cart-checkout-secondary min-h-[48px] px-4 rounded-2xl font-label text-label-md inline-flex items-center justify-center"
                 >
                   مشاهده سفارش‌های من
                 </Link>
@@ -344,7 +344,7 @@ export function CartDrawer() {
               <Link
                 to="/store"
                 onClick={closeCartDrawer}
-                className="min-h-[42px] px-5 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center"
+                className="ay-cart-checkout-secondary min-h-[48px] px-5 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center"
               >
                 ورود به فروشگاه
               </Link>
@@ -385,7 +385,7 @@ export function CartDrawer() {
                             setBusyItemId(null);
                           }
                         }}
-                        className="w-11 h-11 rounded-full bg-surface-container-low border border-outline text-pearl text-label-md flex items-center justify-center disabled:opacity-40"
+                        className="ay-cart-qty-btn w-11 h-11 rounded-full bg-surface-container-low border border-outline text-pearl text-label-md flex items-center justify-center disabled:opacity-40"
                         aria-label="کاهش تعداد"
                       >
                         -
@@ -405,7 +405,7 @@ export function CartDrawer() {
                             setBusyItemId(null);
                           }
                         }}
-                        className="w-11 h-11 rounded-full bg-surface-container-low border border-outline text-pearl text-label-md flex items-center justify-center disabled:opacity-40"
+                        className="ay-cart-qty-btn w-11 h-11 rounded-full bg-surface-container-low border border-outline text-pearl text-label-md flex items-center justify-center disabled:opacity-40"
                         aria-label="افزایش تعداد"
                       >
                         +
@@ -422,7 +422,7 @@ export function CartDrawer() {
                             setBusyItemId(null);
                           }
                         }}
-                        className="w-11 h-11 rounded-full text-error hover:bg-error/10 flex items-center justify-center disabled:opacity-40"
+                        className="ay-cart-qty-btn ay-cart-remove-btn w-11 h-11 rounded-full text-error hover:bg-error/10 flex items-center justify-center disabled:opacity-40"
                         aria-label="حذف کالا"
                       >
                         <span className="material-symbols-outlined text-label-lg" aria-hidden="true">
@@ -486,7 +486,7 @@ export function CartDrawer() {
                       type="button"
                       disabled={discountBusy || !discountInput.trim()}
                       onClick={() => void validateDiscountCode(discountInput, cartSignature)}
-                      className="ay-btn ay-btn-secondary min-h-[44px] shrink-0 disabled:opacity-50"
+                      className="ay-btn ay-btn-secondary ay-cart-discount-btn min-h-[48px] shrink-0 disabled:opacity-50"
                     >
                       {discountBusy ? 'در حال بررسی…' : 'اعمال کد'}
                     </button>
@@ -630,7 +630,7 @@ export function CartDrawer() {
                     <button
                       type="button"
                       onClick={() => setDeliveryMethod('city_courier')}
-                      className={`min-h-[40px] px-2 rounded-lg border font-label text-label-sm ${
+                      className={`ay-cart-delivery-btn min-h-[46px] px-2 rounded-xl border font-label text-label-sm font-bold ${
                         deliveryMethod === 'city_courier'
                           ? 'bg-primary/15 border-primary text-primary'
                           : 'bg-surface-container-low border-outline-variant text-pearl'
@@ -641,7 +641,7 @@ export function CartDrawer() {
                     <button
                       type="button"
                       onClick={() => setDeliveryMethod('salon_pickup')}
-                      className={`min-h-[40px] px-2 rounded-lg border font-label text-label-sm ${
+                      className={`ay-cart-delivery-btn min-h-[46px] px-2 rounded-xl border font-label text-label-sm font-bold ${
                         deliveryMethod === 'salon_pickup'
                           ? 'bg-primary/15 border-primary text-primary'
                           : 'bg-surface-container-low border-outline-variant text-pearl'
@@ -777,7 +777,7 @@ export function CartDrawer() {
                   <button
                     type="submit"
                     disabled={submitting || discountBusy}
-                    className="btn-cta-emerald min-h-[46px] rounded-xl font-label text-label-lg disabled:opacity-60"
+                    className="btn-cta-emerald ay-cart-checkout-btn min-h-[54px] rounded-2xl font-label text-label-lg font-extrabold disabled:opacity-60"
                   >
                     {submitting ? 'در حال ثبت سفارش...' : 'ثبت نهایی سفارش'}
                   </button>
@@ -788,7 +788,7 @@ export function CartDrawer() {
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="btn-cta-telegram min-h-[44px] py-2.5 px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center gap-2 text-center leading-snug"
+                    className="btn-cta-telegram ay-cart-checkout-secondary min-h-[50px] py-2.5 px-4 rounded-2xl font-label text-label-md font-bold inline-flex items-center justify-center gap-2 text-center leading-snug"
                   >
                     <PlatformLogo platform="telegram" size="xs" />
                     <span>{siteSettings.appearance.storeTelegramPaymentLabel || 'پرداخت محصول در ربات تلگرام'}</span>
