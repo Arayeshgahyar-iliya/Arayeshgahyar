@@ -50,6 +50,23 @@ import type { AppContext, AppVariables, Env, UserRole } from '../types';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^09\d{9}$/;
+const COMMON_PASSWORDS = ['123456','12345678','password','qwerty','111111','000000','abc123','123123'];
+/** Server-side password rule (browser check can be bypassed): under 6
+ * characters or any space is always rejected; new passwords also need
+ * the role minimum and must not be common/sequential/repeated. */
+function passwordProblem(password: string, minLength: number): string | null {
+  if (/\s/.test(password)) return 'رمز عبور نباید فاصله داشته باشد؛ فاصله‌ها را حذف کنید.';
+  if (password.length < 6) return 'رمز عبور کمتر از ۶ کاراکتر است و پذیرفته نمی‌شود.';
+  if (password.length < minLength || password.length > 128) {
+    return `رمز عبور باید حداقل ${minLength === 10 ? '۱۰' : '۸'} کاراکتر باشد.`;
+  }
+  const lower = password.toLowerCase();
+  if (COMMON_PASSWORDS.includes(lower) || /^(.)\1+$/.test(password) || '0123456789'.includes(password)) {
+    return 'رمز عبور خیلی ضعیف و قابل حدس است؛ حرف بزرگ و کوچک، عدد و نشانه اضافه کنید.';
+  }
+  return null;
+}
+
 
 async function mergeGuestDataToUser(
   c: AppContext,
@@ -254,11 +271,9 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     if (!PHONE_RE.test(phone)) {
       return c.json({ error: 'invalid_phone', message: 'شماره تماس باید ۱۱ رقمی و با 09 شروع شود.' }, 400);
     }
-    if (password.length < 10 || password.length > 128) {
-      return c.json(
-        { error: 'invalid_password', message: 'رمز عبور مالک باید حداقل ۱۰ کاراکتر باشد.' },
-        400
-      );
+    const ownerPwProblem = passwordProblem(password, 10);
+    if (ownerPwProblem) {
+      return c.json({ error: 'invalid_password', message: ownerPwProblem }, 400);
     }
 
     const conflict = await c.env.DB.prepare(
@@ -365,8 +380,9 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     if (!EMAIL_RE.test(email) || email.length > 254) {
       return c.json({ error: 'invalid_email', message: 'ایمیل معتبر وارد کنید.' }, 400);
     }
-    if (password.length < 8 || password.length > 128) {
-      return c.json({ error: 'invalid_password', message: 'رمز عبور باید حداقل ۸ کاراکتر باشد.' }, 400);
+    const regPwProblem = passwordProblem(password, 8);
+    if (regPwProblem) {
+      return c.json({ error: 'invalid_password', message: regPwProblem }, 400);
     }
 
     const existing = await c.env.DB.prepare(
@@ -482,6 +498,12 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const password = String(body?.password ?? '');
     if (!email || !password || password.length > 128) {
       return c.json({ error: 'invalid_credentials', message: 'ایمیل یا رمز عبور نادرست است.' }, 401);
+    }
+    if (/\s/.test(password) || password.length < 6) {
+      return c.json(
+        { error: 'invalid_password', message: 'رمز عبور کمتر از ۶ کاراکتر یا دارای فاصله پذیرفته نمی‌شود.' },
+        400
+      );
     }
 
     const emailFp = await piiFingerprint(c.env, 'email', email).catch(() => '');
@@ -1467,11 +1489,9 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     }
 
     const minLen = user.role === 'owner' || user.role === 'admin' ? 10 : 8;
-    if (newPassword.length < minLen || newPassword.length > 128) {
-      return c.json(
-        { error: 'invalid_password', message: `رمز عبور جدید باید حداقل ${minLen === 10 ? '۱۰' : '۸'} کاراکتر باشد.` },
-        400
-      );
+    const resetPwProblem = passwordProblem(newPassword, minLen);
+    if (resetPwProblem) {
+      return c.json({ error: 'invalid_password', message: resetPwProblem }, 400);
     }
 
     const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
@@ -1662,11 +1682,9 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const now = nowUtcIso();
 
     const minLen = user.role === 'owner' || user.role === 'admin' ? 10 : 8;
-    if (newPassword.length < minLen || newPassword.length > 128) {
-      return c.json(
-        { error: 'invalid_password', message: `رمز عبور جدید باید حداقل ${minLen === 10 ? '۱۰' : '۸'} کاراکتر باشد.` },
-        400
-      );
+    const resetPwProblem = passwordProblem(newPassword, minLen);
+    if (resetPwProblem) {
+      return c.json({ error: 'invalid_password', message: resetPwProblem }, 400);
     }
 
     let method: 'current_password' | 'email_otp' = 'current_password';
