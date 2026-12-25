@@ -787,29 +787,35 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       {!hideMobileBar && (
         <nav
           aria-label="دسترسی سریع موبایل"
-          className="ay-bottom-bar lg:hidden fixed bottom-0 inset-x-0 z-40"
+          className="ay-bottom-bar ay-mobile-dock lg:hidden fixed z-40"
         >
-          <div className="grid grid-cols-4 h-16 max-w-xl mx-auto px-1">
+          <div className="ay-mobile-dock-inner grid grid-cols-4">
             <Link
               to="/"
+              aria-label="خانه"
+              aria-current={pathname === '/' ? 'page' : undefined}
               className={`ay-bottom-link flex flex-col items-center justify-center gap-0.5 ${
                 pathname === '/' ? 'text-primary' : 'text-on-surface-variant hover:text-pearl'
               }`}
             >
               <HeaderIcon name="home" className="w-6 h-6" />
-              <span className="font-label text-label-sm">خانه</span>
+              <span className="sr-only">خانه</span>
             </Link>
             <Link
               to="/salons"
+              aria-label="آرایشگاه‌ها"
+              aria-current={(pathname === '/salons' || pathname.startsWith('/salons/') || pathname.startsWith('/salon/')) ? 'page' : undefined}
               className={`ay-bottom-link flex flex-col items-center justify-center gap-0.5 ${
                 (pathname === '/salons' || pathname.startsWith('/salons/') || pathname.startsWith('/salon/')) ? 'text-primary' : 'text-on-surface-variant hover:text-pearl'
               }`}
             >
               <HeaderIcon name="store" className="w-6 h-6" />
-              <span className="font-label text-label-sm">آرایشگاه‌ها</span>
+              <span className="sr-only">آرایشگاه‌ها</span>
             </Link>
             <Link
               to={storeEnabled ? '/store' : '/booking'}
+              aria-label={storeEnabled ? 'فروشگاه' : 'رزرو نوبت'}
+              aria-current={(storeEnabled ? pathname.startsWith('/store') || pathname.startsWith('/product') : pathname.startsWith('/booking')) ? 'page' : undefined}
               className={`ay-bottom-link flex flex-col items-center justify-center gap-0.5 ${
                 (storeEnabled
                   ? pathname.startsWith('/store') || pathname.startsWith('/product')
@@ -819,10 +825,12 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               }`}
             >
 <HeaderIcon name={storeEnabled ? 'bag' : 'calendar'} className="w-6 h-6" />
-              <span className="font-label text-label-sm">{storeEnabled ? 'فروشگاه' : 'رزرو'}</span>
+              <span className="sr-only">{storeEnabled ? 'فروشگاه' : 'رزرو'}</span>
             </Link>
             <Link
               to={authUser ? '/account' : '/login'}
+              aria-label={authUser ? 'حساب کاربری' : 'ورود به حساب'}
+              aria-current={(pathname.startsWith('/login') || pathname.startsWith('/register') || pathname.startsWith('/signup') || pathname.startsWith('/signin') || pathname.startsWith('/account') || pathname.startsWith('/auth') || pathname.startsWith('/forgot-password') || pathname.startsWith('/reset-password')) ? 'page' : undefined}
               className={`ay-bottom-link flex flex-col items-center justify-center gap-0.5 ${
                 pathname.startsWith('/login') ||
                 pathname.startsWith('/register') ||
@@ -834,7 +842,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               }`}
             >
               <HeaderIcon name="person" className="w-6 h-6" />
-              <span className="font-label text-label-sm">{authUser ? 'حساب' : 'ورود'}</span>
+              <span className="sr-only">{authUser ? 'حساب' : 'ورود'}</span>
             </Link>
           </div>
         </nav>
@@ -861,7 +869,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           </button>
         </div>
       )}
-      <SupportFab />
+      <SupportFab docked={!hideMobileBar} />
       {cartEverOpened && (
         <Suspense fallback={null}><CartDrawer /></Suspense>
       )}

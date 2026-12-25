@@ -1676,3 +1676,27 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
    tight padding beats the global fluid button padding. */
 .ay-favorite-btn { padding-inline: .5rem !important; white-space: nowrap; }
 .ay-favorite-btn .ay-heart-icon { flex-shrink: 0; }
+
+/* Compact mobile dock (Digikala-style): icon-only navigation gathered
+   into one short bar, with the round support button beside it on the
+   same baseline instead of floating above the bar with a label. */
+@media (max-width: 1023px) {
+  .ay-mobile-dock {
+    right: calc(.5rem + var(--ay-safe-right));
+    left: calc(4.25rem + var(--ay-safe-left));
+    bottom: calc(.5rem + env(safe-area-inset-bottom, 0px));
+    padding: 0;
+    border: 1px solid var(--ay-hairline);
+    border-radius: 18px;
+    box-shadow: 0 14px 34px -18px rgba(0,0,0,.6);
+  }
+  .ay-mobile-dock-inner { height: 52px; padding: 2px; gap: 2px; }
+  .ay-mobile-dock .ay-bottom-link {
+    min-height: 48px;
+    margin: 0;
+    border-radius: 14px;
+    gap: 0;
+  }
+  .ay-mobile-dock .ay-bottom-link svg { width: 25px; height: 25px; }
+  .ay-support-fab { left: calc(.5rem + var(--ay-safe-left)); }
+}
