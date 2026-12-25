@@ -941,7 +941,7 @@ export function buildOwnerRoutes(): Hono<{ Bindings: Env; Variables: AppVariable
     const now = nowUtcIso();
     await c.env.DB.batch([
       c.env.DB.prepare(
-        `UPDATE users SET totp_enabled = 0, totp_secret_enc = NULL, updated_at = ? WHERE id = ?`
+        `UPDATE users SET totp_enabled = 0, totp_secret_enc = NULL, otp_2fa_enabled = 0, updated_at = ? WHERE id = ?`
       ).bind(now, targetId),
       c.env.DB.prepare(`DELETE FROM totp_recovery_codes WHERE user_id = ?`).bind(targetId),
       c.env.DB.prepare(

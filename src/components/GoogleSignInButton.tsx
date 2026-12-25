@@ -70,7 +70,7 @@ function loadGoogleIdentityScript(): Promise<void> {
 interface GoogleSignInButtonProps {
   clientId?: string | null;
   onSuccess: (user: AuthUser, isNewAccount: boolean) => void | Promise<void>;
-  onRequires2FA: (challengeToken: string, message?: string) => void;
+  onRequires2FA: (challengeToken: string, message?: string, twoFactor?: { methods: { totp: boolean; emailOtp: boolean }; maskedEmail: string | null }) => void;
   onError: (message: string) => void;
   label?: string;
   disabled?: boolean;
@@ -117,12 +117,13 @@ export function GoogleSignInButton({
                 requires2FA?: boolean;
                 challengeToken?: string;
                 message?: string;
+                twoFactor?: { methods: { totp: boolean; emailOtp: boolean }; maskedEmail: string | null };
               }>('/api/v1/auth/google', {
                 method: 'POST',
                 body: JSON.stringify({ credential, accept_policies: acceptPolicies }),
               });
               if (res.requires2FA && res.challengeToken) {
-                onRequires2FA(res.challengeToken, res.message);
+                onRequires2FA(res.challengeToken, res.message, res.twoFactor);
                 return;
               }
               if (res.user) {

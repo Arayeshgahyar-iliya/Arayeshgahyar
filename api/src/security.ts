@@ -1069,6 +1069,7 @@ export async function resolveAuthSession(c: AppContext): Promise<AuthUser | null
        u.salon_id,
        u.email_verified_at,
        u.totp_enabled,
+       u.otp_2fa_enabled,
        u.created_at,
        u.last_login_at,
        u.password_changed_at,
@@ -1095,6 +1096,7 @@ export async function resolveAuthSession(c: AppContext): Promise<AuthUser | null
       salon_id: string | null;
       email_verified_at: string | null;
       totp_enabled: number;
+      otp_2fa_enabled: number;
       created_at: string;
       last_login_at: string | null;
       password_changed_at: string | null;
@@ -1108,7 +1110,7 @@ export async function resolveAuthSession(c: AppContext): Promise<AuthUser | null
   // only be legacy sessions from before 2FA was enabled; treating them as
   // logged-out closes every route at once, including handlers that read
   // authUser directly without a guard.
-  if (row.totp_enabled === 1 && row.totp_verified !== 1) return null;
+  if ((row.totp_enabled === 1 || row.otp_2fa_enabled === 1) && row.totp_verified !== 1) return null;
 
   // Idle timeout in addition to absolute expiry: privileged sessions die
   // after 24h idle, customer sessions after 14 days idle.
@@ -1149,6 +1151,7 @@ export async function resolveAuthSession(c: AppContext): Promise<AuthUser | null
     avatar_url: avatarUrl,
     email_verified_at: row.email_verified_at,
     totp_enabled: row.totp_enabled === 1,
+    otp_2fa_enabled: row.otp_2fa_enabled === 1,
     created_at: row.created_at,
     last_login_at: row.last_login_at,
     password_changed_at: row.password_changed_at,
@@ -1344,7 +1347,7 @@ export function requireAuth(): MiddlewareHandler<{ Bindings: Env; Variables: App
     // Previously only role/permission guards checked this, so a pre-2FA or
     // stolen session could change the password/email or replace the TOTP
     // secret without ever proving the second factor.
-    if (user.totp_enabled && !user.totp_verified) {
+    if ((user.totp_enabled || user.otp_2fa_enabled) && !user.totp_verified) {
       return c.json({ error: '2fa_required', message: 'تأیید ورود دو مرحله‌ای برای این نشست الزامی است.' }, 401);
     }
     await next();
@@ -1359,7 +1362,7 @@ export function requireRole(
     if (!user) {
       return c.json({ error: 'unauthorized', message: 'لطفاً وارد حساب کاربری خود شوید.' }, 401);
     }
-    if (user.totp_enabled && !user.totp_verified) {
+    if ((user.totp_enabled || user.otp_2fa_enabled) && !user.totp_verified) {
       return c.json({ error: '2fa_required', message: 'تأیید ورود دو مرحله‌ای برای این نشست الزامی است.' }, 401);
     }
     if (!roles.includes(user.role)) {
@@ -1402,7 +1405,7 @@ export function requirePermission(
     if (!user) {
       return c.json({ error: 'unauthorized', message: 'احراز هویت الزامی است.' }, 401);
     }
-    if (user.totp_enabled && !user.totp_verified) {
+    if ((user.totp_enabled || user.otp_2fa_enabled) && !user.totp_verified) {
       return c.json({ error: '2fa_required', message: 'تأیید ورود دو مرحله‌ای برای این نشست الزامی است.' }, 401);
     }
     if (user.role === 'owner') {
@@ -1433,7 +1436,7 @@ export function requireAnyAdminPermission(): MiddlewareHandler<{ Bindings: Env; 
     if (!user) {
       return c.json({ error: 'unauthorized', message: 'احراز هویت الزامی است.' }, 401);
     }
-    if (user.totp_enabled && !user.totp_verified) {
+    if ((user.totp_enabled || user.otp_2fa_enabled) && !user.totp_verified) {
       return c.json({ error: '2fa_required', message: 'تأیید ورود دو مرحله‌ای برای این نشست الزامی است.' }, 401);
     }
     if (user.role === 'owner') {
@@ -1453,7 +1456,7 @@ export function requireSalonPortalAccess(): MiddlewareHandler<{ Bindings: Env; V
     if (!user) {
       return c.json({ error: 'unauthorized', message: 'لطفاً وارد حساب کاربری خود شوید.' }, 401);
     }
-    if (user.totp_enabled && !user.totp_verified) {
+    if ((user.totp_enabled || user.otp_2fa_enabled) && !user.totp_verified) {
       return c.json({ error: '2fa_required', message: 'تأیید ورود دو مرحله‌ای برای این نشست الزامی است.' }, 401);
     }
     const hasMembership = (user.salon_memberships?.length ?? 0) > 0;

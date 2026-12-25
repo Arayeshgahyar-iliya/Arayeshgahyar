@@ -5,12 +5,14 @@ import React, { useRef } from 'react';
  * Arabic digits forgiven, paste fills all boxes, auto-submit on the
  * last digit, one-time-code autofill, clear per-box state.
  */
-export function OtpCodeInput({ id, value, onChange, onComplete, disabled }: {
+export function OtpCodeInput({ id, value, onChange, onComplete, disabled, state = 'idle' }: {
   id: string;
   value: string;
   onChange: (v: string) => void;
   onComplete?: (v: string) => void;
   disabled?: boolean;
+  /** Per-state feedback: wrong code turns red, verified turns green. */
+  state?: 'idle' | 'error' | 'success';
 }) {
   const refs = useRef<Array<HTMLInputElement | null>>([]);
   const normalize = (raw: string) => raw
@@ -59,7 +61,8 @@ export function OtpCodeInput({ id, value, onChange, onComplete, disabled }: {
               .replace(/ /g, '').slice(0, 6);
             setValue(next, i + 1);
           }}
-          className={`w-9 h-12 min-[400px]:w-11 min-[400px]:h-14 sm:w-12 text-center rounded-2xl border bg-surface-container-low text-pearl font-title text-[22px] tabular-nums outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/30 disabled:opacity-50 ${value[i] ? 'border-primary/70' : 'border-outline'}`}
+          aria-invalid={state === 'error'}
+          className={`w-10 h-12 min-[380px]:w-11 min-[400px]:h-14 sm:w-12 text-center rounded-2xl border bg-surface-container-low text-pearl font-title text-[22px] tabular-nums outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/30 disabled:opacity-50 ${state === 'error' ? 'border-error text-error' : state === 'success' ? 'border-[#32C48D] text-[#32C48D]' : value[i] ? 'border-primary/70' : 'border-outline'}`}
         />
       ))}
     </div>

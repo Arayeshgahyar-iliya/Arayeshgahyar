@@ -1060,3 +1060,68 @@ test('End-to-end RBAC, Media, Multi-Salon Isolation, Concurrency Booking, Stock 
 
   sqlite.close();
 });
+
+test('Email OTP second factor: enable, challenge, wrong/replayed code, login', async () => {
+  const sqlite = new DatabaseSync(':memory:');
+  applyAllMigrations(sqlite);
+  const env = makeTestEnv(sqlite);
+  const client = new TestClient(env, '127.0.0.30');
+  const reg = await client.json('/api/v1/auth/register', 'POST', {
+    full_name: 'کاربر کد ایمیل',
+    email: 'otp2fa@arayeshgahyar.ir',
+    phone: '09170000030',
+    password: 'StrongPass123',
+    accept_policies: true,
+    ...(await client.solveBotChallenge()),
+  });
+  assert.equal(reg.status, 201);
+  sqlite.prepare(`UPDATE users SET email_verified_at = ? WHERE email = ?`)
+    .run(new Date().toISOString(), 'otp2fa@arayeshgahyar.ir');
+
+  const reqEnable = await client.json('/api/v1/auth/2fa/email-otp/request-enable', 'POST', {});
+  assert.equal(reqEnable.status, 200);
+  const enableCode = String(reqEnable.data.devOtpHint ?? '');
+  assert.match(enableCode, /^\d{6}$/);
+  const wrong = await client.json('/api/v1/auth/2fa/email-otp/enable', 'POST', { code: '000000' === enableCode ? '111111' : '000000' });
+  assert.equal(wrong.status, 400);
+  const enable = await client.json('/api/v1/auth/2fa/email-otp/enable', 'POST', { code: enableCode });
+  assert.equal(enable.status, 200);
+  // Replayed enable code must not work again.
+  const replay = await client.json('/api/v1/auth/2fa/email-otp/enable', 'POST', { code: enableCode });
+  assert.equal(replay.status, 400);
+
+  const fresh = new TestClient(env, '127.0.0.31');
+  const login = await fresh.json('/api/v1/auth/login', 'POST', {
+    email: 'otp2fa@arayeshgahyar.ir',
+    password: 'StrongPass123',
+    accept_policies: true,
+    ...(await fresh.solveBotChallenge()),
+  });
+  assert.equal(login.status, 200);
+  assert.equal(login.data.requires2FA, true);
+  const twoFactor = login.data.twoFactor as { methods: { totp: boolean; emailOtp: boolean }; maskedEmail: string };
+  assert.equal(twoFactor.methods.emailOtp, true);
+  assert.equal(twoFactor.methods.totp, false);
+  assert.ok(twoFactor.maskedEmail.includes('@'));
+  const challengeToken = String(login.data.challengeToken);
+
+  const reqLogin = await fresh.json('/api/v1/auth/2fa/email-otp/request-login', 'POST', { challengeToken });
+  assert.equal(reqLogin.status, 200);
+  const loginCode = String(reqLogin.data.devOtpHint ?? '');
+  assert.match(loginCode, /^\d{6}$/);
+  const badVerify = await fresh.json('/api/v1/auth/2fa/verify-login', 'POST', {
+    challengeToken, code: '000000' === loginCode ? '111111' : '000000', method: 'email_otp',
+  });
+  assert.equal(badVerify.status, 401);
+  const verify = await fresh.json('/api/v1/auth/2fa/verify-login', 'POST', {
+    challengeToken, code: loginCode, method: 'email_otp',
+  });
+  assert.equal(verify.status, 200);
+  assert.equal((verify.data.user as { otp_2fa_enabled: boolean }).otp_2fa_enabled, true);
+  // Challenge is single-use.
+  const again = await fresh.json('/api/v1/auth/2fa/verify-login', 'POST', {
+    challengeToken, code: loginCode, method: 'email_otp',
+  });
+  assert.notEqual(again.status, 200);
+  sqlite.close();
+});

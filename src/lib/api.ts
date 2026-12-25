@@ -215,6 +215,7 @@ export interface AuthUser {
   avatar_url?: string;
   email_verified_at: string | null;
   totp_enabled: boolean;
+  otp_2fa_enabled?: boolean;
   permissions: string[];
   salon_memberships?: SalonMembershipInfo[];
   created_at?: string | null;
