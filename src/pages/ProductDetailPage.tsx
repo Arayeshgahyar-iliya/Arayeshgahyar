@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
-import { HeaderIcon } from '../components/HeaderIcon';
 import { PlatformLogo } from '../components/PlatformLogo';
 import { ProductImage } from '../components/ProductImage';
 import { SafeImage } from '../components/SafeImage';
@@ -499,7 +498,6 @@ export default function ProductDetailPage() {
                 }}
                 className="min-h-[48px] px-4 rounded-xl border border-gold-verified/45 bg-gold-verified/10 font-label font-bold text-label-md text-pearl hover:border-gold-verified flex items-center justify-center gap-2 disabled:opacity-50"
               >
-                <HeaderIcon name="bolt" className="w-[22px] h-[22px] shrink-0 text-gold-verified" />
                 <span>سفارش سریع بدون سبد خرید</span>
               </button>
             </div>

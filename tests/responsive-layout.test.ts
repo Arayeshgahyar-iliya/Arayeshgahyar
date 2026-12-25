@@ -108,9 +108,9 @@ test('search placeholder never slides under the magnifier icon', () => {
 test('header cart framed like hamburger, map emoji-free, store category dropdown', () => {
   const css = read('src/index.css');
   assert.match(read('src/components/Layout.tsx'), /ay-icon-btn ay-cart-btn/);
-  assert.match(css, /\.ay-cart-btn \{[^}]*border: 2px solid/);
-  assert.match(css, /\.ay-icon-btn\.ay-cart-btn svg \{ width: clamp\(36px/);
-  assert.match(css, /\.ay-cart-btn \{[\s\S]*?linear-gradient\(145deg, #f4da88[\s\S]*?border: 2px solid var\(--color-gold-verified\)/);
+  assert.match(css, /\.ay-cart-btn \{[^}]*border: 1.5px solid/);
+  assert.match(css, /\.ay-icon-btn\.ay-cart-btn svg \{ width: clamp\(29px/);
+  assert.match(css, /\.ay-cart-btn \{[\s\S]*?color: var\(--color-gold-verified\)/);
   const salons = read('src/pages/SalonsPage.tsx');
   assert.doesNotMatch(salons, /🧭|📍|💈|⭐|📅|✂️/);
   assert.match(salons, /near_me/);
@@ -188,7 +188,7 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(store, /<CategoryIcon active=\{active\} compact \/>/);
   assert.doesNotMatch(store, />category<\/span>/);
   assert.match(store, /data-no-card-link className="relative z-\[2\] cursor-default select-text"/);
-  assert.match(css, /\.ay-support-btn \{[\s\S]*?radial-gradient[\s\S]*?#d8b4fe[\s\S]*?#9b7ed9/);
+  assert.match(css, /\.ay-support-btn \{[\s\S]*?radial-gradient[\s\S]*?#c084fc[\s\S]*?#7c4dd6/);
   assert.match(read('src/pages/SalonsPage.tsx'), /searchParams\.get\('q'\)/);
   const migration = read('migrations/0036_current_product_names_specs.sql');
   for (const name of ['پیش‌بند اصلاح هاوایی مدل 03', 'قیچی اصلاح کوبالت مدل XZ', 'ماشین اصلاح وال Vapor Edition', 'واکس مو ردوان مدل S020', 'سشوار حرفه‌ای فیلیپس BHD274']) {
