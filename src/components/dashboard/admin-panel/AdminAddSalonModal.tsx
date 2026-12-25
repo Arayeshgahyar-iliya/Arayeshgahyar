@@ -80,7 +80,7 @@ export function AdminAddSalonModal({
     >
       <form
         onSubmit={handleCreateSalon}
-        className="w-full max-w-xl max-h-[92vh] overflow-y-auto bg-surface-container border border-outline rounded-xl p-gutter-lg flex flex-col gap-3 my-auto"
+        className="w-full max-w-xl max-h-[92dvh] overflow-y-auto bg-surface-container border border-outline rounded-xl p-gutter-lg flex flex-col gap-3 my-auto"
       >
         <div className="flex items-center justify-between gap-2">
           <h2 className="font-title text-title-lg text-pearl">افزودن آرایشگاه جدید روی نقشه</h2>

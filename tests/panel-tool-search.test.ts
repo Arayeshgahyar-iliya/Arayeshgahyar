@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { filterPanelTools, type PanelToolItem } from '../src/lib/panelToolSearch';
-import { compactSearchText, matchesSearch, normalizeSearchText } from '../src/lib/search';
+import { buildAdminToolItems, buildOwnerToolItems, OWNER_NAV } from '../src/lib/panelNav';
+import { compactSearchText, isPaymentSearchIntent, matchesSearch, normalizeSearchText } from '../src/lib/search';
 
 const TOOLS: PanelToolItem[] = [
   { id: 'orders', label: 'سفارش‌ها و رسیدها', group: 'فروشگاه', keywords: 'ارسال پیک پرداخت کارت به کارت' },
@@ -58,4 +59,43 @@ test('card-to-card search finds receipts in every spelling and synonym', () => {
   // Customer-visible items never include owner tools.
   const customerTools = TOOLS.filter((t) => t.id === 'orders');
   assert.deepEqual(filterPanelTools(customerTools, 'ظاهر سایت'), []);
+});
+
+test('real OWNER_NAV search: payment words rank receipts first with ?tab=receipts', () => {
+  assert.ok(OWNER_NAV.some((item) => item.id === 'orders'));
+  const items = buildOwnerToolItems();
+  for (const q of ['کارت به کارت', 'کارت‌به‌کارت', 'كارت به كارت', 'کارتبهکارت', 'رسید', 'رسيد', 'پرداخت', 'تراکنش', 'واریز', 'شماره کارت']) {
+    const first = filterPanelTools(items, q)[0];
+    assert.equal(first?.id, 'orders-receipts', q);
+    assert.match(first?.to ?? '', /\/orders\?tab=receipts$/, q);
+  }
+  // Orders and integrations keep their own words.
+  assert.equal(filterPanelTools(items, 'سفارش')[0]?.id, 'orders');
+  assert.equal(filterPanelTools(items, 'درگاه')[0]?.id, 'integrations');
+});
+
+test('real ADMIN search: receipts first only when orders is permitted', () => {
+  const withOrders = buildAdminToolItems([
+    { id: 'overview', label: '📊 نمای کلی و کارهای امروز', icon: 'dashboard' },
+    { id: 'orders', label: '📦 سفارش‌ها و ارسال', icon: 'local_shipping' },
+    { id: 'store', label: '🛍️ محصولات فروشگاه', icon: 'shopping_bag' },
+  ]);
+  for (const q of ['کارت به کارت', 'رسید', 'پرداخت', 'تراکنش']) {
+    const first = filterPanelTools(withOrders, q)[0];
+    assert.equal(first?.id, 'orders-receipts', q);
+    assert.match(first?.to ?? '', /\/orders\?tab=receipts$/, q);
+  }
+  const withoutOrders = buildAdminToolItems([
+    { id: 'store', label: '🛍️ محصولات فروشگاه', icon: 'shopping_bag' },
+  ]);
+  assert.deepEqual(filterPanelTools(withoutOrders, 'کارت به کارت'), []);
+});
+
+test('payment intent is recognised for store/mini-app shortcuts', () => {
+  for (const q of ['پرداخت', 'کارت به کارت', 'کارت‌به‌کارت', 'كارت به كارت', 'رسید', 'تراکنش', 'کارت', 'شماره کارت']) {
+    assert.equal(isPaymentSearchIntent(q), true, q);
+  }
+  for (const q of ['ماشین اصلاح', 'شامپو', '']) {
+    assert.equal(isPaymentSearchIntent(q), false, q);
+  }
 });

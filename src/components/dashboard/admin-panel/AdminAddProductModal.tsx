@@ -56,7 +56,7 @@ export function AdminAddProductModal({
     >
       <form
         onSubmit={handleCreateProduct}
-        className="w-full max-w-md bg-surface-container border border-outline rounded-xl p-4 sm:p-gutter-lg flex flex-col gap-3 max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-md bg-surface-container border border-outline rounded-xl p-4 sm:p-gutter-lg flex flex-col gap-3 max-h-[90dvh] overflow-y-auto"
       >
         <h2 className="font-title text-title-lg text-pearl">افزودن کالای جدید</h2>
         <input

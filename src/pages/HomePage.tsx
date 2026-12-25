@@ -8,7 +8,6 @@ import { SafeImage } from '../components/SafeImage';
 import { VerifiedBadge } from '../components/VerifiedBadge';
 import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
-import { resolveTelegramBotUrl } from '../lib/telegram';
 
 type HomeShowcaseTab = 'salons' | 'store' | 'trust';
 
@@ -441,7 +440,7 @@ export function HomePage() {
                     : 'bg-surface-container/70 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
                 }`}
               >
-                <span>آرایشگاه‌های منتخب ({bootstrapLoading ? '…' : toFaDigits(visibleSalons.length)})</span>
+                <span>آرایشگاه‌های منتخب (<span className="inline-block min-w-[2ch] text-center tabular-nums">{bootstrapLoading ? '…' : toFaDigits(visibleSalons.length)}</span>)</span>
               </button>
 
               {storeEnabled && (
@@ -454,7 +453,7 @@ export function HomePage() {
                       : 'bg-surface-container/70 text-on-surface-variant hover:text-pearl hover:bg-surface-container'
                   }`}
                 >
-                  <span>فروشگاه برگزیده ({bootstrapLoading ? '…' : toFaDigits(products.length)})</span>
+                  <span>فروشگاه برگزیده (<span className="inline-block min-w-[2ch] text-center tabular-nums">{bootstrapLoading ? '…' : toFaDigits(products.length)}</span>)</span>
                 </button>
               )}
 
@@ -522,14 +521,14 @@ export function HomePage() {
 
               {bootstrapLoading && salons.length === 0 ? (
                 <div
-                  className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg"
+                  className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 lg:gap-gutter-lg"
                   aria-busy="true"
                   aria-label="در حال بارگذاری آرایشگاه‌ها"
                 >
                   {[1, 2, 3].map((n) => (
                     <div
                       key={n}
-                      className="h-[150px] md:h-[380px] rounded-xl bg-surface-container border border-outline-variant animate-pulse"
+                      className="h-[198px] md:h-[380px] rounded-xl bg-surface-container border border-outline-variant animate-pulse"
                     />
                   ))}
                 </div>
@@ -584,8 +583,8 @@ export function HomePage() {
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-surface-container via-surface-container/30 to-transparent" />
                           {salon.isVerified && (
-                            <div className="absolute top-3 right-3">
-                              <VerifiedBadge />
+                            <div className="absolute top-2 right-2 md:top-3 md:right-3 max-w-[calc(100%-16px)]">
+                              <VerifiedBadge compact />
                             </div>
                           )}
                         </div>
@@ -664,14 +663,14 @@ export function HomePage() {
             <div className="flex flex-col gap-4">
               {bootstrapLoading && products.length === 0 ? (
                 <div
-                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg"
+                  className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-gutter-lg"
                   aria-busy="true"
                   aria-label="در حال بارگذاری محصولات"
                 >
                   {[1, 2, 3, 4].map((n) => (
                     <div
                       key={n}
-                      className="h-[300px] sm:h-[420px] rounded-xl bg-surface-container border border-outline-variant animate-pulse"
+                      className="h-[272px] sm:h-[420px] rounded-xl bg-surface-container border border-outline-variant animate-pulse"
                     />
                   ))}
                 </div>
@@ -688,7 +687,7 @@ export function HomePage() {
                   </button>
                 </div>
               ) : (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-gutter-lg items-stretch">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-gutter-lg items-stretch">
                 {pagedProducts.map((product) => {
                   const outOfStock = (product.stockQty ?? 0) <= 0;
                   return (
@@ -704,14 +703,14 @@ export function HomePage() {
                           className="aspect-[4/3] w-full border-b border-outline-variant"
                         />
                         <div className="p-2.5 sm:p-gutter-md flex flex-col gap-1">
-                          <span className="font-label text-label-sm text-on-surface-variant truncate">
+                          <span className="font-label text-[11px] sm:text-label-sm text-on-surface-variant truncate min-w-0">
                             {product.category} ·{' '}
                             {product.supplyType === 'warehouse' ? 'انبار مرکزی' : product.sellerName}
                           </span>
                           <h2 className="font-title text-label-lg sm:text-title-md text-pearl line-clamp-3 break-words min-h-[40px] sm:min-h-0">
                             {product.name}
                           </h2>
-                          <span className="font-label text-label-lg text-primary tabular-nums">
+                          <span className="font-label text-[13px] sm:text-label-lg text-primary tabular-nums whitespace-nowrap">
                             {formatToman(product.price)}
                           </span>
                         </div>
@@ -722,7 +721,7 @@ export function HomePage() {
                           type="button"
                           disabled={outOfStock || addingProductId === product.id}
                           onClick={() => void handleQuickAddCart(product.dbId || product.id)}
-                          className="btn-cta-emerald flex-1 min-w-0 min-h-[40px] px-2 rounded-lg font-label text-label-sm flex items-center justify-center whitespace-nowrap disabled:opacity-50"
+                          className="btn-cta-emerald flex-1 min-w-0 min-h-[40px] px-1 rounded-lg font-label text-[12px] sm:text-label-sm flex items-center justify-center whitespace-nowrap disabled:opacity-50"
                         >
                           <span className="truncate">
                             {outOfStock
@@ -732,19 +731,15 @@ export function HomePage() {
                                 : 'افزودن به سبد'}
                           </span>
                         </button>
-                        <a
-                          href={resolveTelegramBotUrl(
-                            siteSettings,
-                            `پرداخت محصول: ${product.name} (${formatToman(product.price)})`
-                          )}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          aria-label={appearance.storeTelegramPaymentLabel || 'پرداخت در ربات تلگرام'}
-                          title={appearance.storeTelegramPaymentLabel || 'پرداخت در ربات تلگرام'}
-                          className="btn-cta-telegram w-10 h-10 shrink-0 rounded-lg flex items-center justify-center"
+                        <button
+                          type="button"
+                          onClick={() => void handleQuickAddCart(product.dbId || product.id)}
+                          aria-label="ثبت اطلاعات در سایت و پرداخت در ربات"
+                          title="ثبت اطلاعات در سایت و پرداخت در ربات"
+                          className="btn-cta-telegram w-9 h-10 sm:w-10 shrink-0 rounded-lg flex items-center justify-center"
                         >
                           <PlatformLogo platform="telegram" size="xs" />
-                        </a>
+                        </button>
                       </div>
                     </article>
                   );

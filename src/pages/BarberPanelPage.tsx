@@ -637,21 +637,21 @@ export default function BarberPanelPage() {
       {/* Top Bar */}
       <header className="sticky top-0 z-40 w-full bg-surface/92 backdrop-blur-md border-b border-[#32c48d]/35">
         <div className={`h-1 w-full ${PANEL_IDENTITY_META.barber.accentBarClass}`} aria-hidden="true" />
-        <div className="max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg h-14 sm:h-16 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+        <div className="max-w-7xl mx-auto px-2.5 min-[400px]:px-3 sm:px-gutter-md md:px-gutter-lg h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <Link to="/" className="flex items-center gap-2 font-title text-title-md text-pearl shrink-0">
               <SafeImage
                 src={salonLogoUrl || resolveSiteLogo(siteSettings)}
                 alt={`لوگوی ${salonName}`}
-                className="w-9 h-9 rounded-full object-cover border-2 border-[#32c48d]/70 shrink-0"
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover border-2 border-[#32c48d]/70 shrink-0"
               />
               <span className="hidden sm:inline">آرایشگاه‌یار</span>
             </Link>
             <span className="text-outline hidden sm:inline">|</span>
             <div className="min-w-0 flex flex-col">
-              <span className="font-title text-title-sm text-[#6ee7b7] inline-flex items-center gap-1.5 truncate">
+              <span className="font-title text-[13px] sm:text-title-sm text-[#6ee7b7] inline-flex items-center gap-1.5 truncate">
                 <span className="w-2 h-2 rounded-full bg-[#32c48d] shrink-0" aria-hidden="true" />
-                <span>پنل آرایشگاه: {salonName}</span>
+                <span className="truncate min-w-0">پنل آرایشگاه: {salonName}</span>
               </span>
               <span className="font-label text-[11px] text-on-surface-variant truncate">
                 {isManager ? 'مدیریت کامل سالن' : 'دسترسی آرایشگر'}
@@ -660,13 +660,13 @@ export default function BarberPanelPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 overflow-x-auto">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
             {accessibleSalons.length > 1 && (
               <select
                 value={selectedSalonId || salonId}
                 onChange={(e) => setSelectedSalonId(e.target.value)}
                 aria-label="انتخاب سالن فعال"
-                className="min-h-[38px] max-w-[150px] sm:max-w-[200px] px-2.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-label-sm truncate"
+                className="min-h-[38px] w-[104px] min-[400px]:w-[128px] sm:w-auto sm:max-w-[200px] px-1.5 sm:px-2.5 rounded-xl bg-surface-container border border-outline text-pearl font-label text-[12px] sm:text-label-sm truncate min-w-0"
               >
                 {accessibleSalons.map((s) => (
                   <option key={s.id} value={s.id}>
@@ -698,7 +698,7 @@ export default function BarberPanelPage() {
             <button
               type="button"
               onClick={() => void logout().then(() => navigate('/login'))}
-              className="min-h-[38px] px-3 rounded-xl bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error"
+              className="min-h-[38px] px-2.5 sm:px-3 rounded-xl bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error whitespace-nowrap shrink-0"
             >
               خروج
             </button>
@@ -1170,7 +1170,7 @@ export default function BarberPanelPage() {
                             key={prodId}
                             className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                           >
-                            <div className="flex items-center gap-3 min-w-0">
+                            <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                               <SafeImage
                                 src={String(prod.cover_image_key || IMAGES.productSkincare)}
                                 alt={String(prod.name)}
@@ -1192,7 +1192,7 @@ export default function BarberPanelPage() {
                                 </p>
                               </div>
                             </div>
-                            <div className="flex items-center gap-2 shrink-0">
+                            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
                               <button
                                 type="button"
                                 onClick={() =>
@@ -1434,7 +1434,7 @@ export default function BarberPanelPage() {
         >
           <form
             onSubmit={handleAddProductSubmit}
-            className="w-full max-w-md bg-surface-container border border-outline rounded-xl p-gutter-lg flex flex-col gap-3 max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-md bg-surface-container border border-outline rounded-xl p-gutter-lg flex flex-col gap-3 max-h-[90dvh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
               <h3 className="font-title text-title-lg text-pearl">افزودن کالای جدید سالن</h3>
@@ -1561,7 +1561,7 @@ export default function BarberPanelPage() {
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="w-full bg-surface-container border-t border-outline rounded-t-2xl p-4 flex flex-col gap-2 max-h-[75vh] overflow-y-auto"
+            className="w-full bg-surface-container border-t border-outline rounded-t-2xl p-4 flex flex-col gap-2 max-h-[75dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-2 border-b border-outline-variant">

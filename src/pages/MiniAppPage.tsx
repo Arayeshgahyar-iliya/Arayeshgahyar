@@ -4,8 +4,8 @@ import { ProductImage } from '../components/ProductImage';
 import { useApp } from '../context/AppContext';
 import { formatToman } from '../data/mockData';
 import { apiFetch, type MyAppointmentRow, type TimeSlotItem } from '../lib/api';
-import { buildTelegramStartUrl, resolveTelegramBotUrl } from '../lib/telegram';
-import { matchesSearch } from '../lib/search';
+import { buildTelegramStartUrl, fetchBotEntryUrl, resolveTelegramBotUrl } from '../lib/telegram';
+import { isPaymentSearchIntent, matchesSearch } from '../lib/search';
 
 /**
  * Dedicated graphical environment for the Telegram bot's own work:
@@ -13,7 +13,7 @@ import { matchesSearch } from '../lib/search';
  * support and account — all inside the mini app, never opening site pages.
  * Same database and secure Telegram initData auth as the bot.
  */
-type Tab = 'shop' | 'booking' | 'appointments' | 'orders' | 'support' | 'account' | 'owner';
+type Tab = 'shop' | 'booking' | 'appointments' | 'orders' | 'support' | 'account' | 'owner' | 'manager';
 type TgWebApp = {
   initData?: string; ready?: () => void; expand?: () => void;
   HapticFeedback?: { impactOccurred?: (s: string) => void };
@@ -55,11 +55,16 @@ export default function MiniAppPage() {
   const [params] = useSearchParams();
   const initial = params.get('tab');
   const [tab, setTab] = useState<Tab>(
-    initial === 'booking' ? 'booking' : initial === 'appointments' ? 'appointments' : 'shop');
+    initial === 'booking' || initial === 'appointments' || initial === 'orders' ||
+    initial === 'support' || initial === 'account'
+      ? initial
+      : 'shop');
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [notice, setNotice] = useState('');
-  const [tgState, setTgState] = useState<'loading'|'inside'|'outside'|'linked'|'unlinked'>('loading');
+  const [tgState, setTgState] = useState<'loading'|'inside'|'outside'|'linked'|'unlinked'|'channel'>('loading');
+  const [channelMsg, setChannelMsg] = useState('');
+  const [supportPerms, setSupportPerms] = useState<string[]>([]);
   const [name, setName] = useState(''); const [phone, setPhone] = useState(''); const [address, setAddress] = useState('');
   const [busy, setBusy] = useState(false); const [orderCode, setOrderCode] = useState('');
   const [appointments, setAppointments] = useState<MyAppointmentRow[]>([]);
@@ -77,15 +82,17 @@ export default function MiniAppPage() {
   const [slotId, setSlotId] = useState('');
   const salon = salons.find((s) => (s.dbId || s.id) === salonId) ?? null;
 
-  useEffect(() => { void (async () => {
+  const authenticate = useCallback(async (channelRecheck = false) => {
     const tg = await loadTelegram();
     tg?.ready?.(); tg?.expand?.();
     if (!tg?.initData) { setTgState('outside'); return; }
     try {
-      const r = await apiFetch<{ linked: boolean; sessionCreated: boolean; botRole?: 'owner'|'support'|'customer' }>('/api/v1/telegram/miniapp/auth', {
-        method: 'POST', body: JSON.stringify({ initData: tg.initData }),
+      const r = await apiFetch<{ linked: boolean; sessionCreated: boolean; botRole?: 'owner'|'support'|'customer'; supportPermissions?: string[] }>('/api/v1/telegram/miniapp/auth', {
+        method: 'POST', body: JSON.stringify({ initData: tg.initData, channelRecheck }),
       });
       setBotRole(r.botRole ?? 'customer');
+      setSupportPerms(r.supportPermissions ?? []);
+      setChannelMsg('');
       if (r.botRole === 'owner') {
         const owner = await apiFetch<{ stats: Record<string, number|string|boolean> }>('/api/v1/telegram/miniapp/owner', {
           method: 'POST', body: JSON.stringify({ initData: tg.initData }),
@@ -94,8 +101,14 @@ export default function MiniAppPage() {
       }
       setTgState(r.linked ? 'linked' : 'unlinked');
       if (r.sessionCreated) { await refreshAuth(); await refreshCart(); }
-    } catch { setTgState('inside'); }
-  })(); }, [refreshAuth, refreshCart]);
+      if (channelRecheck) setNotice('✅ تأیید شد؛ عضویت شما در کانال رسمی تأیید شد.');
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : '';
+      if (/کانال|عضویت/.test(msg)) { setTgState('channel'); setChannelMsg(msg); }
+      else setTgState('inside');
+    }
+  }, [refreshAuth, refreshCart]);
+  useEffect(() => { void authenticate(); }, [authenticate]);
   useEffect(() => { if (authUser) { setName(authUser.full_name || ''); setPhone(authUser.phone || ''); } }, [authUser]);
 
   const loadMine = useCallback(async () => {
@@ -118,20 +131,25 @@ export default function MiniAppPage() {
       .catch(() => setSlots([]));
   }, [salonId]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const selectedProductId = params.get('product') || params.get('productId') || '';
+  const selectedProduct = products.find((p) => (p.dbId || p.id) === selectedProductId) ?? null;
+  const paymentIntent = isPaymentSearchIntent(query);
   const visible = useMemo(() => products.filter((p) =>
     (category === 'all' || p.category === category) &&
-    (!query.trim() || matchesSearch(query, [p.name, p.category, p.searchKeywords, p.description]))
-  ), [products, category, query]);
+    // Payment words are not a product: keep the list, show the shortcut.
+    (paymentIntent || !query.trim() || matchesSearch(query, [p.name, p.category, p.searchKeywords, p.description]))
+  ), [products, category, query, paymentIntent]);
   const cartCount = cart.items.reduce((n, i) => n + i.quantity, 0);
 
+  const normalizePhone = (v: string) => v.replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0)-0x06f0)).replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0)-0x0660)).replace(/[^0-9]/g, '').replace(/^98(?=9\d{9}$)/, '0');
   const checkout = async () => {
     if (!authUser) { setTab('account'); setNotice('🔐 برای ثبت سفارش، حساب سایت را به تلگرام متصل کنید.'); return; }
-    if (name.trim().length < 3 || !/^09\d{9}$/.test(phone.trim()) || address.trim().length < 10) {
+    if (name.trim().length < 3 || !/^09\d{9}$/.test(normalizePhone(phone)) || address.trim().length < 10) {
       setNotice('نام، شماره موبایل و نشانی کامل تحویل را وارد کنید.'); return;
     }
     setBusy(true); setNotice('');
     try {
-      const r = await checkoutCart({ customerName: name.trim(), customerPhone: phone.trim(),
+      const r = await checkoutCart({ customerName: name.trim(), customerPhone: normalizePhone(phone),
         deliveryMethod: 'city_courier', deliveryAddress: address.trim() });
       setOrderCode(r.orderCode); setNotice('✅ سفارش ثبت شد. برای پرداخت کارت‌به‌کارت به ربات برگردید.');
       void loadMine();
@@ -142,14 +160,14 @@ export default function MiniAppPage() {
   const book = async () => {
     const slot = slots.find((s) => s.id === slotId);
     if (!salon || !slot || !serviceIds.length) { setNotice('سالن، خدمت و زمان آزاد را انتخاب کنید.'); return; }
-    if (name.trim().length < 3 || !/^09\d{9}$/.test(phone.trim())) { setNotice('نام و شماره موبایل را کامل وارد کنید.'); return; }
+    if (name.trim().length < 3 || !/^09\d{9}$/.test(normalizePhone(phone))) { setNotice('نام و شماره موبایل را کامل وارد کنید.'); return; }
     setBusy(true); setNotice('');
     try {
       const r = await apiFetch<{ appointment: { booking_code: string } }>('/api/v1/bookings', {
         method: 'POST',
         body: JSON.stringify({
           salonId: salon.dbId || salon.id, barberId: slot.barber_id, slotId: slot.id,
-          serviceIds, customerName: name.trim(), customerPhone: phone.trim(), notifyTelegram: true,
+          serviceIds, customerName: name.trim(), customerPhone: normalizePhone(phone), notifyTelegram: true,
         }),
       });
       setNotice(`✅ نوبت ${r.appointment.booking_code} ثبت شد و در انتظار تأیید سالن است.`);
@@ -189,6 +207,7 @@ export default function MiniAppPage() {
     ['shop', '🛍️ فروشگاه'], ['booking', '📅 رزرو'], ['appointments', '🗓️ نوبت‌ها'],
     ['orders', '📦 سفارش‌ها'], ['support', '💬 پشتیبانی'], ['account', '👤 حساب'],
     ...(botRole === 'owner' ? [['owner', '👑 مالک'] as [Tab, string]] : []),
+    ...(botRole === 'support' ? [['manager', '🛡️ مدیر'] as [Tab, string]] : []),
   ];
   const upcoming = appointments.filter((a) => ['pending', 'approved', 'upcoming'].includes(a.status));
 
@@ -201,16 +220,34 @@ export default function MiniAppPage() {
           <p className="text-xs mt-1 text-on-surface-variant">
             {tgState === 'linked' ? '✅ حساب تلگرام شما متصل است.' :
              tgState === 'unlinked' ? '🔐 تلگرام شما شناخته شد؛ حساب سایت هنوز متصل نیست.' :
-             tgState === 'outside' ? '📱 برای ورود خودکار، این صفحه را از داخل ربات باز کنید.' : '⏳ در حال اتصال امن به تلگرام…'}
+             tgState === 'channel' ? '📣 عضویت کانال رسمی لازم است.' : tgState === 'outside' ? '📱 برای ورود خودکار، این صفحه را از داخل ربات باز کنید.' : '⏳ در حال اتصال امن به تلگرام…'}
           </p>
         </div>
       </header>
       <section className="max-w-3xl mx-auto px-4 py-4">
-        {notice && <div className="mb-4 rounded-2xl border border-primary/40 bg-primary/10 p-3 text-sm">{notice}</div>}
+        {notice && <div role="status" className="mb-4 rounded-2xl border border-emerald-400/50 bg-emerald-500/10 p-3 text-sm font-bold">{notice}</div>}
+        {tgState === 'channel' && <div className={`${card} grid gap-3 mb-4`}>
+          <h2 className="font-bold text-lg">📣 عضویت در کانال رسمی</h2>
+          <p className="text-sm leading-7">{channelMsg || 'برای استفاده از مینی‌اپ ابتدا در کانال رسمی آرایشگاه‌یار عضو شوید؛ عضویت واقعاً از تلگرام بررسی می‌شود.'}</p>
+          <a href="https://t.me/arayeshgahyar" className={primaryBtn}>📣 عضویت در کانال رسمی</a>
+          <button onClick={() => void authenticate(true)} className="min-h-[52px] rounded-full bg-emerald-500 text-white font-bold">✅ عضو شدم، بررسی کن</button>
+        </div>}
+        {tab === 'shop' && selectedProduct && <div className={`${card} mb-4 grid gap-2`}>
+          <p className="text-sm text-on-surface-variant">🛍️ محصول انتخابی شما</p>
+          <p className="font-bold break-words">{selectedProduct.name}</p>
+          <p className="text-primary font-bold">{formatToman(selectedProduct.price)} · {(selectedProduct.stockQty ?? 1) > 0 ? '✅ موجود' : '❌ ناموجود'}</p>
+          <button disabled={(selectedProduct.stockQty ?? 1) <= 0} onClick={async () => { await addToCart(selectedProduct.dbId || selectedProduct.id); setNotice('✅ تأیید شد؛ محصول انتخابی به سبد اضافه شد. آدرس را همین‌جا کامل کنید.'); window.scrollTo({ top: 0, behavior: 'smooth' }); }} className={primaryBtn}>🧺 افزودن محصول انتخابی به سبد</button>
+        </div>}
 
         {tab === 'shop' && <>
           <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="🔍 جستجوی محصول یا برند"
             className={`${input} min-h-[48px] rounded-2xl`} />
+          {paymentIntent && (
+            <div className="mt-3 rounded-2xl border border-primary/40 bg-primary/10 p-3 flex flex-wrap items-center gap-2">
+              <p className="flex-1 min-w-[180px] text-sm">💳 برای پرداخت کارت‌به‌کارت و پیگیری رسید، سفارش‌هایتان را ببینید.</p>
+              <button onClick={() => setTab('orders')} className={primaryBtn}>📦 پیگیری سفارش و رسید</button>
+            </div>
+          )}
           <div className="flex gap-2 overflow-x-auto py-3">
             {['all', ...productCategories.filter(c=>c.isActive).map(c=>c.name)].map((c) => (
               <button key={c} onClick={() => setCategory(c)}
@@ -218,17 +255,17 @@ export default function MiniAppPage() {
                 {c === 'all' ? '🗂️ همه' : c}</button>))}
           </div>
           {bootstrapLoading ? <p className="py-10 text-center">⏳ در حال دریافت محصولات…</p> :
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             {visible.map((p) => <article key={p.id} className="rounded-3xl overflow-hidden bg-surface-container border border-outline/40">
               <div className="aspect-square"><ProductImage src={p.cardImage || p.image} alt={p.name} focal={p.imageFocal} className="aspect-square w-full" /></div>
-              <div className="p-3">
+              <div className="p-2.5 sm:p-3">
                 <h2 title={p.name} className="font-bold text-sm leading-6 min-h-12 line-clamp-3 break-words">{p.name}</h2>
-                <p className="text-primary font-bold mt-1">{formatToman(p.price)}</p>
+                <p className="text-primary font-bold mt-1 text-sm sm:text-base break-words">{formatToman(p.price)}</p>
                 <p className="text-xs text-on-surface-variant">{(p.stockQty ?? 1) > 0 ? '✅ موجود' : '❌ ناموجود'}</p>
                 <button disabled={(p.stockQty ?? 1) <= 0} onClick={async () => { await addToCart(p.dbId || p.id); setNotice('🧺 به سبد خرید اضافه شد.'); }}
-                  className="mt-3 w-full min-h-[44px] rounded-full bg-primary text-on-primary font-bold disabled:opacity-40">🧺 افزودن به سبد</button>
-                <a className="mt-2 w-full min-h-[40px] rounded-full border border-outline flex items-center justify-center text-sm"
-                  href={buildTelegramStartUrl(siteSettings, `product_${p.dbId || p.id}_1`)}>⚡ خرید سریع در ربات</a>
+                  className="mt-3 w-full min-w-0 min-h-[44px] px-1 rounded-full bg-primary text-on-primary font-bold text-[13px] sm:text-base disabled:opacity-40"><span className="block truncate">🧺 افزودن به سبد</span></button>
+                <button className="mt-2 w-full min-w-0 min-h-[40px] px-1 rounded-full border border-outline flex items-center justify-center text-[12.5px] sm:text-sm text-center"
+                  onClick={async () => { window.location.href = await fetchBotEntryUrl(siteSettings, 'miniapp', p.dbId || p.id, 1); }}>⚡ خرید سریع در ربات</button>
               </div></article>)}
           </div>}
           {!bootstrapLoading && !visible.length && <p className="py-10 text-center">محصولی پیدا نشد.</p>}
@@ -309,7 +346,7 @@ export default function MiniAppPage() {
         </div>}
 
         {tab === 'orders' && <div className="grid gap-3">
-          <h2 className="font-bold text-lg">📦 سفارش‌های من</h2>
+          <h2 className="font-bold text-lg">📦 سفارش‌های من</h2><p className="text-sm text-on-surface-variant">🧾 رسید کارت‌به‌کارت فقط عکس واقعی JPG، PNG یا WebP در ربات پذیرفته می‌شود.</p>
           {!authUser && <p className={card}>🔐 برای دیدن سفارش‌ها حساب را متصل کنید.</p>}
           {authUser && !orders.length && <p className="py-8 text-center">سفارشی ندارید.</p>}
           {orders.map((o) => <article key={o.id} className={card}>
@@ -345,6 +382,13 @@ export default function MiniAppPage() {
           <p className="text-sm">💳 تنظیمات کارت، ساخت و لغو پشتیبان و پیام همگانی از پنل مالک در ربات و سایت انجام می‌شود.</p>
         </div>}
 
+        {tab === 'manager' && botRole === 'support' && <div className={`${card} grid gap-3`}>
+          <h2 className="font-bold text-lg">🛡️ پنل مدیر ربات (دسترسی محدود)</h2>
+          <p className="text-sm leading-7">شما مدیر ربات هستید، نه مالک. دسترسی شما فقط به بخش‌های اجازه‌داده‌شده است: {supportPerms.length ? supportPerms.join('، ') : 'بدون دسترسی فعال'}.</p>
+          <p className="text-sm">تنظیمات کارت، آمار مالک، پیام همگانی و ساخت مدیر فقط برای مالک است.</p>
+          <a href={resolveTelegramBotUrl(siteSettings)} className={primaryBtn}>🤖 ادامه در پنل مدیر ربات</a>
+        </div>}
+
         {tab === 'account' && <div className={`${card} grid gap-3`}>
           <h2 className="font-bold text-lg">👤 حساب من</h2>
           {authUser ? <><p>✅ {authUser.full_name}</p>
@@ -356,9 +400,9 @@ export default function MiniAppPage() {
         </div>}
       </section>
       <nav className="fixed bottom-0 inset-x-0 z-20 bg-surface/95 backdrop-blur border-t border-outline/40 px-2 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
-        <div className="max-w-3xl mx-auto grid gap-1 ${tabs.length > 6 ? 'grid-cols-7' : 'grid-cols-6'}">
-          {tabs.map(([id,label]) => <button key={id} onClick={() => setTab(id)}
-            className={`min-h-[52px] rounded-2xl text-[11px] sm:text-sm font-bold px-0.5 ${tab===id?'bg-primary text-on-primary':'text-on-surface-variant'}`}>{label}</button>)}
+        <div className={`max-w-3xl mx-auto grid gap-0.5 sm:gap-1 ${tabs.length > 6 ? 'grid-cols-7' : 'grid-cols-6'}`}>
+          {tabs.map(([id,label]) => <button key={id} onClick={() => setTab(id)} aria-current={tab===id ? 'page' : undefined}
+            className={`min-w-0 min-h-[52px] rounded-2xl text-[10px] leading-tight break-words sm:text-sm font-bold px-0 ${tab===id?'bg-primary text-on-primary':'text-on-surface-variant'}`}>{label}</button>)}
         </div>
       </nav>
     </main>

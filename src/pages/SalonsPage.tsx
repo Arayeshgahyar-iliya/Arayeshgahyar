@@ -735,10 +735,10 @@ export function SalonsPage() {
                 {[1, 2, 3].map((idx) => (
                   <div
                     key={idx}
-                    className="bg-surface-container border border-outline-variant rounded-md p-gutter-md animate-pulse flex flex-col sm:flex-row gap-gutter-md"
+                    className="bg-surface-container border border-outline-variant rounded-xl p-3 sm:p-gutter-md animate-pulse flex flex-row gap-3 sm:gap-gutter-md min-h-[172px] sm:min-h-0"
                   >
-                    <div className="w-full sm:w-44 h-36 rounded-sm bg-surface-container-high" />
-                    <div className="flex-1 flex flex-col justify-between gap-3">
+                    <div className="w-28 sm:w-44 shrink-0 rounded-lg bg-surface-container-high" />
+                    <div className="flex-1 min-w-0 flex flex-col justify-between gap-3">
                       <div className="h-5 w-40 rounded bg-surface-container-high" />
                       <div className="h-4 w-28 rounded bg-surface-container-high" />
                       <div className="h-10 w-full rounded-full bg-surface-container-high" />
@@ -1015,7 +1015,7 @@ export function SalonsPage() {
       <button
         type="button"
         onClick={() => setMobileShowMap((v) => !v)}
-        className="lg:hidden fixed bottom-20 left-4 z-30 min-h-[44px] px-5 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label shadow-xl flex items-center gap-2 whitespace-nowrap"
+        className="lg:hidden fixed bottom-[calc(5rem+env(safe-area-inset-bottom,0px))] right-3 z-30 min-h-[44px] px-4 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label shadow-xl flex items-center gap-2 whitespace-nowrap"
       >
         <span className="material-symbols-outlined text-title-md" aria-hidden="true">
           {mobileShowMap ? 'view_list' : 'map'}
@@ -1031,7 +1031,7 @@ export function SalonsPage() {
           aria-label="فیلترهای جست‌وجو"
         >
           <div onClick={() => setMobileFilterOpen(false)} className="absolute inset-0 bg-surface/80 backdrop-blur-sm" />
-          <div className="relative w-full bg-surface-container/95 backdrop-blur-md border-t border-outline rounded-t-xl p-gutter-lg flex flex-col gap-gutter-md max-h-[85vh] overflow-y-auto">
+          <div className="relative w-full bg-surface-container/95 backdrop-blur-md border-t border-outline rounded-t-xl p-gutter-lg flex flex-col gap-gutter-md max-h-[85dvh] overflow-y-auto">
             <div className="w-12 h-1 rounded-full bg-outline mx-auto" />
             <div className="flex items-center justify-between">
               <h3 className="font-title text-title-lg text-pearl">فیلترها</h3>

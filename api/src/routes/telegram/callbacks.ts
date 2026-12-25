@@ -42,6 +42,7 @@ import {
   homeRow,
   effectivePrice,
   reply,
+  confirmationReply,
   faNum,
   IRAN_PROVINCES,
   PHONE_RE,
@@ -66,6 +67,12 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
       data.slice(approve ? 'linkreq:'.length : 'linkreq_no:'.length),
       approve, callbackId
     );
+  }
+  if (data === 'channel_check') {
+    // Reaching here means the webhook gate rechecked real membership.
+    return confirmationReply(c, chatId,
+      'عضویت شما در کانال رسمی تأیید شد. حالا می‌توانید از ربات استفاده کنید.',
+      await mainMenuFor(c, telegramUserId), callbackId);
   }
   if (data === 'products') return showProducts(c, chatId, callbackId);
   if (data.startsWith('products:')) {
@@ -383,8 +390,9 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
     if (appt.slot_id) {
       stmts.push(c.env.DB.prepare(
         `UPDATE time_slots SET status = 'available', updated_at = ?
-          WHERE id = ? AND status = 'booked'`
-      ).bind(nowUtcIso(), appt.slot_id));
+          WHERE id = ? AND status = 'booked'
+            AND EXISTS (SELECT 1 FROM appointments a WHERE a.id = ? AND a.slot_id = time_slots.id AND a.status = 'canceled')`
+      ).bind(nowUtcIso(), appt.slot_id, appt.id));
     }
     const results = await c.env.DB.batch(stmts);
     if (results[0].meta.changes !== 1) {
@@ -396,7 +404,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
       targetType: 'appointments', targetId: appt.id,
       metadata: { bookingCode: appt.booking_code, via: 'telegram' },
     });
-    return reply(c, chatId, `نوبت ${appt.booking_code} لغو شد.`,
+    return confirmationReply(c, chatId, `نوبت ${appt.booking_code} لغو شد.`,
       { inline_keyboard: [[{ text: 'نوبت‌های من', callback_data: 'appointments' }], homeRow] },
       callbackId);
   }
@@ -454,7 +462,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
       return reply(c, chatId, '📣 متن پیام همگانی را بفرستید؛ پیش‌نمایش و تأیید قبل از ارسال نمایش داده می‌شود. /cancel برای انصراف.', undefined, callbackId);
     }
     if (data === 'owner_support') {
-      return reply(c, chatId, '🛡️ مدیریت پشتیبان‌ها فقط دست مالک است:\n/support_code ساخت کد پشتیبان\n/support_code receipts ساخت کد با دسترسی رسید\n/support_list فهرست پشتیبان‌ها\n/support_revoke شناسه لغو فوری دسترسی', ownerPanelMarkup(), callbackId);
+      return reply(c, chatId, '🛡️ مدیریت مدیرهای ربات فقط دست مالک است:\n/support_code ساخت کد مدیر ربات\n/support_code receipts ساخت کد با دسترسی رسید\n/support_list فهرست مدیرهای ربات\n/support_revoke شناسه لغو فوری دسترسی', ownerPanelMarkup(), callbackId);
     }
     if (data === 'owner_card') {
       const origin = (c.env.APP_ORIGIN || 'https://arayeshgahyar.ir').replace(/\/$/, '');
@@ -473,6 +481,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
       return reply(c, chatId, '🛡️ این بخش فقط برای پشتیبان مجاز ربات است.', mainMenu(c), callbackId);
     }
     const buttons = [];
+    if (perms.includes('receipts')) buttons.push([{ text: '🧾 صف رسیدهای کارت‌به‌کارت', callback_data: 'adm_receipts' }]);
     if (perms.includes('orders')) buttons.push([{ text: '🚚 سفارش‌های در انتظار ارسال', callback_data: 'adm_orders' }]);
     if (perms.includes('tickets')) buttons.push([{ text: '💬 تیکت‌های باز', callback_data: 'adm_tickets' }]);
     buttons.push(homeRow);
@@ -491,8 +500,9 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
   }
 
   if (data.startsWith('adm_') && !data.startsWith('adm_ok:') && !data.startsWith('adm_no:')) {
-    const needed = data.startsWith('adm_ticket') || data.startsWith('adm_reply') ||
-      data.startsWith('adm_close') ? 'tickets' as const : 'orders' as const;
+    const needed = data === 'adm_receipts' ? 'receipts' as const
+      : data.startsWith('adm_ticket') || data.startsWith('adm_reply') ||
+        data.startsWith('adm_close') ? 'tickets' as const : 'orders' as const;
     if (!(await hasSupportPermission(c, telegramUserId, needed))) {
       await auditSupportAction(c, telegramUserId, 'ADMIN_ACTION_DENIED',
         `تلاش برای عملیات ${data.split(':')[0]} بدون دسترسی`, { failed: true });
@@ -540,6 +550,32 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
           homeRow,
         ],
       }, callbackId);
+    }
+    if (data === 'adm_receipts') {
+      const rows = await c.env.DB.prepare(
+        `SELECT r.id, r.created_at,
+                (SELECT order_code FROM store_orders WHERE order_group_id = r.order_group_id LIMIT 1) AS order_code,
+                (SELECT total_amount FROM order_groups WHERE id = r.order_group_id) AS total_amount
+           FROM payment_receipts r
+          WHERE r.status = 'pending'
+          ORDER BY r.created_at ASC LIMIT 5`
+      ).all<{ id: string; created_at: string; order_code: string | null; total_amount: number | null }>();
+      if (!rows.results.length) {
+        return reply(c, chatId, '🧾 رسیدی در صف بررسی نیست.',
+          { inline_keyboard: [[{ text: '🚚 سفارش‌های در انتظار ارسال', callback_data: 'adm_orders' }], homeRow] }, callbackId);
+      }
+      const buttons: InlineButton[][] = [];
+      for (const r of rows.results) {
+        buttons.push([{ text: `🧾 ${r.order_code ?? 'سفارش'} — ${faNum(r.total_amount ?? 0)} تومان`, callback_data: 'adm_receipts' }]);
+        buttons.push([
+          { text: '✅ تأیید پرداخت', callback_data: `adm_ok:${r.id}` },
+          { text: '⛔ رد رسید', callback_data: `adm_no:${r.id}` },
+        ]);
+      }
+      buttons.push(homeRow);
+      return reply(c, chatId,
+        '🧾 صف رسیدهای کارت‌به‌کارت (قدیمی‌ترین اول). قبل از تأیید، مبلغ و شماره کارت مقصد روی رسید را با سفارش تطبیق دهید؛ عکس رسید در پنل مدیریت سایت قابل مشاهده است.',
+        { inline_keyboard: buttons }, callbackId);
     }
     if (data === 'adm_orders') {
       const rows = await c.env.DB.prepare(
@@ -603,7 +639,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
           ? `سفارش ${order.order_code} تحویل داده شد. از خرید شما سپاسگزاریم.`
           : `سفارش ${order.order_code} ارسال شد و در راه است.`);
       }
-      return reply(c, chatId,
+      return confirmationReply(c, chatId,
         deliver ? `سفارش ${order.order_code} تحویل‌شده ثبت شد. ✅`
                 : `سفارش ${order.order_code} ارسال‌شده ثبت شد. 🚚`,
         { inline_keyboard: [[{ text: 'سفارش‌های در انتظار', callback_data: 'adm_orders' }], homeRow] },
@@ -652,7 +688,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
           await sendTelegramMessage(c.env, ticket.telegram_user_id,
             `تیکت پشتیبانی ${ticket.ticket_code} بسته شد. اگر نیاز دیگری دارید، تیکت جدید ثبت کنید.`);
         }
-        return reply(c, chatId, `تیکت ${ticket.ticket_code} بسته شد.`,
+        return confirmationReply(c, chatId, `تیکت ${ticket.ticket_code} بسته شد.`,
           { inline_keyboard: [[{ text: 'تیکت‌های باز', callback_data: 'adm_tickets' }], homeRow] },
           callbackId);
       }
@@ -721,7 +757,7 @@ export async function handleCallback(ctx: WebhookContext): Promise<Response | nu
       targetType: 'telegram_users',
       metadata: { adminTelegramId: telegramUserId, recipients: recipients.results.length, sent, blockedNow },
     });
-    return reply(
+    return confirmationReply(
       c,
       chatId,
       `پیام همگانی برای ${faNum(sent)} از ${faNum(recipients.results.length)} کاربر ارسال شد.${recipients.results.length >= 100 ? ' (سقف هر ارسال ۱۰۰ کاربر است؛ برای فهرست بزرگ‌تر صف ارسال لازم است.)' : ''}`,

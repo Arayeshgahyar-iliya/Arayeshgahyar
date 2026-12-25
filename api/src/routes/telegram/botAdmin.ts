@@ -2,9 +2,11 @@ import { nowUtcIso } from '../../db/client';
 import {
   reviewPaymentReceipt,
   sendTelegramFile,
-  sendTelegramMessage,
+  claimDigitalDelivery,
+  revertDigitalDelivery,
 } from '../../payments';
-import { writeAuditLog } from '../../security';
+import { checkRateLimit, writeAuditLog } from '../../security';
+import { sendTelegramMessage } from '../../payments';
 import type { AppContext } from '../../types';
 import { reply, cachedCardSettings } from './shared';
 
@@ -54,7 +56,8 @@ export async function reviewReceipt(
     receiptId,
     adminLink?.linked_user_id ?? null,
     approve ? 'approved' : 'rejected',
-    'بررسی از داخل ربات تلگرام'
+    'بررسی از داخل ربات تلگرام',
+    c.env.SESSION_PEPPER
   );
   if (!result.ok) {
     return result.error === 'order_not_payable'
@@ -83,6 +86,7 @@ export async function reviewReceipt(
       .all<{ order_id: string; digital_file_id: string; digital_file_type: string | null; name: string }>();
     let deliveredAny = false;
     for (const digital of digitals.results) {
+      if (!(await claimDigitalDelivery(c.env.DB, digital.order_id))) continue;
       const delivered = await sendTelegramFile(
         c.env,
         receipt.telegram_user_id,
@@ -90,14 +94,8 @@ export async function reviewReceipt(
         digital.digital_file_type,
         `پرداخت سفارش ${receipt.order_code} تأیید شد. فایل «${digital.name}» تقدیم شما:`
       );
-      if (delivered) {
-        deliveredAny = true;
-        await c.env.DB.prepare(
-          `UPDATE store_orders SET status = 'delivered', updated_at = ? WHERE id = ?`
-        )
-          .bind(nowUtcIso(), digital.order_id)
-          .run();
-      }
+      if (delivered) deliveredAny = true;
+      else await revertDigitalDelivery(c.env.DB, digital.order_id);
     }
     if (!deliveredAny) {
       await sendTelegramMessage(
@@ -116,80 +114,117 @@ export async function reviewReceipt(
   return `رسید سفارش ${receipt.order_code} رد شد.`;
 }
 
+export const REQUIRED_CHANNEL = '@arayeshgahyar';
+export const REQUIRED_CHANNEL_URL = 'https://t.me/arayeshgahyar';
+
+export type ChannelMembership =
+  | { state: 'member' }
+  | { state: 'not_member' }
+  | { state: 'unavailable'; reason: string };
+
 /**
- * Optional channel-join gate (legacy parity, default off in settings).
- * Needs the bot token for getChatMember; result cached 30 minutes.
- * Returns a reply response when blocked, null when allowed.
+ * Real membership check against Telegram. A button press is never proof:
+ * every explicit "عضو شدم" check calls getChatMember again. Access errors
+ * fail closed instead of silently admitting everyone.
+ */
+export async function checkChannelMembership(
+  c: AppContext,
+  telegramUserId: string,
+  forceFresh = false
+): Promise<ChannelMembership> {
+  if (await isBotAdmin(c, telegramUserId)) return { state: 'member' };
+  const token = c.env.TELEGRAM_BOT_TOKEN?.trim();
+  if (!token) {
+    // No token means this is not the live bot process (tests/dev); the
+    // deployed bot always has its token in Worker secrets.
+    return c.env.ENVIRONMENT === 'production'
+      ? { state: 'unavailable', reason: 'bot_token_missing' }
+      : { state: 'member' };
+  }
+  if (!forceFresh) {
+    const cached = await c.env.DB.prepare(
+      `SELECT channel_joined, channel_checked_at FROM telegram_users WHERE telegram_user_id = ?`
+    ).bind(telegramUserId)
+      .first<{ channel_joined: number | null; channel_checked_at: string | null }>()
+      .catch(() => null);
+    const age = cached?.channel_checked_at
+      ? Date.now() - new Date(cached.channel_checked_at).getTime() : Infinity;
+    // Short positive cache only; leaving the channel closes access quickly.
+    if (cached?.channel_joined === 1 && age >= 0 && age < 60_000) return { state: 'member' };
+  }
+  let result: ChannelMembership;
+  try {
+    const res = await fetch(
+      `https://api.telegram.org/bot${token}/getChatMember?chat_id=${encodeURIComponent(REQUIRED_CHANNEL)}&user_id=${encodeURIComponent(telegramUserId)}`
+    );
+    const data = (await res.json()) as {
+      ok?: boolean; description?: string;
+      result?: { status?: string; is_member?: boolean };
+    };
+    if (!data.ok) {
+      result = { state: 'unavailable', reason: String(data.description ?? 'telegram_error').slice(0, 160) };
+    } else {
+      const status = data.result?.status;
+      const joined = Boolean(status && (['creator', 'administrator', 'member'].includes(status) ||
+        (status === 'restricted' && data.result?.is_member === true)));
+      result = joined ? { state: 'member' } : { state: 'not_member' };
+    }
+  } catch {
+    result = { state: 'unavailable', reason: 'telegram_network_error' };
+  }
+  if (result.state !== 'unavailable') {
+    await c.env.DB.prepare(
+      `UPDATE telegram_users SET channel_joined = ?, channel_checked_at = ? WHERE telegram_user_id = ?`
+    ).bind(result.state === 'member' ? 1 : 0, nowUtcIso(), telegramUserId).run().catch(() => undefined);
+  } else {
+    await c.env.DB.prepare(
+      `UPDATE telegram_users SET channel_joined = 0, channel_checked_at = ? WHERE telegram_user_id = ?`
+    ).bind(nowUtcIso(), telegramUserId).run().catch(() => undefined);
+    // Tell the owner once an hour; do not spam them for every blocked user.
+    if (await checkRateLimit(c, 'telegram_channel_access_alert', 'owner', 1, 3600)) {
+      const card = await cachedCardSettings(c.env.DB);
+      if (card.telegramAdminChatId) {
+        await sendTelegramMessage(c.env, card.telegramAdminChatId,
+          '⚠️ ربات نمی‌تواند عضویت کانال @arayeshgahyar را بررسی کند و برای امنیت، ورود کاربران موقتاً بسته است.\n' +
+          'راه حل: در تلگرام کانال را باز کنید ← مدیران ← افزودن مدیر ← ربات فروشگاه را مدیر کنید و اجازه مشاهده اعضا را بدهید؛ سپس خودتان /start بزنید.').catch(() => false);
+      }
+      await writeAuditLog(c, { actorRole: 'system', action: 'TELEGRAM_CHANNEL_CHECK_UNAVAILABLE',
+        targetType: 'telegram_channel', targetId: REQUIRED_CHANNEL, metadata: { reason: result.reason } }).catch(() => undefined);
+    }
+  }
+  return result;
+}
+
+/**
+ * Mandatory channel gate for bot use. Returns a fresh reply when blocked,
+ * null when the real Telegram membership check passes. Owner bypasses.
  */
 export async function channelGate(
   c: AppContext,
   chatId: string,
-  telegramUserId: string
+  telegramUserId: string,
+  explicitCheck = false
 ): Promise<Response | null> {
-  const settings = await c.env.DB.prepare(
-    `SELECT telegram_require_channel_join, telegram_join_channel
-       FROM site_settings WHERE id = 'default'`
-  ).first<{ telegram_require_channel_join: number; telegram_join_channel: string }>()
-    .catch(() => null);
-  if (!settings || settings.telegram_require_channel_join !== 1) return null;
-  if (await isBotAdmin(c, telegramUserId)) return null;
-  const rawChannel = settings.telegram_join_channel || '@arayeshgahyar';
-  // Settings content must never turn the bot into a phishing-link sender.
-  const channel = /^@[A-Za-z0-9_]{5,64}$/.test(rawChannel) ? rawChannel : '@arayeshgahyar';
-  const joinUrl = `https://t.me/${channel.replace(/^@/, '')}`;
-
-  const cached = await c.env.DB.prepare(
-    `SELECT channel_joined, channel_checked_at FROM telegram_users WHERE telegram_user_id = ?`
-  )
-    .bind(telegramUserId)
-    .first<{ channel_joined: number | null; channel_checked_at: string | null }>()
-    .catch(() => null);
-  const fresh =
-    cached?.channel_checked_at &&
-    Date.now() - new Date(cached.channel_checked_at).getTime() < 30 * 60_000;
-  if (fresh && cached?.channel_joined === 1) return null;
-
-  const token = c.env.TELEGRAM_BOT_TOKEN?.trim();
-  let joined = false;
-  if (token) {
-    try {
-      const res = await fetch(
-        `https://api.telegram.org/bot${token}/getChatMember?chat_id=${encodeURIComponent(channel)}&user_id=${encodeURIComponent(telegramUserId)}`
-      );
-      const data = (await res.json()) as {
-        ok?: boolean;
-        result?: { status?: string; is_member?: boolean };
-      };
-      const status = data.result?.status;
-      joined = Boolean(
-        data.ok &&
-          status &&
-          (['creator', 'administrator', 'member'].includes(status) ||
-            (status === 'restricted' && data.result?.is_member === true))
-      );
-    } catch {
-      joined = false;
-    }
+  if (explicitCheck &&
+      !(await checkRateLimit(c, 'telegram_channel_check', telegramUserId, 5, 60))) {
+    return reply(c, chatId,
+      '⏳ بررسی عضویت چند بار انجام شد؛ یک دقیقه صبر کنید، عضویت واقعی در کانال را کامل کنید و دوباره دکمه بررسی را بزنید.',
+      { inline_keyboard: [
+        [{ text: '📣 عضویت در کانال رسمی', style: 'primary', url: REQUIRED_CHANNEL_URL }],
+        [{ text: '✅ عضو شدم، بررسی کن', style: 'success', callback_data: 'channel_check' }],
+      ] }, undefined, { fresh: true });
   }
-  await c.env.DB.prepare(
-    `UPDATE telegram_users SET channel_joined = ?, channel_checked_at = ?
-      WHERE telegram_user_id = ?`
-  )
-    .bind(joined ? 1 : 0, nowUtcIso(), telegramUserId)
-    .run()
-    .catch(() => undefined);
-  if (joined) return null;
-  return reply(
-    c,
-    chatId,
-    `برای استفاده از فروشگاه، ابتدا در کانال رسمی آرایشگاه‌یار عضو شوید:\n${joinUrl}\n\nپس از عضویت، دکمه بررسی را بزنید.`,
-    {
-      inline_keyboard: [
-        [{ text: 'عضویت در کانال', url: joinUrl }],
-        [{ text: 'عضو شدم، بررسی کن', callback_data: 'menu' }],
-      ],
-    }
-  );
+  const membership = await checkChannelMembership(c, telegramUserId, explicitCheck);
+  if (membership.state === 'member') return null;
+  const text = membership.state === 'unavailable'
+    ? '⚠️ بررسی عضویت کانال موقتاً ممکن نیست؛ برای امنیت فعلاً ورود بسته است. کمی بعد دوباره بررسی کنید. مالک از این مشکل باخبر شد.'
+    : '📣 برای استفاده از ربات، ابتدا در کانال رسمی آرایشگاه‌یار عضو شوید.\n\nعضویت واقعاً از تلگرام بررسی می‌شود؛ فقط زدن دکمه کافی نیست.';
+  return reply(c, chatId, text, {
+    inline_keyboard: [
+      [{ text: '📣 عضویت در کانال رسمی', style: 'primary', url: REQUIRED_CHANNEL_URL }],
+      [{ text: '✅ عضو شدم، بررسی کن', style: 'success', callback_data: 'channel_check' }],
+    ],
+  }, undefined, { fresh: true });
 }
 
 /** Distinct owner panel: full bot control, visible to the owner only. */
@@ -225,8 +260,9 @@ export function ownerPanelMarkup() {
     inline_keyboard: [
       [{ text: '📊 خلاصه امروز', style: 'primary' as const, callback_data: 'adm_daily' },
        { text: '🚚 سفارش‌های در انتظار ارسال', style: 'primary' as const, callback_data: 'adm_orders' }],
-      [{ text: '💬 تیکت‌های باز', style: 'primary' as const, callback_data: 'adm_tickets' },
-       { text: '📣 پیام همگانی', style: 'primary' as const, callback_data: 'owner_broadcast' }],
+      [{ text: '🧾 صف رسیدهای کارت‌به‌کارت', style: 'primary' as const, callback_data: 'adm_receipts' },
+       { text: '💬 تیکت‌های باز', style: 'primary' as const, callback_data: 'adm_tickets' }],
+      [{ text: '📣 پیام همگانی', style: 'primary' as const, callback_data: 'owner_broadcast' }],
       [{ text: '🛡️ مدیریت پشتیبان‌ها', style: 'primary' as const, callback_data: 'owner_support' },
        { text: '💳 تنظیمات کارت و پرداخت', style: 'primary' as const, callback_data: 'owner_card' }],
       [{ text: '🏠 خانه', style: 'danger' as const, callback_data: 'menu' }],

@@ -972,18 +972,18 @@ export function AccountPage() {
   return (
     <Layout>
       <main id="main-content" className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-5 lg:py-10 flex flex-col gap-6">
-        <header className="bg-surface-container border border-outline-variant rounded-2xl p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <header className="bg-surface-container border border-outline-variant rounded-2xl p-4 sm:p-gutter-lg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5 min-w-0">
             {authUser && (
               <SafeImage
                 src={authUser.avatar_url || resolveSiteLogo(siteSettings)}
                 alt={authUser.full_name}
-                className="w-14 h-14 rounded-2xl object-cover border border-outline bg-surface-container-low shrink-0"
+                className="w-11 h-11 sm:w-14 sm:h-14 rounded-2xl object-cover border border-outline bg-surface-container-low shrink-0"
               />
             )}
             <div className="flex flex-col gap-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-headline text-headline-md text-pearl truncate">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                <h1 className="font-headline text-title-lg sm:text-headline-md text-pearl truncate min-w-0 flex-1">
                   {authUser ? `حساب کاربری ${authUser.full_name}` : 'پیگیری مهمان'}
                 </h1>
                 {authUser && (

@@ -4,6 +4,7 @@ import { checkRateLimit, createUserSession, readJsonBody } from '../../security'
 import type { AppContext } from '../../types';
 import type { TelegramRouter } from './shared';
 import { botRole, listSupportAdmins, supportPermissions } from './support';
+import { checkChannelMembership, REQUIRED_CHANNEL_URL } from './botAdmin';
 import { cachedCardSettings } from './shared';
 import { writeAuditLog } from '../../security';
 
@@ -69,6 +70,22 @@ export function registerMiniAppRoutes(router: TelegramRouter) {
         WHERE tu.telegram_user_id = ?`
     ).bind(tg.id).first<{ linked_user_id: string | null; is_blocked: number; role: string | null; totp_enabled: number | null; full_name: string | null }>();
     if (row?.is_blocked) return c.json({ error: 'blocked' }, 403);
+    // Same mandatory real channel membership as the bot; the mini-app is
+    // not a side door around the gate. Owner bypasses inside the check.
+    if (body?.channelRecheck === true &&
+        !(await checkRateLimit(c, 'telegram_channel_check', tg.id, 5, 60))) {
+      return c.json({ error: 'rate_limited', message: 'بررسی عضویت چند بار انجام شد؛ یک دقیقه صبر کنید و دوباره بررسی کنید.', channelUrl: REQUIRED_CHANNEL_URL }, 429);
+    }
+    const membership = await checkChannelMembership(c, tg.id, body?.channelRecheck === true);
+    if (membership.state !== 'member') {
+      return c.json({
+        error: membership.state === 'unavailable' ? 'channel_check_unavailable' : 'channel_required',
+        message: membership.state === 'unavailable'
+          ? 'بررسی عضویت کانال موقتاً ممکن نیست؛ برای امنیت ورود بسته است. کمی بعد دوباره بررسی کنید.'
+          : 'برای استفاده از مینی‌اپ ابتدا در کانال رسمی آرایشگاه‌یار عضو شوید؛ عضویت واقعاً از تلگرام بررسی می‌شود.',
+        channelUrl: REQUIRED_CHANNEL_URL,
+      }, 403);
+    }
     let sessionCreated = false;
     let sessionReason: string | null = null;
     if (row?.linked_user_id && row.role) {

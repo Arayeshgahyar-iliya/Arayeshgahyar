@@ -173,7 +173,7 @@ export function MediaUploader({
           setDragging(false);
           handleFiles(e.dataTransfer.files);
         }}
-        className={`rounded-2xl border border-dashed p-4 transition-colors ${
+        className={`rounded-2xl border border-dashed p-3 sm:p-4 transition-colors ${
           dragging
             ? 'border-[#19D6D2] bg-[#19D6D2]/10'
             : 'border-outline bg-[#0D1B22] hover:border-[#19D6D2]/60'
@@ -199,7 +199,7 @@ export function MediaUploader({
             </div>
           )}
 
-          <div className="flex-1 text-center sm:text-right">
+          <div className="flex-1 min-w-0 text-center sm:text-right">
             <p className="text-sm text-[#F2F7F8]">
               {uploading ? 'در حال بارگذاری و بررسی تصویر...' : 'فایل را اینجا بکشید و رها کنید یا از دستگاه انتخاب کنید'}
             </p>
@@ -212,7 +212,7 @@ export function MediaUploader({
             type="button"
             disabled={uploading || !entityId}
             onClick={() => inputRef.current?.click()}
-            className="min-h-[44px] px-4 rounded-xl bg-[#19D6D2] text-[#071116] font-semibold text-sm inline-flex items-center gap-2 shrink-0 disabled:opacity-50"
+            className="min-h-[44px] w-full sm:w-auto px-4 rounded-xl bg-[#19D6D2] text-[#071116] font-semibold text-sm inline-flex items-center justify-center gap-2 shrink-0 disabled:opacity-50"
           >
             <span className="material-symbols-outlined text-[18px]" aria-hidden="true">upload</span>
             <span>{uploading ? 'در حال ارسال...' : singlePreviewUrl ? 'تغییر تصویر' : 'انتخاب تصویر'}</span>
@@ -230,7 +230,7 @@ export function MediaUploader({
       {loadingList && <p className="text-xs text-[#9EB0B8]">در حال بارگذاری فهرست تصاویر...</p>}
 
       {items.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
           {items.map((item, idx) => (
             <div
               key={item.id}
@@ -239,11 +239,11 @@ export function MediaUploader({
               <div className="aspect-[4/3] bg-[#071116] overflow-hidden">
                 <img src={item.url} alt={item.altText || label} width={item.width || 800} height={item.height || 600} loading="lazy" decoding="async" className="w-full h-full object-cover" />
               </div>
-              <div className="p-2 flex items-center justify-between gap-1 text-[11px] text-[#9EB0B8]">
+              <div className="p-2 flex flex-wrap items-center justify-between gap-1 text-[11px] text-[#9EB0B8]">
                 <span className="tabular-nums">
                   {item.width}×{item.height}
                 </span>
-                <div className="flex items-center gap-1">
+                <div className="flex flex-wrap items-center gap-1">
                   {multiple && idx > 0 && (
                     <button
                       type="button"

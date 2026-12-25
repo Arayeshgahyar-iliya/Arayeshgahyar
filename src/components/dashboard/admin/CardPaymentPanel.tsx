@@ -13,6 +13,13 @@ interface CardSettings {
   telegramAdminChatId: string;
 }
 
+interface BotManager { telegramUserId: string; permissions: string[]; isActive: boolean; createdAt: string; lastActionAt: string | null }
+const BOT_MANAGER_PERMISSIONS = [
+  { id: 'tickets', label: '💬 تیکت‌های پشتیبانی' },
+  { id: 'orders', label: '🚚 سفارش‌های در انتظار ارسال' },
+  { id: 'receipts', label: '🧾 بررسی رسیدهای کارت‌به‌کارت' },
+] as const;
+
 interface ReceiptRow {
   id: string;
   order_group_id: string;
@@ -51,6 +58,11 @@ export function CardPaymentPanel() {
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [botManagers, setBotManagers] = useState<BotManager[]>([]);
+  const [managerPermissions, setManagerPermissions] = useState<string[]>(['tickets', 'orders']);
+  const [managerInvite, setManagerInvite] = useState<string | null>(null);
+  const [managerBusy, setManagerBusy] = useState(false);
+  const [channelEntryUrl, setChannelEntryUrl] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -59,6 +71,10 @@ export function CardPaymentPanel() {
         apiFetch<{ receipts: ReceiptRow[] }>(`/api/v1/admin/payment-receipts?status=${statusFilter}`),
       ]);
       setSettings(settingsData);
+      if (isOwner) {
+        const managersData = await apiFetch<{ managers: BotManager[] }>('/api/v1/admin/telegram-managers').catch(() => ({ managers: [] }));
+        setBotManagers(managersData.managers ?? []);
+      }
       setReceipts(receiptsData.receipts ?? []);
     } catch {
       setErrorMsg('بارگذاری تنظیمات پرداخت کارت‌به‌کارت انجام نشد.');
@@ -86,6 +102,45 @@ export function CardPaymentPanel() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const createBotManagerInvite = async () => {
+    setManagerBusy(true); setErrorMsg(null); setSuccessMsg(null);
+    try {
+      const res = await apiFetch<{ instruction: string }>('/api/v1/admin/telegram-managers/invite', {
+        method: 'POST', body: JSON.stringify({ permissions: managerPermissions }),
+      });
+      setManagerInvite(res.instruction);
+      setSuccessMsg('کد دعوت مدیر ربات ساخته شد؛ فقط به همان شخص بدهید. کد یک‌بارمصرف و ۱۵ دقیقه معتبر است.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ساخت کد دعوت مدیر ربات انجام نشد.');
+    } finally { setManagerBusy(false); }
+  };
+
+  const createChannelEntryLink = async () => {
+    setManagerBusy(true); setErrorMsg(null); setSuccessMsg(null);
+    try {
+      const res = await apiFetch<{ url: string }>('/api/v1/telegram/entry-link', {
+        method: 'POST', body: JSON.stringify({ source: 'channel' }),
+      });
+      setChannelEntryUrl(res.url);
+      setSuccessMsg('لینک ورود از کانال ساخته شد؛ همین لینک را در کانال تلگرام بگذارید تا ربات کاربر را مستقیم به فروشگاه و خرید مستقیم ببرد.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ساخت لینک کانال انجام نشد.');
+    } finally { setManagerBusy(false); }
+  };
+
+  const revokeBotManager = async (telegramUserId: string) => {
+    setManagerBusy(true); setErrorMsg(null);
+    try {
+      await apiFetch('/api/v1/admin/telegram-managers/revoke', {
+        method: 'POST', body: JSON.stringify({ telegramUserId }),
+      });
+      setSuccessMsg('دسترسی مدیر ربات لغو شد.');
+      await load();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'لغو دسترسی مدیر ربات انجام نشد.');
+    } finally { setManagerBusy(false); }
   };
 
   const review = async (receipt: ReceiptRow, decision: 'approved' | 'rejected') => {
@@ -213,6 +268,53 @@ export function CardPaymentPanel() {
           </div>
         ) : (
           <p className="font-body text-body-md text-on-surface-variant">در حال بارگذاری تنظیمات…</p>
+        )}
+      </section>}
+
+      {isOwner && <section className="rounded-2xl border border-outline-variant bg-surface-container-low p-5 flex flex-col gap-4">
+        <div>
+          <h2 className="font-title text-title-md text-pearl">🛡️ مدیر ربات تلگرام — دسترسی محدود، فقط مالک اضافه می‌کند</h2>
+          <p className="font-body text-body-md text-on-surface-variant">
+            شما مالک ربات هستید؛ مدیر ربات فقط همان دسترسی‌هایی را دارد که اینجا انتخاب می‌کنید و به تنظیمات کارت، آمار مالک، پیام همگانی، ساخت مدیر و پنل سایت دسترسی ندارد. در ربات هم پنل او با عنوان «پنل مدیر ربات» جدا از «پنل مالک ربات» نمایش داده می‌شود.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          {BOT_MANAGER_PERMISSIONS.map((permission) => (
+            <label key={permission.id} className="flex items-center gap-2 min-h-[44px] cursor-pointer">
+              <input type="checkbox" className="w-5 h-5 accent-[#19e6e6]"
+                checked={managerPermissions.includes(permission.id)}
+                onChange={(e) => setManagerPermissions((prev) => e.target.checked ? [...prev, permission.id] : prev.filter((id) => id !== permission.id))} />
+              <span className={labelClass}>{permission.label}</span>
+            </label>
+          ))}
+        </div>
+        <button type="button" disabled={managerBusy || managerPermissions.length === 0}
+          onClick={() => void createBotManagerInvite()}
+          className="min-h-[46px] px-6 rounded-xl bg-primary text-on-primary font-label text-label-lg disabled:opacity-60 self-start">
+          {managerBusy ? 'در حال ساخت…' : 'ساخت کد دعوت مدیر ربات'}
+        </button>
+        <button type="button" disabled={managerBusy}
+          onClick={() => void createChannelEntryLink()}
+          className="min-h-[46px] px-6 rounded-xl border border-primary/60 text-primary font-label text-label-lg disabled:opacity-60 self-start">
+          📣 ساخت لینک ورود ربات برای کانال تلگرام
+        </button>
+        {channelEntryUrl && <p className="rounded-xl bg-surface-container border border-outline p-3 font-label text-label-md text-pearl break-all" dir="ltr">{channelEntryUrl}</p>}
+        {managerInvite && <p className="rounded-xl bg-surface-container border border-outline p-3 font-label text-label-md text-pearl break-all" dir="ltr">{managerInvite}</p>}
+        {botManagers.length === 0 ? (
+          <p className="font-body text-body-md text-on-surface-variant">هنوز مدیر ربات اضافه نشده است.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {botManagers.map((manager) => (
+              <li key={manager.telegramUserId} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-container border border-outline-variant p-3">
+                <span className="font-label text-label-md text-pearl">
+                  🛡️ مدیر ربات <span dir="ltr">{manager.telegramUserId}</span> — {manager.isActive ? 'فعال' : 'لغوشده'} — {manager.permissions.join('، ')}
+                </span>
+                {manager.isActive && <button type="button" disabled={managerBusy}
+                  onClick={() => void revokeBotManager(manager.telegramUserId)}
+                  className="min-h-[40px] px-4 rounded-xl border border-red-400/60 text-red-300 font-label text-label-md disabled:opacity-60">لغو دسترسی مدیر</button>}
+              </li>
+            ))}
+          </ul>
         )}
       </section>}
 

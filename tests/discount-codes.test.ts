@@ -552,7 +552,7 @@ test('caps: global max uses and per-user max uses', async () => {
   assert.equal(userLimit.status, 400);
   assert.equal(userLimit.data.error, 'discount_user_limit');
   // Another user can still use it (b's cart still holds prod-a).
-  assert.equal((await b.client.checkout({ ...customerBody, discountCode: 'PERUSR' })).status, 201);
+  assert.equal((await b.client.checkout({ ...customerBody, customerName: 'مشتری دوم', customerPhone: '09170000099', deliveryAddress: 'تهران، خیابان دوم، پلاک ۲', discountCode: 'PERUSR' })).status, 201);
   assert.equal(usedCount(h, 'PERUSR'), 2);
 });
 
@@ -633,6 +633,31 @@ test('idempotency: replay returns same order, never consumes twice, paid amount 
   const cancel = await customer.client.json(`/api/v1/my/orders/${orderId}/cancel`, 'POST', {});
   assert.equal(cancel.status, 409);
   assert.equal(usedCount(h, 'IDEM01'), 1);
+});
+
+test('concurrency: stock one + one-use code + double-click same key create exactly one order', async () => {
+  const h = setup();
+  h.sqlite.exec(`UPDATE products SET stock_qty = 1 WHERE id = 'prod-a';`);
+  seedCode(h, { code: 'LAST01', kind: 'fixed', value: 10000, maxUses: 1 });
+  const a = await makeUser(h, 'customer');
+  const b = await makeUser(h, 'customer');
+  const challenges = await Promise.all([
+    a.client.solveBotChallenge(), a.client.solveBotChallenge(), b.client.solveBotChallenge(),
+  ]);
+  const bodyA = { ...customerBody, productId: 'prod-a', quantity: 1, discountCode: 'LAST01', idempotencyKey: 'double-click-1' };
+  const bodyB = { ...customerBody, productId: 'prod-a', quantity: 1, discountCode: 'LAST01', idempotencyKey: 'other-user-1' };
+  const results = await Promise.all([
+    a.client.json('/api/v1/orders/checkout', 'POST', { ...bodyA, ...challenges[0] }),
+    a.client.json('/api/v1/orders/checkout', 'POST', { ...bodyA, ...challenges[1] }),
+    b.client.json('/api/v1/orders/checkout', 'POST', { ...bodyB, ...challenges[2] }),
+  ]);
+  assert.equal(results.filter((r) => r.status === 201).length, 1, JSON.stringify(results));
+  assert.ok(results.every((r) => r.status < 500));
+  const row = h.sqlite.prepare(`SELECT
+    (SELECT stock_qty FROM products WHERE id='prod-a') stock,
+    (SELECT COUNT(*) FROM store_orders) orders`).get() as { stock: number; orders: number };
+  assert.deepEqual({ ...row }, { stock: 0, orders: 1 });
+  assert.equal(usedCount(h, 'LAST01'), 1);
 });
 
 test('release: full-group cancel and expiry give usage back exactly once', async () => {

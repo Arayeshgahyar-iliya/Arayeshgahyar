@@ -10,8 +10,8 @@ import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
 import { formatToman, Product, toFaDigits } from '../data/mockData';
 import { apiFetch, type BotProtectionPayload, type DeliveryMethod, type UserAddressItem } from '../lib/api';
-import { matchesProductSearch } from '../lib/search';
-import { resolveSiteLogo, resolveTelegramBotUrl } from '../lib/telegram';
+import { isPaymentSearchIntent, matchesProductSearch } from '../lib/search';
+import { buildTelegramStartUrl, resolveSiteLogo } from '../lib/telegram';
 
 const PRODUCTS_PER_PAGE = 8;
 
@@ -58,6 +58,7 @@ export default function StorePage() {
   const [ordLoading, setOrdLoading] = useState(false);
   const [ordError, setOrdError] = useState<string | null>(null);
   const [createdOrderCode, setCreatedOrderCode] = useState<string | null>(null);
+  const [telegramPayload, setTelegramPayload] = useState<string | null>(null);
   const [botPayload, setBotPayload] = useState<BotProtectionPayload>({});
   const [botResetKey, setBotResetKey] = useState(0);
   const [savedAddresses, setSavedAddresses] = useState<UserAddressItem[]>([]);
@@ -139,8 +140,10 @@ export default function StorePage() {
     const minP = minPrice.trim() ? Number(minPrice) : null;
     const maxP = maxPrice.trim() ? Number(maxPrice) : null;
 
+    const paymentIntent = isPaymentSearchIntent(search);
     const list = products.filter((p) => {
-      const matchQ = matchesProductSearch(search, [
+      // Payment words are not a product name: never zero-out the store.
+      const matchQ = paymentIntent || matchesProductSearch(search, [
         p.name,
         p.sku,
         p.category,
@@ -260,6 +263,7 @@ export default function StorePage() {
         ...botPayload,
       });
       setCreatedOrderCode(res.orderCode);
+      setTelegramPayload(res.telegramStartPayload ?? null);
       setBotResetKey((k) => k + 1);
     } catch (err) {
       setBotResetKey((k) => k + 1);
@@ -580,6 +584,19 @@ export default function StorePage() {
 
             {/* Product Cards Grid + Pagination */}
             <div ref={gridTopRef} className="scroll-mt-24 flex flex-col gap-gutter-md">
+              {isPaymentSearchIntent(search) && (
+                <div className="rounded-2xl border border-primary/40 bg-primary/10 p-3.5 flex flex-wrap items-center gap-2.5" role="status">
+                  <p className="flex-1 min-w-[200px] font-body text-body-md text-pearl">
+                    💳 پرداخت کارت‌به‌کارت و رسید از پیگیری سفارش انجام می‌شود، نه از فهرست محصول.
+                  </p>
+                  <Link to="/account?tab=orders" className="min-h-[44px] px-4 rounded-full bg-primary text-on-primary font-label text-label-md inline-flex items-center whitespace-nowrap">
+                    📦 پیگیری سفارش و رسید
+                  </Link>
+                  <button type="button" onClick={openCartDrawer} className="min-h-[44px] px-4 rounded-full border border-outline text-pearl font-label text-label-md whitespace-nowrap">
+                    🧺 سبد خرید و پرداخت
+                  </button>
+                </div>
+              )}
               {bootstrapLoading && products.length === 0 ? (
                 <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2.5 sm:gap-4">
                   {[1, 2, 3, 4].map((n) => (
@@ -638,10 +655,10 @@ export default function StorePage() {
                               )}
                             </Link>
                             <div className="p-2.5 sm:p-3.5 flex flex-col gap-1.5">
-                              <div className="flex items-center justify-between gap-2 text-label-sm text-on-surface-variant font-label">
-                                <span>{product.category}</span>
+                              <div className="flex items-center justify-between gap-1.5 text-label-sm text-on-surface-variant font-label min-w-0">
+                                <span className="truncate min-w-0">{product.category}</span>
                                 {product.sku && (
-                                  <span dir="ltr" className="tabular-nums opacity-80">
+                                  <span dir="ltr" className="tabular-nums opacity-80 truncate max-w-[46%] shrink-0 text-[10.5px] sm:text-label-sm">
                                     {product.sku}
                                   </span>
                                 )}
@@ -655,12 +672,12 @@ export default function StorePage() {
                               </Link>
                               <div className="flex items-center justify-between gap-2 flex-wrap">
                                 <div className="flex flex-col">
-                                  <div className="flex items-center gap-2">
-                                    <span className="font-label text-label-lg text-primary tabular-nums">
+                                  <div className="flex items-center gap-1.5 flex-wrap">
+                                    <span className="font-label text-[13px] sm:text-label-lg text-primary tabular-nums whitespace-nowrap">
                                       {formatToman(product.price)}
                                     </span>
                                     {Boolean(product.discountPercent && product.discountPercent > 0) && (
-                                      <span className="font-label text-label-sm text-[#32C48D] tabular-nums">
+                                      <span className="font-label text-[11px] sm:text-label-sm text-[#32C48D] tabular-nums whitespace-nowrap shrink-0">
                                         {toFaDigits(product.discountPercent!)}٪ تخفیف
                                       </span>
                                     )}
@@ -672,13 +689,13 @@ export default function StorePage() {
                                   )}
                                 </div>
                                 {!outOfStock && (
-                                  <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
+                                  <span className="font-label text-[11px] sm:text-label-sm text-on-surface-variant tabular-nums whitespace-nowrap">
                                     موجودی: {toFaDigits(product.stockQty ?? 0)}
                                   </span>
                                 )}
                               </div>
                               <div className="pt-1 flex items-center justify-between gap-2">
-                                <span className="font-label text-label-sm text-on-surface-variant truncate">
+                                <span className="font-label text-[11px] sm:text-label-sm text-on-surface-variant truncate min-w-0">
                                   {product.sellerName}
                                 </span>
                                 {isWarehouse ? (
@@ -697,7 +714,7 @@ export default function StorePage() {
                                 type="button"
                                 disabled={outOfStock || addingId === product.id}
                                 onClick={() => void handleAddToCart(product)}
-                                className="btn-cta-emerald flex-1 min-w-0 min-h-[40px] px-2 rounded-lg font-label text-label-sm flex items-center justify-center text-center disabled:opacity-50"
+                                className="btn-cta-emerald flex-1 min-w-0 min-h-[40px] px-1 rounded-lg font-label text-[12px] sm:text-label-sm flex items-center justify-center text-center disabled:opacity-50"
                               >
                                 <span className="truncate">
                                   {outOfStock
@@ -707,19 +724,13 @@ export default function StorePage() {
                                       : 'افزودن به سبد'}
                                 </span>
                               </button>
-                              <a
-                                href={resolveTelegramBotUrl(
-                                  siteSettings,
-                                  `پرداخت محصول: ${product.name} (${formatToman(product.price)})`
-                                )}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                              <button type="button" onClick={() => void handleAddToCart(product)}
                                 aria-label={telegramLabel}
                                 title={telegramLabel}
-                                className="btn-cta-telegram w-10 h-10 shrink-0 rounded-lg flex items-center justify-center"
+                                className="btn-cta-telegram w-9 h-10 sm:w-10 shrink-0 rounded-lg flex items-center justify-center"
                               >
                                 <PlatformLogo platform="telegram" size="xs" />
-                              </a>
+                              </button>
                             </div>
                             <button
                               type="button"
@@ -775,7 +786,7 @@ export default function StorePage() {
             aria-modal="true"
             aria-label="ثبت سفارش آنلاین کالا"
           >
-            <div className="w-full max-w-md max-h-[90vh] overflow-y-auto bg-surface-container border border-outline rounded-xl p-4 sm:p-gutter-lg flex flex-col gap-4">
+            <div className="w-full max-w-md max-h-[90dvh] overflow-y-auto bg-surface-container border border-outline rounded-xl p-4 sm:p-gutter-lg flex flex-col gap-4">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-title text-title-lg text-pearl">
                   {createdOrderCode ? 'سفارش شما ثبت شد' : 'ثبت سفارش آنلاین'}
@@ -920,10 +931,7 @@ export default function StorePage() {
                     سفارش شما با محاسبه قیمت رسمی سرور ثبت شد و برای {orderingProduct.sellerName} ارسال گردید.
                   </p>
                   <a
-                    href={resolveTelegramBotUrl(
-                      siteSettings,
-                      `پرداخت سفارش ${createdOrderCode} - ${orderingProduct.name} (${toFaDigits(ordQty)} عدد - ${formatToman(orderingProduct.price * ordQty)})`
-                    )}
+                    href={telegramPayload ? buildTelegramStartUrl(siteSettings, telegramPayload) : '/account?tab=orders'}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="btn-cta-telegram w-full min-h-[46px] py-2.5 px-4 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug"

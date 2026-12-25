@@ -1,20 +1,23 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { toFaDigits } from '../data/mockData';
 import { PORTAL_ROUTES, ROUTES } from '../lib/routes';
 import { getSeoConfig, type SeoInternalLink } from '../lib/seo';
 import { resolveEmailHref, resolveSiteLogo, resolveSocialUrl, resolveTelegramBotUrl } from '../lib/telegram';
-import { CartDrawer } from './CartDrawer';
 import { CookieConsentGate } from './CookieConsentGate';
-import { LegalPolicyModal } from './LegalPolicyModal';
-import { NavSheetModal } from './NavSheetModal';
 import { PlatformLogo, type PlatformId } from './PlatformLogo';
 import { SafeImage } from './SafeImage';
 import { ThemeToggle } from './ThemeToggle';
-import { GlobalSearch } from './GlobalSearch';
 import { SupportFab } from './SupportFab';
 import { glowStyle } from '../lib/glow';
+
+// Heavy overlays load on first open, never with the homepage: cart drawer
+// (checkout + captcha), navigation sheet, legal texts and global search.
+const CartDrawer = lazy(() => import('./CartDrawer').then((m) => ({ default: m.CartDrawer })));
+const NavSheetModal = lazy(() => import('./NavSheetModal').then((m) => ({ default: m.NavSheetModal })));
+const LegalPolicyModal = lazy(() => import('./LegalPolicyModal').then((m) => ({ default: m.LegalPolicyModal })));
+const GlobalSearch = lazy(() => import('./GlobalSearch').then((m) => ({ default: m.GlobalSearch })));
 
 interface LayoutProps {
   children: React.ReactNode;
@@ -28,6 +31,11 @@ function optionalExternalHref(platform: string, raw: string | null | undefined):
 
 export function Layout({ children, hideMobileBar = false, withAmbientGlow = false }: LayoutProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  // Once opened, overlays stay mounted so close animations/state survive.
+  const [cartEverOpened, setCartEverOpened] = useState(false);
+  const [navEverOpened, setNavEverOpened] = useState(false);
+  const [legalEverOpened, setLegalEverOpened] = useState(false);
   // Internal links managed in the SEO panel, shown in the footer.
   const [seoLinks, setSeoLinks] = useState<SeoInternalLink[]>([]);
   useEffect(() => {
@@ -43,10 +51,27 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
     siteSettings,
     featureFlags,
     cart,
+    cartDrawerOpen,
+    navTarget,
+    legalModalTab,
     openCartDrawer,
     unreadNotificationCount,
     reopenConsentGate,
   } = useApp();
+
+  useEffect(() => { if (cartDrawerOpen) setCartEverOpened(true); }, [cartDrawerOpen]);
+  useEffect(() => { if (navTarget) setNavEverOpened(true); }, [navTarget]);
+  useEffect(() => { if (legalModalTab) setLegalEverOpened(true); }, [legalModalTab]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   const storeEnabled = featureFlags.store !== false;
   const cartCount = cart.items.reduce((sum, item) => sum + item.quantity, 0);
@@ -213,10 +238,10 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
       {/* Sticky Glassmorphic Navbar */}
       <header className="sticky top-0 z-40 w-full bg-surface/85 backdrop-blur-md border-b border-outline-variant">
-        <div className="max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg h-14 sm:h-16 flex items-center gap-2 sm:gap-3">
+        <div className="max-w-7xl mx-auto px-2.5 min-[400px]:px-3 sm:px-gutter-md md:px-gutter-lg h-14 sm:h-16 flex items-center gap-1.5 min-[400px]:gap-2 sm:gap-3">
           <Link
             to="/"
-            className="flex items-center gap-1.5 sm:gap-3 min-w-0 shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-verified rounded-md"
+            className="flex items-center gap-1 min-[400px]:gap-1.5 sm:gap-3 min-w-0 shrink group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-verified rounded-md"
           >
             {showLogo && (
               <SafeImage
@@ -225,10 +250,10 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 width={44}
                 height={44}
                 eager
-                className="w-8 h-8 sm:w-11 sm:h-11 rounded-full object-cover border border-gold-verified/55 shadow-[0_0_16px_rgba(229,193,88,0.18)] shrink-0"
+                className="w-7 h-7 min-[400px]:w-8 min-[400px]:h-8 sm:w-11 sm:h-11 rounded-full object-cover border border-gold-verified/55 shadow-[0_0_16px_rgba(229,193,88,0.18)] shrink-0"
               />
             )}
-            <span className="font-title text-body-md sm:text-title-md text-pearl tracking-tight whitespace-nowrap">
+            <span className="font-title text-[13px] min-[400px]:text-body-md sm:text-title-md text-pearl tracking-tight whitespace-nowrap truncate">
               آرایشگاه‌یار
             </span>
           </Link>
@@ -262,15 +287,19 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           </nav>
 
           <div className="hidden md:block flex-1 min-w-0 max-w-xl mx-1">
-            <GlobalSearch variant="bar" />
+            <button type="button" onClick={() => setSearchOpen(true)} aria-label="جستجوی سراسری سایت"
+              className="flex w-full min-w-0 items-center gap-2 h-11 px-3.5 rounded-xl bg-surface-container border border-outline text-right hover:border-primary transition-colors">
+              <span className="material-symbols-outlined text-title-md text-primary shrink-0" aria-hidden="true">search</span>
+              <span className="truncate font-label text-label-md text-on-surface-variant">جستجوی سالن، خدمت یا محصول…</span>
+            </button>
           </div>
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 ms-auto md:ms-0">
+          <div className="flex items-center gap-1 min-[400px]:gap-1.5 sm:gap-2 shrink-0 ms-auto md:ms-0">
             {storeEnabled && (
               <button
                 type="button"
                 onClick={openCartDrawer}
                 aria-label="باز کردن سبد خرید"
-                className="relative inline-flex items-center justify-center w-11 h-11 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary hover:bg-surface-container-high transition-colors"
+                className="relative inline-flex items-center justify-center w-10 h-10 min-[400px]:w-11 min-[400px]:h-11 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary hover:bg-surface-container-high transition-colors shrink-0"
               >
                 <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                   shopping_cart
@@ -294,13 +323,13 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             <Link
               to={authUser ? '/account' : '/login'}
               aria-label={authUser ? 'حساب کاربری' : 'ورود یا ثبت‌نام'}
-              className="btn-auth-header relative inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-[44px] ps-2.5 pe-3 sm:px-4 py-1.5 rounded-full font-label text-[13px] sm:text-label-md font-semibold whitespace-nowrap shrink-0"
+              className="btn-auth-header relative inline-flex items-center justify-center gap-1 min-[400px]:gap-1.5 min-h-[40px] sm:min-h-[44px] ps-2 pe-2.5 min-[400px]:ps-2.5 min-[400px]:pe-3 sm:px-4 py-1.5 rounded-full font-label text-[12.5px] min-[400px]:text-[13px] sm:text-label-md font-semibold whitespace-nowrap shrink-0"
             >
-              <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-black/15 shrink-0" aria-hidden="true">
+              <span className="hidden min-[360px]:inline-flex items-center justify-center w-6 h-6 rounded-full bg-black/15 shrink-0" aria-hidden="true">
                 <span className="material-symbols-outlined text-[17px] leading-none">person</span>
               </span>
               {authUser ? (
-                <span className="max-w-[64px] min-[480px]:max-w-[110px] truncate">{authUser.full_name}</span>
+                <span className="max-w-[44px] min-[400px]:max-w-[64px] min-[480px]:max-w-[110px] truncate">{authUser.full_name}</span>
               ) : (
                 <>
                   <span className="min-[420px]:hidden">ورود</span>
@@ -325,7 +354,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               type="button"
               onClick={() => setDrawerOpen(true)}
               aria-label="باز کردن منوی موبایل"
-              className="lg:hidden inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-xl bg-surface-container border border-outline-variant text-pearl hover:border-primary transition-colors"
+              className="lg:hidden inline-flex items-center justify-center w-10 h-10 min-[400px]:w-11 min-[400px]:h-11 shrink-0 rounded-xl bg-surface-container border border-outline-variant text-pearl hover:border-primary transition-colors"
             >
               <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
                 menu
@@ -334,7 +363,11 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           </div>
         </div>
         <div className="md:hidden max-w-7xl mx-auto px-3 pb-2.5">
-          <GlobalSearch variant="bar" />
+          <button type="button" onClick={() => setSearchOpen(true)} aria-label="جستجوی سراسری سایت"
+              className="flex w-full min-w-0 items-center gap-2 h-11 px-3.5 rounded-xl bg-surface-container border border-outline text-right hover:border-primary transition-colors">
+              <span className="material-symbols-outlined text-title-md text-primary shrink-0" aria-hidden="true">search</span>
+              <span className="truncate font-label text-label-md text-on-surface-variant">جستجوی سالن، خدمت یا محصول…</span>
+            </button>
         </div>
         <nav aria-label="دسته‌بندی‌های اصلی" className="border-t border-outline-variant/60">
           <div className="ay-rail max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg flex items-center gap-1 overflow-x-auto">
@@ -732,10 +765,21 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       )}
 
       <SupportFab />
-      <CartDrawer />
-      <NavSheetModal />
+      {cartEverOpened && (
+        <Suspense fallback={null}><CartDrawer /></Suspense>
+      )}
+      {navEverOpened && (
+        <Suspense fallback={null}><NavSheetModal /></Suspense>
+      )}
       <CookieConsentGate />
-      <LegalPolicyModal />
+      {legalEverOpened && (
+        <Suspense fallback={null}><LegalPolicyModal /></Suspense>
+      )}
+      {searchOpen && (
+        <Suspense fallback={null}>
+          <GlobalSearch variant="bar" autoOpen onClose={() => setSearchOpen(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

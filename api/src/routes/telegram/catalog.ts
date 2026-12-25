@@ -1,11 +1,11 @@
 import type { AppContext } from '../../types';
-import { mainMenu, listCategories, homeRow, effectivePrice, reply, faNum, styleButtons, shortText, chunkText } from './shared';
+import { mainMenu, miniAppUrl, listCategories, homeRow, effectivePrice, reply, faNum, styleButtons, shortText, chunkText } from './shared';
 import type { InlineButton, ProductRow } from './shared';
 
 interface ProductFilter { category?: string; categoryId?: string; query?: string }
 
 const SEARCH_SYNONYMS: string[][] = [
-  ['کارت به کارت', 'رسید', 'پرداخت', 'واریز', 'فیش'],
+  ['کارت به کارت', 'رسید', 'پرداخت', 'واریز', 'فیش', 'تراکنش', 'کارت'],
   ['ریش تراش', 'ریشتراش', 'ماشین اصلاح', 'تریمر', 'خط زن', 'کلیپر', 'موزر'],
   ['قیچی', 'پیتاژ'],
   ['سفارش', 'خرید', 'ارسال'],
@@ -22,7 +22,9 @@ function likePattern(raw: string): string {
 export function isCardPaymentSearch(raw: string): boolean {
   const q = normalizeBotSearch(raw);
   const compact = q.replace(/\s+/g, '');
-  return ['کارت به کارت', 'رسید', 'واریز', 'فیش', 'شماره کارت', 'صاحب کارت']
+  // Bare «کارت» counts only as its own word, so unrelated words stay products.
+  if (q.split(' ').includes('کارت')) return true;
+  return ['کارت به کارت', 'رسید', 'پرداخت', 'واریز', 'فیش', 'تراکنش', 'شماره کارت', 'صاحب کارت', 'کارت بانکی']
     .some((t) => q.includes(t) || compact.includes(t.replace(/\s+/g, '')));
 }
 
@@ -178,6 +180,7 @@ export async function showProduct(c: AppContext, chatId: string, productId: stri
     { text: 'افزودن به سبد', callback_data: `cartadd:${p.id}` },
     { text: '️ علاقه‌مندی', callback_data: `fav:${p.id}` },
   ]);
+  buttons.push([{ text: '✨ خرید همین محصول در مینی‌اپ', web_app: { url: miniAppUrl(c, 'shop', p.id) } }]);
   buttons.push([
     { text: 'بازگشت به محصولات', callback_data: 'products' },
     { text: 'مشاهده در سایت', url: `${c.env.APP_ORIGIN.replace(/\/$/, '')}/product/${encodeURIComponent(p.id)}` },

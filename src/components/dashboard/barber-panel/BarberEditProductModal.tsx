@@ -30,7 +30,7 @@ export function BarberEditProductModal({
     >
       <form
         onSubmit={handleUpdateProduct}
-        className="w-full max-w-lg bg-surface-container border border-outline rounded-xl p-gutter-lg flex flex-col gap-4 max-h-[90vh] overflow-y-auto"
+        className="w-full max-w-lg bg-surface-container border border-outline rounded-xl p-gutter-lg flex flex-col gap-4 max-h-[90dvh] overflow-y-auto"
       >
         <div className="flex items-center justify-between">
           <h3 className="font-title text-title-lg text-pearl">ویرایش کالا و تصاویر</h3>

@@ -13,7 +13,6 @@ import {
   type AdminSectionId,
   ADMIN_NAV,
   ADMIN_NAV_GROUPS,
-  ADMIN_TOOL_KEYWORDS,
   PUBLIC_SITE_PAGES,
 } from '../components/dashboard/admin-panel/shared';
 export type { AdminSectionId } from '../components/dashboard/admin-panel/shared';
@@ -56,6 +55,7 @@ import {
   type NeighborhoodItem,
   type StoreOrderRow,
 } from '../lib/api';
+import { buildAdminToolItems } from '../lib/panelNav';
 import { PORTAL_ROUTES } from '../lib/routes';
 import { resolveSiteLogo } from '../lib/telegram';
 
@@ -861,28 +861,28 @@ export default function AdminPanelPage() {
       {/* Top Bar */}
       <header className="sticky top-0 z-40 w-full bg-surface/92 backdrop-blur-md border-b border-[#19e6e6]/35">
         <div className={`h-1 w-full ${PANEL_IDENTITY_META.admin.accentBarClass}`} aria-hidden="true" />
-        <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-14 sm:h-16 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="max-w-7xl mx-auto px-2.5 min-[400px]:px-3 sm:px-gutter-md md:px-gutter-lg h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <Link to="/" className="flex items-center gap-2.5 font-title text-title-md text-pearl shrink-0">
               <SafeImage
                 src={resolveSiteLogo(siteSettings)}
                 alt="لوگوی آرایشگاه‌یار"
-                className="w-9 h-9 rounded-full object-cover border-2 border-[#19e6e6]/70 shrink-0"
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover border-2 border-[#19e6e6]/70 shrink-0"
               />
               <span className="hidden sm:inline">آرایشگاه‌یار</span>
             </Link>
             <span className="text-outline hidden sm:inline">|</span>
             <div className="min-w-0 flex flex-col">
-              <span className="font-title text-title-sm text-[#6cf5f5] inline-flex items-center gap-1.5 truncate">
+              <span className="font-title text-[13px] sm:text-title-sm text-[#6cf5f5] inline-flex items-center gap-1.5 truncate">
                 <span className="w-2 h-2 rounded-full bg-[#19e6e6] shrink-0" aria-hidden="true" />
-                <span>پنل مدیریت عملیات</span>
+                <span className="truncate min-w-0">پنل مدیریت عملیات</span>
               </span>
               <span className="font-label text-[11px] text-on-surface-variant truncate hidden md:inline">
                 {authUser?.full_name} • میز کار روزانه مدیران
               </span>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0 overflow-x-auto">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
             <PanelSwitcherBar
               currentPanel="admin"
               items={[
@@ -902,7 +902,7 @@ export default function AdminPanelPage() {
             <button
               type="button"
               onClick={() => void logout().then(() => navigate('/login'))}
-              className="min-h-[38px] px-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error whitespace-nowrap"
+              className="min-h-[38px] px-2.5 sm:px-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error whitespace-nowrap shrink-0"
             >
               خروج
             </button>
@@ -969,15 +969,9 @@ export default function AdminPanelPage() {
         {/* Main Content */}
         <main id="main-content" className="lg:col-span-9 min-w-0 flex flex-col gap-4 lg:gap-gutter-lg">
           <PanelToolSearch
-            items={visibleNav.map((item) => ({
-              id: item.id,
-              label: item.label,
-              group: ADMIN_NAV_GROUPS.find((g) => g.ids.includes(item.id))?.title ?? '',
-              icon: item.icon,
-              keywords: ADMIN_TOOL_KEYWORDS[item.id],
-            }))}
-            onSelect={(id) =>
-              navigate(id === 'overview' ? PORTAL_ROUTES.admin : `${PORTAL_ROUTES.admin}/${id}`)
+            items={buildAdminToolItems(visibleNav)}
+            onSelect={(id, item) =>
+              navigate(item.to ?? (id === 'overview' ? PORTAL_ROUTES.admin : `${PORTAL_ROUTES.admin}/${id}`))
             }
           />
           {notice && (
@@ -1462,7 +1456,7 @@ export default function AdminPanelPage() {
           aria-modal="true"
           aria-label="کد اختصاصی تحویل آرایشگاه"
         >
-          <div className="w-full max-w-xl max-h-[92vh] overflow-y-auto rounded-2xl">
+          <div className="w-full max-w-xl max-h-[92dvh] overflow-y-auto rounded-2xl">
             <AdminSalonClaimInviteCard
               salonName={createdClaimModal.salonName}
               invite={createdClaimModal.invite}
@@ -1572,7 +1566,7 @@ export default function AdminPanelPage() {
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="w-full bg-surface-container border-t border-outline rounded-t-2xl p-4 flex flex-col gap-2 max-h-[82vh] overflow-y-auto"
+            className="w-full bg-surface-container border-t border-outline rounded-t-2xl p-4 flex flex-col gap-2 max-h-[82dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-2 border-b border-outline-variant">

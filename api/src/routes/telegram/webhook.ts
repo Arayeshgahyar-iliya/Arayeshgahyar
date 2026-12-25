@@ -19,6 +19,8 @@ import { reply, setState, telegramWebhookSecretToken } from './shared';
 import type { BotState, TelegramRouter, WebhookContext } from './shared';
 import { handleTextMessage } from './textCommands';
 
+let lastMaintenanceAt = 0;
+
 export function registerTelegramWebhook(router: TelegramRouter): void {
   router.post('/webhook', async (c: AppContext) => {
     const secretHeader = c.req.header('X-Telegram-Bot-Api-Secret-Token') || '';
@@ -60,9 +62,15 @@ export function registerTelegramWebhook(router: TelegramRouter): void {
       return c.json({ ok: true, duplicate: true });
     }
 
-    // Lazy stock-reservation expiry (no cron): cancel stale unpaid orders.
-    await expireStalePendingOrders(c.env.DB).catch(() => undefined);
-    await cleanupExpiredSecurityData(c).catch(() => undefined);
+    // Lazy stock-reservation expiry (no cron), coalesced to once a minute
+    // per isolate: under a 100-user burst every webhook must not repeat
+    // the same maintenance scans. Timestamp is claimed before awaiting,
+    // so concurrent updates share one run.
+    if (Date.now() - lastMaintenanceAt > 60_000) {
+      lastMaintenanceAt = Date.now();
+      await expireStalePendingOrders(c.env.DB).catch(() => undefined);
+      await cleanupExpiredSecurityData(c).catch(() => undefined);
+    }
 
     const callback = body?.callback_query as Record<string, unknown> | undefined;
     const msg =
@@ -87,10 +95,10 @@ export function registerTelegramWebhook(router: TelegramRouter): void {
     }
     const now = nowUtcIso();
     const existingTg = await c.env.DB.prepare(
-      `SELECT phone, state_json, is_blocked FROM telegram_users WHERE telegram_user_id = ?`
+      `SELECT phone, state_json, is_blocked, display_name FROM telegram_users WHERE telegram_user_id = ?`
     )
       .bind(telegramUserId)
-      .first<{ phone: string | null; state_json: string; is_blocked: number }>();
+      .first<{ phone: string | null; state_json: string; is_blocked: number; display_name: string | null }>();
     // Blocked users get no profile/chat refresh and no processing at all.
     if (existingTg?.is_blocked === 1) return c.json({ ok: true, ignored: 'blocked' });
     await c.env.DB.prepare(
@@ -111,7 +119,10 @@ export function registerTelegramWebhook(router: TelegramRouter): void {
       .run();
     const tgUser = existingTg;
 
-    if (!(await checkRateLimit(c, 'telegram', telegramUserId, 60, 60))) {
+    // Anti-spam: burst + sustained caps per user (100 real users in
+    // parallel are unaffected; one flooding account is throttled).
+    if (!(await checkRateLimit(c, 'telegram_burst', telegramUserId, 60, 10))
+      || !(await checkRateLimit(c, 'telegram', telegramUserId, 90, 60))) {
       return reply(c, chatId, 'درخواست‌های زیادی ارسال شده است؛ کمی صبر کنید و دوباره تلاش کنید.');
     }
 
@@ -124,7 +135,7 @@ export function registerTelegramWebhook(router: TelegramRouter): void {
     const isLinkStart =
       earlyCommand === '/start' && (earlyText.split(/\s+/)[1] ?? '').startsWith('link_');
     if (!isLinkStart && !['/stop', '/subscribe', '/cancel', '/forget'].includes(earlyCommand)) {
-      const gateReply = await channelGate(c, chatId, telegramUserId);
+      const gateReply = await channelGate(c, chatId, telegramUserId, typeof callback?.data === 'string' && callback.data === 'channel_check');
       if (gateReply) return gateReply;
     }
 
@@ -140,14 +151,18 @@ export function registerTelegramWebhook(router: TelegramRouter): void {
       state = {};
       await setState(c, telegramUserId, {});
     }
-    const displayNameRow = await c.env.DB.prepare(
-      `SELECT display_name FROM telegram_users WHERE telegram_user_id = ?`
-    ).bind(telegramUserId).first<{ display_name: string | null }>().catch(() => null);
     const customerName =
-      displayNameRow?.display_name?.trim() ||
+      existingTg?.display_name?.trim() ||
       [from.first_name, from.last_name].filter(Boolean).map(String).join(' ').trim() ||
       'کاربر تلگرام';
 
+    const rawText = typeof msg?.text === 'string' ? msg.text : '';
+    const rawCaption = typeof msg?.caption === 'string' ? msg.caption : '';
+    const rawCb = typeof callback?.data === 'string' ? callback.data : '';
+    if (rawText.length > 4000 || rawCaption.length > 1000 || rawCb.length > 128
+      || (rawCb && !/^[A-Za-z0-9_:\-\.]+$/.test(rawCb))) {
+      return reply(c, chatId, '⛔ این پیام یا دکمه معتبر نیست.', undefined, undefined, { fresh: true });
+    }
     const ctx: WebhookContext = {
       c, callback, msg, from, telegramUserId, chatId, tgUser, state, customerName,
     };

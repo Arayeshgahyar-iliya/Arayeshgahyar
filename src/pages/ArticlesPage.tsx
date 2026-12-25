@@ -106,9 +106,9 @@ export function ArticlesPage() {
   }, []);
   return (
     <Layout>
-      <main className="max-w-4xl mx-auto px-gutter-md md:px-gutter-lg py-10 flex flex-col gap-6">
+      <main id="main-content" className="w-full max-w-4xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-6 sm:py-10 flex flex-col gap-6">
         <header>
-          <h1 className="font-headline text-headline-lg text-pearl">مقاله‌ها و راهنماها</h1>
+          <h1 className="font-headline text-headline-md sm:text-headline-lg text-pearl">مقاله‌ها و راهنماها</h1>
           <p className="font-body text-body-md text-on-surface-variant mt-2">
             راهنماهای کاربردی انتخاب آرایشگاه، رزرو نوبت و مراقبت مو و پوست.
           </p>
@@ -120,7 +120,7 @@ export function ArticlesPage() {
         )}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-gutter-md">
           {(articles ?? []).map((a) => (
-            <article key={a.id} className="ay-card p-5 flex flex-col gap-2">
+            <article key={a.id} className="ay-card p-4 sm:p-5 flex flex-col gap-2 min-w-0">
               <h2 className="font-title text-title-md text-pearl">
                 <Link to={`/articles/${a.slug}`} className="hover:text-primary">{a.title}</Link>
               </h2>
@@ -155,7 +155,7 @@ export function ArticleDetailPage() {
   }, [slug]);
   return (
     <Layout>
-      <main className="max-w-3xl mx-auto px-gutter-md md:px-gutter-lg py-10 flex flex-col gap-6">
+      <main id="main-content" className="w-full max-w-3xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-6 sm:py-10 flex flex-col gap-6">
         {state === 'loading' && <LoadingState label="در حال بارگذاری مقاله…" />}
         {state === 'missing' && (
           <>
@@ -168,7 +168,7 @@ export function ArticleDetailPage() {
         {state === 'ready' && article && (
           <article className="flex flex-col gap-5">
             <header className="flex flex-col gap-2">
-              <h1 className="font-headline text-headline-lg text-pearl leading-snug">{article.title}</h1>
+              <h1 className="font-headline text-headline-md sm:text-headline-lg text-pearl leading-snug break-words">{article.title}</h1>
               <span className="font-label text-label-sm text-on-surface-variant">
                 {article.publishedAt ? `منتشرشده در ${formatJalaliDate(article.publishedAt)}` : ''}
               </span>

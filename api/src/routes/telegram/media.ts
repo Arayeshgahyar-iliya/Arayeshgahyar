@@ -4,6 +4,7 @@ import {
 } from '../../db/client';
 import {
   getPayableGroup,
+  hasLiveGatewayAttempt,
   sendTelegramMedia,
   sendTelegramMessage,
 } from '../../payments';
@@ -17,6 +18,7 @@ import {
   mainMenu,
   normalizePhone,
   reply,
+  confirmationReply,
   faNum,
   cachedCardSettings,
   PHONE_RE,
@@ -24,6 +26,8 @@ import {
   removeReplyKeyboard,
 } from './shared';
 import type { WebhookContext } from './shared';
+import { generateUniqueCode } from '../../codes';
+import { sanitizeReceiptImage, bytesToBase64, MAX_RECEIPT_BYTES, validateFreeText } from './guard';
 
 export async function handleMediaUploads(ctx: WebhookContext): Promise<Response | null> {
   const { c, msg, from, telegramUserId, chatId, state, customerName } = ctx;
@@ -43,7 +47,7 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
       return reply(c, chatId, 'تعداد تیکت‌های پشتیبانی شما زیاد است؛ کمی بعد دوباره تلاش کنید.', mainMenu(c));
     }
     const file = sizes?.length ? sizes[sizes.length - 1] : doc;
-    const ticketCode = `T-${newUlid().slice(-8)}`;
+    const ticketCode = await generateUniqueCode(c.env.DB, 'support_tickets.ticket_code', 'T', 1, 8);
     const ticketNow = nowUtcIso();
     await c.env.DB.prepare(
       `INSERT INTO support_tickets
@@ -54,7 +58,7 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
         newUlid(), ticketCode, telegramUserId,
         from.username ? String(from.username) : null,
         sizes?.length ? 'photo' : 'document',
-        typeof msg.caption === 'string' ? msg.caption.slice(0, 1000) : '',
+        typeof msg.caption === 'string' && validateFreeText(msg.caption, 0, 1000, 'توضیح').ok ? msg.caption.slice(0, 1000) : '',
         file?.file_id ? String(file.file_id) : null,
         ticketNow, ticketNow
       )
@@ -69,7 +73,7 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
         { inline_keyboard: [[{ text: 'مشاهده تیکت‌ها', callback_data: 'adm_tickets' }]] }
       );
     }
-    return reply(c, chatId, `پیام شما ثبت شد. کد پیگیری پشتیبانی: ${ticketCode}`, mainMenu(c));
+    return confirmationReply(c, chatId, `پیام شما ثبت شد. کد پیگیری پشتیبانی: ${ticketCode}`, mainMenu(c));
   }
 
 
@@ -118,14 +122,42 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
       await setState(c, telegramUserId, {});
       return reply(c, chatId, 'مهلت پرداخت این سفارش گذشته یا سفارش لغو شده است؛ رسید برای آن ثبت نمی‌شود.', mainMenu(c));
     }
+    // Receipt is an image only: genuine PNG/JPG/WebP, verified by content
+    // on the server below. PDF/document/executable/fake files are rejected.
     if (document) {
       const mime = String(document.mime_type ?? '');
       const size = Number(document.file_size ?? 0);
-      const mimeOk = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].includes(mime);
-      if (!mimeOk || (size > 0 && size > 10 * 1024 * 1024)) {
-        return reply(c, chatId, 'فقط عکس رسید (JPG/PNG/WebP) یا PDF حداکثر ۱۰ مگابایت قابل قبول است.', mainMenu(c));
+      if (!['image/jpeg', 'image/png', 'image/webp'].includes(mime) || size <= 0 || size > MAX_RECEIPT_BYTES) {
+        return reply(c, chatId, '⛔ فقط عکس واقعی رسید با قالب JPG یا PNG یا WebP و حداکثر ۵ مگابایت پذیرفته می‌شود؛ PDF و فایل دیگر نه.', mainMenu(c), undefined, { fresh: true });
       }
     }
+    if (!(await checkRateLimit(c, 'telegram_receipt', telegramUserId, 5, 3600))) {
+      return reply(c, chatId, 'تعداد رسیدهای ارسالی زیاد است؛ کمی بعد دوباره تلاش کنید.', mainMenu(c), undefined, { fresh: true });
+    }
+    // Open the real file on the server, validate content, strip metadata,
+    // rename randomly. Fail closed: no token / download / bad content.
+    const token = c.env.TELEGRAM_BOT_TOKEN?.trim();
+    let sanitized: ReturnType<typeof sanitizeReceiptImage> = null;
+    if (token) {
+      try {
+        const metaRes = await fetch(`https://api.telegram.org/bot${token}/getFile?file_id=${encodeURIComponent(String(receiptFile.file_id))}`);
+        const meta = (await metaRes.json().catch(() => null)) as { ok?: boolean; result?: { file_path?: string; file_size?: number } } | null;
+        const fp = meta?.result?.file_path;
+        if (meta?.ok && fp && /^[A-Za-z0-9_\-./]+$/.test(fp) && !fp.includes('..')
+          && Number(meta.result?.file_size ?? 0) <= MAX_RECEIPT_BYTES) {
+          const fileRes = await fetch(`https://api.telegram.org/file/bot${token}/${fp}`);
+          if (fileRes.ok) {
+            const buf = new Uint8Array(await fileRes.arrayBuffer());
+            sanitized = sanitizeReceiptImage(buf);
+          }
+        }
+      } catch { sanitized = null; }
+    }
+    if (!sanitized) {
+      return reply(c, chatId, '⛔ این فایل عکس واقعی رسید (JPG/PNG/WebP) نیست یا قابل بررسی نبود؛ عکس رسید را دوباره به‌صورت عکس بفرستید.', mainMenu(c), undefined, { fresh: true });
+    }
+    const sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', sanitized.bytes as BufferSource)))
+      .map((b) => b.toString(16).padStart(2, '0')).join('');
     const duplicate = await c.env.DB.prepare(
       `SELECT id FROM payment_receipts WHERE file_unique_id = ?`
     )
@@ -147,28 +179,43 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
     if (pendingReceipt) {
       return reply(c, chatId, 'یک رسید برای این سفارش در انتظار بررسی است؛ نتیجه آن به شما اطلاع داده می‌شود.', mainMenu(c));
     }
+    if (await hasLiveGatewayAttempt(c.env.DB, groupId)) {
+      return reply(c, chatId, 'پرداخت درگاهی این سفارش در حال انجام است؛ رسید کارت‌به‌کارت هم‌زمان پذیرفته نمی‌شود. ابتدا نتیجه درگاه مشخص شود.', mainMenu(c));
+    }
     const receiptId = newUlid();
     const receiptNow = nowUtcIso();
     try {
-      await c.env.DB.batch([
+      const receiptBatch = await c.env.DB.batch([
       c.env.DB.prepare(
         `INSERT INTO payment_receipts
            (id, order_group_id, telegram_user_id, file_id, file_unique_id, status,
-            receipt_type, created_at)
-         VALUES (?, ?, ?, ?, ?, 'pending', ?, ?)`
+            receipt_type, created_at, stored_filename, stored_mime, stored_size,
+            stored_sha256, image_width, image_height)
+         SELECT ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?, ?, ?, ?
+         WHERE NOT EXISTS (SELECT 1 FROM payment_attempts pa WHERE pa.order_group_id = ? AND pa.status = 'pending' AND pa.created_at >= datetime('now','-30 minutes'))
+           AND NOT EXISTS (SELECT 1 FROM payment_receipts pr WHERE pr.order_group_id = ? AND pr.status = 'pending')`
       ).bind(
         receiptId, groupId, telegramUserId,
         String(receiptFile.file_id), String(receiptFile.file_unique_id),
-        photoSizes?.length ? 'photo' : 'document', receiptNow
+        'photo', receiptNow, sanitized.filename, sanitized.mime,
+        sanitized.bytes.length, sha, sanitized.width, sanitized.height, groupId, groupId
+      ),
+      ...Array.from({ length: Math.ceil(sanitized.bytes.length / (192 * 1024)) }, (_, i) =>
+        c.env.DB.prepare(
+          `INSERT INTO payment_receipt_chunks (receipt_id, chunk_index, data_b64) SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM payment_receipts WHERE id = ?)`
+        ).bind(receiptId, i, bytesToBase64(sanitized.bytes.subarray(i * 192 * 1024, (i + 1) * 192 * 1024)), receiptId)
       ),
       c.env.DB.prepare(
-        `UPDATE order_groups SET payment_status = 'pending' WHERE id = ? AND payment_status = 'unpaid'`
-      ).bind(groupId),
+        `UPDATE order_groups SET payment_status = 'pending' WHERE id = ? AND payment_status = 'unpaid' AND EXISTS (SELECT 1 FROM payment_receipts WHERE id = ?)`
+      ).bind(groupId, receiptId),
         c.env.DB.prepare(
           `UPDATE store_orders SET payment_status = 'pending', updated_at = ?
-            WHERE order_group_id = ? AND payment_status = 'unpaid' AND deleted_at IS NULL`
-        ).bind(receiptNow, groupId),
+            WHERE order_group_id = ? AND payment_status = 'unpaid' AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM payment_receipts WHERE id = ?)`
+        ).bind(receiptNow, groupId, receiptId),
       ]);
+      if (receiptBatch[0].meta.changes !== 1) {
+        return reply(c, chatId, 'پرداخت دیگری برای این سفارش در حال انجام است؛ رسید هم‌زمان پذیرفته نمی‌شود.', mainMenu(c));
+      }
     } catch {
       // Concurrent duplicate (same file_unique_id): UNIQUE constraint is
       // the real guard; answer as duplicate instead of a 500 that
@@ -187,6 +234,10 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
           mainMenu(c)
         );
       }
+      const pendingNow = await c.env.DB.prepare(
+        `SELECT id FROM payment_receipts WHERE order_group_id = ? AND status = 'pending' LIMIT 1`
+      ).bind(groupId).first().catch(() => null);
+      if (pendingNow) return reply(c, chatId, 'یک رسید برای این سفارش در انتظار بررسی است؛ نتیجه آن به شما اطلاع داده می‌شود.', mainMenu(c));
       throw new Error('receipt_insert_failed');
     }
     await setState(c, telegramUserId, {});
@@ -208,14 +259,17 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
       const caption = `رسید کارت‌به‌کارت جدید\nسفارش: ${owned.order_code}\nمبلغ: ${faNum(owned.total_amount)} تومان\nقبل از تأیید، مبلغ و شماره کارت مقصد روی رسید را با سفارش تطبیق دهید.`;
       // The admin must SEE the receipt before approving; fall back to a
       // text notice (panel review) if media forwarding fails.
-      const forwarded = await sendTelegramMedia(
-        c.env,
-        card.telegramAdminChatId,
-        String(receiptFile.file_id),
-        photoSizes?.length ? 'photo' : 'document',
-        caption,
-        adminMarkup
-      );
+      let forwarded = false;
+      try {
+        const form = new FormData();
+        form.append('chat_id', card.telegramAdminChatId);
+        form.append('caption', caption);
+        form.append('reply_markup', JSON.stringify(adminMarkup));
+        form.append('photo', new Blob([sanitized.bytes as BlobPart], { type: sanitized.mime }), sanitized.filename);
+        const up = await fetch(`https://api.telegram.org/bot${token}/sendPhoto`, { method: 'POST', body: form });
+        forwarded = up.ok;
+      } catch { forwarded = false; }
+      if (!forwarded) forwarded = await sendTelegramMedia(c.env, card.telegramAdminChatId, String(receiptFile.file_id), 'photo', caption, adminMarkup);
       if (!forwarded) {
         await sendTelegramMessage(
           c.env,
@@ -225,7 +279,7 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
         );
       }
     }
-    return reply(
+    return confirmationReply(
       c,
       chatId,
       `رسید شما برای سفارش ${owned.order_code} ثبت شد و در انتظار بررسی است. 🧾\nنتیجه تأیید یا رد پرداخت در همین ربات به شما اطلاع داده می‌شود.`,
@@ -269,7 +323,7 @@ export async function handleMediaUploads(ctx: WebhookContext): Promise<Response 
         'شماره شما ثبت شد. ✅\nجزئیات موردنیاز برای انجام خدمت را بنویسید و بفرستید. برای انصراف /cancel را بزنید.',
         removeReplyKeyboard());
     }
-    return reply(c, chatId, 'شماره تماس شما ثبت شد. ✅', mainMenu(c));
+    return confirmationReply(c, chatId, 'شماره تماس شما ثبت شد.', mainMenu(c));
   }
   return null;
 }

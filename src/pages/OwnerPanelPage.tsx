@@ -10,7 +10,6 @@ import {
   type OwnerSectionId,
   OWNER_NAV_GROUPS,
   OWNER_NAV,
-  OWNER_TOOL_KEYWORDS,
   ROLE_LABELS_FA,
   PermissionMatrixEditor,
 } from '../components/dashboard/owner-panel/shared';
@@ -46,6 +45,7 @@ import {
   type IntegrationItem,
   type OwnerDashboardPayload,
 } from '../lib/api';
+import { buildOwnerToolItems } from '../lib/panelNav';
 import { PORTAL_ROUTES } from '../lib/routes';
 import { resolveSiteLogo } from '../lib/telegram';
 
@@ -456,28 +456,28 @@ export default function OwnerPanelPage() {
     <div className="min-h-screen flex flex-col bg-surface text-on-surface ay-page-bottom-pad">
       <header className="sticky top-0 z-40 w-full bg-surface/92 backdrop-blur-md border-b border-[#e5c158]/35">
         <div className={`h-1 w-full ${PANEL_IDENTITY_META.owner.accentBarClass}`} aria-hidden="true" />
-        <div className="max-w-7xl mx-auto px-gutter-md md:px-gutter-lg h-14 sm:h-16 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="max-w-7xl mx-auto px-2.5 min-[400px]:px-3 sm:px-gutter-md md:px-gutter-lg h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <Link to="/" className="flex items-center gap-2.5 font-title text-title-md text-pearl shrink-0">
               <SafeImage
                 src={resolveSiteLogo(siteSettings)}
                 alt="لوگوی آرایشگاه‌یار"
-                className="w-9 h-9 rounded-full object-cover border-2 border-[#e5c158]/70 shrink-0"
+                className="w-8 h-8 sm:w-9 sm:h-9 rounded-full object-cover border-2 border-[#e5c158]/70 shrink-0"
               />
               <span className="hidden sm:inline">آرایشگاه‌یار</span>
             </Link>
             <span className="text-outline hidden sm:inline">|</span>
             <div className="min-w-0 flex flex-col">
-              <span className="font-title text-title-sm text-[#f0d680] inline-flex items-center gap-1.5 truncate">
+              <span className="font-title text-[13px] sm:text-title-sm text-[#f0d680] inline-flex items-center gap-1.5 truncate">
                 <span className="w-2 h-2 rounded-full bg-[#e5c158] shrink-0" aria-hidden="true" />
-                <span>پنل اصلی مالک</span>
+                <span className="truncate min-w-0">پنل اصلی مالک</span>
               </span>
               <span className="font-label text-[11px] text-on-surface-variant truncate hidden md:inline">
                 {authUser?.full_name} • همه امکانات یکجا اینجاست
               </span>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0 min-w-0">
             <PanelSwitcherBar
               currentPanel="owner"
               items={[
@@ -495,7 +495,7 @@ export default function OwnerPanelPage() {
             <button
               type="button"
               onClick={() => void logout().then(() => navigate('/login'))}
-              className="min-h-[38px] px-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error inline-flex items-center whitespace-nowrap"
+              className="min-h-[38px] px-2.5 sm:px-3.5 rounded-xl bg-surface-container-low border border-outline-variant text-error font-label text-label-sm hover:border-error inline-flex items-center whitespace-nowrap shrink-0"
             >
               خروج
             </button>
@@ -582,15 +582,9 @@ export default function OwnerPanelPage() {
 
         <main id="main-content" className="lg:col-span-9 min-w-0 flex flex-col gap-4 lg:gap-gutter-lg">
           <PanelToolSearch
-            items={OWNER_NAV.map((item) => ({
-              id: item.id,
-              label: item.label,
-              group: OWNER_NAV_GROUPS.find((g) => g.id === item.category)?.title ?? '',
-              icon: item.icon,
-              keywords: OWNER_TOOL_KEYWORDS[item.id],
-            }))}
-            onSelect={(id) =>
-              navigate(id === 'overview' ? PORTAL_ROUTES.owner : `${PORTAL_ROUTES.owner}/${id}`)
+            items={buildOwnerToolItems()}
+            onSelect={(id, item) =>
+              navigate(item.to ?? (id === 'overview' ? PORTAL_ROUTES.owner : `${PORTAL_ROUTES.owner}/${id}`))
             }
           />
           {notice && (
@@ -1032,7 +1026,7 @@ export default function OwnerPanelPage() {
         >
           <form
             onSubmit={handleCreateAdmin}
-            className="w-full max-w-3xl bg-surface-container border border-outline rounded-2xl p-gutter-lg flex flex-col gap-4 my-8 max-h-[90vh] overflow-y-auto"
+            className="w-full max-w-3xl bg-surface-container border border-outline rounded-2xl p-gutter-lg flex flex-col gap-4 my-8 max-h-[90dvh] overflow-y-auto"
           >
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-outline-variant">
               <div>
@@ -1155,7 +1149,7 @@ export default function OwnerPanelPage() {
           aria-modal="true"
           aria-label="ویرایش بخش و مجوزهای مدیر"
         >
-          <div className="w-full max-w-3xl bg-surface-container border border-outline rounded-2xl p-gutter-lg flex flex-col gap-4 my-8 max-h-[90vh] overflow-y-auto">
+          <div className="w-full max-w-3xl bg-surface-container border border-outline rounded-2xl p-gutter-lg flex flex-col gap-4 my-8 max-h-[90dvh] overflow-y-auto">
             <div className="flex items-center justify-between gap-2 pb-2 border-b border-outline-variant">
               <div>
                 <h2 className="font-title text-title-lg text-pearl">
@@ -1237,7 +1231,7 @@ export default function OwnerPanelPage() {
           onClick={() => setMobileMenuOpen(false)}
         >
           <div
-            className="w-full bg-surface-container border-t border-outline rounded-t-2xl p-4 flex flex-col gap-3 max-h-[82vh] overflow-y-auto"
+            className="w-full bg-surface-container border-t border-outline rounded-t-2xl p-4 flex flex-col gap-3 max-h-[82dvh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-2 border-b border-outline-variant">

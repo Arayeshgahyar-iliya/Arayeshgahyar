@@ -1,4 +1,5 @@
-export type LegalTabId = 'terms' | 'privacy' | 'cookies' | 'payment';
+import { CURRENT_POLICY_VERSION, type LegalTabId } from '../lib/legalMeta';
+export type { LegalTabId };
 
 export interface LegalSectionItem {
   heading: string;
@@ -16,7 +17,7 @@ export interface LegalDocument {
   sections: LegalSectionItem[];
 }
 
-export const CURRENT_POLICY_VERSION = '2026-12-v3';
+export { CURRENT_POLICY_VERSION };
 
 export function buildLegalDocuments(options: {
   onlinePaymentEnabled: boolean;
