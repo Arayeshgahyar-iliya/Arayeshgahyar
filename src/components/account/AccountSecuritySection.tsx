@@ -258,7 +258,9 @@ export function AccountSecuritySection({
                 <SettingsRow
                   label="اتصال تلگرام"
                   icon="send"
-                  value={telegramLinked ? 'متصل' : 'متصل نیست'}
+                  value={telegramLinked
+                    ? <span className="px-2.5 py-1 rounded-full bg-emerald-400/20 text-emerald-300 border border-emerald-400/60 font-bold">متصل</span>
+                    : 'متصل نیست'}
                 />
                 <SettingsRow
                   label="نشست‌های فعال"
@@ -753,7 +755,7 @@ export function AccountSecuritySection({
                 <h2 className="ay-card-title">اتصال به ربات تلگرام</h2>
                 <span
                   className={`ay-badge ${
-                    telegramLinked ? 'ay-badge-primary' : 'ay-badge-neutral'
+                    telegramLinked ? 'ay-badge-success' : 'ay-badge-neutral'
                   }`}
                 >
                   {telegramStatusError
