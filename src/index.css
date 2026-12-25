@@ -903,16 +903,49 @@ img, video, canvas, svg { max-width: 100%; }
   .ay-cart-added { animation: ay-cart-added 520ms cubic-bezier(.34,1.56,.64,1); }
   .ay-details-panel { animation: ay-rise 240ms cubic-bezier(0,0,.2,1) both; }
   .ay-heart-btn { position: relative; overflow: visible; }
-  .ay-heart-icon { display: inline-flex; transition: transform 220ms cubic-bezier(.34,1.56,.64,1), color 180ms ease; }
-  .ay-heart-pop .ay-heart-icon { animation: ay-heart-pop 620ms cubic-bezier(.34,1.56,.64,1); }
-  .ay-heart-burst { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; color: #fb2c55; animation: ay-heart-burst 760ms cubic-bezier(.22,1,.36,1) both; }
-  .ay-heart-burst .material-symbols-outlined { font-variation-settings: 'FILL' 1; filter: drop-shadow(0 8px 18px rgba(251,44,85,.45)); }
+  .ay-heart-icon { position: relative; display: inline-flex; transition: color 180ms ease; }
+  .ay-heart-base { transition: transform 220ms cubic-bezier(.34,1.56,.64,1), opacity 180ms ease; }
+  .ay-heart-pop .ay-heart-base { animation: ay-heart-pop 980ms cubic-bezier(.34,1.56,.64,1) both; }
+  .ay-heart-burst {
+    position: absolute; left: 50%; top: 50%; z-index: 3;
+    width: 48px; height: 48px; pointer-events: none; color: #fb2c55;
+    animation: ay-heart-burst 980ms cubic-bezier(.22,1,.36,1) both;
+    will-change: transform, opacity;
+  }
+  .ay-heart-burst-outline,
+  .ay-heart-burst-fill {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    font-size: 46px; line-height: 1;
+    filter: drop-shadow(0 9px 18px rgba(251,44,85,.42));
+  }
+  .ay-heart-burst-outline { font-variation-settings: 'FILL' 0; }
+  .ay-heart-burst-fill {
+    font-variation-settings: 'FILL' 1;
+    clip-path: inset(100% 0 0 0);
+    animation: ay-heart-fill 980ms cubic-bezier(.22,1,.36,1) both;
+  }
 }
 @keyframes ay-pop { from { opacity: 0; transform: translateY(10px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes ay-toast-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
 @keyframes ay-slide-in { from { opacity: .4; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
-@keyframes ay-heart-pop { 0% { transform: scale(1); } 30% { transform: scale(1.45) rotate(-8deg); } 55% { transform: scale(.9); } 75% { transform: scale(1.18); } 100% { transform: scale(1); } }
-@keyframes ay-heart-burst { 0% { opacity: 0; transform: translateY(8px) scale(.35); } 25% { opacity: 1; } 55% { opacity: 1; transform: translateY(-34px) scale(1.25); } 100% { opacity: 0; transform: translateY(-58px) scale(1.05); } }
+@keyframes ay-heart-pop {
+  0% { opacity: .18; transform: scale(.82); }
+  72% { opacity: .18; transform: scale(.82); }
+  88% { opacity: 1; transform: scale(1.28) rotate(-5deg); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes ay-heart-burst {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.48) rotate(-5deg); }
+  16% { opacity: 1; transform: translate(-50%, -118%) scale(.92) rotate(3deg); }
+  42% { opacity: 1; transform: translate(-50%, -158%) scale(1.12) rotate(-2deg); }
+  66% { opacity: 1; transform: translate(-50%, -146%) scale(1.04); }
+  86% { opacity: 1; transform: translate(-50%, -72%) scale(.66); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(.5); }
+}
+@keyframes ay-heart-fill {
+  0%, 18% { clip-path: inset(100% 0 0 0); }
+  66%, 100% { clip-path: inset(0 0 0 0); }
+}
 @keyframes ay-cart-added { 0% { transform: scale(1); } 35% { transform: scale(1.035); } 100% { transform: scale(1); } }
 @keyframes ay-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (max-width: 639px) {
@@ -929,7 +962,8 @@ img, video, canvas, svg { max-width: 100%; }
   .ay-card-hover:hover { transform: translateY(-2px) scale(1.01); box-shadow: 0 14px 34px -16px rgba(0,0,0,.55); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ay-dialog, .ay-toast, .ay-slideover, .ay-stagger > *, .ay-card-hover, .ay-cart-added, .ay-details-panel, .ay-heart-pop .ay-heart-icon, .ay-heart-burst { animation: none !important; transition: none !important; transform: none !important; }
+  .ay-dialog, .ay-toast, .ay-slideover, .ay-stagger > *, .ay-card-hover, .ay-cart-added, .ay-details-panel, .ay-heart-pop .ay-heart-base { animation: none !important; transition: none !important; transform: none !important; }
+  .ay-heart-burst { display: none !important; }
 }
 
 /* Auth pages, Cloudflare-login inspired: one narrow centered card,
@@ -1162,7 +1196,7 @@ html[data-theme="light"] header.ay-shell-header {
   outline: none;
   box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-gold-verified);
 }
-.ay-cart-btn svg { width: clamp(34px, 9dvw, 38px); height: clamp(34px, 9dvw, 38px); }
+.ay-cart-btn svg { width: clamp(37px, 9.5dvw, 41px); height: clamp(37px, 9.5dvw, 41px); }
 
 /* Prominent search: filled, tall, one clear tap target everywhere. */
 .ay-search-trigger {

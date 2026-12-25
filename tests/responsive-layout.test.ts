@@ -109,7 +109,7 @@ test('header cart framed like hamburger, map emoji-free, store category dropdown
   const css = read('src/index.css');
   assert.match(read('src/components/Layout.tsx'), /ay-icon-btn ay-cart-btn/);
   assert.match(css, /\.ay-cart-btn \{[^}]*border: 2px solid/);
-  assert.match(css, /\.ay-cart-btn svg \{ width: clamp\(34px/);
+  assert.match(css, /\.ay-cart-btn svg \{ width: clamp\(37px/);
   const salons = read('src/pages/SalonsPage.tsx');
   assert.doesNotMatch(salons, /🧭|📍|💈|⭐|📅|✂️/);
   assert.match(salons, /near_me/);
@@ -140,4 +140,27 @@ test('home CTAs attractive, showcase tabs one line, dropdown chevron unified', (
   assert.match(css, /select \{[^}]*appearance: none;/);
   assert.match(css, /background-position: left 0\.7rem center;/);
   assert.match(css, /#main-content select, \[role="dialog"\] select, select\.ay-input \{ padding-left: 2\.3rem; \}/);
+});
+
+test('mobile product card actions stack by colour priority', () => {
+  const store = read('src/pages/StorePage.tsx');
+  const cart = store.indexOf('data-product-action="cart"');
+  const payment = store.indexOf('data-product-action="telegram-payment"');
+  const quick = store.indexOf('data-product-action="quick-order"');
+  assert.ok(cart > 0 && cart < payment && payment < quick, 'cart, then telegram payment, then quick order');
+  const actions = store.slice(cart, quick + 900);
+  assert.doesNotMatch(actions, /grid-cols-2/);
+  assert.match(actions, /btn-cta-emerald w-full[^"]*min-h-\[48px\][^"]*font-bold/);
+  assert.match(actions, /btn-cta-telegram w-full[^"]*min-h-\[46px\]/);
+  assert.match(actions, /w-full[^"]*min-h-\[44px\][^"]*border-outline-variant bg-surface-container-low text-on-surface-variant/);
+  assert.doesNotMatch(actions, /border-\[#10b981\][^"]*bg-\[#10b981\]/);
+  assert.match(actions, /h-\[30px\] w-\[30px\][\s\S]*?rounded-full[\s\S]*?text-\[23px\]/);
+  const detail = read('src/pages/ProductDetailPage.tsx');
+  assert.match(detail, /ay-heart-burst-outline/);
+  assert.match(detail, /ay-heart-burst-fill/);
+  assert.match(detail, /ay-cart-icon text-\[27px\]/);
+  const css = read('src/index.css');
+  assert.match(css, /@keyframes ay-heart-fill \{[^}]*clip-path: inset\(100% 0 0 0\)/s);
+  assert.match(css, /66%, 100% \{ clip-path: inset\(0 0 0 0\); \}/);
+  assert.match(css, /100% \{ opacity: 0; transform: translate\(-50%, -50%\) scale\(\.5\); \}/);
 });

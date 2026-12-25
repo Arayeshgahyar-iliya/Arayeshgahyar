@@ -740,12 +740,15 @@ export default function StorePage() {
                           <div className="relative z-[2] p-2.5 pt-0 sm:p-3.5 sm:pt-0 flex flex-col gap-1.5">
                             <button
                               type="button"
+                              data-product-action="cart"
                               disabled={outOfStock || addingId === product.id}
                               aria-busy={addingId === product.id}
                               onClick={() => void handleAddToCart(product)}
-                              className="btn-cta-emerald w-full min-w-0 min-h-[48px] px-2 rounded-xl font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1.5 text-center disabled:opacity-50 active:scale-[0.98] transition-transform"
+                              className="btn-cta-emerald w-full min-w-0 min-h-[48px] px-2 rounded-xl font-label font-bold text-label-md flex items-center justify-center gap-1.5 text-center disabled:opacity-50 active:scale-[0.98] transition-transform"
                             >
-                              <span className="material-symbols-outlined text-[19px] shrink-0" aria-hidden="true">shopping_bag</span>
+                              <span className="inline-flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full border border-white/30 bg-white/20 shadow-[inset_0_1px_0_rgba(255,255,255,.45)]" aria-hidden="true">
+                                <span className="material-symbols-outlined text-[23px] leading-none">shopping_bag</span>
+                              </span>
                               <span className="truncate">
                                 {outOfStock
                                   ? 'ناموجود'
@@ -754,35 +757,35 @@ export default function StorePage() {
                                     : 'افزودن به سبد'}
                               </span>
                             </button>
-                            <div className="grid grid-cols-2 gap-1.5">
-                              <button
-                                type="button"
-                                disabled={outOfStock}
-                                onClick={() => {
-                                  setOrderingProduct(product);
-                                  setOrdQty(1);
-                                  setOrdError(null);
-                                  setCreatedOrderCode(null);
-                                  setTelegramPayload(null);
-                                }}
-                                className="min-h-[48px] px-1.5 rounded-xl border border-[#10b981]/55 bg-[#10b981]/10 text-[#34d399] font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1 disabled:opacity-50 whitespace-nowrap active:scale-[0.97] transition-transform"
-                              >
-                                <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">bolt</span>
-                                <span>سفارش سریع</span>
-                              </button>
-                              <button
-                                type="button"
-                                disabled={outOfStock || addingId === product.id}
-                                aria-busy={addingId === product.id}
-                                aria-label={`پرداخت ${product.name} در ربات تلگرام`}
-                                title={telegramLabel}
-                                onClick={() => void handleAddToCart(product)}
-                                className="btn-cta-telegram min-h-[48px] px-1.5 rounded-xl font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1.5 disabled:opacity-50 whitespace-nowrap active:scale-[0.97] transition-transform"
-                              >
-                                <span>پرداخت</span>
-                                <PlatformLogo platform="telegram" size="xs" />
-                              </button>
-                            </div>
+                            <button
+                              type="button"
+                              data-product-action="telegram-payment"
+                              disabled={outOfStock || addingId === product.id}
+                              aria-busy={addingId === product.id}
+                              aria-label={`پرداخت ${product.name} در ربات تلگرام`}
+                              title={telegramLabel}
+                              onClick={() => void handleAddToCart(product)}
+                              className="btn-cta-telegram w-full min-w-0 min-h-[46px] px-2 rounded-xl font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1.5 text-center disabled:opacity-50 active:scale-[0.98] transition-transform"
+                            >
+                              <span>پرداخت</span>
+                              <PlatformLogo platform="telegram" size="xs" />
+                            </button>
+                            <button
+                              type="button"
+                              data-product-action="quick-order"
+                              disabled={outOfStock}
+                              onClick={() => {
+                                setOrderingProduct(product);
+                                setOrdQty(1);
+                                setOrdError(null);
+                                setCreatedOrderCode(null);
+                                setTelegramPayload(null);
+                              }}
+                              className="w-full min-w-0 min-h-[44px] px-2 rounded-xl border border-outline-variant bg-surface-container-low text-on-surface-variant hover:text-pearl hover:border-outline font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1 text-center disabled:opacity-50 active:scale-[0.98] transition"
+                            >
+                              <span className="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">bolt</span>
+                              <span>سفارش سریع</span>
+                            </button>
                           </div>
                         </article>
                       );
