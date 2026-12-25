@@ -335,7 +335,7 @@ export default function ProductDetailPage() {
                 full
                 eager
                 fetchPriority="high"
-                className="aspect-square sm:aspect-[4/3] lg:aspect-[5/4] max-h-[min(72dvh,640px)] w-full rounded-2xl border border-outline-variant shadow-[0_18px_44px_-24px_rgba(0,60,110,0.45)]"
+                className="mx-auto w-fit max-w-full overflow-hidden rounded-2xl shadow-[0_18px_44px_-24px_rgba(0,60,110,0.45)]"
               />
               {Boolean(product.discountPercent && product.discountPercent > 0) && (
                 <span className="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-primary text-on-primary font-label text-label-sm tabular-nums">

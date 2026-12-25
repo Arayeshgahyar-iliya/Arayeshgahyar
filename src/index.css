@@ -1262,8 +1262,9 @@ html[data-theme="light"] .ay-cart-btn {
 .ay-search-trigger:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-primary); }
 
 /* Category rail: text only; selected = filled pill + solid indicator. */
-.ay-nav-rail { padding-block: .3rem; }
-.ay-nav-link { border-radius: 9999px; }
+.ay-nav-rail { padding-block: .3rem; scroll-behavior: smooth; }
+@media (min-width: 1024px) { .ay-nav-rail { justify-content: center; } }
+.ay-nav-link { border-radius: 9999px; transition: color 240ms ease, background-color 240ms ease, box-shadow 240ms ease, transform 180ms cubic-bezier(.22,1,.36,1); }
 .ay-nav-link:hover { background-color: var(--color-surface-container); }
 .ay-nav-link-active {
   background-color: color-mix(in srgb, var(--color-primary) 15%, transparent);
@@ -1276,7 +1277,7 @@ html[data-theme="light"] .ay-cart-btn {
 .ay-nav-indicator {
   height: 3px; bottom: .05rem;
   background: var(--color-primary); box-shadow: none;
-  transition: transform 220ms cubic-bezier(.22,1,.36,1), width 220ms cubic-bezier(.22,1,.36,1);
+  transition: transform 460ms cubic-bezier(.22,1,.36,1), width 460ms cubic-bezier(.22,1,.36,1);
 }
 
 /* Mobile bottom bar: solid surface, selected item unmistakable. */

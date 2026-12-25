@@ -204,4 +204,8 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(read('src/App.tsx'), /if \(pageChanged\) window\.scrollTo/);
   assert.doesNotMatch(css, /scroll-snap-type/);
   assert.match(read('src/components/useDialogFocus.ts'), /preventScroll: true/);
+  assert.match(read('src/pages/ProductDetailPage.tsx'), /mx-auto w-fit max-w-full overflow-hidden rounded-2xl/);
+  assert.match(read('src/components/ProductImage.tsx'), /relative mx-auto block h-auto/);
+  assert.match(layout, /lg:justify-center/);
+  assert.match(css, /transition: transform 460ms/);
 });
