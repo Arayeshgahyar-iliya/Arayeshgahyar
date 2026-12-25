@@ -74,6 +74,7 @@ interface GoogleSignInButtonProps {
   onError: (message: string) => void;
   label?: string;
   disabled?: boolean;
+  acceptPolicies?: boolean;
 }
 
 export function GoogleSignInButton({
@@ -83,6 +84,7 @@ export function GoogleSignInButton({
   onError,
   label = 'ورود با google',
   disabled = false,
+  acceptPolicies = false,
 }: GoogleSignInButtonProps) {
   const effectiveClientId = (clientId || import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
   const [busy, setBusy] = useState(false);
@@ -117,7 +119,7 @@ export function GoogleSignInButton({
                 message?: string;
               }>('/api/v1/auth/google', {
                 method: 'POST',
-                body: JSON.stringify({ credential }),
+                body: JSON.stringify({ credential, accept_policies: acceptPolicies }),
               });
               if (res.requires2FA && res.challengeToken) {
                 onRequires2FA(res.challengeToken, res.message);
@@ -158,7 +160,7 @@ export function GoogleSignInButton({
     return () => {
       active = false;
     };
-  }, [effectiveClientId, onError, onRequires2FA, onSuccess]);
+  }, [effectiveClientId, onError, onRequires2FA, onSuccess, acceptPolicies]);
 
   const handleClick = () => {
     if (disabled || busy) return;
@@ -191,7 +193,7 @@ export function GoogleSignInButton({
         type="button"
         onClick={handleClick}
         disabled={disabled || busy}
-        className="w-full min-h-[52px] px-6 rounded-xl bg-surface-container-low hover:border-primary/70 active:scale-[.99] text-pearl border border-outline font-label text-label-lg flex items-center justify-center gap-3 transition disabled:opacity-60"
+        className="w-full min-h-[52px] px-6 rounded-xl bg-gradient-to-l from-[#4285F4] to-[#3367D6] hover:from-[#4a90f5] hover:to-[#3b74e0] active:scale-[.99] text-white border border-[#3367D6] shadow-[0_6px_20px_rgba(66,133,244,0.35)] font-label text-label-lg flex items-center justify-center gap-3 transition disabled:opacity-60"
       >
         <span className="w-7 h-7 rounded-full bg-white flex items-center justify-center shrink-0">
           <svg viewBox="0 0 24 24" className="w-4.5 h-4.5" aria-hidden="true">

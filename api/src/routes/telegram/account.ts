@@ -4,6 +4,7 @@ import {
   nowUtcIso,
 } from '../../db/client';
 import { sendTelegramMessage } from '../../payments';
+import { decryptPii } from '../../pii';
 import {
   checkRateLimit,
   writeAuditLog,
@@ -24,13 +25,22 @@ export async function savedAddresses(c: AppContext, telegramUserId: string) {
   const userId = await linkedUserId(c, telegramUserId);
   if (!userId) return [];
   const rows = await c.env.DB.prepare(
-    `SELECT id, title, recipient_name, phone, address, postal_code
+    `SELECT id, title, recipient_name, phone, address, postal_code,
+            recipient_name_enc, phone_enc, address_enc, postal_code_enc
        FROM user_addresses
       WHERE user_id = ? AND deleted_at IS NULL
       ORDER BY is_default DESC, updated_at DESC LIMIT 5`
   ).bind(userId).all<{ id: string; title: string; recipient_name: string;
-    phone: string; address: string; postal_code: string }>();
-  return rows.results;
+    phone: string; address: string; postal_code: string;
+    recipient_name_enc: string | null; phone_enc: string | null;
+    address_enc: string | null; postal_code_enc: string | null }>();
+  return Promise.all(rows.results.map(async (r) => ({
+    id: r.id, title: r.title,
+    recipient_name: (await decryptPii(c.env, r.recipient_name_enc)) ?? r.recipient_name,
+    phone: (await decryptPii(c.env, r.phone_enc)) ?? r.phone,
+    address: (await decryptPii(c.env, r.address_enc)) ?? r.address,
+    postal_code: (await decryptPii(c.env, r.postal_code_enc)) ?? r.postal_code,
+  })));
 }
 
 const APPT_FA: Record<string, string> = {

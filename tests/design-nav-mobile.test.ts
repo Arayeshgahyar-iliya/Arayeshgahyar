@@ -51,7 +51,7 @@ test('login default, register link, password rules and consent', async () => {
   assert.match(login, /autoComplete="new-password"/);
   assert.match(login, /autoComplete="username"/);
   const strength = readFileSync(new URL('../src/components/PasswordStrength.tsx', import.meta.url), 'utf8');
-  assert.match(strength, /رمز قوی/);
+  assert.doesNotMatch(strength, /اگر گوگل/);
   // Short professional consent with terms + privacy links only.
   assert.match(login, /با ساخت حساب،/);
   assert.match(login, /شرایط استفاده/);
@@ -60,4 +60,73 @@ test('login default, register link, password rules and consent', async () => {
   const auth = readFileSync(new URL('../api/src/routes/auth.ts', import.meta.url), 'utf8');
   assert.match(auth, /passwordProblem\(password, 6\)/);
   assert.match(auth, /کمتر از ۶ کاراکتر یا دارای فاصله/);
+});
+
+test('hamburger tools menu: grouped settings rows on mobile and desktop', () => {
+  assert.match(layout, /aria-controls="ay-tools-menu"/);
+  assert.doesNotMatch(layout, /lg:hidden inline-flex items-center justify-center w-10 h-10/);
+  for (const title of ['حساب کاربری', 'خدمات', 'پشتیبانی و ارتباط', 'قوانین', 'ظاهر و تنظیمات']) {
+    assert.match(layout, new RegExp(title));
+  }
+  // Current value in row + chevron + active state + red logout last.
+  assert.match(layout, /authUser\.full_name/);
+  assert.match(layout, /اعلان تازه/);
+  assert.match(layout, /name="chevron"/);
+  assert.match(layout, /aria-current=\{active \? 'page'/);
+  assert.match(layout, /text-red-400[\s\S]*خروج از حساب/);
+  // Extra tools left the header rail for the menu.
+  assert.doesNotMatch(layout, /to="\/articles"\n              data-nav-active/);
+  assert.match(layout, /transition-transform duration-300/);
+});
+
+test('consent tick only for first-time account creation', () => {
+  const login = readFileSync(new URL('../src/pages/LoginPage.tsx', import.meta.url), 'utf8');
+  assert.match(login, /useState\(false\);\n  const \[botPayload/);
+  assert.doesNotMatch(login, /legalConsentRow\('با ورود،'\)/);
+  assert.match(login, /legalConsentRow\('با ساخت حساب،'\)/);
+  assert.doesNotMatch(login, /implicitConsentNote/);
+  assert.doesNotMatch(login, /accept_policies: true/);
+  assert.match(login, /accept_policies: acceptedPolicies/);
+  assert.ok((login.match(/disabled=\{loading \|\| !acceptedPolicies\}/g) ?? []).length >= 3);
+  const google = readFileSync(new URL('../src/components/GoogleSignInButton.tsx', import.meta.url), 'utf8');
+  assert.match(google, /accept_policies: acceptPolicies/);
+  const auth = readFileSync(new URL('../api/src/routes/auth.ts', import.meta.url), 'utf8');
+  assert.ok((auth.match(/accept_policies !== true/g) ?? []).length >= 4);
+  assert.match(auth, /First-time account creation requires the consent tick/);
+  const strength = readFileSync(new URL('../src/components/PasswordStrength.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(strength, /اگر گوگل/);
+});
+
+test('turnstile fast fallback and google button labels/colors', () => {
+  const w = readFileSync(new URL('../src/components/BotProtectionWidget.tsx', import.meta.url), 'utf8');
+  assert.match(w, /SCRIPT_TIMEOUT_MS = 2500/);
+  assert.match(w, /TURNSTILE_VERIFY_TIMEOUT_MS = 4000/);
+  assert.match(w, /verifyWatchdog = window\.setTimeout\(\(\) => \{\s+if \(!cancelled && !verifiedLocal\) \{\s+activateFallback\(\);/);
+  const g = readFileSync(new URL('../src/components/GoogleSignInButton.tsx', import.meta.url), 'utf8');
+  assert.match(g, /#4285F4/);
+  const login = readFileSync(new URL('../src/pages/LoginPage.tsx', import.meta.url), 'utf8');
+  assert.match(login, /label="ورود با google"/);
+  assert.match(login, /label="ثبت نام با google"/);
+});
+
+test('no secure-login footer claim; address plaintext cleared', () => {
+  const login = readFileSync(new URL('../src/pages/LoginPage.tsx', import.meta.url), 'utf8');
+  assert.doesNotMatch(login, /ورود امن آرایشگاه‌یار/);
+  const owner = readFileSync(new URL('../api/src/routes/owner.ts', import.meta.url), 'utf8');
+  assert.match(owner, /recipient_name = '', phone = '', address = ''/);
+  assert.match(owner, /plaintextRemaining/);
+});
+
+test('shiraz neighborhoods alphabetical with real coordinates', async () => {
+  const { DEFAULT_SHIRAZ_NEIGHBORHOODS } = await import('../api/src/neighborhoods');
+  assert.ok(DEFAULT_SHIRAZ_NEIGHBORHOODS.length >= 240);
+  const names = DEFAULT_SHIRAZ_NEIGHBORHOODS.map((n) => n.name);
+  assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b, 'fa')));
+  for (const n of DEFAULT_SHIRAZ_NEIGHBORHOODS) {
+    assert.ok(n.lat > 29.4 && n.lat < 29.9 && n.lng > 52.3 && n.lng < 52.7, n.name);
+  }
+  const mig = readFileSync(new URL('../migrations/0035_shiraz_neighborhoods_osm.sql', import.meta.url), 'utf8');
+  assert.match(mig, /OpenStreetMap/);
+  assert.match(mig, /SET is_active = 0/);
+  assert.doesNotMatch(mig, /DROP TABLE|DELETE FROM shiraz_neighborhoods/);
 });

@@ -60,9 +60,6 @@ export function PasswordStrength({
               </li>
             ))}
           </ul>
-          <p className="font-label text-label-sm text-on-surface-variant">
-            💡 اگر گوگل «رمز قوی» پیشنهاد داد، همان را انتخاب کنید؛ در حساب گوگل شما ذخیره می‌شود.
-          </p>
         </>
       )}
     </div>

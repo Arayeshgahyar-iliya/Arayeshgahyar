@@ -84,11 +84,15 @@ export function ThemeToggle({ variant = 'icon' }: { variant?: 'icon' | 'row' } =
         aria-label={`تم سایت: ${current?.label ?? 'خودکار'}؛ برای تغییر بزنید`}
         title="تم سایت"
         className={variant === 'row'
-          ? 'flex w-full min-h-[44px] items-center gap-2.5 px-3 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary transition-colors font-label text-label-md'
+          ? 'flex w-full min-h-[52px] items-center gap-2.5 px-3 rounded-xl bg-surface-container/60 border border-outline-variant/70 text-pearl hover:border-primary transition-colors font-label text-label-md'
           : 'inline-flex items-center justify-center w-11 h-11 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary hover:bg-surface-container-high transition-colors'}
       >
         <ThemeIcon preference={preference} />
-        {variant === 'row' && <span>تم سایت: {current?.label}</span>}
+        {variant === 'row' && (<>
+          <span className="flex-1 text-right">تم سایت</span>
+          <span className="text-on-surface-variant">{current?.label}</span>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0 text-on-surface-variant"><path d="m14.5 5.5-6 6.5 6 6.5" /></svg>
+        </>)}
       </button>
       {open && (
         <div

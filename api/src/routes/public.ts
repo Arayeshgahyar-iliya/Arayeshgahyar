@@ -33,7 +33,7 @@ import {
 import { stripImageMetadata } from '../media';
 import { storePrivateDocument, validateFileMagicBytes } from '../storage';
 import { isEmailOtpReady } from '../email';
-import { listNeighborhoods } from '../neighborhoods';
+import { listNeighborhoods, normalizePersianNeighborhoodName } from '../neighborhoods';
 import {
   canonicalIranCity,
   canonicalIranProvince,
@@ -2743,7 +2743,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       // Old clients sent only a Shiraz neighbourhood; that is a real,
       // server-known place, so the address keeps working as فارس/شیراز.
       const known = (await listNeighborhoods(c.env.DB, true).catch(() => []))
-        .find((n) => n.name === neighborhood);
+        .find((n) => normalizePersianNeighborhoodName(n.name) === normalizePersianNeighborhoodName(neighborhood));
       if (known) {
         province = 'فارس';
         city = known.cityType === 'nearby_city' && canonicalIranCity('فارس', known.name)
@@ -2777,7 +2777,7 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       c.env.DB.prepare(
         `INSERT INTO user_addresses (id, user_id, title, recipient_name, phone, neighborhood, address, postal_code, is_default, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      ).bind(id, user.id, title, recipientName, phone, neighborhood, fullAddress, postalCode, isDefault, now, now)
+      ).bind(id, user.id, title, '', '', neighborhood, '', '', isDefault, now, now)
     );
 
     await c.env.DB.batch(stmts);
@@ -2838,11 +2838,11 @@ export function buildPublicRoutes(): Hono<{ Bindings: Env; Variables: AppVariabl
       c.env.DB.prepare(
         `UPDATE user_addresses
          SET title = COALESCE(?, title),
-             recipient_name = COALESCE(?, recipient_name),
-             phone = COALESCE(?, phone),
+             recipient_name = CASE WHEN ? IS NOT NULL THEN '' ELSE recipient_name END,
+             phone = CASE WHEN ? IS NOT NULL THEN '' ELSE phone END,
              neighborhood = COALESCE(?, neighborhood),
-             address = COALESCE(?, address),
-             postal_code = COALESCE(?, postal_code),
+             address = CASE WHEN ? IS NOT NULL THEN '' ELSE address END,
+             postal_code = CASE WHEN ? IS NOT NULL THEN '' ELSE postal_code END,
              is_default = COALESCE(?, is_default),
              updated_at = ?
          WHERE id = ? AND user_id = ? AND deleted_at IS NULL`
