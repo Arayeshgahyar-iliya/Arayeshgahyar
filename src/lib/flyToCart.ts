@@ -1,177 +1,208 @@
 /**
- * Fly a blue/gold cart icon from the clicked add-to-cart button
- * into the header cart. Purely decorative: every failure path resolves
- * quietly so adding to the cart can never crash because of animation.
+ * Fly a blue/gold cart icon between the clicked button and header cart.
+ *
+ * The clone is created synchronously in the tap handler and moved with
+ * requestAnimationFrame. The previous version waited a frame before
+ * creating anything and then relied on WAAPI; on phones that left the
+ * return flight easy to lose to a rapid second tap, scroll, or a browser
+ * dropping the animation. Here the return clone exists immediately, its
+ * landing point is re-measured while the icon slot re-opens beside the
+ * label, and every failure path resolves quietly.
  */
-import { cartFlight } from './animationMath';
+import { cartFlight, cartFlightPoint } from './animationMath';
 
 let activeFlyer: HTMLElement | null = null;
-let activeAnimation: Animation | null = null;
+let activeFrame = 0;
+let activeResolve: (() => void) | null = null;
+let activeIcon: HTMLElement | null = null;
 let pulseTimer = 0;
 let flightToken = 0;
 
-export async function flyCartIconToHeader(source: HTMLElement | null, direction: 'add' | 'remove' = 'add'): Promise<void> {
-  let flyer: HTMLElement | null = null;
-  let icon: HTMLElement | null = null;
-  let target: HTMLElement | null = null;
-  const prev = { transform: '', opacity: '', transition: '' };
+function restoreIcon(icon: HTMLElement | null) {
+  if (!icon) return;
+  icon.style.transition = '';
+  icon.style.transform = '';
+  icon.style.opacity = '';
+}
+
+function cancelActiveFlight() {
+  if (activeFrame) cancelAnimationFrame(activeFrame);
+  activeFrame = 0;
+  activeFlyer?.remove();
+  activeFlyer = null;
+  restoreIcon(activeIcon);
+  activeIcon = null;
+  const resolve = activeResolve;
+  activeResolve = null;
+  resolve?.();
+}
+
+function visibleHeaderCart(): HTMLElement | null {
+  return Array.from(document.querySelectorAll<HTMLElement>('[data-cart-target="header"]'))
+    .find((el) => {
+      const rect = el.getBoundingClientRect();
+      return rect.width > 0 && rect.height > 0;
+    }) ?? null;
+}
+
+function centerOf(rect: { left: number; top: number; width: number; height: number }) {
+  return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+}
+
+function landingPoint(source: HTMLElement, icon: HTMLElement) {
+  const iconRect = icon.getBoundingClientRect();
+  if (iconRect.width >= 8 && iconRect.height >= 8) return centerOf(iconRect);
+  const sourceRect = source.getBoundingClientRect();
+  const labelRect = source.querySelector<HTMLElement>('.ay-add-cart-label')?.getBoundingClientRect();
+  const slotSize = Math.min(36, Math.max(26, iconRect.height || 30));
+  if (labelRect && labelRect.width > 0) {
+    // RTL: the icon sits to the right of the centred label.
+    return {
+      x: sourceRect.left + sourceRect.width / 2 + (labelRect.width + 7) / 2,
+      y: sourceRect.top + sourceRect.height / 2,
+    };
+  }
+  return { x: sourceRect.left + sourceRect.width / 2 + slotSize / 2, y: sourceRect.top + sourceRect.height / 2 };
+}
+
+export function flyCartIconToHeader(
+  source: HTMLElement | null,
+  direction: 'add' | 'remove' = 'add',
+): Promise<void> {
+  if (!source || typeof document === 'undefined' || typeof window === 'undefined') {
+    return Promise.resolve();
+  }
+  const target = visibleHeaderCart();
+  if (!target) return Promise.resolve();
+
+  cancelActiveFlight();
   const token = ++flightToken;
-  let ownAnimation: Animation | null = null;
-  try {
-    if (!source || typeof document === 'undefined') return;
-    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    // Let React commit the new label/slot state first, so the landing
-    // point is computed from the label the user will actually see.
-    await new Promise<void>((resolve) => {
-      if (typeof window.requestAnimationFrame === 'function') window.requestAnimationFrame(() => resolve());
-      else window.setTimeout(resolve, 16);
-    });
-    if (token !== flightToken) return;
+  const icon = source.querySelector<HTMLElement>('[data-cart-icon]') ?? source;
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const duration = reducedMotion ? 320 : 1500;
 
-    // Pick the visible header cart: on desktop a hidden duplicate must
-    // never win and silently cancel the flight with a zero rect.
-    target = Array.from(document.querySelectorAll<HTMLElement>('[data-cart-target="header"]'))
-      .find((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }) ?? null;
-    if (!target) return;
+  const sourcePoint = () => landingPoint(source, icon);
+  const targetPoint = () => centerOf(target.getBoundingClientRect());
+  let start = direction === 'add' ? sourcePoint() : targetPoint();
+  let end = direction === 'add' ? targetPoint() : sourcePoint();
+  const plan = cartFlight(
+    { width: window.innerWidth || 390, height: window.innerHeight || 700 },
+    { left: start.x - 15, top: start.y - 15, width: 30, height: 30 },
+    { left: end.x - 15, top: end.y - 15, width: 30, height: 30 },
+  );
+  const control = { x: plan.midX, y: plan.liftY };
 
-    // Never stack clones on rapid taps.
-    try { activeAnimation?.cancel(); } catch { /* noop */ }
-    activeFlyer?.remove(); activeFlyer = null; activeAnimation = null;
-    icon = source.querySelector<HTMLElement>('[data-cart-icon]') ?? source;
-    // A removed icon has width 0 by design; fall back to the button box
-    // so the return flight still lands beside the label.
-    const iconRect = icon.getBoundingClientRect();
-    const sourceRect = source.getBoundingClientRect();
-    // On the second tap the slot is still collapsed (width 0) at click
-    // time. Land beside the label, where the slot re-opens, not in the
-    // middle of the button: in RTL the icon sits right of the label and
-    // the centred group shifts by half the slot as it expands.
-    const labelRect = source.querySelector<HTMLElement>('.ay-add-cart-label')?.getBoundingClientRect();
-    const slotSize = Math.min(36, Math.max(22, iconRect.height || 30));
-    const landing = labelRect && labelRect.width > 0
-      ? {
-          left: sourceRect.left + sourceRect.width / 2 + (labelRect.width + 6) / 2 - slotSize / 2,
-          top: sourceRect.top + sourceRect.height / 2 - slotSize / 2,
-          width: slotSize,
-          height: slotSize,
-        }
-      : sourceRect;
-    const from = iconRect.width >= 4 ? iconRect : landing;
-    const to = target.getBoundingClientRect();
-    if (!from.width || !to.width) return;
-    icon.getAnimations?.().forEach((animation) => animation.cancel());
-    prev.transform = icon.style.transform; prev.opacity = icon.style.opacity; prev.transition = icon.style.transition;
+  const flyer = document.createElement('div');
+  flyer.className = direction === 'add' ? 'ay-fly-cart' : 'ay-fly-cart ay-fly-cart-return';
+  flyer.setAttribute('aria-hidden', 'true');
+  flyer.dataset.direction = direction;
+  const size = plan.size;
+  flyer.style.cssText = [
+    'position:fixed', 'left:0', 'top:0', 'z-index:2147483000',
+    `width:${size}px`, `height:${size}px`,
+    'border-radius:999px', 'display:grid', 'place-items:center',
+    'pointer-events:none', 'color:#06202b', 'opacity:0.01',
+    `transform:translate3d(${start.x}px,${start.y}px,0) translate(-50%,-50%) scale(.72)`,
+    'background:radial-gradient(circle at 32% 28%, #f4da88 0%, #e5c158 34%, #19b8d6 78%, #0e7ea8 100%)',
+    'border:1px solid rgba(244,218,136,.9)',
+    'box-shadow:0 0 0 5px rgba(25,230,230,.16),0 14px 34px -8px rgba(14,126,168,.8),0 0 28px rgba(229,193,88,.55)',
+    'will-change:transform,opacity',
+  ].join(';');
+  flyer.innerHTML =
+    '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M6.1 8h13.2l-1.25 7.15a2.05 2.05 0 0 1-2.02 1.7H9.15a2.05 2.05 0 0 1-2.01-1.6L5.05 5.05A1.55 1.55 0 0 0 3.53 3.8H2.8" fill="currentColor" fill-opacity="0.18"/>' +
+    '<path d="M9.45 10.1v4.45M12.85 10.1v4.45M16.25 10.1v4.45" stroke-width="1.35" opacity="0.75"/>' +
+    '<circle cx="9.35" cy="20.15" r="1.45" fill="currentColor" stroke="none"/>' +
+    '<circle cx="17.15" cy="20.15" r="1.45" fill="currentColor" stroke="none"/></svg>';
+  document.body.appendChild(flyer);
+  activeFlyer = flyer;
+  activeIcon = icon;
 
-    const plan = cartFlight(
-      { width: window.innerWidth || 390, height: window.innerHeight || 700 },
-      direction === 'add' ? from : to,
-      direction === 'add' ? to : from,
-    );
-    const { duration, firstLift, liftY, midX, peakScale } = plan;
-    const startX = plan.from.x;
-    const startY = plan.from.y;
-    const endX = plan.to.x;
-    const endY = plan.to.y;
-    const isDesktop = (window.innerWidth || 390) >= 768;
+  // The real icon lifts away on add and stays hidden on remove until the
+  // clone lands, then drops back beside the label.
+  icon.style.transition = 'none';
+  icon.style.opacity = '0';
+  icon.style.transform = direction === 'add' ? 'translateY(-24px) scale(1.1)' : 'translateY(-18px) scale(.92)';
 
-    flyer = document.createElement('div');
-    flyer.className = direction === 'add' ? 'ay-fly-cart' : 'ay-fly-cart ay-fly-cart-return';
-    const flyerSize = plan.size;
-    flyer.style.cssText = [
-      'position:fixed', 'left:0', 'top:0', 'z-index:2147483000',
-      `width:${flyerSize}px`, `height:${flyerSize}px`,
-      'border-radius:999px', 'display:grid', 'place-items:center',
-      'pointer-events:none', 'color:#06202b', 'opacity:0',
-      'background:radial-gradient(circle at 32% 28%, #f4da88 0%, #e5c158 34%, #19b8d6 78%, #0e7ea8 100%)',
-      'border:1px solid rgba(244,218,136,.9)',
-      'box-shadow:0 0 0 5px rgba(25,230,230,.16),0 14px 34px -8px rgba(14,126,168,.8),0 0 28px rgba(229,193,88,.55)',
-      'will-change:transform,opacity',
-    ].join(';');
-    flyer.setAttribute('aria-hidden', 'true');
-    flyer.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      '<path d="M6.1 8h13.2l-1.25 7.15a2.05 2.05 0 0 1-2.02 1.7H9.15a2.05 2.05 0 0 1-2.01-1.6L5.05 5.05A1.55 1.55 0 0 0 3.53 3.8H2.8" fill="currentColor" fill-opacity="0.18"/>' +
-      '<path d="M9.45 10.1v4.45M12.85 10.1v4.45M16.25 10.1v4.45" stroke-width="1.35" opacity="0.75"/>' +
-      '<circle cx="9.35" cy="20.15" r="1.45" fill="currentColor" stroke="none"/>' +
-      '<circle cx="17.15" cy="20.15" r="1.45" fill="currentColor" stroke="none"/></svg>';
-    document.body.appendChild(flyer);
-    activeFlyer = flyer;
+  return new Promise<void>((resolve) => {
+    activeResolve = resolve;
+    const startedAt = performance.now();
+    let iconRestored = false;
 
-    const place = (x: number, y: number, scale: number, rotate: number) =>
-      `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%) scale(${scale}) rotate(${rotate}deg)`;
-
-    const animation = reducedMotion
-      ? flyer.animate(
-          [
-            { transform: place(startX, startY, 0.9, 0), opacity: 0 },
-            { transform: place(startX, startY, 1, 0), opacity: 1, offset: 0.35 },
-            { transform: place(endX, endY, 0.7, 0), opacity: 0 },
-          ],
-          { duration: 650, easing: 'ease-out', fill: 'forwards' },
-        )
-      : direction === 'remove'
-        ? flyer.animate(
-            [
-              { transform: place(startX, startY, 0.55, 0), opacity: 0, offset: 0 },
-              { transform: place(startX, startY - firstLift * 0.45, peakScale, 8), opacity: 1, offset: 0.2 },
-              { transform: place(midX, liftY, isDesktop ? 1.2 : 1.08, -5), opacity: 1, offset: 0.55 },
-              { transform: place(endX, endY - 30, 0.72, 3), opacity: 1, offset: 0.84 },
-              { transform: place(endX, endY, 0.58, 0), opacity: 0, offset: 1 },
-            ],
-            { duration, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' },
-          )
-        : flyer.animate(
-            [
-              { transform: place(startX, startY, 0.82, 0), opacity: 0, offset: 0 },
-              { transform: place(startX, startY - firstLift, peakScale, -8), opacity: 1, offset: 0.22 },
-              { transform: place(midX, liftY, isDesktop ? 1.2 : 1.08, 5), opacity: 1, offset: 0.55 },
-              { transform: place(endX, endY + 18, 0.64, -3), opacity: 1, offset: 0.84 },
-              { transform: place(endX, endY, 0.3, 0), opacity: 0, offset: 1 },
-            ],
-            { duration, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' },
-          );
-    ownAnimation = animation;
-    activeAnimation = animation;
-    // Original icon lifts a little and visibly returns to its place.
-    const iconAnimation = direction === 'add'
-      ? icon.animate(
-          [{ transform: 'translateY(0) scale(1)', opacity: 1 }, { transform: 'translateY(-26px) scale(1.12)', opacity: 0 }],
-          { duration: 520, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' },
-        )
-      : icon.animate(
-          [{ transform: 'translateY(-26px) scale(1.12)', opacity: 0, offset: 0 }, { transform: 'translateY(-26px) scale(1.12)', opacity: 0, offset: 0.72 }, { transform: 'translateY(0) scale(1)', opacity: 1, offset: 1 }],
-          { duration, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' },
-        );
-    // Safety timeout: the promise always settles, even if the browser
-    // drops the animation (tab switch, node removal, rapid taps).
-    await Promise.race([
-      Promise.allSettled([animation.finished, iconAnimation.finished]),
-      new Promise((resolve) => window.setTimeout(resolve, (reducedMotion ? 650 : duration) + 450)),
-    ]);
-  } catch {
-    // Animation is decoration only; cart state is already saved.
-  } finally {
-    // A newer flight (the second tap) owns the shared state now: the
-    // older flight finishing must never cancel the return flight, its
-    // icon animation, or its pulse. Only clean up our own clone.
-    const isCurrent = token === flightToken;
-    if (isCurrent) {
-      try { ownAnimation?.cancel(); } catch { /* noop */ }
-      if (activeAnimation === ownAnimation) activeAnimation = null;
-    }
-    flyer?.remove();
-    if (activeFlyer === flyer) activeFlyer = null;
-    if (isCurrent && icon) {
-      icon.getAnimations?.().forEach((animation) => animation.cancel());
-      icon.style.transform = prev.transform; icon.style.opacity = prev.opacity; icon.style.transition = prev.transition;
-    }
-    const pulseEl = direction === 'add' ? target : source;
-    if (isCurrent && pulseEl) {
+    const finish = () => {
+      if (token !== flightToken) return;
+      activeFrame = 0;
+      flyer.remove();
+      if (activeFlyer === flyer) activeFlyer = null;
+      restoreIcon(icon);
+      if (activeIcon === icon) activeIcon = null;
+      if (activeResolve === resolve) activeResolve = null;
+      const pulseEl = direction === 'add' ? target : source;
       pulseEl.classList.remove('ay-cart-target-pulse');
       void pulseEl.offsetWidth;
       pulseEl.classList.add('ay-cart-target-pulse');
       window.clearTimeout(pulseTimer);
       pulseTimer = window.setTimeout(() => pulseEl.classList.remove('ay-cart-target-pulse'), 720);
-    }
-  }
+      resolve();
+    };
+
+    const frame = (now: number) => {
+      if (token !== flightToken) return;
+      const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
+
+      // Re-measure while it still matters: the slot re-opens and the
+      // label changes on remove, and the sticky header can move on scroll.
+      if (progress < 0.78) {
+        if (direction === 'remove') end = sourcePoint();
+        else end = targetPoint();
+      }
+      if (progress < 0.12) {
+        start = direction === 'add' ? start : targetPoint();
+      }
+
+      const eased = reducedMotion
+        ? progress
+        : progress < 0.5
+          ? 4 * progress * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+      const point = reducedMotion
+        ? { x: start.x + (end.x - start.x) * eased, y: start.y + (end.y - start.y) * eased }
+        : cartFlightPoint(eased, start, control, end);
+      const scale = reducedMotion
+        ? 0.9
+        : progress < 0.22
+          ? 0.72 + (plan.peakScale - 0.72) * (progress / 0.22)
+          : progress > 0.84
+            ? plan.peakScale + (0.58 - plan.peakScale) * ((progress - 0.84) / 0.16)
+            : plan.peakScale;
+      const opacity = reducedMotion
+        ? Math.sin(Math.PI * progress)
+        : progress < 0.12
+          ? progress / 0.12
+          : progress > 0.9
+            ? Math.max(0, (1 - progress) / 0.1)
+            : 1;
+      const rotate = reducedMotion ? 0 : (direction === 'add' ? -7 : 7) * Math.sin(Math.PI * progress);
+      flyer.style.opacity = String(opacity);
+      flyer.style.transform =
+        `translate3d(${point.x}px,${point.y}px,0) translate(-50%,-50%) scale(${scale}) rotate(${rotate}deg)`;
+
+      if (direction === 'remove' && !iconRestored && progress >= 0.86) {
+        iconRestored = true;
+        icon.style.transition = 'transform 240ms cubic-bezier(.22,1,.36,1), opacity 200ms ease';
+        icon.style.transform = 'translateY(0) scale(1)';
+        icon.style.opacity = '1';
+      }
+
+      if (progress >= 1) finish();
+      else activeFrame = requestAnimationFrame(frame);
+    };
+
+    activeFrame = requestAnimationFrame(frame);
+    // If the browser suspends rAF (tab/app switch), never leave the
+    // direction state or a stranded clone behind.
+    window.setTimeout(() => {
+      if (token === flightToken && activeFlyer === flyer) finish();
+    }, duration + 500);
+  });
 }

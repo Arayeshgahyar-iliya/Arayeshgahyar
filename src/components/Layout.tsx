@@ -373,7 +373,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             <Link
               to={authUser ? '/account' : '/login'}
               aria-label={authUser ? 'حساب کاربری' : 'ورود یا ثبت‌نام'}
-              className="btn-auth-header relative inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 sm:px-4 rounded-full font-label text-[13px] sm:text-label-md font-bold whitespace-nowrap shrink-0"
+              className="btn-auth-header ay-header-login-btn relative inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 sm:px-4 rounded-full font-label text-[13px] sm:text-label-md font-bold whitespace-nowrap shrink-0"
             >
               <span className="hidden min-[360px]:inline-flex items-center justify-center w-6 h-6 rounded-full bg-black/15 shrink-0" aria-hidden="true">
                 <HeaderIcon name="person" className="w-[18px] h-[18px]" />

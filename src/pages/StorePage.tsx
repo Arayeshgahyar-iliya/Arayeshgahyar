@@ -1,20 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
 import { PaginationControls } from '../components/PaginationControls';
 import { PlatformLogo } from '../components/PlatformLogo';
-import { StatusAlert } from '../components/StatusAlert';
 import { ProductImage } from '../components/ProductImage';
 import { SafeImage } from '../components/SafeImage';
 import { useApp } from '../context/AppContext';
 import { formatToman, Product, toFaDigits } from '../data/mockData';
-import { apiFetch, type BotProtectionPayload, type DeliveryMethod, type UserAddressItem } from '../lib/api';
 import { isPaymentSearchIntent, matchesProductSearch } from '../lib/search';
-import { buildTelegramStartUrl, resolveSiteLogo } from '../lib/telegram';
-import { IranProvinceCityFields } from '../components/IranProvinceCityFields';
-import { composeIranAddress, isValidIranProvinceCity, isValidPostalCode, normalizePostalCode, parseIranProvinceCity } from '../../shared/iranAddress';
+import { resolveSiteLogo } from '../lib/telegram';
 import { useCartToggle } from '../lib/useCartToggle';
+import { QuickOrderDialog } from '../components/QuickOrderDialog';
+import { StatusAlert } from '../components/StatusAlert';
 
 const PRODUCTS_PER_PAGE = 8;
 
@@ -49,15 +46,11 @@ export default function StorePage() {
     refreshBootstrap,
     featureFlags,
     siteSettings,
-    authUser,
     cart,
     addToCart,
     updateCartQty,
     removeFromCart,
     openCartDrawer,
-    checkoutCart,
-    openLegalModal,
-    securityConfig,
   } = useApp();
 
   const [search, setSearch] = useState('');
@@ -90,54 +83,6 @@ export default function StorePage() {
   const cartToggle = useCartToggle({ cart, addToCart, updateCartQty, removeFromCart, openCartDrawer, onError: setCartNotice });
 
   const [orderingProduct, setOrderingProduct] = useState<Product | null>(null);
-  const [ordName, setOrdName] = useState('');
-  const [ordPhone, setOrdPhone] = useState('');
-  const [ordQty, setOrdQty] = useState(1);
-  const [ordMethod, setOrdMethod] = useState<DeliveryMethod>('city_courier');
-  const [ordAddr, setOrdAddr] = useState('');
-  const [ordEmail, setOrdEmail] = useState('');
-  const [ordProvince, setOrdProvince] = useState('فارس');
-  const [ordCity, setOrdCity] = useState('شیراز');
-  const [ordPostalCode, setOrdPostalCode] = useState('');
-  const [ordLoading, setOrdLoading] = useState(false);
-  const [ordError, setOrdError] = useState<string | null>(null);
-  const [createdOrderCode, setCreatedOrderCode] = useState<string | null>(null);
-  const [telegramPayload, setTelegramPayload] = useState<string | null>(null);
-  const [botPayload, setBotPayload] = useState<BotProtectionPayload>({});
-  const [botResetKey, setBotResetKey] = useState(0);
-  const [savedAddresses, setSavedAddresses] = useState<UserAddressItem[]>([]);
-
-  useEffect(() => {
-    if (authUser) {
-      setOrdName((prev) => prev || authUser.full_name || '');
-      setOrdPhone((prev) => prev || authUser.phone || '');
-      setOrdEmail((prev) => prev || authUser.email || '');
-    }
-  }, [authUser]);
-
-  useEffect(() => {
-    if (!authUser || !orderingProduct) return;
-    let active = true;
-    void apiFetch<{ addresses: UserAddressItem[] }>('/api/v1/my/addresses')
-      .then((res) => {
-        if (!active) return;
-        const list = res.addresses || [];
-        setSavedAddresses(list);
-        const def = list.find((a) => a.is_default === 1) || list[0];
-        if (def && !ordAddr) {
-          setOrdName(def.recipient_name || authUser.full_name || '');
-          setOrdPhone(def.phone || authUser.phone || '');
-          setOrdAddr(`${def.neighborhood}، ${def.full_address}`);
-          setOrdPostalCode(def.postal_code || '');
-          const parsed = parseIranProvinceCity(def.full_address);
-          if (parsed) { setOrdProvince(parsed.province); setOrdCity(parsed.city); }
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [authUser, orderingProduct]);
 
   const warehouseCount = useMemo(
     () => products.filter((p) => p.supplyType === 'warehouse').length,
@@ -289,57 +234,6 @@ export default function StorePage() {
   ) => {
     setCartNotice(null);
     await cartToggle.toggle(product, source, 1, openDrawerAfter);
-  };
-
-  const handleQuickOrderSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!orderingProduct) return;
-    const form = e.currentTarget as HTMLFormElement;
-    const get = (n: string) =>
-      (form.elements.namedItem(n) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | null)?.value?.trim() ?? '';
-    const name = get('name') || ordName;
-    const phone = get('tel') || ordPhone;
-    const email = get('email') || ordEmail;
-    const province = get('state') || ordProvince;
-    const city = get('city') || ordCity;
-    const street = get('street-address') || ordAddr;
-    const postalCode = normalizePostalCode(get('postal-code') || ordPostalCode);
-    if (ordMethod === 'city_courier' && !isValidIranProvinceCity(province, city)) {
-      setOrdError('استان و شهر تحویل را از فهرست کشویی انتخاب کنید.');
-      return;
-    }
-    if (!isValidPostalCode(postalCode)) {
-      setOrdError('کد پستی باید ۱۰ رقم باشد.');
-      return;
-    }
-    setOrdError(null);
-    setOrdLoading(true);
-    try {
-      const res = await checkoutCart({
-        productId: orderingProduct.dbId || orderingProduct.id,
-        quantity: ordQty,
-        customerName: name.trim(),
-        customerPhone: phone.trim(),
-        customerEmail: email.trim() || undefined,
-        deliveryMethod: ordMethod,
-        deliveryProvince: ordMethod === 'city_courier' ? province : undefined,
-        deliveryCity: ordMethod === 'city_courier' ? city : undefined,
-        deliveryPostalCode: postalCode || undefined,
-        deliveryAddress:
-          ordMethod === 'salon_pickup'
-            ? street.trim() || 'تحویل حضوری در محل'
-            : composeIranAddress({ province, city, address: street, postalCode }),
-        ...botPayload,
-      });
-      setCreatedOrderCode(res.orderCode);
-      setTelegramPayload(res.telegramStartPayload ?? null);
-      setBotResetKey((k) => k + 1);
-    } catch (err) {
-      setBotResetKey((k) => k + 1);
-      setOrdError(err instanceof Error ? err.message : 'ثبت سفارش ناموفق بود؛ اطلاعات را بررسی و دوباره ثبت کنید.');
-    } finally {
-      setOrdLoading(false);
-    }
   };
 
   const appearance = siteSettings.appearance;
@@ -809,13 +703,7 @@ export default function StorePage() {
                               type="button"
                               data-product-action="quick-order"
                               disabled={outOfStock}
-                              onClick={() => {
-                                setOrderingProduct(product);
-                                setOrdQty(1);
-                                setOrdError(null);
-                                setCreatedOrderCode(null);
-                                setTelegramPayload(null);
-                              }}
+                              onClick={() => setOrderingProduct(product)}
                               className="pointer-events-auto relative z-[2] w-full min-w-0 min-h-[44px] px-2 rounded-xl border border-outline-variant bg-surface-container-low text-on-surface-variant hover:text-pearl hover:border-outline font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1 text-center disabled:opacity-50 active:scale-[0.98] transition"
                             >
                               <span>سفارش سریع</span>
@@ -853,213 +741,12 @@ export default function StorePage() {
           </>
         )}
 
-        {/* Quick Order Modal */}
         {orderingProduct && (
-          <div
-            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-surface/80 backdrop-blur-sm p-0 sm:p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-label="ثبت سفارش آنلاین کالا"
-          >
-            <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto bg-surface-container border border-outline rounded-t-3xl sm:rounded-2xl p-4 sm:p-gutter-lg pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:pb-gutter-lg flex flex-col gap-3.5">
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="font-title text-title-lg text-pearl">
-                  {createdOrderCode ? 'سفارش شما ثبت شد' : 'سفارش سریع این کالا'}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setOrderingProduct(null)}
-                  aria-label="بستن پنجره سفارش سریع"
-                  className="w-11 h-11 rounded-full bg-surface-container-low border border-outline-variant flex items-center justify-center text-secondary hover:text-primary"
-                >
-                  <span className="material-symbols-outlined" aria-hidden="true">
-                    close
-                  </span>
-                </button>
-              </div>
-
-              {!createdOrderCode ? (
-                <form onSubmit={handleQuickOrderSubmit} className="flex flex-col gap-3">
-                  <div className="bg-surface-container-low border border-outline-variant rounded-2xl p-2.5 flex items-center gap-3">
-                    <ProductImage src={orderingProduct.cardImage || orderingProduct.image} alt={orderingProduct.name} focal={orderingProduct.imageFocal} className="w-16 h-16 shrink-0 rounded-xl border border-outline-variant" />
-                    <div className="min-w-0 flex-1">
-                      <p className="font-title text-title-sm text-pearl leading-6 line-clamp-2 break-words">{orderingProduct.name}</p>
-                      <p className="font-label text-label-sm text-on-surface-variant tabular-nums">قیمت هر عدد: {formatToman(orderingProduct.price)}</p>
-                    </div>
-                  </div>
-                  {ordError && (
-                    <StatusAlert variant="error" message={ordError} onDismiss={() => setOrdError(null)} />
-                  )}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <input
-                      type="text"
-                      required
-                      value={ordName} name="name" autoComplete="shipping name"
-                      onChange={(e) => setOrdName(e.target.value)}
-                      onInput={(e) => setOrdName((e.target as HTMLInputElement).value)}
-                      aria-label="نام و نام خانوادگی" placeholder="نام و نام خانوادگی"
-                      className="min-h-[48px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                    />
-                    <input
-                      type="tel"
-                      required
-                      dir="ltr"
-                      value={ordPhone} name="tel" autoComplete="shipping tel" inputMode="tel"
-                      onChange={(e) => setOrdPhone(e.target.value)}
-                      onInput={(e) => setOrdPhone((e.target as HTMLInputElement).value)}
-                      placeholder="09171234567"
-                      className="min-h-[48px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums"
-                    />
-                  </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div className="flex flex-col gap-1.5">
-                      <span className="font-label text-label-sm text-on-surface">تعداد</span>
-                      <div className="flex items-center rounded-xl border border-outline-variant bg-surface-container-low overflow-hidden min-h-[48px]">
-                        <button type="button" aria-label="افزایش تعداد" disabled={ordQty >= Math.max(1, orderingProduct.stockQty || 1)} onClick={() => setOrdQty((q) => Math.min(Math.max(1, orderingProduct.stockQty || 1), q + 1))} className="w-11 h-12 flex items-center justify-center text-primary text-title-lg disabled:opacity-40">+</button>
-                        <span className="flex-1 text-center font-label text-label-lg text-pearl tabular-nums" aria-live="polite">{toFaDigits(ordQty)}</span>
-                        <button type="button" aria-label="کاهش تعداد" disabled={ordQty <= 1} onClick={() => setOrdQty((q) => Math.max(1, q - 1))} className="w-11 h-12 flex items-center justify-center text-primary text-title-lg disabled:opacity-40">−</button>
-                      </div>
-                    </div>
-                    <div className="flex flex-col gap-1.5">
-                      <span className="font-label text-label-sm text-on-surface">روش تحویل</span>
-                      <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="روش تحویل">
-                        {([['city_courier','پیک شهری'],['salon_pickup','تحویل حضوری']] as const).map(([value,label]) => (
-                          <button key={value} type="button" aria-pressed={ordMethod === value} onClick={() => setOrdMethod(value)} className={`min-h-[48px] px-1.5 rounded-xl border font-label text-label-sm whitespace-nowrap active:scale-[0.98] transition-transform ${ordMethod === value ? 'border-primary bg-primary/12 text-primary' : 'border-outline-variant bg-surface-container-low text-on-surface-variant'}`}>{label}</button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                  {authUser && savedAddresses.length > 0 && ordMethod === 'city_courier' && (
-                    <div className="flex flex-col gap-1.5">
-                      <span className="font-label text-label-sm text-on-surface-variant">انتخاب از نشانی‌های ذخیره‌شده:</span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {savedAddresses.map((addr) => (
-                          <button
-                            key={addr.id}
-                            type="button"
-                            onClick={() => {
-                              setOrdName(addr.recipient_name || ordName);
-                              setOrdPhone(addr.phone || ordPhone);
-                              setOrdAddr(`${addr.neighborhood}، ${addr.full_address}`);
-                              setOrdPostalCode(addr.postal_code || '');
-                              const parsed = parseIranProvinceCity(addr.full_address);
-                              if (parsed) { setOrdProvince(parsed.province); setOrdCity(parsed.city); }
-                            }}
-                            className="min-h-[44px] px-3 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-sm hover:border-primary"
-                          >
-                            {addr.title} · {addr.neighborhood}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="store-email" className="font-label text-label-sm text-on-surface">ایمیل (اختیاری)</label>
-                    <input id="store-email" name="email" type="email" dir="ltr" value={ordEmail} autoComplete="shipping email"
-                      onChange={(e) => setOrdEmail(e.target.value)}
-                      onInput={(e) => setOrdEmail((e.target as HTMLInputElement).value)}
-                      placeholder="name@example.com"
-                      className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface" />
-                  </div>
-                  {ordMethod === 'city_courier' && (
-                    <IranProvinceCityFields idPrefix="store" province={ordProvince} city={ordCity}
-                      onProvinceChange={setOrdProvince} onCityChange={setOrdCity}
-                      selectClassName="w-full min-h-[44px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface focus:border-primary focus:outline-none" />
-                  )}
-                  {ordMethod === 'city_courier' && (<input
-                    type="text"
-                    required
-                    value={ordAddr} name="street-address" autoComplete="shipping street-address"
-                    onChange={(e) => setOrdAddr(e.target.value)}
-                      onInput={(e) => setOrdAddr((e.target as HTMLInputElement).value)}
-                    placeholder="خیابان، کوچه، پلاک و واحد"
-                    className="min-h-[48px] px-3 bg-surface-container-low border border-outline-variant rounded-md text-on-surface"
-                  />)}
-                                    {ordMethod === 'city_courier' && (
-                    <div className="flex flex-col gap-1">
-                      <label htmlFor="store-postal" className="font-label text-label-sm text-on-surface">کد پستی (اختیاری)</label>
-                      <input id="store-postal" name="postal-code" autoComplete="shipping postal-code" inputMode="numeric"
-                        maxLength={10} pattern="[0-9۰-۹٠-٩]{10}" title="کد پستی ۱۰ رقمی" dir="ltr" value={ordPostalCode}
-                        onChange={(e) => setOrdPostalCode(e.target.value)}
-                        onInput={(e) => setOrdPostalCode((e.target as HTMLInputElement).value)}
-                        placeholder="1234567890"
-                        className="min-h-[44px] px-3 text-right bg-surface-container-low border border-outline-variant rounded-md text-on-surface tabular-nums" />
-                    </div>
-                  )}
-{(() => { const subtotal = orderingProduct.price * ordQty; const shipping = ordMethod === 'salon_pickup' || subtotal >= 1_500_000 ? 0 : 150_000; const remain = Math.max(0, 1_500_000 - subtotal); return (
-                    <div className="rounded-2xl border border-outline-variant bg-surface-container-low p-3 grid gap-1.5 text-sm" aria-live="polite">
-                      <p className="flex justify-between gap-2"><span>جمع {toFaDigits(ordQty)} عدد</span><b className="tabular-nums">{formatToman(subtotal)}</b></p>
-                      <p className="flex justify-between gap-2"><span>هزینه ارسال</span><b>{shipping === 0 ? 'رایگان' : formatToman(shipping)}</b></p>
-                      {ordMethod === 'city_courier' && remain > 0 && <><p className="text-on-surface-variant">تا ارسال رایگان: {formatToman(remain)}</p><div className="h-2 rounded-full bg-surface overflow-hidden"><div className="h-full bg-primary transition-all" style={{ width: `${Math.min(100, subtotal / 15_000)}%` }} /></div></>}
-                      <p className="flex justify-between gap-2 border-t border-outline-variant pt-1.5"><span>مبلغ نهایی</span><b className="text-primary tabular-nums">{formatToman(subtotal + shipping)}</b></p>
-                    </div>); })()}
-                  <div className="p-2.5 rounded-lg bg-surface-container-low border border-outline-variant font-label text-label-sm text-on-surface-variant flex items-center justify-between gap-2">
-                    <span>
-                      {securityConfig.onlinePaymentEnabled
-                        ? 'پرداخت از طریق درگاه آنلاین'
-                        : 'تسویه هماهنگ‌شده (بدون کسر آنلاین)'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => openLegalModal('payment')}
-                      className="text-primary hover:underline shrink-0"
-                    >
-                      قوانین پرداخت
-                    </button>
-                  </div>
-                  <BotProtectionWidget compact onChange={setBotPayload} resetKey={botResetKey} />
-                  <button
-                    type="submit"
-                    disabled={ordLoading}
-                    aria-busy={ordLoading}
-                    className="btn-cta-emerald min-h-[52px] rounded-2xl font-label text-label-lg mt-1 disabled:opacity-50 active:scale-[0.98] transition-transform"
-                  >
-                    {ordLoading
-                      ? 'در حال ثبت سفارش…'
-                      : `ثبت سفارش سریع · ${formatToman(orderingProduct.price * ordQty + (ordMethod === 'salon_pickup' || orderingProduct.price * ordQty >= 1_500_000 ? 0 : 150_000))}`}
-                  </button>
-                </form>
-              ) : (
-                <div className="flex flex-col items-center text-center gap-3 py-2">
-                  <p className="font-body text-body-md text-on-surface">کد پیگیری سفارش شما:</p>
-                  <span
-                    dir="ltr"
-                    className="px-4 py-1.5 rounded-full bg-[#10b981]/15 border border-[#34d399]/50 font-title text-title-lg text-[#34d399] tabular-nums"
-                  >
-                    {createdOrderCode}
-                  </span>
-                  <p className="font-label text-label-sm text-on-surface-variant">
-                    سفارش برای {orderingProduct.sellerName} ارسال شد؛ پرداخت و پیگیری از حساب کاربری یا ربات انجام می‌شود.
-                  </p>
-                  <a
-                    href={telegramPayload ? buildTelegramStartUrl(siteSettings, telegramPayload) : '/account?tab=orders'}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="btn-cta-telegram pointer-events-auto relative z-[2] w-full min-h-[46px] py-2.5 px-4 rounded-xl font-label text-label-md flex items-center justify-center gap-2 text-center leading-snug"
-                  >
-                    <PlatformLogo platform="telegram" size="xs" />
-                    <span>پرداخت</span>
-                  </a>
-                  <div className="flex items-center gap-2 pt-1 w-full">
-                    <Link
-                      to="/account"
-                      onClick={() => setOrderingProduct(null)}
-                      className="btn-cta-glass flex-1 min-h-[48px] rounded-xl font-label text-label-md flex items-center justify-center"
-                    >
-                      پیگیری در حساب من
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => setOrderingProduct(null)}
-                      className="min-h-[48px] px-4 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md"
-                    >
-                      بستن و ادامه خرید
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
+          <QuickOrderDialog
+            key={orderingProduct.dbId || orderingProduct.id}
+            product={orderingProduct}
+            onClose={() => setOrderingProduct(null)}
+          />
         )}
       </main>
     </Layout>

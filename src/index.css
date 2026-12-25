@@ -1703,3 +1703,99 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
   .ay-mobile-dock .ay-bottom-link svg { width: 25px; height: 25px; }
   .ay-support-fab { left: calc(.625rem + var(--ay-safe-left)); }
 }
+
+/* Quick order (no cart): one stable sheet on phones and desktop.
+   It is portalled to body, uses no backdrop blur, and only the middle
+   scrolls; title, final amount and submit never leave the screen. */
+.ay-quick-order-backdrop {
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+  overscroll-behavior: contain;
+}
+.ay-quick-order-sheet {
+  width: min(100%, 680px);
+  animation: ay-quick-order-in 180ms cubic-bezier(.22, 1, .36, 1);
+  contain: layout paint;
+}
+@keyframes ay-quick-order-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@media (min-width: 640px) {
+  @keyframes ay-quick-order-in {
+    from { opacity: 0; transform: translateY(8px) scale(.99); }
+    to { opacity: 1; transform: none; }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ay-quick-order-sheet { animation: none !important; }
+}
+
+/* Cart actions: one proportionate size system on phones and desktop.
+   Primary add-to-cart is the clearest target; payment and quick order
+   step down by colour and height, never by becoming hard to tap. */
+.ay-add-cart-btn {
+  min-height: 48px !important;
+  border-radius: 14px !important;
+  gap: .45rem !important;
+  padding-inline: .65rem !important;
+}
+.ay-add-cart-btn .ay-cart-icon-slot {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+}
+.ay-add-cart-btn .ay-cart-icon-slot:not(.ay-cart-icon-gone) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.ay-add-cart-label {
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: center;
+}
+[data-product-action="telegram-payment"] { min-height: 46px !important; border-radius: 14px !important; }
+[data-product-action="quick-order"] { min-height: 44px !important; border-radius: 14px !important; }
+.ay-cart-telegram-icon-btn { width: 48px; height: 48px; }
+.ay-cart-cta.ay-add-cart-btn { min-height: 54px !important; border-radius: 16px !important; }
+.ay-cart-cta.ay-add-cart-btn .ay-cart-icon-slot { width: 34px; height: 34px; }
+.ay-cart-cta.ay-add-cart-btn .ay-add-cart-label { font-size: 15px !important; }
+.ay-cart-sticky-btn { min-height: 52px !important; }
+.ay-product-secondary-btn { min-height: 48px !important; border-radius: 14px !important; }
+.ay-cart-qty-btn { width: 44px !important; height: 44px !important; font-size: 18px; font-weight: 800; }
+.ay-cart-remove-btn { border: 1px solid color-mix(in srgb, var(--color-error) 28%, transparent); }
+.ay-cart-delivery-btn { min-height: 46px !important; }
+.ay-cart-discount-btn { min-height: 48px !important; border-radius: 14px !important; }
+.ay-cart-checkout-btn { min-height: 54px !important; border-radius: 16px !important; }
+.ay-cart-checkout-secondary { min-height: 50px !important; border-radius: 16px !important; }
+.ay-mini-add-cart { min-height: 48px !important; border-radius: 16px !important; }
+@media (min-width: 640px) {
+  .ay-add-cart-btn { min-height: 50px !important; }
+  .ay-add-cart-label { font-size: 14.5px; }
+  [data-product-action="telegram-payment"] { min-height: 48px !important; }
+  [data-product-action="quick-order"] { min-height: 46px !important; }
+  .ay-cart-cta.ay-add-cart-btn { min-height: 56px !important; }
+  .ay-cart-cta.ay-add-cart-btn .ay-add-cart-label { font-size: 16px !important; }
+  .ay-product-secondary-btn { min-height: 50px !important; }
+  .ay-cart-checkout-btn { min-height: 56px !important; }
+}
+
+/* Desktop header: login sits immediately beside the cart, same height
+   and radius family, blue/gold identity in both themes. */
+@media (min-width: 1024px) {
+  .ay-header-login-btn {
+    min-height: 48px;
+    padding-inline: 1rem;
+    border-radius: 14px;
+    gap: .55rem;
+    background-image: linear-gradient(135deg, var(--ay-button), var(--ay-button-deep));
+    border: 1.5px solid color-mix(in srgb, var(--color-gold-verified) 68%, transparent);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 10px 24px -14px color-mix(in srgb, var(--ay-button) 80%, transparent);
+  }
+  .ay-header-login-btn:hover {
+    filter: brightness(1.07);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.42), 0 14px 28px -14px color-mix(in srgb, var(--ay-button) 85%, transparent);
+  }
+}

@@ -54,7 +54,7 @@ test('address autocomplete standard tokens in site and mini-app forms', () => {
   assert.match(read('src/pages/MiniAppPage.tsx'), /name="street-address"/);
   assert.match(read('src/pages/MiniAppPage.tsx'), /name="postal-code"/);
   assert.match(read('src/components/CartDrawer.tsx'), /name="street-address"/);
-  assert.match(read('src/pages/StorePage.tsx'), /shipping street-address/);
+  assert.match(read('src/components/QuickOrderDialog.tsx'), /shipping street-address/);
   assert.match(read('src/components/CartDrawer.tsx'), /IranProvinceCityFields/);
   assert.doesNotMatch(read('src/pages/MiniAppPage.tsx'), /country-name/);
   assert.match(read('src/pages/LoginPage.tsx'), /name="username"/);

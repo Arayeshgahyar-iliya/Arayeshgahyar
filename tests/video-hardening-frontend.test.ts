@@ -12,7 +12,8 @@ assert(product.includes('مبلغ نهایی پیش از تخفیف') && product
 const store=read('src/pages/StorePage.tsx');
 assert(!store.includes('compareIds') && !store.includes('>مقایسه<'),'store has no compare button');
 assert(store.includes('<span>پرداخت</span>') && store.includes('PlatformLogo platform="telegram"'),'store telegram payment button');
-assert(store.includes('سفارش سریع این کالا') && store.includes('تا ارسال رایگان'),'store quick order summary');
+const quickOrder=read('src/components/QuickOrderDialog.tsx');
+assert(store.includes('<QuickOrderDialog') && quickOrder.includes('سفارش سریع این کالا') && quickOrder.includes('تا ارسال رایگان'),'store quick order summary');
 const productName=read('shared/productName.ts');
 assert(productName.includes('PRODUCT_NAME_MAX_LENGTH = 60'),'product name limit');
 assert(read('api/src/routes/admin/store.ts').includes('productNameError'),'admin server product name check');
