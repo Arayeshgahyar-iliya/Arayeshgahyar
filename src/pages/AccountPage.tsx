@@ -1119,29 +1119,24 @@ export function AccountPage() {
 
   const accountNavGroups: Array<{
     title: string;
-    items: Array<{ id: AccountTab; label: string; icon: AccountNavIconName; value?: string; accent: string }>;
+    items: Array<{ id: AccountTab; label: string; icon: AccountNavIconName; accent: string }>;
   }> = [
     {
       title: 'رزرو و خرید',
       items: [
-        { id: 'bookings', label: 'نوبت‌های من', icon: 'calendar' as const, accent: 'bg-sky-500/15 text-sky-500 border-sky-500/45', value: toFaDigits(bookings.length) },
-        { id: 'orders', label: 'سفارش‌ها', icon: 'package' as const, accent: 'bg-amber-500/15 text-amber-600 border-amber-500/45', value: toFaDigits(orders.length) },
+        { id: 'bookings', label: 'نوبت‌های من', icon: 'calendar' as const, accent: 'bg-sky-500/15 text-sky-500 border-sky-500/45' },
+        { id: 'orders', label: 'سفارش‌ها', icon: 'package' as const, accent: 'bg-amber-500/15 text-amber-600 border-amber-500/45' },
         ...(authUser
           ? [
               {
                 id: 'notifications' as const,
                 label: 'اعلان‌ها',
                 icon: 'bell' as const, accent: 'bg-violet-500/15 text-violet-500 border-violet-500/45',
-                value:
-                  unreadNotificationCount > 0
-                    ? `${toFaDigits(unreadNotificationCount)} تازه`
-                    : 'بدون اعلان تازه',
               },
               {
                 id: 'saved' as const,
                 label: 'ذخیره‌شده‌ها',
                 icon: 'heart' as const, accent: 'bg-rose-500/15 text-rose-500 border-rose-500/45',
-                value: toFaDigits(savedSalons.length + favoriteProducts.length),
               },
             ]
           : []),
@@ -1152,20 +1147,17 @@ export function AccountPage() {
           {
             title: 'حساب من',
             items: [
-              { id: 'profile' as const, label: 'مشخصات من', icon: 'person' as const, accent: 'bg-teal-500/15 text-teal-500 border-teal-500/45', value: authUser.full_name },
-              { id: 'addresses' as const, label: 'نشانی‌ها', icon: 'pin' as const, accent: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/45', value: toFaDigits(addresses.length) },
+              { id: 'profile' as const, label: 'مشخصات من', icon: 'person' as const, accent: 'bg-teal-500/15 text-teal-500 border-teal-500/45' },
+              { id: 'addresses' as const, label: 'نشانی‌ها', icon: 'pin' as const, accent: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/45' },
               {
                 id: 'activity' as const,
                 label: 'نظرات و شکایات',
                 icon: 'star' as const, accent: 'bg-orange-500/15 text-orange-600 border-orange-500/45',
-                value: toFaDigits(myReviews.length + myComplaints.length),
               },
               {
                 id: 'security' as const,
                 label: 'امنیت و حریم خصوصی',
                 icon: 'lock' as const, accent: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/45',
-                value:
-                  authUser.email_verified_at && authUser.totp_enabled ? 'کامل' : 'ناقص',
               },
             ],
           },
@@ -1180,9 +1172,6 @@ export function AccountPage() {
       ?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
   }, [activeTab]);
 
-  const currentAccountTab = accountNavGroups
-    .flatMap((group) => group.items)
-    .find((item) => item.id === activeTab);
 
   return (
     <Layout>
@@ -1276,11 +1265,10 @@ export function AccountPage() {
             content starts right below without scrolling down past a
             tall vertical menu. Group titles stay as small separators
             inside the same strip. */}
-        <nav aria-label="بخش‌های حساب کاربری" className="relative bg-surface-container border border-outline-variant rounded-2xl p-2 shadow-sm overflow-hidden">
-          <div className="ay-rail flex items-stretch gap-2 overflow-x-auto snap-x snap-mandatory pb-0.5" role="tablist" aria-label="بخش‌های حساب کاربری">
+        <nav aria-label="بخش‌های حساب کاربری" className="relative bg-surface-container border border-outline-variant rounded-2xl p-1.5 shadow-sm overflow-hidden">
+          <div className="ay-rail flex items-center gap-1.5 overflow-x-auto snap-x snap-mandatory pb-0.5" role="tablist" aria-label="بخش‌های حساب کاربری">
             {accountNavGroups.map((group) => (
               <div key={group.title} className="contents">
-                <span aria-hidden="true" className="shrink-0 self-center px-1 font-label text-[11px] font-bold text-on-surface-variant whitespace-nowrap">{group.title}</span>
                 {group.items.map((item) => {
                   const active = activeTab === item.id;
                   return (
@@ -1292,15 +1280,12 @@ export function AccountPage() {
                       aria-selected={active}
                       aria-current={active ? 'page' : undefined}
                       onClick={() => { setActiveTab(item.id); setFeedback(null); setErrorMsg(null); }}
-                      className={`btn-press shrink-0 snap-start min-h-[52px] rounded-xl border-2 px-3 py-1.5 flex items-center gap-2 text-right whitespace-nowrap transition-colors ${active ? 'bg-primary text-on-primary border-primary shadow-md' : `bg-surface-container-low text-pearl hover:bg-primary/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${item.accent.split(' ').pop()}`}`}
+                      className={`btn-press shrink-0 snap-start min-h-[44px] rounded-full border px-2.5 py-1 flex items-center gap-1.5 text-right whitespace-nowrap transition-colors ${active ? 'bg-primary text-on-primary border-primary shadow-md' : `bg-surface-container-low text-pearl hover:bg-primary/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${item.accent.split(' ').pop()}`}`}
                     >
-                      <span className={`w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0 border ${active ? 'bg-white/20 text-on-primary border-white/30' : item.accent}`}>
-                        <AccountNavIcon name={item.icon} className="w-[18px] h-[18px]" />
+                      <span className={`w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 border ${active ? 'bg-white/20 text-on-primary border-white/30' : item.accent}`}>
+                        <AccountNavIcon name={item.icon} className="w-4 h-4" />
                       </span>
-                      <span className="min-w-0">
-                        <span className="block font-label text-label-md font-bold leading-tight">{item.label}</span>
-                        {item.value && <span className={`block font-label text-[11px] tabular-nums leading-tight mt-0.5 ${active ? 'text-on-primary/85' : 'text-on-surface-variant'}`}>{item.value}</span>}
-                      </span>
+                      <span className="font-label text-[13px] font-bold leading-none">{item.label}</span>
                     </button>
                   );
                 })}
@@ -1309,17 +1294,6 @@ export function AccountPage() {
           </div>
         </nav>
 
-        {currentAccountTab && (
-          <div className="flex items-center gap-2.5 px-1" aria-live="polite">
-            <span className={`w-9 h-9 rounded-xl inline-flex items-center justify-center border ${currentAccountTab.accent}`}>
-              <AccountNavIcon name={currentAccountTab.icon} className="w-5 h-5" />
-            </span>
-            <h2 className="font-headline text-title-md text-pearl">{currentAccountTab.label}</h2>
-            {currentAccountTab.value && (
-              <span className="px-2 py-0.5 rounded-full bg-primary/12 border border-primary/30 font-label text-label-sm text-primary tabular-nums">{currentAccountTab.value}</span>
-            )}
-          </div>
-        )}
 
         {loadingData && (
           <p role="status" aria-live="polite" className="self-start px-3 py-1.5 rounded-full bg-primary/12 border border-primary/35 font-label text-label-sm text-primary">
