@@ -197,6 +197,115 @@ async function verifySignedChallenge(
   return timingSafeEqualStr(sig, expected) ? { userId, jti, exp } : null;
 }
 
+// ---- Email one-time-code second factor ---------------------------------
+// The authenticator app stays the strongest method; the email code is an
+// additional method the account holder turns on explicitly. Codes are
+// hashed with a dedicated prefix, single-use, short-lived and rate
+// limited exactly like the other OTP flows.
+export function maskEmailFor2fa(email: string | null | undefined): string | null {
+  if (!email || !email.includes('@')) return null;
+  const [local, domain] = email.split('@');
+  const head = local.slice(0, 2);
+  return `${head}${'*'.repeat(Math.max(2, local.length - 2))}@${domain}`;
+}
+
+type TwoFactorUser = {
+  id: string;
+  email: string | null;
+  full_name: string;
+  totp_enabled: number;
+  otp_2fa_enabled?: number;
+};
+
+function twoFactorMethods(user: TwoFactorUser, emailOtpAlreadyUsed: boolean) {
+  return {
+    // A login that already proved the email inbox cannot use the same
+    // inbox as its "second" factor; the authenticator is then required.
+    totp: user.totp_enabled === 1,
+    emailOtp: user.otp_2fa_enabled === 1 && !emailOtpAlreadyUsed,
+  };
+}
+
+async function issueEmailOtp2fa(
+  c: AppContext,
+  user: TwoFactorUser,
+  kind: 'login' | 'enable'
+): Promise<{ sent: boolean; devOtpHint?: string; message?: string }> {
+  if (!user.email) return { sent: false, message: 'ایمیلی برای حساب ثبت نشده است.' };
+  const emailReady = isEmailOtpReady(c.env);
+  if (!emailReady && c.env.ENVIRONMENT === 'production') {
+    return { sent: false, message: 'سرویس ارسال ایمیل فعال نیست؛ از برنامه کدساز استفاده کنید.' };
+  }
+  const code = generateNumericOtp(6);
+  const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
+  const tokenHash = await hashWithPepper(`two_factor_otp:${kind}:${user.id}:${code}`, otpPepper);
+  const target = `2fa-${kind}:${user.email.trim().toLowerCase()}`;
+  const now = nowUtcIso();
+  await c.env.DB.batch([
+    c.env.DB.prepare(
+      `UPDATE auth_tokens SET used_at = ?
+       WHERE user_id = ? AND purpose = 'email_verify' AND target = ? AND used_at IS NULL`
+    ).bind(now, user.id, target),
+    c.env.DB.prepare(
+      `INSERT INTO auth_tokens (id, user_id, purpose, token_hash, target, expires_at)
+       VALUES (?, ?, 'email_verify', ?, ?, ?)`
+    ).bind(newUlid(), user.id, tokenHash, target, new Date(Date.now() + 10 * 60_000).toISOString()),
+  ]);
+  if (emailReady) {
+    const res = await sendOtpEmail(c.env, {
+      to: user.email,
+      recipientName: user.full_name,
+      code,
+      purpose: 'login',
+    });
+    if (!res.sent) return { sent: false, message: res.messageFa || 'ارسال کد ایمیل انجام نشد.' };
+  }
+  return {
+    sent: true,
+    devOtpHint: !emailReady && c.env.ENVIRONMENT !== 'production' ? code : undefined,
+  };
+}
+
+async function consumeEmailOtp2fa(
+  c: AppContext,
+  user: TwoFactorUser,
+  kind: 'login' | 'enable',
+  code: string
+): Promise<boolean> {
+  if (!user.email || !/^\d{6}$/.test(code)) return false;
+  const otpPepper = c.env.OTP_PEPPER || c.env.SESSION_PEPPER;
+  const tokenHash = await hashWithPepper(`two_factor_otp:${kind}:${user.id}:${code}`, otpPepper);
+  const target = `2fa-${kind}:${user.email.trim().toLowerCase()}`;
+  const row = await c.env.DB.prepare(
+    `SELECT id FROM auth_tokens
+     WHERE user_id = ? AND purpose = 'email_verify' AND target = ? AND token_hash = ?
+       AND used_at IS NULL AND expires_at > ?`
+  ).bind(user.id, target, tokenHash, nowUtcIso()).first<{ id: string }>();
+  if (!row) return false;
+  const upd = await c.env.DB.prepare(
+    `UPDATE auth_tokens SET used_at = ? WHERE id = ? AND used_at IS NULL`
+  ).bind(nowUtcIso(), row.id).run();
+  return (upd.meta?.changes ?? 0) === 1;
+}
+
+async function twoFactorChallengeResponse(
+  c: AppContext,
+  user: TwoFactorUser,
+  emailOtpAlreadyUsed: boolean
+) {
+  const methods = twoFactorMethods(user, emailOtpAlreadyUsed);
+  if (!methods.totp && !methods.emailOtp) return null;
+  const challengeToken = await createSignedChallenge(user.id, c.env.SESSION_PEPPER);
+  return c.json({
+    requires2FA: true,
+    challengeToken,
+    twoFactor: {
+      methods,
+      maskedEmail: methods.emailOtp ? maskEmailFor2fa(user.email) : null,
+    },
+  });
+}
+
 // Unambiguous alphabet (no 0/O/1/I) so users can type the code into the bot.
 const TELEGRAM_LINK_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -506,7 +615,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const emailFp = await piiFingerprint(c.env, 'email', email).catch(() => '');
     const user = await c.env.DB.prepare(
       `SELECT id, email, phone, full_name, role, salon_id, password_hash,
-              email_verified_at, totp_enabled, failed_login_count, locked_until
+              email_verified_at, totp_enabled, otp_2fa_enabled, failed_login_count, locked_until
        FROM users
        WHERE (email = ? OR email_fp = ?) AND is_active = 1 AND deleted_at IS NULL`
     )
@@ -521,6 +630,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         password_hash: string | null;
         email_verified_at: string | null;
         totp_enabled: number;
+        otp_2fa_enabled: number;
         failed_login_count: number;
         locked_until: string | null;
       }>();
@@ -591,13 +701,8 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       consentContext: 'login',
     });
 
-    if (user.totp_enabled === 1) {
-      const challengeToken = await createSignedChallenge(user.id, c.env.SESSION_PEPPER);
-      return c.json({
-        requires2FA: true,
-        challengeToken,
-      });
-    }
+    const challenge = await twoFactorChallengeResponse(c, user, false);
+    if (challenge) return challenge;
 
     await mergeGuestDataToUser(c, guestId, user.id);
     await createUserSession(c, { id: user.id, role: user.role }, { totpVerified: false });
@@ -644,7 +749,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     }
 
     const user = await c.env.DB.prepare(
-      `SELECT id, email, phone, full_name, role, salon_id, email_verified_at, totp_secret_enc, totp_enabled
+      `SELECT id, email, phone, full_name, role, salon_id, email_verified_at, totp_secret_enc, totp_enabled, otp_2fa_enabled
        FROM users WHERE id = ? AND is_active = 1 AND deleted_at IS NULL`
     )
       .bind(challenge.userId)
@@ -658,19 +763,27 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         email_verified_at: string | null;
         totp_secret_enc: string | null;
         totp_enabled: number;
+        otp_2fa_enabled: number;
       }>();
 
-    if (!user || !user.totp_enabled || !user.totp_secret_enc) {
+    if (!user || (user.totp_enabled !== 1 && user.otp_2fa_enabled !== 1)) {
       return c.json({ error: 'invalid_2fa', message: 'تأیید دو مرحله‌ای فعال نیست.' }, 400);
     }
 
     const userAllowed = await checkRateLimit(c, '2fa_login_user', user.id, 8, 600);
     if (!userAllowed) return c.json({ error: 'rate_limited', message: 'تلاش بیش از حد مجاز.' }, 429);
 
+    const method = String(body?.method ?? '');
+    let verified = false;
+    if (method === 'email_otp' && user.otp_2fa_enabled === 1) {
+      verified = await consumeEmailOtp2fa(c, user, 'login', normalizeDigits(code).replace(/\s+/g, ''));
+    }
     const encKey = c.env.TOTP_ENCRYPTION_KEY || c.env.SESSION_PEPPER;
-    const secretBase32 = await decryptSecret(user.totp_secret_enc, encKey);
-    const totpStep = await verifyTotpCodeStep(secretBase32, code);
-    let verified = totpStep !== null;
+    const secretBase32 = !verified && user.totp_enabled === 1 && user.totp_secret_enc
+      ? await decryptSecret(user.totp_secret_enc, encKey)
+      : null;
+    const totpStep = secretBase32 ? await verifyTotpCodeStep(secretBase32, code) : null;
+    verified = verified || totpStep !== null;
     if (verified && totpStep !== null) {
       // Burn the matched time-step: the same 6-digit code must not be
       // replayable within its ~90s validity window.
@@ -742,12 +855,67 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         full_name: user.full_name,
         role: user.role,
         salon_id: user.salon_id,
-        totp_enabled: true,
+        totp_enabled: user.totp_enabled === 1,
+        otp_2fa_enabled: user.otp_2fa_enabled === 1,
         email_verified_at: user.email_verified_at,
         permissions,
         salon_memberships,
       },
     });
+  });
+
+  router.post('/2fa/email-otp/request-login', async (c: AppContext) => {
+    const allowed = await checkRateLimit(c, '2fa_email_req_ip', getClientIp(c), 8, 600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تلاش بیش از حد مجاز.' }, 429);
+    const body = await readJsonBody(c);
+    const challenge = await verifySignedChallenge(String(body?.challengeToken ?? ''), c.env.SESSION_PEPPER);
+    if (!challenge) return c.json({ error: 'invalid_challenge', message: 'نشست تأیید دو مرحله‌ای منقضی شده است.' }, 401);
+    const userAllowed = await checkRateLimit(c, '2fa_email_req_user', challenge.userId, 3, 600);
+    if (!userAllowed) return c.json({ error: 'rate_limited', message: 'کد تازه کمی بعد قابل درخواست است.' }, 429);
+    const user = await c.env.DB.prepare(
+      `SELECT id, email, full_name, totp_enabled, otp_2fa_enabled FROM users WHERE id = ? AND is_active = 1 AND deleted_at IS NULL`
+    ).bind(challenge.userId).first<TwoFactorUser>();
+    if (!user || user.otp_2fa_enabled !== 1) {
+      return c.json({ error: 'invalid_2fa', message: 'کد ایمیل برای این حساب فعال نیست.' }, 400);
+    }
+    const sent = await issueEmailOtp2fa(c, user, 'login');
+    if (!sent.sent) return c.json({ error: 'email_send_failed', message: sent.message }, 502);
+    return c.json({ ok: true, maskedEmail: maskEmailFor2fa(user.email), devOtpHint: sent.devOtpHint });
+  });
+
+  router.post('/2fa/email-otp/request-enable', requireAuth(), async (c: AppContext) => {
+    const authUser = c.get('authUser')!;
+    const allowed = await checkRateLimit(c, '2fa_email_enable_req', authUser.id, 3, 600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'کد تازه کمی بعد قابل درخواست است.' }, 429);
+    if (!authUser.email || !authUser.email_verified_at) {
+      return c.json({ error: 'email_not_verified', message: 'اول ایمیل حساب را تأیید کنید، بعد کد ایمیل را فعال کنید.' }, 400);
+    }
+    const sent = await issueEmailOtp2fa(c, {
+      id: authUser.id, email: authUser.email, full_name: authUser.full_name,
+      totp_enabled: authUser.totp_enabled ? 1 : 0, otp_2fa_enabled: authUser.otp_2fa_enabled ? 1 : 0,
+    }, 'enable');
+    if (!sent.sent) return c.json({ error: 'email_send_failed', message: sent.message }, 502);
+    return c.json({ ok: true, maskedEmail: maskEmailFor2fa(authUser.email), devOtpHint: sent.devOtpHint });
+  });
+
+  router.post('/2fa/email-otp/enable', requireAuth(), async (c: AppContext) => {
+    const authUser = c.get('authUser')!;
+    const allowed = await checkRateLimit(c, '2fa_email_enable', authUser.id, 8, 600);
+    if (!allowed) return c.json({ error: 'rate_limited', message: 'تلاش بیش از حد مجاز.' }, 429);
+    const body = await readJsonBody(c);
+    const code = normalizeDigits(String(body?.code ?? '')).replace(/\s+/g, '');
+    const ok = await consumeEmailOtp2fa(c, {
+      id: authUser.id, email: authUser.email, full_name: authUser.full_name,
+      totp_enabled: authUser.totp_enabled ? 1 : 0, otp_2fa_enabled: 0,
+    }, 'enable', code);
+    if (!ok) return c.json({ error: 'invalid_code', message: 'کد ایمیل نادرست یا منقضی شده است.' }, 400);
+    const now = nowUtcIso();
+    await c.env.DB.batch([
+      c.env.DB.prepare(`UPDATE users SET otp_2fa_enabled = 1, updated_at = ? WHERE id = ?`).bind(now, authUser.id),
+      c.env.DB.prepare(`UPDATE sessions SET totp_verified = 1 WHERE id = ?`).bind(authUser.session_id),
+    ]);
+    await writeAuditLog(c, { actorUserId: authUser.id, actorRole: authUser.role, action: '2FA_EMAIL_OTP_ENABLED', targetType: 'users', targetId: authUser.id });
+    return c.json({ ok: true });
   });
 
   router.post('/2fa/setup', requireAuth(), async (c: AppContext) => {
@@ -844,10 +1012,10 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const password = String(body?.password ?? '');
     const code = normalizeDigits(String(body?.code ?? '')).replace(/\s+/g, '').toUpperCase();
     const row = await c.env.DB.prepare(
-      `SELECT password_hash, totp_secret_enc, totp_enabled FROM users WHERE id = ?`
+      `SELECT password_hash, totp_secret_enc, totp_enabled, otp_2fa_enabled, email, full_name FROM users WHERE id = ?`
     )
       .bind(user.id)
-      .first<{ password_hash: string | null; totp_secret_enc: string | null; totp_enabled: number }>();
+      .first<{ password_hash: string | null; totp_secret_enc: string | null; totp_enabled: number; otp_2fa_enabled: number; email: string | null; full_name: string }>();
 
     if (!row?.password_hash || !(await verifyPassword(password, row.password_hash, c.env.SESSION_PEPPER))) {
       return c.json({ error: 'invalid_password', message: 'رمز عبور فعلی نادرست است.' }, 401);
@@ -855,8 +1023,14 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
     // Disabling the second factor requires proving it: password alone is
     // not enough (a phished password + stolen session must not strip 2FA).
-    if (row.totp_enabled === 1) {
+    if (row.totp_enabled === 1 || row.otp_2fa_enabled === 1) {
       let codeOk = false;
+      if (row.otp_2fa_enabled === 1 && /^\d{6}$/.test(code)) {
+        codeOk = await consumeEmailOtp2fa(c, {
+          id: user.id, email: row.email, full_name: row.full_name,
+          totp_enabled: row.totp_enabled, otp_2fa_enabled: row.otp_2fa_enabled,
+        }, 'login', code);
+      }
       if (row.totp_secret_enc && /^\d{6}$/.test(code)) {
         const encKey = c.env.TOTP_ENCRYPTION_KEY || c.env.SESSION_PEPPER;
         const secret = await decryptSecret(row.totp_secret_enc, encKey);
@@ -889,7 +1063,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const now = nowUtcIso();
     await c.env.DB.batch([
       c.env.DB.prepare(
-        `UPDATE users SET totp_enabled = 0, totp_secret_enc = NULL, updated_at = ? WHERE id = ?`
+        `UPDATE users SET totp_enabled = 0, totp_secret_enc = NULL, otp_2fa_enabled = 0, updated_at = ? WHERE id = ?`
       ).bind(now, user.id),
       c.env.DB.prepare(`UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND id != ? AND revoked_at IS NULL`).bind(now, user.id, user.session_id),
       c.env.DB.prepare(`DELETE FROM totp_recovery_codes WHERE user_id = ?`).bind(user.id),
@@ -1046,7 +1220,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
     const user = await c.env.DB.prepare(
       `SELECT id, email, phone, full_name, role, salon_id, email_verified_at,
-              totp_enabled, failed_login_count, locked_until
+              totp_enabled, otp_2fa_enabled, failed_login_count, locked_until
        FROM users
        WHERE email = ? AND is_active = 1 AND deleted_at IS NULL`
     )
@@ -1060,6 +1234,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         salon_id: string | null;
         email_verified_at: string | null;
         totp_enabled: number;
+        otp_2fa_enabled: number;
         failed_login_count: number;
         locked_until: string | null;
       }>();
@@ -1137,16 +1312,11 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       consentContext: 'login',
     });
 
-    if (user.totp_enabled === 1) {
-      const challengeToken = await createSignedChallenge(user.id, c.env.SESSION_PEPPER);
-      return c.json({
-        requires2FA: true,
-        challengeToken,
-      });
-    }
+    const challenge = await twoFactorChallengeResponse(c, user, true);
+    if (challenge) return challenge;
 
     await mergeGuestDataToUser(c, guestId, user.id);
-    await createUserSession(c, { id: user.id, role: user.role }, { totpVerified: false });
+    await createUserSession(c, { id: user.id, role: user.role }, { totpVerified: user.otp_2fa_enabled === 1 });
     const [permissions, salon_memberships] = await Promise.all([
       getUserPermissions(c, user.id, user.role),
       getUserSalonMemberships(c.env.DB, user.id),
@@ -1943,7 +2113,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const stmts = [
       c.env.DB.prepare(
         `UPDATE users SET email = ?, phone = NULL, full_name = 'کاربر حذف‌شده',
-                password_hash = NULL, totp_secret_enc = NULL, totp_enabled = 0,
+                password_hash = NULL, totp_secret_enc = NULL, totp_enabled = 0, otp_2fa_enabled = 0,
                 google_sub = NULL, avatar_url = '', salon_id = NULL, is_active = 0,
                 email_verified_at = NULL, deleted_at = ?, updated_at = ?
           WHERE id = ?`
@@ -2057,6 +2227,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
             avatar_url: user.avatar_url ?? '',
             email_verified_at: user.email_verified_at,
             totp_enabled: user.totp_enabled,
+            otp_2fa_enabled: Boolean(user.otp_2fa_enabled),
             created_at: user.created_at ?? null,
             last_login_at: user.last_login_at ?? null,
             password_changed_at: user.password_changed_at ?? null,
@@ -2286,7 +2457,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
 
     let user = await c.env.DB.prepare(
       `SELECT id, email, phone, full_name, role, salon_id, email_verified_at,
-              totp_enabled, is_active, google_sub, password_hash
+              totp_enabled, otp_2fa_enabled, is_active, google_sub, password_hash
        FROM users
        WHERE deleted_at IS NULL AND (google_sub = ? OR LOWER(email) = ?)
        ORDER BY CASE WHEN google_sub = ? THEN 0 ELSE 1 END
@@ -2302,6 +2473,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         salon_id: string | null;
         email_verified_at: string | null;
         totp_enabled: number;
+        otp_2fa_enabled: number;
         is_active: number;
         google_sub: string | null;
         password_hash: string | null;
@@ -2353,14 +2525,8 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       }
 
       // Still enforce 2FA if enabled on this account!
-      if (user.totp_enabled === 1) {
-        const challengeToken = await createSignedChallenge(user.id, c.env.SESSION_PEPPER);
-        return c.json({
-          requires2FA: true,
-          challengeToken,
-          message: 'حساب شما دارای ورود دومرحله‌ای است؛ لطفاً کد تأیید ۶ رقمی را وارد کنید.',
-        });
-      }
+      const challenge = await twoFactorChallengeResponse(c, user, false);
+      if (challenge) return challenge;
     } else {
       // First-time account creation requires the consent tick;
       // existing Google users sign in without it.
@@ -2402,6 +2568,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         salon_id: null,
         email_verified_at: now,
         totp_enabled: 0,
+        otp_2fa_enabled: 0,
         is_active: 1,
         google_sub: googleIdentity.sub,
         password_hash: null,
@@ -2447,6 +2614,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
         salon_id: user.salon_id,
         email_verified_at: user.email_verified_at ?? now,
         totp_enabled: user.totp_enabled === 1,
+        otp_2fa_enabled: user.otp_2fa_enabled === 1,
         permissions,
         salon_memberships,
       },

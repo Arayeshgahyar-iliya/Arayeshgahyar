@@ -4,6 +4,7 @@ import { toFaDigits } from '../../data/mockData';
 import { formatJalaliDateTime, type AuthUser, type UserSessionItem } from '../../lib/api';
 import { formatCountdownFa, normalizeOtpDigits, type AccountTab } from './shared';
 import { SettingsGroup, SettingsRow } from '../dashboard/PanelSettings';
+import { OtpCodeInput } from '../OtpCodeInput';
 
 export interface AccountSecuritySectionProps {
   authUser: AuthUser;
@@ -69,6 +70,12 @@ export interface AccountSecuritySectionProps {
   handleStart2FA: () => Promise<void>;
   handleEnable2FA: (e: FormEvent) => Promise<void>;
   handleDisable2FA: (e: FormEvent) => Promise<void>;
+  emailOtp2faSent: boolean;
+  emailOtp2faCode: string;
+  setEmailOtp2faCode: Dispatch<SetStateAction<string>>;
+  devEmailOtp2faHint: string | null;
+  handleRequestEmailOtp2FA: () => Promise<void>;
+  handleEnableEmailOtp2FA: (e?: FormEvent, codeOverride?: string) => Promise<void>;
   loadTelegramLinkStatus: () => Promise<void>;
   handleCreateTelegramLinkCode: () => Promise<void>;
   handleCopyTelegramLinkCode: () => Promise<void>;
@@ -144,6 +151,12 @@ export function AccountSecuritySection({
   handleStart2FA,
   handleEnable2FA,
   handleDisable2FA,
+  emailOtp2faSent,
+  emailOtp2faCode,
+  setEmailOtp2faCode,
+  devEmailOtp2faHint,
+  handleRequestEmailOtp2FA,
+  handleEnableEmailOtp2FA,
   loadTelegramLinkStatus,
   handleCreateTelegramLinkCode,
   handleCopyTelegramLinkCode,
@@ -167,7 +180,7 @@ export function AccountSecuritySection({
                 <SettingsRow
                   label="ورود دو مرحله‌ای"
                   icon="phonelink_lock"
-                  value={authUser.totp_enabled ? 'فعال' : 'غیرفعال'}
+                  value={authUser.totp_enabled && authUser.otp_2fa_enabled ? 'برنامه و ایمیل' : authUser.totp_enabled ? 'برنامه کدساز' : authUser.otp_2fa_enabled ? 'کد ایمیل' : 'غیرفعال'}
                 />
                 <SettingsRow
                   label="اتصال تلگرام"
@@ -439,44 +452,28 @@ export function AccountSecuritySection({
               )}
             </div>
 
-            {/* Two-Factor Authentication */}
+            {/* Two-Factor Authentication: grouped methods, current value
+                on each row, danger action isolated at the bottom. */}
             <div className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-3">
               <h2 className="font-title text-title-md text-pearl">ورود دو مرحله‌ای</h2>
-              {authUser.totp_enabled ? (
-                <>
-                  <p className="font-label text-label-md text-[#32C48D]">
-                    ورود دو مرحله‌ای برای حساب شما فعال است.
-                  </p>
-                  <form onSubmit={handleDisable2FA} className="flex flex-col gap-2.5">
-                    <PasswordInput
-                      required
-                      autoComplete="current-password"
-                      value={disablePassword}
-                      onChange={(e) => setDisablePassword(e.target.value)}
-                      placeholder="رمز عبور فعلی خود را وارد کنید"
-                      inputClassName="min-h-[44px] rounded-xl"
-                    />
-                    <input
-                      required
-                      type="text"
-                      autoComplete="one-time-code"
-                      dir="ltr"
-                      value={disableCode}
-                      onChange={(e) => setDisableCode(e.target.value)}
-                      placeholder="کد برنامه کدساز یا کد بازیابی"
-                      aria-label="کد ورود دو مرحله‌ای یا کد بازیابی"
-                      className="min-h-[44px] px-3 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md tracking-widest focus:border-primary focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      disabled={twoFaBusy}
-                      className="btn-press self-start min-h-[44px] px-4 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm disabled:opacity-60"
-                    >
-                      {twoFaBusy ? 'در حال انجام...' : 'غیرفعال کردن ورود دو مرحله‌ای'}
-                    </button>
-                  </form>
-                </>
-              ) : totpSetupData ? (
+              <SettingsGroup title="روش‌های تأیید">
+                <SettingsRow
+                  label="برنامه کدساز"
+                  icon="phonelink_lock"
+                  value={authUser.totp_enabled ? 'فعال' : 'غیرفعال'}
+                  active={Boolean(authUser.totp_enabled)}
+                />
+                <SettingsRow
+                  label="کد ایمیل"
+                  icon="mail"
+                  value={authUser.otp_2fa_enabled ? 'فعال' : 'غیرفعال'}
+                  active={Boolean(authUser.otp_2fa_enabled)}
+                />
+              </SettingsGroup>
+              <p className="font-body text-body-sm text-on-surface-variant">
+                برنامه کدساز قوی‌ترین روش است؛ کد ایمیل روش دوم است و هنگام ورود می‌توانید هرکدام را انتخاب کنید.
+              </p>
+              {totpSetupData && (
                 <form onSubmit={handleEnable2FA} className="flex flex-col gap-3.5">
                   <p className="font-body text-body-sm text-on-surface-variant">
                     این کد تصویری را با برنامه کدساز دوعاملی روی گوشی (مانند گوگل آتنتیکیتر) اسکن کنید تا حساب شما خودکار اضافه شود:
@@ -567,21 +564,53 @@ export function AccountSecuritySection({
                   >
                     انصراف از راه‌اندازی
                   </button>
-                </form>
-              ) : (
-                <>
-                  <p className="font-body text-body-md text-on-surface-variant">
-                    برای امنیت بیشتر حساب کاربری، به‌ویژه در پنل‌های مدیریتی، ورود دو مرحله‌ای را فعال کنید.
-                  </p>
+                </form>)}
+              {!authUser.totp_enabled && !totpSetupData && (
+                <button
+                  type="button"
+                  disabled={twoFaBusy}
+                  onClick={() => void handleStart2FA()}
+                  className="btn-press self-start min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
+                >
+                  {twoFaBusy ? 'در حال آماده‌سازی…' : 'فعال‌کردن برنامه کدساز'}
+                </button>
+              )}
+              {!authUser.otp_2fa_enabled && (
+                emailOtp2faSent ? (
+                  <form onSubmit={handleEnableEmailOtp2FA} className="flex flex-col gap-2.5">
+                    <label htmlFor="email-otp-2fa-code" className="font-label text-label-sm text-on-surface">
+                      کد ۶ رقمی ارسال‌شده به ایمیل حساب
+                    </label>
+                    {devEmailOtp2faHint && (
+                      <p className="font-label text-label-md text-primary tabular-nums">
+                        کد آزمایشی محیط توسعه: <strong dir="ltr">{devEmailOtp2faHint}</strong>
+                      </p>
+                    )}
+                    <OtpCodeInput
+                      id="email-otp-2fa-code"
+                      value={emailOtp2faCode}
+                      disabled={twoFaBusy}
+                      onChange={setEmailOtp2faCode}
+                      onComplete={(code) => void handleEnableEmailOtp2FA(undefined, code)}
+                    />
+                    <button
+                      type="submit"
+                      disabled={twoFaBusy || emailOtp2faCode.length !== 6}
+                      className="btn-press self-start min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
+                    >
+                      {twoFaBusy ? 'در حال فعال‌کردن…' : 'فعال‌کردن کد ایمیل'}
+                    </button>
+                  </form>
+                ) : (
                   <button
                     type="button"
                     disabled={twoFaBusy}
-                    onClick={() => void handleStart2FA()}
-                    className="btn-press self-start min-h-[44px] px-5 rounded-xl bg-primary text-on-primary font-label text-label-md disabled:opacity-60"
+                    onClick={() => void handleRequestEmailOtp2FA()}
+                    className="btn-press self-start min-h-[44px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md disabled:opacity-60"
                   >
-                    {twoFaBusy ? 'در حال آماده‌سازی...' : 'فعال‌سازی ورود دو مرحله‌ای'}
+                    {twoFaBusy ? 'در حال ارسال کد…' : 'ارسال کد و فعال‌کردن کد ایمیل'}
                   </button>
-                </>
+                )
               )}
               {recoveryCodes && (
                 <div className="p-3 rounded-xl bg-primary/10 border border-primary/40 flex flex-col gap-2">
@@ -594,6 +623,47 @@ export function AccountSecuritySection({
                     ))}
                   </div>
                 </div>
+              )}
+              {(authUser.totp_enabled || authUser.otp_2fa_enabled) && (
+                <form onSubmit={handleDisable2FA} className="flex flex-col gap-2.5 border-t border-outline-variant pt-3">
+                  <p className="font-label text-label-md text-error">غیرفعال‌کردن هر دو روش</p>
+                  <PasswordInput
+                    required
+                    autoComplete="current-password"
+                    value={disablePassword}
+                    onChange={(e) => setDisablePassword(e.target.value)}
+                    placeholder="رمز عبور فعلی خود را وارد کنید"
+                    inputClassName="min-h-[44px] rounded-xl"
+                  />
+                  <input
+                    required
+                    type="text"
+                    name="one-time-code" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+                    dir="ltr"
+                    value={disableCode}
+                    onChange={(e) => setDisableCode(e.target.value)}
+                    placeholder="کد برنامه، کد ایمیل یا کد بازیابی"
+                    aria-label="کد ورود دو مرحله‌ای یا کد بازیابی"
+                    className="min-h-[44px] px-3 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md tracking-widest focus:border-primary focus:outline-none"
+                  />
+                  {authUser.otp_2fa_enabled && (
+                    <button
+                      type="button"
+                      disabled={twoFaBusy}
+                      onClick={() => void handleRequestEmailOtp2FA()}
+                      className="self-start font-label text-label-md text-primary hover:underline disabled:opacity-60"
+                    >
+                      ارسال کد ایمیل برای غیرفعال‌کردن
+                    </button>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={twoFaBusy}
+                    className="btn-press self-start min-h-[44px] px-4 rounded-xl bg-error/15 border border-error/40 text-error font-label text-label-sm disabled:opacity-60"
+                  >
+                    {twoFaBusy ? 'در حال انجام…' : 'غیرفعال‌کردن ورود دو مرحله‌ای'}
+                  </button>
+                </form>
               )}
             </div>
 
@@ -663,7 +733,7 @@ export function AccountSecuritySection({
                       value={telegramConfirmCode}
                       onChange={(e) => setTelegramConfirmCode(e.target.value)}
                       placeholder="ABCD2345"
-                      autoComplete="one-time-code"
+                      name="one-time-code" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false}
                       className="ay-input min-h-[44px] flex-1 text-left uppercase"
                     />
                     <button

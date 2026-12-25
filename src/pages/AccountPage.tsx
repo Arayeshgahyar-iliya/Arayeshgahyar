@@ -180,6 +180,9 @@ export function AccountPage() {
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const [disablePassword, setDisablePassword] = useState('');
   const [disableCode, setDisableCode] = useState('');
+  const [emailOtp2faSent, setEmailOtp2faSent] = useState(false);
+  const [emailOtp2faCode, setEmailOtp2faCode] = useState('');
+  const [devEmailOtp2faHint, setDevEmailOtp2faHint] = useState<string | null>(null);
   const [deletePassword, setDeletePassword] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
 
@@ -786,6 +789,48 @@ export function AccountPage() {
       await refreshAuth();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'تأیید کد انجام نشد.');
+    } finally {
+      setTwoFaBusy(false);
+    }
+  };
+
+  const handleRequestEmailOtp2FA = async () => {
+    if (twoFaBusy) return;
+    setErrorMsg(null);
+    setTwoFaBusy(true);
+    try {
+      const res = await apiFetch<{ ok: boolean; maskedEmail?: string | null; devOtpHint?: string }>(
+        '/api/v1/auth/2fa/email-otp/request-enable',
+        { method: 'POST' }
+      );
+      setEmailOtp2faSent(true);
+      setEmailOtp2faCode('');
+      setDevEmailOtp2faHint(res.devOtpHint || null);
+      setFeedback(`کد فعال‌سازی به ${res.maskedEmail ?? 'ایمیل حساب'} ارسال شد.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ارسال کد فعال‌سازی انجام نشد.');
+    } finally {
+      setTwoFaBusy(false);
+    }
+  };
+
+  const handleEnableEmailOtp2FA = async (e?: React.FormEvent, codeOverride?: string) => {
+    e?.preventDefault();
+    if (twoFaBusy) return;
+    setErrorMsg(null);
+    setTwoFaBusy(true);
+    try {
+      await apiFetch('/api/v1/auth/2fa/email-otp/enable', {
+        method: 'POST',
+        body: JSON.stringify({ code: normalizeOtpDigits(codeOverride ?? emailOtp2faCode) }),
+      });
+      setEmailOtp2faSent(false);
+      setEmailOtp2faCode('');
+      setDevEmailOtp2faHint(null);
+      setFeedback('کد ایمیل برای ورود دو مرحله‌ای فعال شد.');
+      await refreshAuth();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'کد ایمیل نادرست یا منقضی شده است.');
     } finally {
       setTwoFaBusy(false);
     }
@@ -1480,6 +1525,12 @@ export function AccountPage() {
             handleStart2FA={handleStart2FA}
             handleEnable2FA={handleEnable2FA}
             handleDisable2FA={handleDisable2FA}
+            emailOtp2faSent={emailOtp2faSent}
+            emailOtp2faCode={emailOtp2faCode}
+            setEmailOtp2faCode={setEmailOtp2faCode}
+            devEmailOtp2faHint={devEmailOtp2faHint}
+            handleRequestEmailOtp2FA={handleRequestEmailOtp2FA}
+            handleEnableEmailOtp2FA={handleEnableEmailOtp2FA}
             loadTelegramLinkStatus={loadTelegramLinkStatus}
             handleCreateTelegramLinkCode={handleCreateTelegramLinkCode}
             handleCopyTelegramLinkCode={handleCopyTelegramLinkCode}

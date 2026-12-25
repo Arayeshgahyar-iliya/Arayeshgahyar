@@ -95,6 +95,7 @@ export interface AuthUser {
   avatar_url?: string;
   email_verified_at: string | null;
   totp_enabled: boolean;
+  otp_2fa_enabled?: boolean;
   created_at?: string;
   last_login_at?: string | null;
   password_changed_at?: string | null;

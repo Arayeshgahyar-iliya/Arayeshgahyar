@@ -17,6 +17,7 @@ import { resolveSiteLogo } from '../lib/telegram';
 
 type ViewMode = 'signin' | 'register' | 'forgot' | 'guest';
 type SignInMethod = 'password' | 'otp';
+type TwoFactorInfo = { methods: { totp: boolean; emailOtp: boolean }; maskedEmail: string | null };
 
 const ROLE_LABEL_FA: Record<UserRole, string> = {
   owner: 'مالک پلتفرم',
@@ -81,6 +82,11 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
   const [emailOtpCode, setEmailOtpCode] = useState('');
   const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
+  const [twoFactor, setTwoFactor] = useState<TwoFactorInfo | null>(null);
+  const [twoFaMethod, setTwoFaMethod] = useState<'totp' | 'email_otp'>('totp');
+  const [twoFaEmailSent, setTwoFaEmailSent] = useState(false);
+  const [useRecoveryCode, setUseRecoveryCode] = useState(false);
+  const [resendIn, setResendIn] = useState(0);
   const [totpCode, setTotpCode] = useState('');
 
   // Forgot password recovery state
@@ -109,6 +115,21 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
   useEffect(() => {
     void preloadTurnstileScript().catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (resendIn <= 0) return;
+    const t = window.setTimeout(() => setResendIn((v) => Math.max(0, v - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [resendIn]);
+
+  const startTwoFactor = (token: string, info?: TwoFactorInfo) => {
+    setChallengeToken(token);
+    setTwoFactor(info ?? { methods: { totp: true, emailOtp: false }, maskedEmail: null });
+    setTwoFaMethod(info && !info.methods.totp && info.methods.emailOtp ? 'email_otp' : 'totp');
+    setTwoFaEmailSent(false);
+    setUseRecoveryCode(false);
+    setTotpCode('');
+  };
 
   useEffect(() => {
     const modeParam = searchParams.get('mode');
@@ -167,10 +188,10 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
     navigateAfterAuth(user);
   };
 
-  const handleGoogleRequires2FA = (token: string, message?: string) => {
+  const handleGoogleRequires2FA = (token: string, message?: string, info?: TwoFactorInfo) => {
     setErrorMsg(null);
-    setInfoMsg(message || 'حساب شما دارای ورود دومرحله‌ای است؛ کد ۶ رقمی را وارد کنید.');
-    setChallengeToken(token);
+    setInfoMsg(message || 'حساب شما دارای ورود دو مرحله‌ای است؛ روش تأیید را انتخاب کنید.');
+    startTwoFactor(token, info);
   };
 
   const handleBootstrapOwner = async (e: React.FormEvent) => {
@@ -218,6 +239,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
       const res = await apiFetch<{
         requires2FA?: boolean;
         challengeToken?: string;
+        twoFactor?: TwoFactorInfo;
         user?: AuthUser;
       }>('/api/v1/auth/login', {
         method: 'POST',
@@ -231,7 +253,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
       });
 
       if (res.requires2FA && res.challengeToken) {
-        setChallengeToken(res.challengeToken);
+        startTwoFactor(res.challengeToken, res.twoFactor);
         return;
       }
 
@@ -271,6 +293,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
         }),
       });
       setOtpSent(true);
+      setResendIn(60);
       setEmailOtpCode('');
       setDevOtpHint(res.devOtpHint || null);
       setInfoMsg(res.message || 'کد ورود ۶ رقمی به ایمیل شما ارسال شد.');
@@ -292,6 +315,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
       const res = await apiFetch<{
         requires2FA?: boolean;
         challengeToken?: string;
+        twoFactor?: TwoFactorInfo;
         user?: AuthUser;
       }>('/api/v1/auth/email-otp/verify', {
         method: 'POST',
@@ -304,7 +328,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
       });
 
       if (res.requires2FA && res.challengeToken) {
-        setChallengeToken(res.challengeToken);
+        startTwoFactor(res.challengeToken, res.twoFactor);
         return;
       }
 
@@ -323,9 +347,31 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
     }
   };
 
-  const handleVerify2FA = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!challengeToken) return;
+  const handleRequest2faEmailCode = async () => {
+    if (!challengeToken || loading) return;
+    setErrorMsg(null);
+    setLoading(true);
+    try {
+      const res = await apiFetch<{ ok: boolean; maskedEmail?: string | null; devOtpHint?: string }>(
+        '/api/v1/auth/2fa/email-otp/request-login',
+        { method: 'POST', body: JSON.stringify({ challengeToken }) }
+      );
+      setTwoFaEmailSent(true);
+      setTotpCode('');
+      setResendIn(60);
+      setInfoMsg(res.devOtpHint
+        ? `کد آزمایشی محیط توسعه: ${res.devOtpHint}`
+        : `کد ۶ رقمی به ${res.maskedEmail ?? 'ایمیل حساب'} ارسال شد؛ هرزنامه را هم ببینید.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ارسال کد ایمیل انجام نشد.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerify2FA = async (e?: React.FormEvent, codeOverride?: string) => {
+    e?.preventDefault();
+    if (!challengeToken || loading) return;
     setErrorMsg(null);
     setLoading(true);
     try {
@@ -333,7 +379,8 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
         method: 'POST',
         body: JSON.stringify({
           challengeToken,
-          code: totpCode.trim(),
+          code: (codeOverride ?? totpCode).trim(),
+          method: useRecoveryCode ? 'recovery' : twoFaMethod,
         }),
       });
       await saveCookieConsent({
@@ -535,7 +582,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
           : 'ورود سریع مهمان';
 
   const subtitleText = challengeToken
-    ? 'کد برنامه تأیید هویت را وارد کنید.'
+    ? 'روش تأیید را انتخاب کنید و کد ۶ رقمی را وارد کنید.'
     : viewMode === 'forgot'
       ? 'کد تأیید به ایمیل حساب ارسال می‌شود.'
       : viewMode === 'guest'
@@ -693,7 +740,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                   className="ay-auth-logo"
                 />
               )}
-              <div className="flex flex-col items-center gap-1">
+              <div className="flex flex-col items-center lg:items-start gap-1">
                 <h1 className="ay-auth-title">{headingText}</h1>
                 {subtitleText && <p className="ay-auth-subtitle">{subtitleText}</p>}
               </div>
@@ -709,37 +756,103 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
 
             {challengeToken ? (
               <form onSubmit={handleVerify2FA} className="flex flex-col gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="login-2fa-code" className="font-label text-label-md text-on-surface">
-                    کد ۶ رقمی یا کد پشتیبان حساب
-                  </label>
-                  <input
-                    id="login-2fa-code"
-                    type="text"
-                    required
-                    dir="ltr"
-                    autoComplete="one-time-code"
-                    value={totpCode}
-                    onChange={(e) => setTotpCode(e.target.value)}
-                    placeholder="123456"
-                    className="min-h-[48px] px-4 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-title-md tracking-widest tabular-nums focus:border-primary focus:outline-none"
-                  />
-                </div>
+                <SettingsGroup title="روش تأیید">
+                  {twoFactor?.methods.totp !== false && (
+                    <SettingsRow
+                      label="برنامه کدساز"
+                      icon="phonelink_lock"
+                      value={twoFaMethod === 'totp' ? 'انتخاب‌شده' : 'کد ۶ رقمی'}
+                      active={twoFaMethod === 'totp'}
+                      onClick={() => { setTwoFaMethod('totp'); setTotpCode(''); setErrorMsg(null); }}
+                    />
+                  )}
+                  {twoFactor?.methods.emailOtp && (
+                    <SettingsRow
+                      label="کد ایمیل"
+                      icon="mail"
+                      value={twoFactor.maskedEmail ?? 'ایمیل حساب'}
+                      active={twoFaMethod === 'email_otp'}
+                      onClick={() => { setTwoFaMethod('email_otp'); setTotpCode(''); setErrorMsg(null); }}
+                    />
+                  )}
+                </SettingsGroup>
+
+                {twoFaMethod === 'email_otp' && !twoFaEmailSent ? (
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => void handleRequest2faEmailCode()}
+                    className="btn-cta-primary btn-press min-h-[48px] px-6 rounded-xl font-label text-label-lg disabled:opacity-60"
+                  >
+                    {loading ? 'در حال ارسال کد…' : `ارسال کد به ${twoFactor?.maskedEmail ?? 'ایمیل حساب'}`}
+                  </button>
+                ) : (
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="login-2fa-code" className="font-label text-label-md text-on-surface">
+                      {twoFaMethod === 'email_otp' ? 'کد ۶ رقمی ایمیل' : 'کد ۶ رقمی برنامه یا کد پشتیبان'}
+                    </label>
+                    {useRecoveryCode ? (
+                      <input
+                        id="login-2fa-code"
+                        type="text"
+                        required
+                        dir="ltr"
+                        name="one-time-code" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+                        value={totpCode}
+                        onChange={(e) => setTotpCode(e.target.value)}
+                        placeholder="کد پشتیبان"
+                        className="min-h-[48px] px-4 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-title-md tracking-widest focus:border-primary focus:outline-none"
+                      />
+                    ) : (
+                    <OtpCodeInput
+                      id="login-2fa-code"
+                      value={totpCode}
+                      disabled={loading}
+                      state={errorMsg ? 'error' : 'idle'}
+                      onChange={(v) => { setTotpCode(v); if (errorMsg) setErrorMsg(null); }}
+                      onComplete={(code) => void handleVerify2FA(undefined, code)}
+                    />
+                    )}
+                    <p className="font-label text-label-sm text-on-surface-variant text-center">
+                      {useRecoveryCode ? 'کد پشتیبان یک‌بارمصرف است.' : 'با رقم ششم خودکار بررسی می‌شود.'}
+                    </p>
+                    {twoFaMethod === 'totp' && (
+                      <button
+                        type="button"
+                        onClick={() => { setUseRecoveryCode((v) => !v); setTotpCode(''); setErrorMsg(null); }}
+                        className="self-center font-label text-label-md text-primary hover:underline"
+                      >
+                        {useRecoveryCode ? 'استفاده از کد برنامه کدساز' : 'کد پشتیبان دارم'}
+                      </button>
+                    )}
+                    {twoFaMethod === 'email_otp' && (
+                      <button
+                        type="button"
+                        disabled={loading || resendIn > 0}
+                        onClick={() => void handleRequest2faEmailCode()}
+                        className="self-center font-label text-label-md text-primary hover:underline disabled:text-on-surface-variant disabled:no-underline"
+                      >
+                        {resendIn > 0 ? `ارسال دوباره کد تا ${resendIn} ثانیه دیگر` : 'ارسال دوباره کد به ایمیل'}
+                      </button>
+                    )}
+                  </div>
+                )}
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
                     onClick={() => {
                       setChallengeToken(null);
+                      setTwoFactor(null);
                       setTotpCode('');
                       setErrorMsg(null);
                     }}
                     className="btn-press min-h-[46px] px-5 rounded-xl bg-surface-container-low border border-outline text-pearl font-label text-label-md"
                   >
-                    بازگشت
+                    بازگشت به ورود
                   </button>
                   <button
                     type="submit"
-                    disabled={loading}
+                    disabled={loading || (twoFaMethod === 'email_otp' && !twoFaEmailSent)}
                     className="btn-press flex-1 min-h-[46px] rounded-xl bg-primary text-on-primary font-label text-label-lg disabled:opacity-60"
                   >
                     {loading ? 'در حال بررسی کد…' : 'تأیید کد و ورود به حساب'}
@@ -909,9 +1022,11 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                   </form>
                 ) : (
                   <form onSubmit={handleVerifyEmailOtp} className="flex flex-col gap-3">
-                    <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface-variant">
-                      کد برای <strong dir="ltr" className="text-pearl">{loginEmail}</strong> ارسال شد؛ هرزنامه را هم ببینید.
-                    </div>
+                    <SettingsGroup title="کد ورود ایمیل">
+                      <SettingsRow label="ایمیل مقصد" icon="mail" value={<span dir="ltr">{loginEmail}</span>} />
+                      <SettingsRow label="اعتبار کد" icon="schedule" value="۱۰ دقیقه" />
+                    </SettingsGroup>
+                    <p className="font-label text-label-sm text-on-surface-variant text-center">هرزنامه را هم ببینید.</p>
                     {devOtpHint && (
                       <div className="p-2.5 rounded-xl bg-primary/10 border border-primary/40 text-primary font-label text-label-md tabular-nums">
                         کد آزمایشی محیط توسعه: <strong dir="ltr">{devOtpHint}</strong>
@@ -922,9 +1037,25 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                         کد ۶ رقمی
                       </label>
                       <OtpCodeInput id="otp-login-code" value={emailOtpCode} disabled={loading}
-                        onChange={setEmailOtpCode}
+                        state={errorMsg ? 'error' : 'idle'}
+                        onChange={(v) => { setEmailOtpCode(v); if (errorMsg) setErrorMsg(null); }}
                         onComplete={(code) => void handleVerifyEmailOtp(undefined, code)} />
                       <p className="font-label text-label-sm text-on-surface-variant text-center">با رقم ششم خودکار بررسی می‌شود.</p>
+                      <button
+                        type="button"
+                        disabled={loading || resendIn > 0}
+                        onClick={() => {
+                          setOtpSent(false);
+                          setEmailOtpCode('');
+                          setDevOtpHint(null);
+                          setErrorMsg(null);
+                          setInfoMsg(null);
+                          setBotResetKey((k) => k + 1);
+                        }}
+                        className="self-center font-label text-label-md text-primary hover:underline disabled:text-on-surface-variant disabled:no-underline"
+                      >
+                        {resendIn > 0 ? `ارسال دوباره کد تا ${resendIn} ثانیه دیگر` : 'ارسال دوباره کد به ایمیل'}
+                      </button>
                     </div>
                     <div className="flex items-center gap-3">
                       <button
@@ -1013,7 +1144,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                       maxLength={6}
                       required
                       dir="ltr"
-                      autoComplete="one-time-code"
+                      name="one-time-code" autoComplete="one-time-code" autoCapitalize="off" autoCorrect="off" spellCheck={false}
                       value={resetCode}
                       onChange={(e) => setResetCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
                       placeholder="123456"

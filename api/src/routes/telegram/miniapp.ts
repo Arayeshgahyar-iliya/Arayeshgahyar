@@ -69,10 +69,10 @@ export function registerMiniAppRoutes(router: TelegramRouter) {
          username = excluded.username, first_name = excluded.first_name, updated_at = excluded.updated_at`
     ).bind(newUlid(), tg.id, tg.id, tg.username, tg.firstName || null, now, now).run();
     const row = await c.env.DB.prepare(
-      `SELECT tu.linked_user_id, tu.is_blocked, u.role, u.totp_enabled, u.full_name
+      `SELECT tu.linked_user_id, tu.is_blocked, u.role, u.totp_enabled, u.otp_2fa_enabled, u.full_name
          FROM telegram_users tu LEFT JOIN users u ON u.id = tu.linked_user_id AND u.deleted_at IS NULL
         WHERE tu.telegram_user_id = ?`
-    ).bind(tg.id).first<{ linked_user_id: string | null; is_blocked: number; role: string | null; totp_enabled: number | null; full_name: string | null }>();
+    ).bind(tg.id).first<{ linked_user_id: string | null; is_blocked: number; role: string | null; totp_enabled: number | null; otp_2fa_enabled: number | null; full_name: string | null }>();
     if (row?.is_blocked) return c.json({ error: 'blocked' }, 403);
     // Same mandatory real channel membership as the bot; the mini-app is
     // not a side door around the gate. Owner bypasses inside the check.
@@ -94,7 +94,7 @@ export function registerMiniAppRoutes(router: TelegramRouter) {
     let sessionReason: string | null = null;
     if (row?.linked_user_id && row.role) {
       if (row.role !== 'customer') sessionReason = 'privileged_role';
-      else if (row.totp_enabled === 1) sessionReason = 'totp_required';
+      else if (row.totp_enabled === 1 || row.otp_2fa_enabled === 1) sessionReason = 'totp_required';
       else {
         await createUserSession(c, { id: row.linked_user_id, role: 'customer' });
         sessionCreated = true;
