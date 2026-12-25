@@ -52,13 +52,14 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PHONE_RE = /^09\d{9}$/;
 const COMMON_PASSWORDS = ['123456','12345678','password','qwerty','111111','000000','abc123','123123'];
 /** Server-side password rule (browser check can be bypassed): under 6
- * characters or any space is always rejected; new passwords also need
- * the role minimum and must not be common/sequential/repeated. */
+ * characters or any space is always rejected; anything longer is
+ * accepted even when weak, except common/sequential/repeated ones.
+ * Owner/admin passwords keep a higher minimum. */
 function passwordProblem(password: string, minLength: number): string | null {
   if (/\s/.test(password)) return 'رمز عبور نباید فاصله داشته باشد؛ فاصله‌ها را حذف کنید.';
   if (password.length < 6) return 'رمز عبور کمتر از ۶ کاراکتر است و پذیرفته نمی‌شود.';
   if (password.length < minLength || password.length > 128) {
-    return `رمز عبور باید حداقل ${minLength === 10 ? '۱۰' : '۸'} کاراکتر باشد.`;
+    return `رمز عبور باید حداقل ${minLength === 10 ? '۱۰' : '۶'} کاراکتر باشد.`;
   }
   const lower = password.toLowerCase();
   if (COMMON_PASSWORDS.includes(lower) || /^(.)\1+$/.test(password) || '0123456789'.includes(password)) {
@@ -380,7 +381,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     if (!EMAIL_RE.test(email) || email.length > 254) {
       return c.json({ error: 'invalid_email', message: 'ایمیل معتبر وارد کنید.' }, 400);
     }
-    const regPwProblem = passwordProblem(password, 8);
+    const regPwProblem = passwordProblem(password, 6);
     if (regPwProblem) {
       return c.json({ error: 'invalid_password', message: regPwProblem }, 400);
     }
@@ -1488,7 +1489,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
       );
     }
 
-    const minLen = user.role === 'owner' || user.role === 'admin' ? 10 : 8;
+    const minLen = user.role === 'owner' || user.role === 'admin' ? 10 : 6;
     const resetPwProblem = passwordProblem(newPassword, minLen);
     if (resetPwProblem) {
       return c.json({ error: 'invalid_password', message: resetPwProblem }, 400);
@@ -1681,7 +1682,7 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     const newPassword = String(body?.new_password ?? '');
     const now = nowUtcIso();
 
-    const minLen = user.role === 'owner' || user.role === 'admin' ? 10 : 8;
+    const minLen = user.role === 'owner' || user.role === 'admin' ? 10 : 6;
     const resetPwProblem = passwordProblem(newPassword, minLen);
     if (resetPwProblem) {
       return c.json({ error: 'invalid_password', message: resetPwProblem }, 400);

@@ -57,12 +57,11 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
   const returnTo = (location.state as { from?: string } | null)?.from || safeNextParam;
   const queryMode = searchParams.get('mode');
   const resolvedInitialView: ViewMode =
-    queryMode === 'forgot' || queryMode === 'guest' || queryMode === 'signin'
+    queryMode === 'forgot' || queryMode === 'guest' || queryMode === 'signin' || queryMode === 'register'
       ? queryMode
       : initialView;
 
-  const [viewMode, setViewMode] = useState<ViewMode>(resolvedInitialView === 'register' ? 'signin' : resolvedInitialView);
-  const [showRegisterFields, setShowRegisterFields] = useState(false);
+  const [viewMode, setViewMode] = useState<ViewMode>(resolvedInitialView);
   const [signInMethod, setSignInMethod] = useState<SignInMethod>('password');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -102,7 +101,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
   const [guestPhone, setGuestPhone] = useState('');
 
   // Mandatory legal consent + anti-bot state
-  const [acceptedPolicies, setAcceptedPolicies] = useState(() => Boolean(cookieConsent?.accepted));
+  const [acceptedPolicies, setAcceptedPolicies] = useState(false);
   const [botPayload, setBotPayload] = useState<BotProtectionPayload>({});
   const [botResetKey, setBotResetKey] = useState(0);
 
@@ -113,19 +112,13 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
   useEffect(() => {
     const modeParam = searchParams.get('mode');
     const targetView: ViewMode =
-      modeParam === 'forgot' || modeParam === 'guest' || modeParam === 'signin'
+      modeParam === 'forgot' || modeParam === 'guest' || modeParam === 'signin' || modeParam === 'register'
         ? modeParam
         : initialView;
-    setViewMode(targetView === 'register' ? 'signin' : targetView);
+    setViewMode(targetView);
     setErrorMsg(null);
     setInfoMsg(null);
   }, [initialView, searchParams, location.pathname]);
-
-  useEffect(() => {
-    if (cookieConsent?.accepted) {
-      setAcceptedPolicies(true);
-    }
-  }, [cookieConsent?.accepted]);
 
   const switchView = (next: ViewMode) => {
     setViewMode(next);
@@ -161,7 +154,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
 
   const ensurePolicyChecked = () => {
     if (!acceptedPolicies) {
-      setErrorMsg('برای ادامه، تیک مطالعه و پذیرش قوانین استفاده و حریم خصوصی را فعال کنید.');
+      setErrorMsg('برای ساخت حساب، پذیرش شرایط استفاده و حریم خصوصی لازم است.');
       return false;
     }
     return true;
@@ -219,7 +212,6 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
       setErrorMsg('رمز عبور کمتر از ۶ کاراکتر یا دارای فاصله پذیرفته نمی‌شود.');
       return;
     }
-    if (!ensurePolicyChecked()) return;
     setLoading(true);
     try {
       const res = await apiFetch<{
@@ -251,35 +243,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
         navigateAfterAuth(res.user);
       }
     } catch (err) {
-      // Unified flow: no account yet + name/phone completed = register
-      // with the same email and password, in this one form.
-      if (showRegisterFields && regName.trim() && regPhone.trim()) {
-        const pw = assessPassword(loginPassword, 8);
-        if (!pw.valid) { setErrorMsg(pw.message); setLoading(false); return; }
-        try {
-          const res = await apiFetch<{ user: AuthUser }>('/api/v1/auth/register', {
-            method: 'POST',
-            body: JSON.stringify({
-              full_name: regName.trim(), phone: regPhone.trim(),
-              email: loginEmail.trim(), password: loginPassword,
-              accept_policies: true,
-              cookies_preferences: cookieConsent?.cookiesPreferences ?? true,
-              ...botPayload,
-            }),
-          });
-          await refreshAuth();
-          navigateAfterAuth(res.user);
-          return;
-        } catch (regErr) {
-          setBotResetKey((k) => k + 1);
-          setErrorMsg(regErr instanceof Error ? regErr.message : 'ثبت‌نام انجام نشد.');
-          setLoading(false);
-          return;
-        }
-      }
-      setShowRegisterFields(true);
       setBotResetKey((k) => k + 1);
-      setInfoMsg('اگر حساب ندارید، نام و موبایل را کامل کنید و دوباره «ادامه» را بزنید تا حسابتان ساخته شود.');
       setErrorMsg(err instanceof Error ? err.message : 'ورود با خطا مواجه شد.');
     } finally {
       setLoading(false);
@@ -290,7 +254,6 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
     e.preventDefault();
     setErrorMsg(null);
     setInfoMsg(null);
-    if (!ensurePolicyChecked()) return;
     setLoading(true);
     try {
       const res = await apiFetch<{
@@ -323,7 +286,6 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
     if (loading) return;
     setErrorMsg(null);
     setInfoMsg(null);
-    if (!ensurePolicyChecked()) return;
     setLoading(true);
     try {
       const res = await apiFetch<{
@@ -419,7 +381,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
     e.preventDefault();
     setErrorMsg(null);
     setInfoMsg(null);
-    const resetPw = assessPassword(resetNewPassword, 8);
+    const resetPw = assessPassword(resetNewPassword, 6);
     if (!resetPw.valid) { setErrorMsg(resetPw.message); return; }
     if (resetNewPassword !== resetConfirmPassword) {
       setErrorMsg('رمز عبور جدید و تکرار آن یکسان نیستند.');
@@ -457,7 +419,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
     e.preventDefault();
     setErrorMsg(null);
     setInfoMsg(null);
-    const pw = assessPassword(regPassword, 8);
+    const pw = assessPassword(regPassword, 6);
     if (!pw.valid) { setErrorMsg(pw.message); return; }
     if (!ensurePolicyChecked()) return;
     setLoading(true);
@@ -525,8 +487,8 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
     }
   };
 
-  const legalConsentRow = (
-    <div className="flex items-start gap-2.5 px-1 py-1">
+  const legalConsentRow = (prefix: string) => (
+    <label htmlFor="login-legal-consent" className="flex items-start gap-2.5 px-1 py-1 cursor-pointer">
       <input
         id="login-legal-consent"
         type="checkbox"
@@ -538,49 +500,46 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
         }}
         className="mt-1 w-4 h-4 accent-[#19e6e6] rounded shrink-0 cursor-pointer"
       />
-      <div className="font-body text-body-sm text-on-surface-variant leading-relaxed">
+      <span className="font-body text-body-sm text-on-surface-variant leading-relaxed">
+        {prefix}{' '}
         <button
           type="button"
-          onClick={() => openLegalModal('terms')}
-          className="text-primary hover:underline mx-0.5"
+          onClick={(e) => { e.preventDefault(); openLegalModal('terms'); }}
+          className="text-primary hover:underline"
         >
           شرایط استفاده
-        </button>
-        ،
+        </button>{' '}
+        و{' '}
         <button
           type="button"
-          onClick={() => openLegalModal('privacy')}
-          className="text-primary hover:underline mx-0.5"
+          onClick={(e) => { e.preventDefault(); openLegalModal('privacy'); }}
+          className="text-primary hover:underline"
         >
           حریم خصوصی
-        </button>
-        ،
-        <button
-          type="button"
-          onClick={() => openLegalModal('cookies')}
-          className="text-primary hover:underline mx-0.5"
-        >
-          کوکی‌ها
-        </button>
-        و
-        <button
-          type="button"
-          onClick={() => openLegalModal('payment')}
-          className="text-primary hover:underline mx-0.5"
-        >
-          قوانین پرداخت
-        </button>
-        <label htmlFor="login-legal-consent" className="cursor-pointer select-none">
-          را مطالعه کرده و می‌پذیرم.
-        </label>
-      </div>
-    </div>
+        </button>{' '}
+        آرایشگاه‌یار را می‌پذیرم.
+      </span>
+    </label>
+  );
+
+  const implicitConsentNote = (
+    <p className="font-label text-label-sm text-on-surface-variant text-center leading-relaxed">
+      با ورود،{' '}
+      <button type="button" onClick={() => openLegalModal('terms')} className="text-primary hover:underline">
+        شرایط استفاده
+      </button>{' '}
+      و{' '}
+      <button type="button" onClick={() => openLegalModal('privacy')} className="text-primary hover:underline">
+        حریم خصوصی
+      </button>{' '}
+      را می‌پذیرید.
+    </p>
   );
 
   const headingText = challengeToken
     ? 'تأیید دو مرحله‌ای'
     : viewMode === 'signin'
-      ? 'ورود / ثبت‌نام'
+      ? 'ورود به حساب'
       : viewMode === 'register'
         ? 'ساخت حساب کاربری'
         : viewMode === 'forgot'
@@ -590,9 +549,9 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
   const subtitleText = challengeToken
     ? 'کد یک‌بارمصرف برنامه تأیید هویت را وارد کنید.'
     : viewMode === 'signin'
-      ? 'با یک فرم ادامه دهید؛ اگر حساب دارید وارد می‌شوید و اگر ندارید حسابتان ساخته می‌شود.'
+      ? 'ایمیل و رمز عبور خود را وارد کنید.'
       : viewMode === 'register'
-        ? 'برای رزرو نوبت، خرید کالا و مدیریت سوابق خود حساب بسازید.'
+        ? 'در کمتر از یک دقیقه حساب بسازید.'
         : viewMode === 'forgot'
           ? 'کد تأیید به ایمیل ثبت‌شده در حساب شما ارسال می‌شود.'
           : 'بدون ساخت حساب، سریع نوبت بگیرید یا سفارش خود را ثبت کنید.';
@@ -735,7 +694,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                   placeholder="حداقل ۱۰ کاراکتر"
                 />
               </div>
-              {legalConsentRow}
+              {legalConsentRow('با ساخت حساب،')}
               <BotProtectionWidget onChange={setBotPayload} resetKey={botResetKey} />
               <button
                 type="submit"
@@ -902,17 +861,8 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                         placeholder="رمز عبور خود را وارد کنید"
                         inputClassName="rounded-xl"
                       />
-                      <PasswordStrength password={loginPassword} minLength={8} />
                     </div>
-                    {showRegisterFields && (
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-3.5">
-                        <p className="sm:col-span-2 font-label text-label-sm text-on-surface-variant">حساب ندارید؟ نام و موبایل را کامل کنید تا با همین ایمیل و رمز ثبت‌نام شوید.</p>
-                        <input type="text" name="name" autoComplete="name" value={regName} onChange={(e) => setRegName(e.target.value)} placeholder="نام و نام خانوادگی" className="min-h-[48px] px-3.5 bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md focus:border-primary focus:outline-none" />
-                        <input type="tel" name="tel" autoComplete="tel" inputMode="tel" dir="ltr" value={regPhone} onChange={(e) => setRegPhone(e.target.value)} placeholder="09171234567" className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md tabular-nums focus:border-primary focus:outline-none" />
-                      </div>
-                    )}
 
-                    {legalConsentRow}
                     <BotProtectionWidget onChange={setBotPayload} resetKey={botResetKey} compact />
 
                     <button
@@ -920,8 +870,19 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                       disabled={loading}
                       className="btn-cta-primary btn-press min-h-[48px] px-6 rounded-xl font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60"
                     >
-                      {loading ? 'در حال بررسی...' : 'ادامه'}
+                      {loading ? 'در حال بررسی...' : 'ورود'}
                     </button>
+                    {implicitConsentNote}
+                    <p className="font-label text-label-md text-on-surface-variant text-center">
+                      حساب ندارید؟{' '}
+                      <button
+                        type="button"
+                        onClick={() => navigate({ pathname: '/register', search: location.search })}
+                        className="text-primary font-bold hover:underline"
+                      >
+                        ساخت حساب
+                      </button>
+                    </p>
                   </form>
                 ) : !otpSent ? (
                   <form onSubmit={handleRequestEmailOtp} className="flex flex-col gap-4">
@@ -946,7 +907,6 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                         className="min-h-[48px] px-3.5 text-right bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-md focus:border-primary focus:outline-none"
                       />
                     </div>
-                    {legalConsentRow}
                     <BotProtectionWidget onChange={setBotPayload} resetKey={botResetKey} compact />
                     <button
                       type="submit"
@@ -955,6 +915,17 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     >
                       {loading ? 'در حال ارسال کد...' : 'ارسال کد یک‌بارمصرف به ایمیل'}
                     </button>
+                    {implicitConsentNote}
+                    <p className="font-label text-label-md text-on-surface-variant text-center">
+                      حساب ندارید؟{' '}
+                      <button
+                        type="button"
+                        onClick={() => navigate({ pathname: '/register', search: location.search })}
+                        className="text-primary font-bold hover:underline"
+                      >
+                        ساخت حساب
+                      </button>
+                    </p>
                   </form>
                 ) : (
                   <form onSubmit={handleVerifyEmailOtp} className="flex flex-col gap-4">
@@ -1040,6 +1011,8 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                 </form>
               ) : (
                 <form onSubmit={handleForgotConfirm} className="flex flex-col gap-4">
+                  {/* Lets Google Password Manager offer a strong password for this account. */}
+                  <input type="hidden" name="username" autoComplete="username" value={resetEmail} readOnly />
                   <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant font-body text-body-sm text-on-surface-variant">
                     کد بازیابی به <strong dir="ltr" className="text-pearl">{resetEmail}</strong> ارسال شد. کد ۶ رقمی و رمز عبور جدید خود را وارد کنید.
                   </div>
@@ -1069,19 +1042,19 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="reset-new-pass" className="font-label text-label-md text-on-surface">
-                      رمز عبور جدید (حداقل ۸ کاراکتر)
+                      رمز عبور جدید (حداقل ۶ کاراکتر)
                     </label>
                     <PasswordInput
                       id="reset-new-pass"
                       required
-                      minLength={8}
+                      minLength={6}
                       autoComplete="new-password"
                       value={resetNewPassword}
                       onChange={(e) => setResetNewPassword(e.target.value)}
                       placeholder="رمز عبور جدید را وارد کنید"
                       inputClassName="rounded-xl"
                     />
-                    <PasswordStrength password={resetNewPassword} minLength={8} />
+                    <PasswordStrength password={resetNewPassword} minLength={6} guide />
                   </div>
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="reset-confirm-pass" className="font-label text-label-md text-on-surface">
@@ -1090,7 +1063,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     <PasswordInput
                       id="reset-confirm-pass"
                       required
-                      minLength={8}
+                      minLength={6}
                       autoComplete="new-password"
                       value={resetConfirmPassword}
                       onChange={(e) => setResetConfirmPassword(e.target.value)}
@@ -1174,11 +1147,11 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     ایمیل
                   </label>
                   <input
-                    id="reg-email" name="email"
+                    id="reg-email" name="username"
                     type="email"
                     required
                     dir="ltr"
-                    autoComplete="email"
+                    autoComplete="username"
                     value={regEmail}
                     onChange={(e) => setRegEmail(e.target.value)}
                     placeholder="name@example.com"
@@ -1187,28 +1160,39 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="reg-pass" className="font-label text-label-md text-on-surface">
-                    رمز عبور (حداقل ۸ کاراکتر)
+                    رمز عبور (حداقل ۶ کاراکتر)
                   </label>
                   <PasswordInput
                     id="reg-pass"
                     required
-                    minLength={8}
+                    minLength={6}
                     autoComplete="new-password"
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
-                    placeholder="حداقل ۸ کاراکتر، بدون فاصله"
+                    placeholder="حداقل ۶ کاراکتر، بدون فاصله"
                     inputClassName="rounded-xl"
                   />
+                  <PasswordStrength password={regPassword} minLength={6} guide />
                 </div>
-                {legalConsentRow}
+                {legalConsentRow('با ساخت حساب،')}
                 <BotProtectionWidget onChange={setBotPayload} resetKey={botResetKey} compact />
                 <button
                   type="submit"
                   disabled={loading}
                   className="btn-cta-primary btn-press min-h-[48px] px-6 rounded-xl font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60"
                 >
-                  {loading ? 'در حال ساخت حساب...' : 'ثبت‌نام و ورود'}
+                  {loading ? 'در حال ساخت حساب...' : 'ساخت حساب'}
                 </button>
+                <p className="font-label text-label-md text-on-surface-variant text-center">
+                  حساب دارید؟{' '}
+                  <button
+                    type="button"
+                    onClick={() => navigate({ pathname: '/login', search: location.search })}
+                    className="text-primary font-bold hover:underline"
+                  >
+                    ورود
+                  </button>
+                </p>
               </form>
             ) : (
               <form onSubmit={handleGuestContinue} className="flex flex-col gap-4">
@@ -1241,7 +1225,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     />
                   </div>
                 </div>
-                {legalConsentRow}
+                {legalConsentRow('با ادامه،')}
                 <BotProtectionWidget onChange={setBotPayload} resetKey={botResetKey} compact />
                 <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3">
                   <button

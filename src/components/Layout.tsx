@@ -336,11 +336,11 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 type="button"
                 onClick={openCartDrawer}
                 aria-label="باز کردن سبد خرید"
-                className="relative inline-flex items-center justify-center w-10 h-10 min-[400px]:w-11 min-[400px]:h-11 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary hover:bg-surface-container-high transition-colors shrink-0"
+                className="relative inline-flex items-center justify-center w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-surface-container border border-outline text-pearl hover:border-primary hover:bg-surface-container-high transition-colors shrink-0"
               >
-<HeaderIcon name="cart" className="w-6 h-6" />
+<HeaderIcon name="cart" className="w-8 h-8" />
                 {cartCount > 0 && (
-                  <span className="absolute -top-1.5 -left-1.5 min-w-[20px] h-5 px-1 rounded-full bg-primary text-on-primary font-label text-label-sm flex items-center justify-center tabular-nums">
+                  <span className="absolute -top-2 -left-2 min-w-[22px] h-[22px] px-1 rounded-full bg-primary text-on-primary font-label text-label-md font-bold border-2 border-surface flex items-center justify-center tabular-nums">
                     {toFaDigits(cartCount)}
                   </span>
                 )}
