@@ -18,7 +18,6 @@ import {
   type AccountTab,
 } from '../components/account/shared';
 import { PanelToolSearch } from '../components/dashboard/PanelToolSearch';
-import { SettingsGroup, SettingsRow } from '../components/dashboard/PanelSettings';
 import { Layout } from '../components/Layout';
 import { SafeImage } from '../components/SafeImage';
 import { StatusAlert } from '../components/StatusAlert';
@@ -1120,19 +1119,19 @@ export function AccountPage() {
 
   const accountNavGroups: Array<{
     title: string;
-    items: Array<{ id: AccountTab; label: string; icon: AccountNavIconName; value?: string }>;
+    items: Array<{ id: AccountTab; label: string; icon: AccountNavIconName; value?: string; accent: string }>;
   }> = [
     {
       title: 'رزرو و خرید',
       items: [
-        { id: 'bookings', label: 'نوبت‌های من', icon: 'calendar' as const, value: toFaDigits(bookings.length) },
-        { id: 'orders', label: 'سفارش‌ها', icon: 'package' as const, value: toFaDigits(orders.length) },
+        { id: 'bookings', label: 'نوبت‌های من', icon: 'calendar' as const, accent: 'bg-sky-500/15 text-sky-500 border-sky-500/45', value: toFaDigits(bookings.length) },
+        { id: 'orders', label: 'سفارش‌ها', icon: 'package' as const, accent: 'bg-amber-500/15 text-amber-600 border-amber-500/45', value: toFaDigits(orders.length) },
         ...(authUser
           ? [
               {
                 id: 'notifications' as const,
                 label: 'اعلان‌ها',
-                icon: 'bell' as const,
+                icon: 'bell' as const, accent: 'bg-violet-500/15 text-violet-500 border-violet-500/45',
                 value:
                   unreadNotificationCount > 0
                     ? `${toFaDigits(unreadNotificationCount)} تازه`
@@ -1141,7 +1140,7 @@ export function AccountPage() {
               {
                 id: 'saved' as const,
                 label: 'ذخیره‌شده‌ها',
-                icon: 'heart' as const,
+                icon: 'heart' as const, accent: 'bg-rose-500/15 text-rose-500 border-rose-500/45',
                 value: toFaDigits(savedSalons.length + favoriteProducts.length),
               },
             ]
@@ -1153,18 +1152,18 @@ export function AccountPage() {
           {
             title: 'حساب من',
             items: [
-              { id: 'profile' as const, label: 'مشخصات من', icon: 'person' as const, value: authUser.full_name },
-              { id: 'addresses' as const, label: 'نشانی‌ها', icon: 'pin' as const, value: toFaDigits(addresses.length) },
+              { id: 'profile' as const, label: 'مشخصات من', icon: 'person' as const, accent: 'bg-teal-500/15 text-teal-500 border-teal-500/45', value: authUser.full_name },
+              { id: 'addresses' as const, label: 'نشانی‌ها', icon: 'pin' as const, accent: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/45', value: toFaDigits(addresses.length) },
               {
                 id: 'activity' as const,
                 label: 'نظرات و شکایات',
-                icon: 'star' as const,
+                icon: 'star' as const, accent: 'bg-orange-500/15 text-orange-600 border-orange-500/45',
                 value: toFaDigits(myReviews.length + myComplaints.length),
               },
               {
                 id: 'security' as const,
                 label: 'امنیت و حریم خصوصی',
-                icon: 'lock' as const,
+                icon: 'lock' as const, accent: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/45',
                 value:
                   authUser.email_verified_at && authUser.totp_enabled ? 'کامل' : 'ناقص',
               },
@@ -1173,6 +1172,14 @@ export function AccountPage() {
         ]
       : []),
   ];
+  // Keep the selected compact button visible inside the horizontal
+  // strip when the tab changes via search or a deep link.
+  useEffect(() => {
+    document
+      .querySelector(`[data-account-tab="${activeTab}"]`)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }, [activeTab]);
+
   const currentAccountTab = accountNavGroups
     .flatMap((group) => group.items)
     .find((item) => item.id === activeTab);
@@ -1202,6 +1209,7 @@ export function AccountPage() {
               </p>
             </div>
           </div>
+          <div className="flex items-center gap-2 shrink-0">
           {!authUser ? (
             <Link
               to="/login"
@@ -1228,6 +1236,19 @@ export function AccountPage() {
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
             </Link>
           ) : null}
+          {authUser && (
+            <button
+              type="button"
+              onClick={() => void logout()}
+              aria-label="خروج از حساب؛ حساب و داده‌های شما می‌ماند"
+              title="حساب و داده‌های شما می‌ماند؛ فقط از این دستگاه خارج می‌شوید"
+              className="btn-press shrink-0 min-h-[44px] px-3.5 rounded-xl border-2 border-rose-500/60 bg-rose-500/12 text-rose-600 font-label text-label-md font-bold inline-flex items-center gap-1.5 hover:bg-rose-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60"
+            >
+              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">logout</span>
+              <span className="max-[480px]:hidden">خروج از حساب</span>
+            </button>
+          )}
+          </div>
         </header>
 
         {authUser && (!authUser.email_verified_at || !authUser.totp_enabled) && (
@@ -1250,14 +1271,16 @@ export function AccountPage() {
           />
         )}
 
-        {/* Grouped account menu: each job family has its own titled
-            card and every row shows its current value, so the eight
-            sections are scannable instead of one flat tile grid. */}
-        <nav aria-label="بخش‌های حساب کاربری" className="flex flex-col gap-3">
-          {accountNavGroups.map((group) => (
-            <section key={group.title} aria-label={group.title} className="bg-surface-container border border-outline-variant rounded-2xl p-2 sm:p-3">
-              <h2 className="px-2 pt-1 pb-2 font-label text-label-sm font-bold text-on-surface-variant">{group.title}</h2>
-              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4 gap-1.5 sm:gap-2" role="tablist" aria-label={group.title}>
+        {/* Horizontal account menu: compact colour-coded buttons in
+            one row with simple horizontal scrolling, so the section
+            content starts right below without scrolling down past a
+            tall vertical menu. Group titles stay as small separators
+            inside the same strip. */}
+        <nav aria-label="بخش‌های حساب کاربری" className="relative bg-surface-container border border-outline-variant rounded-2xl p-2 shadow-sm overflow-hidden">
+          <div className="ay-rail flex items-stretch gap-2 overflow-x-auto snap-x snap-mandatory pb-0.5" role="tablist" aria-label="بخش‌های حساب کاربری">
+            {accountNavGroups.map((group) => (
+              <div key={group.title} className="contents">
+                <span aria-hidden="true" className="shrink-0 self-center px-1 font-label text-[11px] font-bold text-on-surface-variant whitespace-nowrap">{group.title}</span>
                 {group.items.map((item) => {
                   const active = activeTab === item.id;
                   return (
@@ -1265,34 +1288,37 @@ export function AccountPage() {
                       key={item.id}
                       type="button"
                       role="tab"
+                      data-account-tab={item.id}
                       aria-selected={active}
                       aria-current={active ? 'page' : undefined}
                       onClick={() => { setActiveTab(item.id); setFeedback(null); setErrorMsg(null); }}
-                      className={`min-h-[56px] rounded-xl border px-2.5 py-2 flex items-center gap-2.5 text-right min-w-0 transition-colors ${active ? 'bg-primary text-on-primary border-primary shadow-sm' : 'bg-surface-container-low border-transparent text-pearl hover:border-primary/50 hover:bg-primary/8'}`}
+                      className={`btn-press shrink-0 snap-start min-h-[52px] rounded-xl border-2 px-3 py-1.5 flex items-center gap-2 text-right whitespace-nowrap transition-colors ${active ? 'bg-primary text-on-primary border-primary shadow-md' : `bg-surface-container-low text-pearl hover:bg-primary/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${item.accent.split(' ').pop()}`}`}
                     >
-                      <span className={`w-9 h-9 rounded-full inline-flex items-center justify-center shrink-0 ${active ? 'bg-white/18 text-on-primary' : 'bg-primary/12 text-primary'}`}>
-                        <AccountNavIcon name={item.icon} className="w-5 h-5" />
+                      <span className={`w-8 h-8 rounded-full inline-flex items-center justify-center shrink-0 border ${active ? 'bg-white/20 text-on-primary border-white/30' : item.accent}`}>
+                        <AccountNavIcon name={item.icon} className="w-[18px] h-[18px]" />
                       </span>
-                      <span className="flex-1 min-w-0">
-                        <span className="block truncate font-label text-label-md font-bold leading-tight">{item.label}</span>
-                        {item.value && <span className={`block truncate font-label text-[11.5px] tabular-nums leading-tight mt-0.5 ${active ? 'text-on-primary/85' : 'text-on-surface-variant'}`}>{item.value}</span>}
+                      <span className="min-w-0">
+                        <span className="block font-label text-label-md font-bold leading-tight">{item.label}</span>
+                        {item.value && <span className={`block font-label text-[11px] tabular-nums leading-tight mt-0.5 ${active ? 'text-on-primary/85' : 'text-on-surface-variant'}`}>{item.value}</span>}
                       </span>
-                      <span className={`material-symbols-outlined text-[20px] shrink-0 ${active ? 'text-on-primary/85' : 'text-on-surface-variant'}`} aria-hidden="true">chevron_left</span>
                     </button>
                   );
                 })}
               </div>
-            </section>
-          ))}
+            ))}
+          </div>
         </nav>
 
-        {/* Logout lives right under the account menu, neutral and far
-            from the red delete-account card inside security, so the
-            two are never confused on mobile or desktop. */}
-        {authUser && (
-          <SettingsGroup>
-            <SettingsRow label="خروج از حساب" hint="حساب و داده‌های شما می‌ماند؛ فقط از این دستگاه خارج می‌شوید" icon="logout" onClick={() => void logout()} />
-          </SettingsGroup>
+        {currentAccountTab && (
+          <div className="flex items-center gap-2.5 px-1" aria-live="polite">
+            <span className={`w-9 h-9 rounded-xl inline-flex items-center justify-center border ${currentAccountTab.accent}`}>
+              <AccountNavIcon name={currentAccountTab.icon} className="w-5 h-5" />
+            </span>
+            <h2 className="font-headline text-title-md text-pearl">{currentAccountTab.label}</h2>
+            {currentAccountTab.value && (
+              <span className="px-2 py-0.5 rounded-full bg-primary/12 border border-primary/30 font-label text-label-sm text-primary tabular-nums">{currentAccountTab.value}</span>
+            )}
+          </div>
         )}
 
         {loadingData && (

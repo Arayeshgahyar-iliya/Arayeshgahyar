@@ -372,14 +372,20 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
             <Link
               to={authUser ? '/account' : '/login'}
-              aria-label={authUser ? 'حساب کاربری' : 'ورود یا ثبت‌نام'}
+              aria-label={authUser ? `حساب کاربری ${authUser.full_name}` : 'ورود یا ثبت‌نام'}
+              title={authUser ? authUser.full_name : undefined}
               className="btn-auth-header ay-header-login-btn relative inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 sm:px-4 rounded-full font-label text-[13px] sm:text-label-md font-bold whitespace-nowrap shrink-0"
             >
               <span className="hidden min-[360px]:inline-flex items-center justify-center w-6 h-6 rounded-full bg-black/15 shrink-0" aria-hidden="true">
                 <HeaderIcon name="person" className="w-[18px] h-[18px]" />
               </span>
               {authUser ? (
-                <span className="max-w-[44px] min-[400px]:max-w-[64px] min-[480px]:max-w-[110px] truncate">{authUser.full_name}</span>
+                <>
+                  <span className="max-w-[64px] min-[400px]:max-w-[96px] min-[640px]:max-w-[140px] lg:max-w-[180px] truncate">{authUser.full_name}</span>
+                  <span aria-hidden="true" className="w-px h-5 bg-current opacity-30 shrink-0" />
+                  <span className="min-[480px]:hidden">حساب</span>
+                  <span className="hidden min-[480px]:inline">حساب من</span>
+                </>
               ) : (
                 <>
                   <span className="min-[420px]:hidden">ورود</span>

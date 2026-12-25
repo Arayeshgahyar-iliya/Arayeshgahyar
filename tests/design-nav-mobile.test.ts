@@ -326,12 +326,16 @@ test('account panel: every section visible in one simple menu', () => {
   for (const label of ['نوبت‌های من', 'سفارش‌ها', 'اعلان‌ها', 'ذخیره‌شده‌ها', 'مشخصات من', 'نشانی‌ها', 'نظرات و شکایات', 'امنیت و حریم خصوصی']) {
     assert.ok(src.includes(label), label);
   }
-  // Grouped menu management: titled groups with scannable rows that
-  // show each section's current value, not one flat tile grid.
+  // Horizontal compact menu: colour-coded buttons in one row with
+  // simple horizontal scrolling, so content starts right below and
+  // the user never scrolls down past a tall vertical menu.
   assert.ok(src.includes("title: 'رزرو و خرید'"));
   assert.ok(src.includes("title: 'حساب من'"));
   assert.ok(src.includes('accountNavGroups.map((group)'));
-  assert.ok(src.includes('grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4'));
+  assert.ok(src.includes('ay-rail flex items-stretch gap-2 overflow-x-auto'));
+  assert.ok(src.includes('shrink-0 snap-start min-h-[52px]'));
+  assert.ok(src.includes('accent:'));
+  assert.ok(!src.includes('grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4'));
   assert.ok(!src.includes('aria-label="خلاصه حساب"'));
   for (const tab of ['profile', 'bookings', 'orders', 'activity', 'saved', 'addresses', 'notifications', 'security']) {
     assert.ok(src.includes(`activeTab === '${tab}'`), tab);
@@ -342,9 +346,16 @@ test('account panel: every section visible in one simple menu', () => {
   assert.ok(src.includes('confirmLabel="بله" cancelLabel="خیر"'));
   const dialog = readFileSync(new URL('../src/components/ConfirmDialog.tsx', import.meta.url), 'utf8');
   assert.match(dialog, /autoFocus[^>]*onClick=\{onCancel\}/);
-  // Logout sits under the account menu, neutral, away from deletion.
-  assert.ok(src.includes('label="خروج از حساب" hint="حساب و داده‌های شما می‌ماند'));
-  assert.ok(!src.includes('label="خروج از حساب" icon="logout" danger'));
+  // Logout is handy in the account header, rose-coloured, and far
+  // from the delete-account card inside security.
+  assert.ok(src.includes('aria-label="خروج از حساب؛ حساب و داده‌های شما می‌ماند"'));
+  assert.ok(src.includes('border-rose-500/60 bg-rose-500/12 text-rose-600'));
+});
+
+test('header shows the logged-in name beside the account button', () => {
+  assert.ok(layout.includes('max-w-[64px] min-[400px]:max-w-[96px] min-[640px]:max-w-[140px] lg:max-w-[180px] truncate'));
+  assert.ok(layout.includes('حساب من'));
+  assert.ok(layout.includes('title={authUser ? authUser.full_name : undefined}'));
 });
 
 test('mobile header stays frozen while scrolling', () => {
