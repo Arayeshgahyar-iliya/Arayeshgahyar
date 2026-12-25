@@ -170,7 +170,10 @@ test('mobile product card actions stack by colour priority', () => {
   const fly = read('src/lib/flyToCart.ts');
   assert.match(fly, /prefers-reduced-motion: reduce/);
   assert.match(fly, /data-cart-target="header"/);
-  assert.match(fly, /duration: 820/);
+  assert.match(fly, /viewportWidth >= 768/);
+  assert.match(fly, /clamp\(distance \* 0\.34, 128, 248\)/);
+  assert.match(fly, /duration, easing/);
+  assert.match(css, /--ay-heart-jump: -168px/);
   assert.match(fly, /ay-cart-target-pulse/);
   assert.match(read('src/components/Layout.tsx'), /data-cart-target="header"/);
   assert.match(store, /flyCartIconToHeader\(source\)/);

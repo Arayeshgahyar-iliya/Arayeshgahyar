@@ -11,6 +11,7 @@ import { useApp } from '../context/AppContext';
 import { formatToman, toFaDigits } from '../data/mockData';
 import { SERVICE_FILTER_OPTIONS, matchesServiceFilter } from '../lib/barberCategories';
 import { matchesSearch } from '../lib/search';
+import { flyCartIconToHeader } from '../lib/flyToCart';
 
 interface HomeFilterOption { value: string; label: string }
 
@@ -268,13 +269,18 @@ export function HomePage() {
     }
   };
 
-  const handleQuickAddCart = async (productId: string) => {
+  const handleQuickAddCart = async (
+    productId: string,
+    source: HTMLElement | null = null,
+    openDrawerAfter = false,
+  ) => {
     if (addingProductId) return;
     setCartError(null);
     setAddingProductId(productId);
     try {
       await addToCart(productId, 1);
-      openCartDrawer();
+      if (openDrawerAfter) openCartDrawer();
+      else await flyCartIconToHeader(source);
     } catch (err) {
       setCartError(
         err instanceof Error ? err.message : 'افزودن کالا به سبد ناموفق بود؛ دوباره تلاش کنید.'
@@ -850,9 +856,10 @@ export function HomePage() {
                           type="button"
                           disabled={outOfStock || addingProductId === product.id}
                           aria-busy={addingProductId === product.id}
-                          onClick={() => void handleQuickAddCart(product.dbId || product.id)}
+                          onClick={(event) => void handleQuickAddCart(product.dbId || product.id, event.currentTarget)}
                           className="btn-cta-primary flex-1 min-w-0 min-h-[44px] px-1 rounded-xl font-label text-[12px] sm:text-label-sm flex items-center justify-center whitespace-nowrap disabled:opacity-50 active:scale-[0.98] transition-transform"
                         >
+                          <span data-cart-icon className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">shopping_bag</span>
                           <span className="truncate">
                             {outOfStock
                               ? 'ناموجود'
@@ -865,7 +872,7 @@ export function HomePage() {
                           type="button"
                           disabled={outOfStock || addingProductId === product.id}
                           aria-busy={addingProductId === product.id}
-                          onClick={() => void handleQuickAddCart(product.dbId || product.id)}
+                          onClick={(event) => void handleQuickAddCart(product.dbId || product.id, event.currentTarget, true)}
                           aria-label="ثبت اطلاعات در سایت و پرداخت در ربات"
                           title="ثبت اطلاعات در سایت و پرداخت در ربات"
                           className="btn-cta-telegram w-11 h-11 shrink-0 rounded-xl flex items-center justify-center active:scale-[0.96] transition-transform"

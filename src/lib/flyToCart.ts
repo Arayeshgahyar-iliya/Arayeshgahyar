@@ -21,10 +21,27 @@ export async function flyCartIconToHeader(source: HTMLElement | null): Promise<v
     const endX = to.left + to.width / 2;
     const endY = to.top + to.height / 2;
     const midX = startX + (endX - startX) * 0.52;
-    const liftY = Math.min(startY, endY) - Math.max(72, Math.abs(endY - startY) * 0.22);
+    // Automatic motion profile by device + destination distance: desktop
+    // gets a larger icon and a much higher arc so it never sits on the
+    // button text; small phones keep the same path, just tighter.
+    const viewportWidth = window.innerWidth || document.documentElement.clientWidth || 390;
+    const isDesktop = viewportWidth >= 768;
+    const distance = Math.hypot(endX - startX, endY - startY);
+    const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+    const lift = isDesktop
+      ? clamp(distance * 0.34, 128, 248)
+      : clamp(distance * 0.3, 92, 184);
+    const firstLift = isDesktop ? 92 : 68;
+    const liftY = Math.max(58, Math.min(startY, endY) - lift);
+    const duration = Math.round(clamp(distance * 1.12, isDesktop ? 860 : 780, 1180));
+    const peakScale = isDesktop ? 1.42 : 1.28;
 
     const flyer = document.createElement('div');
     flyer.className = 'ay-fly-cart';
+    const flyerSize = isDesktop ? 58 : 48;
+    flyer.style.width = `${flyerSize}px`;
+    flyer.style.height = `${flyerSize}px`;
+    flyer.style.zIndex = '9999';
     flyer.setAttribute('aria-hidden', 'true');
     flyer.innerHTML =
       '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
@@ -41,12 +58,12 @@ export async function flyCartIconToHeader(source: HTMLElement | null): Promise<v
       const animation = flyer.animate(
         [
           { transform: place(startX, startY, 0.82, 0), opacity: 0, offset: 0 },
-          { transform: place(startX, startY - 54, 1.28, -8), opacity: 1, offset: 0.2 },
-          { transform: place(midX, liftY, 1.08, 5), opacity: 1, offset: 0.52 },
-          { transform: place(endX, endY + 16, 0.64, -3), opacity: 1, offset: 0.82 },
+          { transform: place(startX, startY - firstLift, peakScale, -8), opacity: 1, offset: 0.2 },
+          { transform: place(midX, liftY, isDesktop ? 1.2 : 1.08, 5), opacity: 1, offset: 0.52 },
+          { transform: place(endX, endY + 18, 0.64, -3), opacity: 1, offset: 0.82 },
           { transform: place(endX, endY, 0.3, 0), opacity: 0, offset: 1 },
         ],
-        { duration: 820, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' },
+        { duration, easing: 'cubic-bezier(.22,1,.36,1)', fill: 'forwards' },
       );
       await animation.finished.catch(() => undefined);
     } finally {
