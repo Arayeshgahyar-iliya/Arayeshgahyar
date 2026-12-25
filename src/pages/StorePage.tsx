@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { BotProtectionWidget } from '../components/BotProtectionWidget';
 import { Layout } from '../components/Layout';
-import { HeaderIcon } from '../components/HeaderIcon';
 import { PaginationControls } from '../components/PaginationControls';
 import { PlatformLogo } from '../components/PlatformLogo';
 import { StatusAlert } from '../components/StatusAlert';
@@ -836,7 +835,6 @@ export default function StorePage() {
                               }}
                               className="w-full min-w-0 min-h-[44px] px-2 rounded-xl border border-outline-variant bg-surface-container-low text-on-surface-variant hover:text-pearl hover:border-outline font-label text-label-sm sm:text-label-md flex items-center justify-center gap-1 text-center disabled:opacity-50 active:scale-[0.98] transition"
                             >
-                              <HeaderIcon name="bolt" className="w-[22px] h-[22px] shrink-0 text-gold-verified" />
                               <span>سفارش سریع</span>
                             </button>
                           </div>

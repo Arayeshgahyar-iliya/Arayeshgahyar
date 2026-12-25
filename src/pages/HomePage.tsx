@@ -50,15 +50,15 @@ function HomeFilterDropdown({
         aria-expanded={open}
         aria-label={label}
         onClick={onToggle}
-        className={`w-full min-w-0 min-h-[48px] px-2.5 rounded-xl border text-on-surface font-body text-body-sm sm:text-body-md flex items-center justify-between gap-1.5 active:scale-[0.99] transition ${
+        className={`ay-home-filter-btn w-full min-w-0 min-h-[48px] rounded-xl border text-on-surface font-body flex items-center justify-between gap-1 active:scale-[0.99] transition ${
           open
             ? 'bg-surface-container border-gold-verified ring-1 ring-gold-verified'
             : 'bg-surface-container-low border-outline-variant hover:border-primary'
         }`}
       >
         <span className="inline-flex items-center gap-1.5 min-w-0">
-          <span className="material-symbols-outlined text-[19px] text-primary shrink-0" aria-hidden="true">{icon}</span>
-          <span className="truncate">{selected?.label}</span>
+          <span className="material-symbols-outlined text-[18px] text-primary shrink-0" aria-hidden="true">{icon}</span>
+          <span className="ay-home-filter-label">{selected?.label}</span>
         </span>
         <span className={`material-symbols-outlined text-[20px] shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true">expand_more</span>
       </button>

@@ -104,7 +104,7 @@ export function HeaderIcon({ name, className = 'w-6 h-6' }: { name: HeaderIconNa
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={name === 'cart' ? 2.45 : name === 'bolt' ? 1.9 : 1.8}
+      strokeWidth={name === 'cart' ? 1.95 : name === 'bolt' ? 1.9 : 1.8}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
