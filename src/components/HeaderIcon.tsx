@@ -2,7 +2,8 @@ import React from 'react';
 
 export type HeaderIconName =
   | 'cart' | 'search' | 'menu' | 'person' | 'support'
-  | 'home' | 'store' | 'bag' | 'calendar' | 'close' | 'send' | 'review' | 'info' | 'partner';
+  | 'home' | 'store' | 'bag' | 'calendar' | 'close' | 'send' | 'review' | 'info' | 'partner'
+  | 'chevron' | 'bell' | 'shield' | 'settings' | 'logout' | 'doc';
 
 const PATHS: Record<HeaderIconName, React.ReactNode> = {
   cart: (<>
@@ -61,6 +62,29 @@ const PATHS: Record<HeaderIconName, React.ReactNode> = {
   partner: (<>
     <path d="M4.5 20.5v-11l7.5-5 7.5 5v11" />
     <path d="M12 20.5v-5M9.5 18h5" />
+  </>),
+  chevron: (<>
+    <path d="m14.5 5.5-6 6.5 6 6.5" />
+  </>),
+  bell: (<>
+    <path d="M6 16.5v-5a6 6 0 0 1 12 0v5l1.4 2.8H4.6L6 16.5Z" />
+    <path d="M10 21a2.2 2.2 0 0 0 4 0" />
+  </>),
+  shield: (<>
+    <path d="M12 3.5 5 6v5.5c0 4.4 2.9 7.4 7 9 4.1-1.6 7-4.6 7-9V6l-7-2.5Z" />
+    <path d="m9 11.8 2.1 2.1 4-4.2" />
+  </>),
+  settings: (<>
+    <circle cx="12" cy="12" r="3.2" />
+    <path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18" />
+  </>),
+  logout: (<>
+    <path d="M14 5H7.5A1.5 1.5 0 0 0 6 6.5v11A1.5 1.5 0 0 0 7.5 19H14" />
+    <path d="M10.5 12h9M16.5 8.5 20 12l-3.5 3.5" />
+  </>),
+  doc: (<>
+    <path d="M7 3.5h6.5L18 8v12.5H7v-17Z" />
+    <path d="M13.5 3.5V8H18M9.8 12.5h4.8M9.8 16h4.8" />
   </>),
   close: (<>
     <path d="m6 6 12 12M18 6 6 18" />

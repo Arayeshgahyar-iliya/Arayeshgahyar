@@ -154,7 +154,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
 
   const ensurePolicyChecked = () => {
     if (!acceptedPolicies) {
-      setErrorMsg('برای ساخت حساب، پذیرش شرایط استفاده و حریم خصوصی لازم است.');
+      setErrorMsg('برای ادامه، تیک پذیرش شرایط استفاده و حریم خصوصی را بزنید.');
       return false;
     }
     return true;
@@ -185,7 +185,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
           email: ownerEmail.trim(),
           phone: ownerPhone.trim(),
           password: ownerPassword,
-          accept_policies: true,
+          accept_policies: acceptedPolicies,
           cookies_preferences: cookieConsent?.cookiesPreferences ?? true,
           ...botPayload,
         }),
@@ -208,6 +208,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
     e.preventDefault();
     setErrorMsg(null);
     setInfoMsg(null);
+    if (!ensurePolicyChecked()) return;
     if (/\s/.test(loginPassword) || loginPassword.length < 6) {
       setErrorMsg('رمز عبور کمتر از ۶ کاراکتر یا دارای فاصله پذیرفته نمی‌شود.');
       return;
@@ -223,7 +224,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
         body: JSON.stringify({
           email: loginEmail.trim(),
           password: loginPassword,
-          accept_policies: true,
+          accept_policies: acceptedPolicies,
           cookies_preferences: cookieConsent?.cookiesPreferences ?? true,
           ...botPayload,
         }),
@@ -253,6 +254,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
   const handleRequestEmailOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
+    if (!ensurePolicyChecked()) return;
     setInfoMsg(null);
     setLoading(true);
     try {
@@ -264,7 +266,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
         method: 'POST',
         body: JSON.stringify({
           email: loginEmail.trim(),
-          accept_policies: true,
+          accept_policies: acceptedPolicies,
           cookies_preferences: cookieConsent?.cookiesPreferences ?? true,
           ...botPayload,
         }),
@@ -284,6 +286,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
   const handleVerifyEmailOtp = async (e?: React.FormEvent, codeOverride?: string) => {
     e?.preventDefault();
     if (loading) return;
+    if (!ensurePolicyChecked()) return;
     setErrorMsg(null);
     setInfoMsg(null);
     setLoading(true);
@@ -297,7 +300,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
         body: JSON.stringify({
           email: loginEmail.trim(),
           code: (codeOverride ?? emailOtpCode).trim(),
-          accept_policies: true,
+          accept_policies: acceptedPolicies,
           cookies_preferences: cookieConsent?.cookiesPreferences ?? true,
         }),
       });
@@ -434,7 +437,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
           phone: regPhone.trim(),
           email: regEmail.trim(),
           password: regPassword,
-          accept_policies: true,
+          accept_policies: acceptedPolicies,
           cookies_preferences: cookieConsent?.cookiesPreferences ?? true,
           ...botPayload,
         }),
@@ -466,7 +469,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
         method: 'PUT',
         body: JSON.stringify({
           guestEntry: true,
-          accept_policies: true,
+          accept_policies: acceptedPolicies,
           cookies_preferences: cookieConsent?.cookiesPreferences ?? true,
           customerName: guestName.trim() || undefined,
           customerPhone: guestPhone.trim() || undefined,
@@ -488,7 +491,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
   };
 
   const legalConsentRow = (prefix: string) => (
-    <label htmlFor="login-legal-consent" className="flex items-start gap-2.5 px-1 py-1 cursor-pointer">
+    <label htmlFor="login-legal-consent" className="flex items-start gap-2.5 px-3 py-2.5 rounded-xl bg-surface-container-low border border-outline-variant cursor-pointer hover:border-primary transition-colors">
       <input
         id="login-legal-consent"
         type="checkbox"
@@ -498,7 +501,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
           setAcceptedPolicies(e.target.checked);
           if (e.target.checked) setErrorMsg(null);
         }}
-        className="mt-1 w-4 h-4 accent-[#19e6e6] rounded shrink-0 cursor-pointer"
+        className="mt-0.5 w-5 h-5 accent-[#19e6e6] rounded shrink-0 cursor-pointer"
       />
       <span className="font-body text-body-sm text-on-surface-variant leading-relaxed">
         {prefix}{' '}
@@ -522,19 +525,6 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
     </label>
   );
 
-  const implicitConsentNote = (
-    <p className="font-label text-label-sm text-on-surface-variant text-center leading-relaxed">
-      با ورود،{' '}
-      <button type="button" onClick={() => openLegalModal('terms')} className="text-primary hover:underline">
-        شرایط استفاده
-      </button>{' '}
-      و{' '}
-      <button type="button" onClick={() => openLegalModal('privacy')} className="text-primary hover:underline">
-        حریم خصوصی
-      </button>{' '}
-      را می‌پذیرید.
-    </p>
-  );
 
   const headingText = challengeToken
     ? 'تأیید دو مرحله‌ای'
@@ -770,6 +760,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
               </form>
             ) : viewMode === 'signin' ? (
               <div className="flex flex-col gap-4">
+                {legalConsentRow('با ورود،')}
                 <GoogleSignInButton
                   clientId={securityConfig.googleClientId}
                   onSuccess={handleGoogleSuccess}
@@ -778,7 +769,8 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     setInfoMsg(null);
                     setErrorMsg(msg);
                   }}
-                  disabled={loading}
+                  disabled={loading || !acceptedPolicies}
+                  acceptPolicies={acceptedPolicies}
                 />
                 <div className="ay-auth-divider"><span>یا</span></div>
                 <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-surface-container-low border border-outline-variant">
@@ -867,12 +859,11 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
 
                     <button
                       type="submit"
-                      disabled={loading}
+                      disabled={loading || !acceptedPolicies}
                       className="btn-cta-primary btn-press min-h-[48px] px-6 rounded-xl font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60"
                     >
                       {loading ? 'در حال بررسی...' : 'ورود'}
                     </button>
-                    {implicitConsentNote}
                     <p className="font-label text-label-md text-on-surface-variant text-center">
                       حساب ندارید؟{' '}
                       <button
@@ -910,12 +901,11 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     <BotProtectionWidget onChange={setBotPayload} resetKey={botResetKey} compact />
                     <button
                       type="submit"
-                      disabled={loading}
+                      disabled={loading || !acceptedPolicies}
                       className="btn-press min-h-[48px] px-6 rounded-xl bg-primary bg-gradient-to-l from-primary to-primary-deep text-on-primary font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60"
                     >
                       {loading ? 'در حال ارسال کد...' : 'ارسال کد یک‌بارمصرف به ایمیل'}
                     </button>
-                    {implicitConsentNote}
                     <p className="font-label text-label-md text-on-surface-variant text-center">
                       حساب ندارید؟{' '}
                       <button
@@ -1097,6 +1087,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
               )
             ) : viewMode === 'register' ? (
               <form onSubmit={handleRegister} className="flex flex-col gap-4">
+                {legalConsentRow('با ساخت حساب،')}
                 <GoogleSignInButton
                   clientId={securityConfig.googleClientId}
                   label="ورود با google"
@@ -1106,7 +1097,8 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                     setInfoMsg(null);
                     setErrorMsg(msg);
                   }}
-                  disabled={loading}
+                  disabled={loading || !acceptedPolicies}
+                  acceptPolicies={acceptedPolicies}
                 />
                 <div className="ay-auth-divider"><span>یا</span></div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1174,11 +1166,10 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                   />
                   <PasswordStrength password={regPassword} minLength={6} guide />
                 </div>
-                {legalConsentRow('با ساخت حساب،')}
                 <BotProtectionWidget onChange={setBotPayload} resetKey={botResetKey} compact />
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || !acceptedPolicies}
                   className="btn-cta-primary btn-press min-h-[48px] px-6 rounded-xl font-label text-label-lg inline-flex items-center justify-center disabled:opacity-60"
                 >
                   {loading ? 'در حال ساخت حساب...' : 'ساخت حساب'}
@@ -1237,7 +1228,7 @@ export function LoginPage({ initialView = 'signin' }: LoginPageProps) {
                   </button>
                   <button
                     type="submit"
-                    disabled={loading}
+                    disabled={loading || !acceptedPolicies}
                     className="btn-cta-primary btn-press flex-1 min-h-[46px] px-6 rounded-xl font-label text-label-lg disabled:opacity-60"
                   >
                     {loading ? 'در حال آماده‌سازی...' : 'ادامه به‌عنوان مهمان'}

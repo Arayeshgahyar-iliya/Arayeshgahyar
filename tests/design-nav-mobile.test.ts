@@ -61,3 +61,35 @@ test('login default, register link, password rules and consent', async () => {
   assert.match(auth, /passwordProblem\(password, 6\)/);
   assert.match(auth, /کمتر از ۶ کاراکتر یا دارای فاصله/);
 });
+
+test('hamburger tools menu: grouped settings rows on mobile and desktop', () => {
+  assert.match(layout, /aria-controls="ay-tools-menu"/);
+  assert.doesNotMatch(layout, /lg:hidden inline-flex items-center justify-center w-10 h-10/);
+  for (const title of ['حساب کاربری', 'خدمات', 'پشتیبانی و ارتباط', 'قوانین', 'ظاهر و تنظیمات']) {
+    assert.match(layout, new RegExp(title));
+  }
+  // Current value in row + chevron + active state + red logout last.
+  assert.match(layout, /authUser\.full_name/);
+  assert.match(layout, /اعلان تازه/);
+  assert.match(layout, /name="chevron"/);
+  assert.match(layout, /aria-current=\{active \? 'page'/);
+  assert.match(layout, /text-red-400[\s\S]*خروج از حساب/);
+  // Extra tools left the header rail for the menu.
+  assert.doesNotMatch(layout, /to="\/articles"\n              data-nav-active/);
+  assert.match(layout, /transition-transform duration-300/);
+});
+
+test('mandatory consent tick before sign-in and register', () => {
+  const login = readFileSync(new URL('../src/pages/LoginPage.tsx', import.meta.url), 'utf8');
+  assert.match(login, /useState\(false\);\n  const \[botPayload/);
+  assert.match(login, /legalConsentRow\('با ورود،'\)/);
+  assert.match(login, /legalConsentRow\('با ساخت حساب،'\)/);
+  assert.doesNotMatch(login, /implicitConsentNote/);
+  assert.doesNotMatch(login, /accept_policies: true/);
+  assert.match(login, /accept_policies: acceptedPolicies/);
+  assert.ok((login.match(/disabled=\{loading \|\| !acceptedPolicies\}/g) ?? []).length >= 5);
+  const google = readFileSync(new URL('../src/components/GoogleSignInButton.tsx', import.meta.url), 'utf8');
+  assert.match(google, /accept_policies: acceptPolicies/);
+  const auth = readFileSync(new URL('../api/src/routes/auth.ts', import.meta.url), 'utf8');
+  assert.ok((auth.match(/accept_policies !== true/g) ?? []).length >= 7);
+});

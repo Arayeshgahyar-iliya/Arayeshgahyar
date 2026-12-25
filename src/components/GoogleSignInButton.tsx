@@ -74,6 +74,7 @@ interface GoogleSignInButtonProps {
   onError: (message: string) => void;
   label?: string;
   disabled?: boolean;
+  acceptPolicies?: boolean;
 }
 
 export function GoogleSignInButton({
@@ -83,6 +84,7 @@ export function GoogleSignInButton({
   onError,
   label = 'ورود با google',
   disabled = false,
+  acceptPolicies = false,
 }: GoogleSignInButtonProps) {
   const effectiveClientId = (clientId || import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
   const [busy, setBusy] = useState(false);
@@ -117,7 +119,7 @@ export function GoogleSignInButton({
                 message?: string;
               }>('/api/v1/auth/google', {
                 method: 'POST',
-                body: JSON.stringify({ credential }),
+                body: JSON.stringify({ credential, accept_policies: acceptPolicies }),
               });
               if (res.requires2FA && res.challengeToken) {
                 onRequires2FA(res.challengeToken, res.message);
@@ -158,7 +160,7 @@ export function GoogleSignInButton({
     return () => {
       active = false;
     };
-  }, [effectiveClientId, onError, onRequires2FA, onSuccess]);
+  }, [effectiveClientId, onError, onRequires2FA, onSuccess, acceptPolicies]);
 
   const handleClick = () => {
     if (disabled || busy) return;

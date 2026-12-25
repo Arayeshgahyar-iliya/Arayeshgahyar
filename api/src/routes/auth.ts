@@ -2275,6 +2275,12 @@ export function buildAuthRoutes(): Hono<{ Bindings: Env; Variables: AppVariables
     }
 
     const body = await readJsonBody(c);
+    if (body?.accept_policies !== true) {
+      return c.json(
+        { error: 'policies_required', message: 'پذیرش شرایط استفاده و حریم خصوصی برای ورود الزامی است.' },
+        400
+      );
+    }
     const credential = typeof body?.credential === 'string' ? body.credential : '';
     if (!credential) {
       return c.json({ error: 'missing_credential', message: 'اعتبارنامه گوگل دریافت نشد.' }, 400);
