@@ -12,10 +12,13 @@ test('header nav: sliding indicator, pending feedback, active state', () => {
   assert.match(css, /\.ay-nav-indicator/);
   assert.match(css, /ay-page-enter/);
 });
-test('official Atomic Mail mark and articles icon', () => {
-  assert.match(logo, /#0DF189/);
-  assert.match(logo, /Five-pointed asterisk/);
-  assert.doesNotMatch(logo, /<ellipse/);
+test('official Atomic Mail logo file and articles icon', () => {
+  // Real logo file from atomicmail.io/press-kit, embedded — no redrawn shape.
+  assert.match(logo, /ATOMIC_MAIL_LOGO/);
+  assert.match(logo, /لوگوی رسمی Atomic Mail/);
+  assert.doesNotMatch(logo, /Five-pointed asterisk|atomic-grad/);
+  const logos = readFileSync(new URL('../src/assets/platformLogos.ts', import.meta.url), 'utf8');
+  assert.match(logos, /ATOMIC_MAIL_LOGO = "data:image\/png;base64,/);
   assert.match(layout, /ArticlesIcon/);
 });
 test('mobile: buttons complete, wrap, touch target, no page overflow', () => {
@@ -76,7 +79,12 @@ test('hamburger tools menu: grouped settings rows on mobile and desktop', () => 
   assert.match(layout, /text-red-400[\s\S]*خروج از حساب/);
   // Extra tools left the header rail for the menu.
   assert.doesNotMatch(layout, /to="\/articles"\n              data-nav-active/);
-  assert.match(layout, /transition-transform duration-300/);
+  // Big clear hamburger; drawer mounts only while open so no
+  // always-on full-screen blur layer crashes/janks mobile GPUs.
+  assert.match(layout, /aria-label="باز کردن منوی ابزارها"[\s\S]*?w-12 h-12/);
+  assert.match(layout, /name="menu" className="w-8 h-8"/);
+  assert.match(layout, /\{drawerOpen && \(/);
+  assert.doesNotMatch(layout, /backdrop-blur-sm|aria-hidden=\{!drawerOpen\}/);
 });
 
 test('consent tick only for first-time account creation', () => {
@@ -97,11 +105,12 @@ test('consent tick only for first-time account creation', () => {
   assert.doesNotMatch(strength, /اگر گوگل/);
 });
 
-test('turnstile fast fallback and google button labels/colors', () => {
+test('turnstile runs for real; fallback only on real error', () => {
   const w = readFileSync(new URL('../src/components/BotProtectionWidget.tsx', import.meta.url), 'utf8');
-  assert.match(w, /SCRIPT_TIMEOUT_MS = 2500/);
-  assert.match(w, /TURNSTILE_VERIFY_TIMEOUT_MS = 4000/);
-  assert.match(w, /verifyWatchdog = window\.setTimeout\(\(\) => \{\s+if \(!cancelled && !verifiedLocal\) \{\s+activateFallback\(\);/);
+  assert.match(w, /SCRIPT_TIMEOUT_MS = 12000/);
+  assert.doesNotMatch(w, /verifyWatchdog|stallTimer|TURNSTILE_VERIFY_TIMEOUT_MS/);
+  assert.match(w, /retry: 'auto'/);
+  assert.match(w, /'error-callback'/);
   const g = readFileSync(new URL('../src/components/GoogleSignInButton.tsx', import.meta.url), 'utf8');
   assert.match(g, /#4285F4/);
   const login = readFileSync(new URL('../src/pages/LoginPage.tsx', import.meta.url), 'utf8');

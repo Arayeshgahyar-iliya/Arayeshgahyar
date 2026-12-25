@@ -272,7 +272,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       )}
 
       {/* Sticky Glassmorphic Navbar */}
-      <header className="sticky top-0 z-40 w-full bg-surface/85 backdrop-blur-md border-b border-outline-variant">
+      <header className="sticky top-0 z-40 w-full bg-surface/95 sm:bg-surface/85 sm:backdrop-blur-md border-b border-outline-variant">
         <div className="max-w-7xl mx-auto px-2.5 min-[400px]:px-3 sm:px-gutter-md md:px-gutter-lg h-14 sm:h-16 flex items-center gap-1.5 min-[400px]:gap-2 sm:gap-3">
           <Link
             to="/"
@@ -381,9 +381,9 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               aria-label="باز کردن منوی ابزارها"
               aria-expanded={drawerOpen}
               aria-controls="ay-tools-menu"
-              className="inline-flex items-center justify-center w-10 h-10 min-[400px]:w-11 min-[400px]:h-11 shrink-0 rounded-xl bg-surface-container border border-outline-variant text-pearl hover:border-primary transition-colors"
+              className="inline-flex items-center justify-center w-12 h-12 shrink-0 rounded-xl bg-surface-container border-2 border-outline text-pearl hover:border-primary transition-colors"
             >
-              <HeaderIcon name="menu" className="w-7 h-7" />
+              <HeaderIcon name="menu" className="w-8 h-8" />
             </button>
           </div>
         </div>
@@ -446,19 +446,19 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           current value in each row, chevron on rows that open a page,
           destructive action last in red. Header stays decluttered:
           search, cart, account and booking only. */}
+      {drawerOpen && (
       <div
         id="ay-tools-menu"
         role="dialog"
         aria-modal="true"
         aria-label="منوی ابزارها"
-        aria-hidden={!drawerOpen}
-        className={`fixed inset-0 z-50 ${drawerOpen ? '' : 'pointer-events-none'}`}
+        className="fixed inset-0 z-50"
       >
         <div
           onClick={() => setDrawerOpen(false)}
-          className={`absolute inset-0 bg-surface/80 backdrop-blur-sm transition-opacity duration-300 ${drawerOpen ? 'opacity-100' : 'opacity-0'}`}
+          className="absolute inset-0 bg-black/60"
         />
-        <div className={`relative mr-auto h-full w-[min(88vw,20rem)] max-w-full bg-surface-container-low/95 backdrop-blur-md border-r border-outline p-gutter-md sm:p-gutter-lg flex flex-col overflow-y-auto transition-transform duration-300 ease-out ${drawerOpen ? 'translate-x-0' : '-translate-x-full'}`}>
+        <div className="ay-drawer-enter relative mr-auto h-full w-[min(88vw,20rem)] max-w-full bg-surface-container-low border-r border-outline p-gutter-md sm:p-gutter-lg flex flex-col overflow-y-auto overscroll-contain">
           <div className="flex items-center justify-between border-b border-outline-variant pb-gutter-md">
             <div className="flex items-center gap-2.5 min-w-0">
               {showLogo && (
@@ -581,6 +581,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           </span>
         </div>
       </div>
+      )}
 
       {/* Main Content */}
       <div key={pathname} className="ay-page-enter flex-1 flex flex-col relative z-10">{children}</div>
