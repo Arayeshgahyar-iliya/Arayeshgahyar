@@ -1,4 +1,4 @@
-import type { Dispatch, FormEvent, SetStateAction } from 'react';
+import { useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import { Link } from 'react-router-dom';
 import { formatToman, toFaDigits } from '../../data/mockData';
 import { formatJalaliDateTime, type AuthUser, type MyAppointmentRow } from '../../lib/api';
@@ -47,46 +47,55 @@ export function AccountBookingsSection({
   handleOpenReschedule,
   handleSubmitReview,
 }: AccountBookingsSectionProps) {
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filterOptions = [
+    { id: 'all', label: `همه (${toFaDigits(bookings.length)})` },
+    { id: 'active', label: `پیش‌رو (${toFaDigits(bookings.filter((b) => ['pending', 'approved', 'upcoming'].includes(b.status)).length)})` },
+    { id: 'completed', label: `انجام‌شده (${toFaDigits(bookings.filter((b) => b.status === 'completed').length)})` },
+    { id: 'closed', label: `لغو/رد (${toFaDigits(bookings.filter((b) => ['canceled', 'cancelled', 'rejected'].includes(b.status)).length)})` },
+  ] as const;
+  const selectedFilter = filterOptions.find((f) => f.id === bookingStatusFilter) ?? filterOptions[0];
   return (
           <section className="flex flex-col gap-3">
             <div className="p-3 rounded-xl bg-surface-container-low border border-outline-variant font-body text-body-md text-on-surface-variant">
               وضعیت نوبت‌های شما اینجا نمایش داده می‌شود. پس از انجام کار می‌توانید به سالن امتیاز دهید و نظر بنویسید یا دوباره همان سالن را رزرو کنید.
             </div>
             {bookings.length > 0 && (
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-                {(
-                  [
-                    { id: 'all', label: `همه (${toFaDigits(bookings.length)})` },
-                    {
-                      id: 'active',
-                      label: `پیش‌رو (${toFaDigits(bookings.filter((b) => ['pending', 'approved', 'upcoming'].includes(b.status)).length)})`,
-                    },
-                    {
-                      id: 'completed',
-                      label: `انجام‌شده (${toFaDigits(bookings.filter((b) => b.status === 'completed').length)})`,
-                    },
-                    {
-                      id: 'closed',
-                      label: `لغو/رد (${toFaDigits(bookings.filter((b) => ['canceled', 'cancelled', 'rejected'].includes(b.status)).length)})`,
-                    },
-                  ] as const
-                ).map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => {
-                      setBookingStatusFilter(f.id);
-                      setBookingsPage(1);
-                    }}
-                    className={`min-h-[44px] px-3.5 rounded-xl font-label text-label-sm border whitespace-nowrap shrink-0 transition-colors ${
-                      bookingStatusFilter === f.id
-                        ? 'bg-primary text-on-primary border-primary'
-                        : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
+              <div className="relative w-full sm:max-w-xs">
+                <button
+                  type="button"
+                  aria-haspopup="listbox"
+                  aria-expanded={filterOpen}
+                  aria-label="نمایش نوبت‌ها بر اساس وضعیت"
+                  onClick={() => setFilterOpen((v) => !v)}
+                  className={`btn-press w-full min-h-[44px] px-3 rounded-xl border font-label text-label-md flex items-center justify-between gap-2 transition-colors ${filterOpen ? 'bg-surface-container border-primary ring-1 ring-primary' : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'}`}
+                >
+                  <span className="truncate">نمایش نوبت‌ها: {selectedFilter.label}</span>
+                  <span className={`material-symbols-outlined text-[20px] shrink-0 transition-transform ${filterOpen ? 'rotate-180' : ''}`} aria-hidden="true">expand_more</span>
+                </button>
+                {filterOpen && (
+                  <>
+                    <button type="button" aria-label="بستن منوی وضعیت نوبت‌ها" className="fixed inset-0 z-40 cursor-default" onClick={() => setFilterOpen(false)} />
+                    <div role="listbox" aria-label="وضعیت نوبت‌ها" className="absolute inset-x-0 top-[calc(100%+0.4rem)] z-50 rounded-2xl border border-outline bg-surface-container-low shadow-2xl p-1.5">
+                      {filterOptions.map((f) => {
+                        const active = bookingStatusFilter === f.id;
+                        return (
+                          <button
+                            key={f.id}
+                            type="button"
+                            role="option"
+                            aria-selected={active}
+                            onClick={() => { setBookingStatusFilter(f.id); setBookingsPage(1); setFilterOpen(false); }}
+                            className={`w-full min-h-[44px] px-2.5 rounded-xl font-label text-label-md flex items-center justify-between gap-2 text-right ${active ? 'bg-primary text-on-primary' : 'text-pearl hover:bg-surface-container'}`}
+                          >
+                            <span className="truncate">{f.label}</span>
+                            {active && <span className="material-symbols-outlined text-[19px] shrink-0" aria-hidden="true">check</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
               </div>
             )}
             {loadingData ? (

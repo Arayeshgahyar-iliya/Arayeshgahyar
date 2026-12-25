@@ -351,6 +351,12 @@ test('account panel: every section visible in one simple menu', () => {
   // from the delete-account card inside security.
   assert.ok(src.includes('aria-label="خروج از حساب؛ حساب و داده‌های شما می‌ماند"'));
   assert.ok(src.includes('border-rose-500/60 bg-rose-500/12 text-rose-600'));
+  // Bookings status filter is an in-site dropdown under the
+  // description, not a row of buttons.
+  const bookings = readFileSync(new URL('../src/components/account/AccountBookingsSection.tsx', import.meta.url), 'utf8');
+  assert.ok(bookings.includes('نمایش نوبت‌ها: {selectedFilter.label}'));
+  assert.ok(bookings.includes('aria-haspopup="listbox"'));
+  assert.ok(!bookings.includes('overflow-x-auto pb-0.5'));
 });
 
 test('header shows the logged-in name beside the account button', () => {
