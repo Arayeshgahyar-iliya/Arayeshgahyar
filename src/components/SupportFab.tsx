@@ -53,7 +53,7 @@ export function SupportFab({ docked = true }: { docked?: boolean }) {
         consentGateOpen
           ? 'bottom-[calc(17.5rem+env(safe-area-inset-bottom,0px))] lg:bottom-40'
           : docked
-            ? 'ay-support-fab-docked bottom-[calc(0.5rem+env(safe-area-inset-bottom,0px))] lg:bottom-6'
+            ? 'ay-support-fab-docked bottom-[calc(0.375rem+env(safe-area-inset-bottom,0px))] lg:bottom-6'
             : 'bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-6'
       }`}
     >
@@ -111,7 +111,7 @@ export function SupportFab({ docked = true }: { docked?: boolean }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={authUser ? "پشتیبانی" : "ورود برای پشتیبانی"}
-        className="ay-support-btn inline-flex h-[48px] w-[48px] min-h-[48px] items-center justify-center gap-2 rounded-full p-0 font-label text-label-md font-bold lg:h-12 lg:w-auto lg:min-h-[48px] lg:justify-start lg:ps-2 lg:pe-4"
+        className="ay-support-btn inline-flex h-[44px] w-[44px] min-h-[44px] items-center justify-center gap-2 rounded-full p-0 font-label text-label-md font-bold lg:h-12 lg:w-auto lg:min-h-[48px] lg:justify-start lg:ps-2 lg:pe-4"
       >
         <span className="relative w-8 h-8 rounded-full border border-white/45 bg-gradient-to-br from-white/40 via-white/18 to-fuchsia-300/25 shadow-[inset_0_1px_0_rgba(255,255,255,.65),0_5px_14px_-6px_rgba(124,93,191,.55)] flex items-center justify-center shrink-0">
           <HeaderIcon name="support" className="w-5 h-5 drop-shadow-[0_1px_3px_rgba(124,93,191,.45)]" />

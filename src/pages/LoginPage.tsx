@@ -9,7 +9,7 @@ import { assessPassword } from '../lib/password';
 import { SafeImage } from '../components/SafeImage';
 import { StatusAlert } from '../components/StatusAlert';
 import { OtpCodeInput } from '../components/OtpCodeInput';
-import { SettingsGroup, SettingsRow } from '../components/dashboard/PanelSettings';
+import { AuthenticatorIcon, SettingsGroup, SettingsRow } from '../components/dashboard/PanelSettings';
 import { useApp } from '../context/AppContext';
 import { apiFetch, type AuthUser, type BotProtectionPayload, type UserRole } from '../lib/api';
 import { PORTAL_ROUTES } from '../lib/routes';
@@ -756,7 +756,7 @@ setInfoMsg(res.devOtpHint ? `کد آزمایشی محیط توسعه: ${res.devO
               <form onSubmit={handleVerify2FA} className="flex flex-col gap-4 pt-1">
                 {twoFactor?.methods.totp !== false && twoFactor?.methods.emailOtp && (
                   <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-surface-container-low border border-outline-variant" role="group" aria-label="روش تأیید">
-                    <button type="button" aria-pressed={twoFaMethod === 'totp'} onClick={() => { setTwoFaMethod('totp'); setUseRecoveryCode(false); setTotpCode(''); setErrorMsg(null); }} className={`min-h-[44px] rounded-lg font-label text-label-sm transition-colors ${twoFaMethod === 'totp' ? 'bg-primary text-on-primary font-bold' : 'text-on-surface-variant hover:text-pearl'}`}>برنامه کدساز</button>
+                    <button type="button" aria-pressed={twoFaMethod === 'totp'} onClick={() => { setTwoFaMethod('totp'); setUseRecoveryCode(false); setTotpCode(''); setErrorMsg(null); }} className={`min-h-[44px] rounded-lg font-label text-label-sm transition-colors ${twoFaMethod === 'totp' ? 'bg-primary text-on-primary font-bold' : 'text-on-surface-variant hover:text-pearl'}`}><span className="inline-flex items-center justify-center gap-1.5"><AuthenticatorIcon className="w-5 h-5" />برنامه کدساز</span></button>
                     <button type="button" aria-pressed={twoFaMethod === 'email_otp'} onClick={() => { setTwoFaMethod('email_otp'); setUseRecoveryCode(false); setTotpCode(''); setErrorMsg(null); }} className={`min-h-[44px] rounded-lg font-label text-label-sm transition-colors ${twoFaMethod === 'email_otp' ? 'bg-primary text-on-primary font-bold' : 'text-on-surface-variant hover:text-pearl'}`}>کد ایمیل</button>
                   </div>
                 )}

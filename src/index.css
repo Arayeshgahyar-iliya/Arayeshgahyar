@@ -1688,17 +1688,21 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
    round support button beside it on the same baseline. */
 @media (max-width: 1023px) {
   .ay-mobile-dock {
-    right: calc(.5rem + var(--ay-safe-right));
-    left: calc(4rem + var(--ay-safe-left));
-    bottom: calc(.5rem + env(safe-area-inset-bottom, 0px));
+    right: calc(.375rem + var(--ay-safe-right));
+    left: calc(3.5rem + var(--ay-safe-left));
+    bottom: calc(.375rem + env(safe-area-inset-bottom, 0px));
     padding: 0;
-    /* Clear brand edge in both themes: the site cyan/blue, strong enough
-       that the floating dock never melts into the page behind it. */
+    /* Distinct raised surface in both themes: a blue-tinted gradient a
+       clear step above the page background, with a brand edge, so the
+       compact dock never melts into the page behind it. */
+    background: linear-gradient(180deg,
+      color-mix(in srgb, var(--color-primary) 14%, var(--color-surface-container-high)),
+      color-mix(in srgb, var(--color-primary) 6%, var(--color-surface-container)));
     border: 1.5px solid color-mix(in srgb, var(--color-primary) 76%, var(--color-surface-container-high));
     border-radius: 999px;
-    box-shadow: 0 14px 34px -16px rgba(0,0,0,.68), inset 0 1px 0 color-mix(in srgb, var(--color-primary) 28%, transparent);
+    box-shadow: 0 16px 36px -14px rgba(0,0,0,.72), 0 0 0 1px color-mix(in srgb, var(--color-primary) 18%, transparent), inset 0 1px 0 color-mix(in srgb, var(--color-primary) 34%, transparent);
   }
-  .ay-mobile-dock-inner { height: 48px; padding: 2px; gap: 1px; }
+  .ay-mobile-dock-inner { height: 44px; padding: 0 3px; gap: 0; }
   .ay-mobile-dock .ay-bottom-link {
     min-height: 44px;
     margin: 0;
@@ -1706,7 +1710,10 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
     gap: 0;
   }
   .ay-mobile-dock .ay-bottom-link svg { width: 22px; height: 22px; }
-  .ay-support-fab { left: calc(.5rem + var(--ay-safe-left)); }
+  .ay-support-fab { left: calc(.375rem + var(--ay-safe-left)); }
+  /* Support circle matches the compact dock height and keeps a clear
+     purple edge against the page in both themes. */
+  .ay-support-fab-docked .ay-support-btn { border-width: 1.5px; }
 }
 
 /* Quick order (no cart): one stable sheet on phones and desktop.
@@ -1820,4 +1827,18 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
     -webkit-overflow-scrolling: touch;
   }
   .ay-owner-console [class*="overflow-y-auto"] { overscroll-behavior: contain; }
+}
+
+/* Operation feedback on phones: fixed just above the bottom dock so the
+   sending/result message is visible where the user is, with no scroll
+   back to the top of the form. Desktop keeps the inline placement. */
+@media (max-width: 1023px) {
+  .ay-status-alert {
+    position: fixed;
+    z-index: 60;
+    inset-inline: calc(.75rem + var(--ay-safe-right)) calc(.75rem + var(--ay-safe-left));
+    bottom: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 18px 40px -14px rgba(0,0,0,.7);
+    animation: ay-pop 180ms cubic-bezier(0,0,.2,1);
+  }
 }
