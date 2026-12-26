@@ -4,8 +4,9 @@ import test from 'node:test';
 const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
 const layout = readFileSync(new URL('../src/components/Layout.tsx', import.meta.url), 'utf8');
 const logo = readFileSync(new URL('../src/components/PlatformLogo.tsx', import.meta.url), 'utf8');
-test('header menu under search removed; dock keeps active state', () => {
+test('header menu desktop-only; dock keeps active state', () => {
   assert.doesNotMatch(layout, /ay-header-nav|ay-nav-indicator|pendingNav|navItems/);
+  assert.match(layout, /aria-label="دسته‌بندی‌های اصلی" className="hidden lg:block"/);
   assert.match(layout, /aria-current/);
   assert.match(css, /ay-page-enter/);
 });
