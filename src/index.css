@@ -1282,6 +1282,30 @@ html[data-theme="light"] .ay-cart-btn {
   border-color: #d9b45c;
 }
 
+/* Header count badges stay fully inside their button on every phone:
+   the frozen header row is overflow-hidden, so a badge hanging above
+   the button was clipped by the top of the screen. Size scales with
+   the viewport instead of a fixed pixel box. */
+.ay-cart-badge, .ay-notification-badge {
+  position: absolute; top: 2px; left: 2px; z-index: 2;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 9999px; padding-inline: 4px;
+  font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.ay-cart-badge {
+  min-width: clamp(18px, 5dvw, 22px); height: clamp(18px, 5dvw, 22px);
+  font-size: clamp(11px, 3.2dvw, 13px);
+  background-color: var(--color-primary); color: var(--color-on-primary);
+  border: 2px solid var(--color-surface);
+}
+.ay-notification-badge {
+  min-width: clamp(16px, 4.6dvw, 19px); height: clamp(16px, 4.6dvw, 19px);
+  font-size: clamp(10px, 3dvw, 12px);
+  background-color: var(--color-gold-verified); color: #161003;
+  border: 2px solid var(--color-surface);
+}
+
 /* Prominent search: filled, tall, one clear tap target everywhere. */
 .ay-search-trigger {
   display: flex; width: 100%; min-width: 0; align-items: center; gap: .55rem;

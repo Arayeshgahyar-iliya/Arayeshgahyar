@@ -25,7 +25,6 @@ const GlobalSearch = lazy(() => import('./GlobalSearch').then((m) => ({ default:
 
 interface LayoutProps {
   children: React.ReactNode;
-  hideMobileBar?: boolean;
   withAmbientGlow?: boolean;
 }
 
@@ -33,7 +32,7 @@ function optionalExternalHref(platform: string, raw: string | null | undefined):
   return resolveSocialUrl(platform, raw);
 }
 
-export function Layout({ children, hideMobileBar = false, withAmbientGlow = false }: LayoutProps) {
+export function Layout({ children, withAmbientGlow = false }: LayoutProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerRef = useDialogFocus<HTMLDivElement>(drawerOpen, () => setDrawerOpen(false));
   const [searchOpen, setSearchOpen] = useState(false);
@@ -335,7 +334,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               >
 <HeaderIcon name="cart" className="w-9 h-9" />
                 {cartCount > 0 && (
-                  <span className="absolute -top-2 -left-2 min-w-[22px] h-[22px] px-1 rounded-full bg-primary text-on-primary font-label text-label-md font-bold border-2 border-surface flex items-center justify-center tabular-nums">
+                  <span className="ay-cart-badge" aria-label={`${toFaDigits(cartCount)} محصول در سبد خرید`}>
                     {toFaDigits(cartCount)}
                   </span>
                 )}
@@ -365,7 +364,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 </>
               )}
               {authUser && unreadNotificationCount > 0 && (
-                <span className="absolute -top-1.5 -left-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-gold-verified text-[#161003] text-label-sm flex items-center justify-center tabular-nums">
+                <span className="ay-notification-badge">
                   {toFaDigits(unreadNotificationCount)}
                 </span>
               )}
@@ -741,7 +740,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       </footer>
 
       {/* Mobile Sticky Bottom Shortcut Bar */}
-      {!hideMobileBar && (
+      {(
         <nav
           aria-label="دسترسی سریع موبایل"
           className={`ay-bottom-bar ay-mobile-dock lg:hidden fixed z-40 ${chromeHidden ? 'ay-dock-compact' : ''}`}
@@ -837,7 +836,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           </button>
         </div>
       )}
-      <SupportFab docked={!hideMobileBar} hidden={false} />
+      <SupportFab docked hidden={false} />
       {cartEverOpened && (
         <Suspense fallback={null}><CartDrawer /></Suspense>
       )}

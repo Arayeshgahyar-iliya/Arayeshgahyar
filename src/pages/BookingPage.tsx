@@ -183,7 +183,7 @@ export default function BookingPage() {
 
   if (bootstrapLoading && !salon) {
     return (
-      <Layout hideMobileBar>
+      <Layout>
         <main id="main-content" aria-busy="true" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md py-6 flex flex-col gap-4">
           <div className="h-24 rounded-2xl bg-surface-container border border-outline-variant animate-pulse" />
           <div className="h-64 rounded-2xl bg-surface-container border border-outline-variant animate-pulse" />
@@ -197,7 +197,7 @@ export default function BookingPage() {
 
   if (!salon && bootstrapError && salons.length === 0) {
     return (
-      <Layout hideMobileBar>
+      <Layout>
         <main id="main-content" className="flex-1 max-w-3xl w-full mx-auto px-gutter-md py-12 flex flex-col items-center gap-4 text-center">
           <h1 className="font-headline text-headline-md text-pearl">دریافت اطلاعات رزرو ناموفق بود</h1>
           <p className="font-body text-body-md text-on-surface-variant">{bootstrapError}</p>
@@ -215,7 +215,7 @@ export default function BookingPage() {
 
   if (!salon) {
     return (
-      <Layout hideMobileBar>
+      <Layout>
         <main id="main-content" className="flex-1 max-w-3xl w-full mx-auto px-3 sm:px-gutter-md py-6 sm:py-12 flex flex-col gap-5">
           <div className="text-center flex flex-col gap-2">
             <h1 className="font-headline text-headline-md text-pearl">
@@ -335,7 +335,7 @@ export default function BookingPage() {
     : '';
 
   return (
-    <Layout hideMobileBar>
+    <Layout>
       <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-3 sm:py-8 lg:py-12">
         {!authUser ? (
           <div className="py-6">

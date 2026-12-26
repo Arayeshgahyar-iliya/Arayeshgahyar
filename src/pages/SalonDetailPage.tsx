@@ -172,8 +172,8 @@ export function SalonDetailPage() {
   };
 
   return (
-    <Layout hideMobileBar>
-      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-3 sm:py-6 lg:py-10 pb-28 lg:pb-10">
+    <Layout>
+      <main id="main-content" className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-3 sm:py-6 lg:py-10 pb-44 lg:pb-10">
         {/* Breadcrumb */}
         <nav aria-label="مسیر صفحه" className="flex items-center gap-1.5 text-on-surface-variant font-label text-label-sm sm:text-label-md mb-3 min-w-0">
           <Link to="/" className="hover:text-primary">
@@ -651,7 +651,7 @@ export function SalonDetailPage() {
         </div>
       </main>
 
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface/94 backdrop-blur-md border-t border-outline px-3 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] flex items-center gap-2.5">
+      <div className="lg:hidden fixed bottom-[calc(4.375rem+env(safe-area-inset-bottom,0px))] inset-x-0 z-40 bg-surface/94 backdrop-blur-md border-t border-outline px-3 py-2.5 flex items-center gap-2.5">
         <div className="flex flex-col min-w-0">
           <span className={`font-label text-[11px] ${salon.isOpen ? 'text-[#34d399]' : 'text-error'}`}>
             {salon.isOpen ? 'باز است' : 'بسته است'}

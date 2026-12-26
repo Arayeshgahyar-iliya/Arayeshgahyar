@@ -70,7 +70,7 @@ export function PageGate({ pageKey, children }: PageGateProps) {
     !isGlobalMaintenance && siteSettings.pageStates?.home?.enabled !== false && pageKey !== 'home';
 
   return (
-    <Layout hideMobileBar>
+    <Layout>
       <main className="flex-1 flex items-center justify-center px-gutter-md py-16">
         <section className="w-full max-w-xl bg-surface-container/85 backdrop-blur-md border border-outline rounded-2xl p-gutter-lg md:p-10 text-center flex flex-col items-center gap-5">
           <div className="w-20 h-20 rounded-full bg-primary/15 border border-primary/40 flex items-center justify-center text-primary shadow-[0_0_24px_rgba(25,230,230,0.18)]">

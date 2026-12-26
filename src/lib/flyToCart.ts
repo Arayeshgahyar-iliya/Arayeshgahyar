@@ -79,7 +79,8 @@ export function flyCartIconToHeader(
   const token = ++flightToken;
   const icon = source.querySelector<HTMLElement>('[data-cart-icon]') ?? source;
   const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-  const duration = reducedMotion ? 320 : 1500;
+  // One fixed duration on every device: phone and desktop flights
+  // both last exactly 1.5 seconds (reduced motion only fades).
 
   const sourcePoint = () => landingPoint(source, icon);
   const targetPoint = () => centerOf(target.getBoundingClientRect());
@@ -91,6 +92,7 @@ export function flyCartIconToHeader(
     { left: end.x - 15, top: end.y - 15, width: 30, height: 30 },
   );
   const control = { x: plan.midX, y: plan.liftY };
+  const duration = plan.duration;
 
   const flyer = document.createElement('div');
   flyer.className = direction === 'add' ? 'ay-fly-cart' : 'ay-fly-cart ay-fly-cart-return';
@@ -125,7 +127,7 @@ export function flyCartIconToHeader(
 
   return new Promise<void>((resolve) => {
     activeResolve = resolve;
-    const startedAt = performance.now();
+    let startedAt: number | null = null;
     let iconRestored = false;
 
     const finish = () => {
@@ -147,6 +149,9 @@ export function flyCartIconToHeader(
 
     const frame = (now: number) => {
       if (token !== flightToken) return;
+      // Start the clock on the first painted frame so the visible
+      // flight is a full 1.5s at any refresh rate, phone or desktop.
+      if (startedAt === null) startedAt = now;
       const progress = Math.min(1, Math.max(0, (now - startedAt) / duration));
 
       // Re-measure while it still matters: the slot re-opens and the
@@ -159,11 +164,12 @@ export function flyCartIconToHeader(
         start = direction === 'add' ? start : targetPoint();
       }
 
+      // Sine ease-in-out: gentle ends without the cubic curve's
+      // three-times-average mid-flight rush that made desktop feel
+      // much faster than mobile over the same 1.5 seconds.
       const eased = reducedMotion
         ? progress
-        : progress < 0.5
-          ? 4 * progress * progress * progress
-          : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+        : -(Math.cos(Math.PI * progress) - 1) / 2;
       const point = reducedMotion
         ? { x: start.x + (end.x - start.x) * eased, y: start.y + (end.y - start.y) * eased }
         : cartFlightPoint(eased, start, control, end);

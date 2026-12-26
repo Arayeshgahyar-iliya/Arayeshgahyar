@@ -28,6 +28,8 @@ const inViewport = (p: { x: number; y: number }, vp: ViewportLike, margin = 24) 
   y: clamp(p.y, margin, Math.max(margin, vp.height - margin)),
 });
 
+export const CART_FLIGHT_DURATION_MS = 1500;
+
 export function cartFlight(viewport: ViewportLike, source: RectLike, target: RectLike) {
   const vp = sanitizeViewport(viewport);
   const from = inViewport(center(source), vp);
@@ -36,7 +38,7 @@ export function cartFlight(viewport: ViewportLike, source: RectLike, target: Rec
   const minSide = Math.min(vp.width, vp.height);
   const lift = clamp(distance * 0.32, minSide * 0.22, minSide * 0.5);
   return {
-    duration: 1500, // exactly one and a half seconds on every device
+    duration: CART_FLIGHT_DURATION_MS, // exactly 1.5s on phone and desktop alike
     from,
     to,
     midX: clamp(from.x + (to.x - from.x) * 0.52, 24, Math.max(24, vp.width - 24)),
