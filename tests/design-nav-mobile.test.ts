@@ -410,7 +410,7 @@ test('clear cart: exact consequence, server endpoint, responsive button', () => 
   assert.ok(pub.includes("router.delete('/cart'"));
 });
 
-test('account page: calm glass-green palette, internal icons, minimal switch', () => {
+test('account page: global simple pattern, green only for success, internal icons, minimal switch', () => {
   const security = readFileSync(new URL('../src/components/account/AccountSecuritySection.tsx', import.meta.url), 'utf8');
   const shared = readFileSync(new URL('../src/components/account/shared.ts', import.meta.url), 'utf8');
   const orders = readFileSync(new URL('../src/components/account/AccountOrdersSection.tsx', import.meta.url), 'utf8');
@@ -420,9 +420,12 @@ test('account page: calm glass-green palette, internal icons, minimal switch', (
   assert.match(security, /iconNode=\{<AccountIcon name="mail"/);
   assert.match(security, /iconNode=\{<AccountIcon name="devices"/);
   assert.doesNotMatch(shared, /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
-  // One accent: glass green. No blue-with-gold-rim account buttons,
-  // no rainbow order statuses, no crescent switch.
-  assert.match(css, /\.ay-account-page \{[^}]*--ay-glass-green:/);
+  // Global account pattern: neutral cards, navy primary action.
+  // Glass green lives only in success messages, never decoration.
+  assert.doesNotMatch(css, /--ay-glass-green/);
+  assert.match(css, /\.ay-account-page button\.bg-primary,[\s\S]*?background-color: #1e2a44 !important/);
+  const accountSrc = security + orders;
+  assert.doesNotMatch(accountSrc, /32C48D|emerald/);
   assert.doesNotMatch(css, /ay-crescent/);
   assert.match(css, /\.ay-account-switch \{/);
   assert.match(security, /ay-account-switch/);

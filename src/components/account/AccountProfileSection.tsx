@@ -95,9 +95,6 @@ export function AccountProfileSection({
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div>
                   <h2 className="ay-account-heading"><AccountSectionIcon name="person" />اطلاعات هویتی و حساب</h2>
-                  <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-                    مشخصات پایه حساب، نقش کاربری و وضعیت تأیید قوانین در سامانه
-                  </p>
                 </div>
                 <span className="font-label text-label-sm text-primary px-3 py-1 rounded-lg bg-primary/10 border border-primary/30">
                   {ROLE_LABEL_FA[authUser.role]}
@@ -137,9 +134,6 @@ export function AccountProfileSection({
             >
               <div>
                 <h2 className="ay-account-heading"><AccountSectionIcon name="edit" />ویرایش نام و شماره موبایل</h2>
-                <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-                  نام نمایشی در نوبت‌ها و شماره هماهنگی سفارش‌ها از این بخش قابل ویرایش است.
-                </p>
               </div>
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="profile-fullname" className="font-label text-label-md text-on-surface">
@@ -188,16 +182,13 @@ export function AccountProfileSection({
               <div className="flex items-start justify-between gap-2 flex-wrap">
                 <div>
                   <h2 className="ay-account-heading"><AccountSectionIcon name="mail" />مدیریت و تأیید ایمیل</h2>
-                  <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-                    ایمیل برای ورود یک‌بارمصرف، تأیید حساب، تغییر رمز عبور و بازیابی دسترسی استفاده می‌شود.
-                  </p>
                 </div>
                 <span
                   className={`font-label text-label-sm px-2.5 py-1 rounded-lg border shrink-0 ${
                     !authUser.email
                       ? 'bg-surface-container-low border-outline-variant text-on-surface-variant'
                       : authUser.email_verified_at
-                        ? 'bg-[#32C48D]/15 border-[#32C48D]/40 text-[#32C48D]'
+                        ? 'bg-surface-container-low border-outline-variant text-on-surface-variant'
                         : 'bg-[#F4B860]/15 border-[#F4B860]/40 text-[#F4B860]'
                   }`}
                 >
@@ -283,9 +274,6 @@ export function AccountProfileSection({
               <div className="flex flex-col gap-3 pt-1 border-t border-outline-variant">
                 <div>
                   <h3 className="font-title text-title-sm text-pearl">تغییر نشانی ایمیل</h3>
-                  <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
-                    کد تأیید ۶ رقمی به نشانی جدید ارسال می‌شود و فقط پس از تأیید کد، ایمیل جایگزین خواهد شد.
-                  </p>
                 </div>
                 {!emailChangeSentTo ? (
                   <form onSubmit={handleRequestEmailChange} className="flex flex-col gap-3">

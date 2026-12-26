@@ -143,7 +143,7 @@ function RecoveryCodesMenu({
         <div className="ay-details-panel flex flex-col gap-2.5 p-3 pt-2.5 border-t border-outline-variant">
           {!codes && (
             <p className="font-label text-[12px] leading-6 text-on-surface-variant">
-              کدها رمزنگاری‌شده در پایگاه داده نگه داشته می‌شوند؛ برای دیدنشان رمز عبور فعلی را وارد کنید.
+              برای دیدن کدها رمز عبور فعلی را وارد کنید.
             </p>
           )}
           {codes && (
@@ -224,7 +224,7 @@ function RecoveryCodesMenu({
               </button>
             </div>
             <p className="font-label text-[11.5px] leading-6 text-on-surface-variant">
-              هر کد فقط یک بار کار می‌کند و رویش خط کشیده می‌شود. با ساخت کدهای تازه، کدهای قبلی از کار می‌افتند.
+              هر کد یک‌بارمصرف است؛ کدهای تازه، قبلی‌ها را باطل می‌کنند.
             </p>
           </div>
         </div>
@@ -530,12 +530,12 @@ export function AccountSecuritySection({
                 </button>
               </div>
               {authUser.email_verified_at ? (
-                <p className="font-label text-label-md text-[#32C48D]">
-                  ایمیل <span dir="ltr">({authUser.email})</span> تأیید شده است و برای ورود یک‌بارمصرف و تغییر رمز آماده است.
+                <p className="font-label text-label-md text-on-surface-variant">
+                  ایمیل <span dir="ltr" className="text-pearl">({authUser.email})</span> تأیید شده است.
                 </p>
               ) : !authUser.email ? (
                 <p className="font-body text-body-md text-on-surface-variant">
-                  هنوز ایمیلی برای این حساب ثبت نشده است. از بخش مشخصات حساب می‌توانید ایمیل خود را اضافه کنید.
+                  ایمیلی ثبت نشده است؛ از «مشخصات من» اضافه کنید.
                 </p>
               ) : (
                 <>
@@ -647,13 +647,10 @@ export function AccountSecuritySection({
                   </div>
                 </div>
               </div>
-              <p className="font-body text-body-sm text-on-surface-variant">
-                برنامه کدساز قوی‌ترین روش است. با فعال‌کردن آن، کد تأیید ایمیل هم خودکار روشن می‌شود و هنگام ورود می‌توانید هرکدام را انتخاب کنید.
-              </p>
               {totpSetupData && (
                 <form onSubmit={handleEnable2FA} className="flex flex-col gap-3.5">
                   <p className="font-body text-body-sm text-on-surface-variant">
-                    این کد تصویری را با برنامه کدساز دو عاملی روی گوشی (مانند گوگل آتنتیکیتور) اسکن کنید تا حساب شما خودکار اضافه شود:
+                    با برنامه کدساز اسکن کنید:
                   </p>
 
                   {totpQrDataUrl && (
@@ -833,7 +830,7 @@ export function AccountSecuritySection({
                 <h2 className="ay-account-heading"><AccountSectionIcon name="send" />اتصال به ربات تلگرام</h2>
                 <span
                   className={`ay-badge ${
-                    telegramLinked ? 'ay-badge-success' : 'ay-badge-neutral'
+                    'ay-badge-neutral'
                   }`}
                 >
                   {telegramStatusError
@@ -845,9 +842,6 @@ export function AccountSecuritySection({
                         : 'متصل نیست'}
                 </span>
               </div>
-              <p className="ay-card-subtitle">
-                با اتصال حساب سایت به ربات، سفارش‌ها و علاقه‌مندی‌های شما در هر دو یکسان می‌شود.
-              </p>
 
               {!telegramLinked && (
                 <form onSubmit={handleTelegramLinkRequest} className="flex flex-col gap-2.5">
@@ -873,10 +867,7 @@ export function AccountSecuritySection({
                     </button>
                   </div>
                   <p className="font-body text-body-sm text-on-surface-variant">
-                    اگر آی‌دی عددی‌تان را وارد کنید و قبلاً ربات را استارت کرده باشید، ربات همین حالا
-                    در تلگرام برایتان پیام می‌فرستد. تلگرام اجازه نمی‌دهد ربات به کسی که هنوز آن را
-                    استارت نکرده یا فقط نام کاربری‌اش را داریم پیام بدهد؛ در آن حالت یک لینک مستقیم
-                    می‌دهیم که با یک کلیک ربات را باز و اتصال را خودکار کامل می‌کند.
+با آی‌دی عددی، ربات مستقیم پیام می‌فرستد؛ وگرنه لینک اتصال می‌گیرید.
                   </p>
                 </form>
               )}
@@ -884,8 +875,7 @@ export function AccountSecuritySection({
               {telegramRequestState?.status === 'message_sent' && (
                 <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-2.5">
                   <p className="font-body text-body-sm text-on-surface-variant">
-                    پیام ربات در تلگرام برایتان ارسال شد. یا دکمه «تأیید اتصال» داخل همان پیام را
-                    بزنید، یا کد تأیید داخل پیام را تا ۱۰ دقیقه اینجا وارد کنید:
+                    دکمه «تأیید اتصال» در پیام ربات را بزنید یا کد آن را تا ۱۰ دقیقه اینجا وارد کنید:
                   </p>
                   <form onSubmit={handleTelegramLinkConfirm} className="flex flex-col sm:flex-row gap-2.5">
                     <input
@@ -910,10 +900,7 @@ export function AccountSecuritySection({
               {telegramRequestState?.status === 'deep_link' && (
                 <div className="p-3.5 rounded-xl bg-surface-container-low border border-outline-variant flex flex-col gap-2.5">
                   <p className="font-body text-body-sm text-on-surface-variant">
-                    {telegramRequestState.reason === 'bot_not_started'
-                      ? 'ربات نتوانست مستقیم برایتان پیام بفرستد، چون هنوز آن را استارت نکرده‌اید. روی دکمه زیر بزنید؛ ربات باز می‌شود، پیام خوش‌آمد می‌فرستد و اتصال خودکار کامل می‌شود.'
-                      : 'با نام کاربری نمی‌شود مستقیم پیام فرستاد. روی دکمه زیر بزنید؛ ربات باز می‌شود، پیام خوش‌آمد می‌فرستد و اتصال خودکار کامل می‌شود.'}{' '}
-                    لینک فقط ۱۰ دقیقه و یک بار اعتبار دارد.
+روی دکمه زیر بزنید تا ربات باز و اتصال کامل شود؛ لینک ۱۰ دقیقه و یک بار اعتبار دارد.
                   </p>
                   <a
                     href={telegramRequestState.deepLink}

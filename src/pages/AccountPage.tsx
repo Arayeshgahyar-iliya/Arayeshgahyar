@@ -1304,7 +1304,7 @@ export function AccountPage() {
 
         <section className="min-w-0 flex flex-col gap-3 sm:gap-5">
         {loadingData && (
-          <p role="status" aria-live="polite" className="self-start px-3 py-1.5 rounded-full bg-primary/12 border border-primary/35 font-label text-label-sm text-primary">
+          <p role="status" aria-live="polite" className="self-start px-3 py-1.5 rounded-full bg-surface-container border border-outline-variant font-label text-label-sm text-on-surface-variant">
             در حال به‌روزرسانی اطلاعات حساب…
           </p>
         )}

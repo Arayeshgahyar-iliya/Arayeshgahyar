@@ -70,7 +70,7 @@ export function AccountIcon({ name, size = 20, className = '' }: { name: Account
   );
 }
 
-/** One quiet glass-green icon chip used at the head of every account
+/** One quiet neutral icon chip used at the head of every account
  *  section, so each section is recognised by the same visual language. */
 export function AccountSectionIcon({ name }: { name: AccountIconName }) {
   return (
