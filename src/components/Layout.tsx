@@ -61,8 +61,9 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
     return () => { observer?.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
   // On phones, scrolling down keeps only logo + search frozen: the
-  // header's lower nav rail collapses; the footer dock stays frozen.
-  // Scrolling up (or reaching the top) brings the rail back.
+  // header's lower nav rail collapses and the footer dock compacts
+  // (labels fade under the icons, width and height shrink) while
+  // staying frozen. Scrolling up (or reaching the top) restores both.
   const [chromeHidden, setChromeHidden] = useState(false);
   useEffect(() => {
     let lastY = window.scrollY;
@@ -831,7 +832,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       {!hideMobileBar && (
         <nav
           aria-label="دسترسی سریع موبایل"
-          className={`ay-bottom-bar ay-mobile-dock lg:hidden fixed z-40 ${chromeHidden ? 'ay-dock-hidden' : ''}`}
+          className={`ay-bottom-bar ay-mobile-dock lg:hidden fixed z-40 ${chromeHidden ? 'ay-dock-compact' : ''}`}
         >
           <div className="ay-mobile-dock-inner grid grid-cols-5">
             <Link
@@ -843,7 +844,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               }`}
             >
               <HeaderIcon name="home" className="w-6 h-6" />
-              <span className="sr-only">خانه</span>
+              <span className="ay-dock-label">خانه</span>
             </Link>
             <Link
               to="/salons"
@@ -854,7 +855,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               }`}
             >
               <HeaderIcon name="store" className="w-6 h-6" />
-              <span className="sr-only">آرایشگاه‌ها</span>
+              <span className="ay-dock-label">سالن‌ها</span>
             </Link>
             <Link
               to={storeEnabled ? '/store' : '/booking'}
@@ -869,7 +870,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               }`}
             >
 <HeaderIcon name={storeEnabled ? 'bag' : 'calendar'} className="w-6 h-6" />
-              <span className="sr-only">{storeEnabled ? 'فروشگاه' : 'رزرو'}</span>
+              <span className="ay-dock-label">{storeEnabled ? 'فروشگاه' : 'رزرو'}</span>
             </Link>
             <Link
               to="/booking"
@@ -880,7 +881,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               }`}
             >
               <HeaderIcon name="calendar" className="w-6 h-6" />
-              <span className="sr-only">رزرو نوبت</span>
+              <span className="ay-dock-label">نوبت</span>
             </Link>
             <Link
               to={authUser ? '/account' : '/login'}
@@ -897,7 +898,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               }`}
             >
               <HeaderIcon name="person" className="w-6 h-6" />
-              <span className="sr-only">{authUser ? 'حساب' : 'ورود'}</span>
+              <span className="ay-dock-label">{authUser ? 'حساب' : 'ورود'}</span>
             </Link>
           </div>
         </nav>
