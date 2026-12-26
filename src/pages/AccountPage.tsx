@@ -1150,24 +1150,24 @@ export function AccountPage() {
 
   const accountNavGroups: Array<{
     title: string;
-    items: Array<{ id: AccountTab; label: string; icon: AccountNavIconName; accent: string }>;
+    items: Array<{ id: AccountTab; label: string; icon: AccountNavIconName; value?: string }> ;
   }> = [
     {
       title: 'رزرو و خرید',
       items: [
-        { id: 'bookings', label: 'نوبت‌های من', icon: 'calendar' as const, accent: 'bg-sky-500/15 text-sky-500 border-sky-500/45' },
-        { id: 'orders', label: 'سفارش‌ها', icon: 'package' as const, accent: 'bg-amber-500/15 text-amber-600 border-amber-500/45' },
+        { id: 'bookings', label: 'نوبت‌های من', icon: 'calendar' as const, value: `${toFaDigits(bookings.filter((b) => ['pending', 'approved', 'upcoming'].includes(b.status)).length)} نوبت فعال` },
+        { id: 'orders', label: 'سفارش‌ها', icon: 'package' as const, value: `${toFaDigits(orders.filter((o) => ['pending', 'confirmed', 'paid', 'preparing', 'shipped'].includes(o.status)).length)} سفارش جاری` },
         ...(authUser
           ? [
               {
                 id: 'notifications' as const,
                 label: 'اعلان‌ها',
-                icon: 'bell' as const, accent: 'bg-violet-500/15 text-violet-500 border-violet-500/45',
+                icon: 'bell' as const, value: unreadNotificationCount > 0 ? `${toFaDigits(unreadNotificationCount)} اعلان تازه` : 'بدون اعلان تازه',
               },
               {
                 id: 'saved' as const,
                 label: 'ذخیره‌شده‌ها',
-                icon: 'heart' as const, accent: 'bg-rose-500/15 text-rose-500 border-rose-500/45',
+                icon: 'heart' as const, value: `${toFaDigits(savedSalons.length + favoriteProducts.length)} مورد`,
               },
             ]
           : []),
@@ -1178,30 +1178,23 @@ export function AccountPage() {
           {
             title: 'حساب من',
             items: [
-              { id: 'profile' as const, label: 'مشخصات من', icon: 'person' as const, accent: 'bg-teal-500/15 text-teal-500 border-teal-500/45' },
-              { id: 'addresses' as const, label: 'نشانی‌ها', icon: 'pin' as const, accent: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/45' },
+              { id: 'profile' as const, label: 'مشخصات من', icon: 'person' as const, value: authUser.full_name },
+              { id: 'addresses' as const, label: 'نشانی‌ها', icon: 'pin' as const, value: `${toFaDigits(addresses.length)} نشانی` },
               {
                 id: 'activity' as const,
                 label: 'نظرات و شکایات',
-                icon: 'star' as const, accent: 'bg-orange-500/15 text-orange-600 border-orange-500/45',
+                icon: 'star' as const, value: `${toFaDigits(myReviews.length + myComplaints.length)} مورد`,
               },
               {
                 id: 'security' as const,
                 label: 'امنیت و حریم خصوصی',
-                icon: 'lock' as const, accent: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/45',
+                icon: 'lock' as const, value: authUser.totp_enabled ? 'دو مرحله‌ای روشن' : authUser.email_verified_at ? 'ایمیل تأییدشده' : 'نیازمند تکمیل',
               },
             ],
           },
         ]
       : []),
   ];
-  // Keep the selected compact button visible inside the horizontal
-  // strip when the tab changes via search or a deep link.
-  useEffect(() => {
-    document
-      .querySelector(`[data-account-tab="${activeTab}"]`)
-      ?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-  }, [activeTab]);
 
 
   return (
@@ -1291,41 +1284,47 @@ export function AccountPage() {
           />
         )}
 
-        {/* Horizontal account menu: compact colour-coded buttons in
-            one row with simple horizontal scrolling, so the section
-            content starts right below without scrolling down past a
-            tall vertical menu. Group titles stay as small separators
-            inside the same strip. */}
-        <nav aria-label="بخش‌های حساب کاربری" className="relative bg-surface-container border border-outline-variant rounded-2xl p-1.5 shadow-sm overflow-hidden">
-          <div className="ay-rail flex items-center gap-1.5 overflow-x-auto snap-x snap-mandatory pb-0.5" role="tablist" aria-label="بخش‌های حساب کاربری">
+        {/* Account sections managed exactly like the side hamburger
+            menu: titled groups, flat rows with icon, current value
+            and chevron, active row lit. On desktop it is a sticky
+            side column beside the content; on mobile the same grouped
+            rows sit above the content. */}
+        <div className="grid gap-3 sm:gap-5 lg:grid-cols-[19rem_minmax(0,1fr)] lg:items-start">
+        <nav aria-label="بخش‌های حساب کاربری" className="ay-account-side-menu bg-surface-container-low border border-outline-variant rounded-2xl px-3 py-1 lg:sticky lg:top-36">
+          <div className="grid gap-x-5 sm:grid-cols-2 lg:grid-cols-1">
             {accountNavGroups.map((group) => (
-              <div key={group.title} className="contents">
-                {group.items.map((item) => {
-                  const active = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      role="tab"
-                      data-account-tab={item.id}
-                      aria-selected={active}
-                      aria-current={active ? 'page' : undefined}
-                      onClick={() => { setActiveTab(item.id); setFeedback(null); setErrorMsg(null); }}
-                      className={`btn-press shrink-0 snap-start min-h-[44px] rounded-full border px-2.5 py-1 flex items-center gap-1.5 text-right whitespace-nowrap transition-colors ${active ? 'bg-primary text-on-primary border-primary shadow-md' : `bg-surface-container-low text-pearl hover:bg-primary/8 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${item.accent.split(' ').pop()}`}`}
-                    >
-                      <span className={`w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 border ${active ? 'bg-white/20 text-on-primary border-white/30' : item.accent}`}>
-                        <AccountNavIcon name={item.icon} className="w-4 h-4" />
-                      </span>
-                      <span className="font-label text-[13px] font-bold leading-none">{item.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <section key={group.title} className="pt-3 pb-1">
+                <h2 className="px-1 pb-1.5 font-label text-label-sm font-bold text-on-surface-variant">{group.title}</h2>
+                <div className="ay-menu-group" role="tablist" aria-label={group.title}>
+                  {group.items.map((item) => {
+                    const active = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        role="tab"
+                        data-account-tab={item.id}
+                        aria-selected={active}
+                        aria-current={active ? 'page' : undefined}
+                        onClick={() => { setActiveTab(item.id); setFeedback(null); setErrorMsg(null); }}
+                        className={`ay-menu-row text-right ${active ? 'ay-menu-row-active' : ''}`}
+                      >
+                        <span className="w-9 h-9 shrink-0 inline-flex items-center justify-center text-primary" aria-hidden="true">
+                          <AccountNavIcon name={item.icon} className="w-5 h-5" />
+                        </span>
+                        <span className="flex-1 min-w-0 truncate">{item.label}</span>
+                        {item.value && <span className="shrink-0 max-w-[7.5rem] truncate text-label-sm text-on-surface-variant">{item.value}</span>}
+                        <AccountIcon name="chevron-left" size={18} className="text-on-surface-variant" />
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
             ))}
           </div>
         </nav>
 
-
+        <section className="min-w-0 flex flex-col gap-3 sm:gap-5">
         {loadingData && (
           <p role="status" aria-live="polite" className="self-start px-3 py-1.5 rounded-full bg-primary/12 border border-primary/35 font-label text-label-sm text-primary">
             ⏳ در حال به‌روزرسانی اطلاعات حساب…
@@ -1579,6 +1578,9 @@ export function AccountPage() {
             handleLogoutAll={handleLogoutAll}
           />
         )}
+
+        </section>
+        </div>
 
         {/* Booking Reschedule Modal */}
         {rescheduleAppt && (

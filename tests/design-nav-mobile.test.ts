@@ -9,6 +9,12 @@ test('header menu desktop-only; dock keeps active state', () => {
   assert.match(layout, /aria-label="دسته‌بندی‌های اصلی" className="hidden lg:block"/);
   assert.match(layout, /aria-current/);
   assert.match(css, /ay-page-enter/);
+  // Desktop header selected item mirrors the mobile dock: darker shade
+  // only, glass-blue hairline border and icon, never a blue fill.
+  assert.match(layout, /ay-nav-link-active text-pearl font-bold/);
+  assert.match(css, /\.ay-nav-link-active \{[\s\S]*?background-color: rgba\(0,0,0,\.3\);[\s\S]*?box-shadow: inset 0 0 0 1px color-mix\(in srgb, var\(--color-primary\) 65%, transparent\);/);
+  assert.match(css, /\.ay-nav-link-active svg \{ color: color-mix\(in srgb, var\(--color-primary\) 70%, #ffffff\); \}/);
+  assert.match(css, /html\[data-theme="light"\] \.ay-nav-link-active \{[\s\S]*?background-color: rgba\(18,38,58,\.1\);/);
 });
 test('official Atomic Mail logo file and articles icon', () => {
   // Real logo file from atomicmail.io/press-kit, embedded — no redrawn shape.
@@ -329,16 +335,22 @@ test('account panel: every section visible in one simple menu', () => {
   for (const label of ['نوبت‌های من', 'سفارش‌ها', 'اعلان‌ها', 'ذخیره‌شده‌ها', 'مشخصات من', 'نشانی‌ها', 'نظرات و شکایات', 'امنیت و حریم خصوصی']) {
     assert.ok(src.includes(label), label);
   }
-  // Horizontal compact menu: colour-coded buttons in one row with
-  // simple horizontal scrolling, so content starts right below and
-  // the user never scrolls down past a tall vertical menu.
+  // Grouped side-menu management, exactly like the hamburger drawer:
+  // titled groups, flat ay-menu-row rows with icon, current value and
+  // chevron; sticky side column on desktop, same rows above content
+  // on mobile.
   assert.ok(src.includes("title: 'رزرو و خرید'"));
   assert.ok(src.includes("title: 'حساب من'"));
   assert.ok(src.includes('accountNavGroups.map((group)'));
-  assert.ok(src.includes('ay-rail flex items-center gap-1.5 overflow-x-auto'));
-  assert.ok(src.includes('shrink-0 snap-start min-h-[44px]'));
-  assert.ok(!src.includes('item.value'));
-  assert.ok(src.includes('accent:'));
+  assert.ok(src.includes('ay-account-side-menu'));
+  assert.ok(src.includes('lg:grid-cols-[19rem_minmax(0,1fr)]'));
+  assert.ok(src.includes('lg:sticky lg:top-36'));
+  assert.ok(src.includes('ay-menu-group'));
+  assert.ok(src.includes('ay-menu-row text-right'));
+  assert.ok(src.includes('ay-menu-row-active'));
+  assert.ok(src.includes('item.value'));
+  assert.ok(src.includes('name="chevron-left"'));
+  assert.ok(!src.includes('ay-rail flex items-center gap-1.5 overflow-x-auto'));
   assert.ok(!src.includes('grid grid-cols-1 min-[420px]:grid-cols-2 lg:grid-cols-4'));
   assert.ok(!src.includes('aria-label="خلاصه حساب"'));
   for (const tab of ['profile', 'bookings', 'orders', 'activity', 'saved', 'addresses', 'notifications', 'security']) {
