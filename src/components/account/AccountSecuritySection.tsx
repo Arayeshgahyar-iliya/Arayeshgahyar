@@ -700,6 +700,7 @@ export function AccountSecuritySection({
                       onClick={() => void handleToggleEmailOtp2FA(!authUser.otp_2fa_enabled)}
                       className={`ay-2fa-toggle-btn ${authUser.otp_2fa_enabled ? 'is-on' : ''}`}
                     >
+                      <svg className="ay-2fa-toggle-power" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 3v8" /><path d="M6.3 6.5a8 8 0 1 0 11.4 0" /></svg>
                       <span className="ay-2fa-toggle-dot" aria-hidden="true" />
                       {twoFaBusy ? 'در حال انجام…' : authUser.otp_2fa_enabled ? 'خاموش‌کردن' : 'روشن‌کردن'}
                     </button>
