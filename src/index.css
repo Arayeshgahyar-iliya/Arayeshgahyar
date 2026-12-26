@@ -1792,11 +1792,10 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
     border-radius: 18px;
     opacity: 0;
     transform: scale(.9);
-    /* Same sample as the old header menu buttons under the search:
-       a translucent primary pill with a hairline inset ring — calm
-       and grown-up, never a solid turquoise slab. */
-    background-color: color-mix(in srgb, var(--color-primary) 15%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 35%, transparent);
+    /* Selected: only a shade darker than the dock itself, with a
+       glass-blue hairline border and glass-blue icon — no blue fill. */
+    background-color: rgba(0,0,0,.3);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary) 65%, transparent);
     transition: opacity 340ms ease, transform 420ms cubic-bezier(.22,1,.36,1);
   }
   .ay-mobile-dock .ay-bottom-link:active { transform: scale(.96); }
@@ -1808,17 +1807,18 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
     transition: transform 560ms cubic-bezier(.22,1,.36,1), filter 320ms ease;
   }
   .ay-mobile-dock .ay-bottom-link:hover { color: #ffffff; }
-  .ay-mobile-dock .ay-bottom-link.text-primary { color: color-mix(in srgb, var(--color-primary) 55%, #ffffff); background-color: transparent; box-shadow: none; }
+  .ay-mobile-dock .ay-bottom-link.text-primary { color: #ffffff; background-color: transparent; box-shadow: none; }
   .ay-mobile-dock .ay-bottom-link.text-primary::before { opacity: 1; transform: scale(1); }
-  .ay-mobile-dock .ay-bottom-link.text-primary svg { filter: none; }
+  .ay-mobile-dock .ay-bottom-link.text-primary svg { filter: none; color: color-mix(in srgb, var(--color-primary) 70%, #ffffff); }
   /* Light theme: the dock stays deep navy, so the selected pill
      takes the sky tint of the same blue family — clearly visible,
      still calm, white normal icons untouched. */
   html[data-theme="light"] .ay-mobile-dock .ay-bottom-link::before {
-    background-color: rgba(125,211,252,.22);
-    box-shadow: inset 0 0 0 1px rgba(125,211,252,.5);
+    background-color: rgba(0,0,0,.3);
+    box-shadow: inset 0 0 0 1px rgba(125,211,252,.75);
   }
-  html[data-theme="light"] .ay-mobile-dock .ay-bottom-link.text-primary { color: #bae6fd; }
+  html[data-theme="light"] .ay-mobile-dock .ay-bottom-link.text-primary { color: #ffffff; }
+  html[data-theme="light"] .ay-mobile-dock .ay-bottom-link.text-primary svg { color: #7dd3fc; }
   .ay-mobile-dock .ay-dock-label {
     display: block;
     height: 14px;

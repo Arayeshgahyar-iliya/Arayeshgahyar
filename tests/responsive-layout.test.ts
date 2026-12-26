@@ -450,7 +450,7 @@ test('selected dock item uses the header menu button sample, not a turquoise sla
   const css = read('src/index.css');
   // Translucent primary pill + hairline inset ring, exactly the old
   // header menu buttons under the search.
-  assert.match(css, /\.ay-mobile-dock \.ay-bottom-link::before \{[\s\S]*?background-color: color-mix\(in srgb, var\(--color-primary\) 15%, transparent\);[\s\S]*?box-shadow: inset 0 0 0 1px color-mix\(in srgb, var\(--color-primary\) 35%, transparent\);/);
+  assert.match(css, /\.ay-mobile-dock \.ay-bottom-link::before \{[\s\S]*?background-color: rgba\(0,0,0,\.3\);[\s\S]*?box-shadow: inset 0 0 0 1px color-mix\(in srgb, var\(--color-primary\) 65%, transparent\);/);
   assert.doesNotMatch(css, /\.ay-mobile-dock \.ay-bottom-link::before \{[^}]*#19e6e6/);
   assert.match(css, /\.ay-mobile-dock \.ay-bottom-link\.text-primary::before \{ opacity: 1; transform: scale\(1\); \}/);
   assert.doesNotMatch(css, /\.ay-mobile-dock \.ay-bottom-link::before \{[^}]*#e5c158/);
