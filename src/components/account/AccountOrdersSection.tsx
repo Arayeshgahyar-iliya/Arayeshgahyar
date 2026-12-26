@@ -1,4 +1,5 @@
 import { useState, type Dispatch, type SetStateAction } from 'react';
+import { AccountIcon } from './AccountIcon';
 import { Link } from 'react-router-dom';
 import { PlatformLogo } from '../PlatformLogo';
 import { formatToman, toFaDigits } from '../../data/mockData';
@@ -70,7 +71,7 @@ export function AccountOrdersSection({
                   className={`btn-press w-full min-h-[44px] px-3 rounded-xl border font-label text-label-md flex items-center justify-between gap-2 transition-colors ${filterOpen ? 'bg-surface-container border-primary ring-1 ring-primary' : 'bg-surface-container border-outline-variant text-pearl hover:border-primary'}`}
                 >
                   <span className="truncate">نمایش سفارش‌ها: {selectedFilter.label}</span>
-                  <span className={`material-symbols-outlined text-[20px] shrink-0 transition-transform ${filterOpen ? 'rotate-180' : ''}`} aria-hidden="true">expand_more</span>
+                  <AccountIcon name="expand" size={20} className={`transition-transform ${filterOpen ? 'rotate-180' : ''}`} />
                 </button>
                 {filterOpen && (
                   <>
@@ -88,7 +89,7 @@ export function AccountOrdersSection({
                             className={`w-full min-h-[44px] px-2.5 rounded-xl font-label text-label-md flex items-center justify-between gap-2 text-right ${active ? 'bg-primary text-on-primary' : 'text-pearl hover:bg-surface-container'}`}
                           >
                             <span className="truncate">{f.label}</span>
-                            {active && <span className="material-symbols-outlined text-[19px] shrink-0" aria-hidden="true">check</span>}
+                            {active && <AccountIcon name="check" size={19} />}
                           </button>
                         );
                       })}

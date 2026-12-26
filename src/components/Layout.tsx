@@ -53,7 +53,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
   useLayoutEffect(() => {
     const el = topBarRef.current;
     if (!el) return;
-    const measure = () => setTopBarHeight((prev) => Math.max(prev, el.offsetHeight + 16));
+    const measure = () => setTopBarHeight((prev) => Math.max(prev, el.offsetHeight));
     measure();
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
     observer?.observe(el);
@@ -61,8 +61,8 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
     return () => { observer?.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
   // On phones, scrolling down keeps only logo + search frozen: the
-  // header nav rail collapses and the bottom dock slides away for
-  // breathing room; scrolling up (or reaching the top) brings them back.
+  // header's lower nav rail collapses; the footer dock stays frozen.
+  // Scrolling up (or reaching the top) brings the rail back.
   const [chromeHidden, setChromeHidden] = useState(false);
   useEffect(() => {
     let lastY = window.scrollY;
@@ -933,7 +933,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           </button>
         </div>
       )}
-      <SupportFab docked={!hideMobileBar} hidden={chromeHidden} />
+      <SupportFab docked={!hideMobileBar} hidden={false} />
       {cartEverOpened && (
         <Suspense fallback={null}><CartDrawer /></Suspense>
       )}
