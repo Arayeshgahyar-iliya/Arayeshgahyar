@@ -1338,10 +1338,15 @@ html[data-theme="light"] .ay-cart-btn {
   box-shadow: none;
 }
 .btn-cta-primary:hover:not(:disabled), .btn-auth-header:hover { filter: brightness(1.06); box-shadow: none; }
+/* Champagne-gold booking buttons keep their former light gradient,
+   fine edge and soft shadow instead of the later flat fill. */
 .btn-cta-gold {
-  background-image: none; background-color: var(--cta-booking-from); color: var(--cta-booking-text);
-  border: 1px solid color-mix(in srgb, var(--cta-booking-to) 55%, transparent); box-shadow: none;
+  background-image: linear-gradient(135deg, var(--cta-booking-from), var(--cta-booking-to));
+  background-color: var(--cta-booking-from); color: var(--cta-booking-text);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 24px var(--cta-booking-shadow);
 }
+.btn-cta-gold:hover:not(:disabled) { filter: brightness(1.06); }
 .btn-cta-emerald, .btn-cta-telegram, .btn-cta-indigo, .btn-cta-ivory { background-image: none; box-shadow: none; }
 .btn-cta-emerald { background-color: #10b981; }
 .btn-cta-telegram { background-color: #0369a1; }

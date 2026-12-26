@@ -133,3 +133,14 @@ test('owner manages the top announcement bar colour end to end', () => {
   assert.ok(manager.includes('طلایی شامپایی') && manager.includes('فیروزه‌ای سایت') && manager.includes('آبی یاقوتی'));
   assert.ok(layout.includes('linear-gradient(90deg, color-mix'));
 });
+
+test('champagne gold button keeps the former light gradient', () => {
+  const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('--cta-booking-from: #f4da88'));
+  assert.ok(css.includes('--cta-booking-to: #ce9c32'));
+  assert.ok(css.includes('--cta-booking-shadow: rgba(229, 193, 88, 0.28)'));
+  const flatOverride = css.slice(css.indexOf('/* Champagne-gold booking buttons'));
+  assert.ok(flatOverride.includes('background-image: linear-gradient(135deg, var(--cta-booking-from), var(--cta-booking-to))'));
+  assert.ok(flatOverride.includes('box-shadow: 0 8px 24px var(--cta-booking-shadow)'));
+  assert.ok(!flatOverride.slice(0, flatOverride.indexOf('.btn-cta-emerald')).includes('background-image: none'));
+});
