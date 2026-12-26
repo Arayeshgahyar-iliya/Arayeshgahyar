@@ -428,6 +428,9 @@ test('account page: global simple pattern, green only for success, internal icon
   assert.doesNotMatch(accountSrc, /32C48D|emerald/);
   assert.doesNotMatch(css, /ay-crescent/);
   assert.match(css, /\.ay-account-switch \{/);
+  assert.match(css, /--ay-account-switch-knob-size: \.9375rem/);
+  assert.match(css, /\.ay-account-switch \{[\s\S]*?height: var\(--ay-account-switch-knob-size\)/);
+  assert.match(css, /\.ay-account-switch-knob \{[\s\S]*?width: var\(--ay-account-switch-knob-size\); height: var\(--ay-account-switch-knob-size\)/);
   assert.match(security, /ay-account-switch/);
   assert.doesNotMatch(orders, /violet|cyan-400|blue-400/);
   assert.match(orders, /ay-account-glass-pill/);
