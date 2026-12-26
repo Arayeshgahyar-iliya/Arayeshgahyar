@@ -4,10 +4,10 @@ import test from 'node:test';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('header is compact: prominent search, category rail, no theme toggle', () => {
+test('header is compact: prominent search, no menu under search, no theme toggle', () => {
   const layout = read('src/components/Layout.tsx');
   assert.match(layout, /<GlobalSearch variant="bar" autoOpen/);
-  assert.match(layout, /دسته‌بندی‌های اصلی/);
+  assert.doesNotMatch(layout, /دسته‌بندی‌های اصلی|ay-header-nav/);
   assert.doesNotMatch(layout, /<ThemeToggle \/>/);
   assert.match(layout, /<ThemeToggle variant="row" \/>/);
   assert.match(layout, /<SupportFab docked=\{!hideMobileBar\} hidden=\{false\} \/>/);
@@ -113,13 +113,18 @@ test('mobile dock is a blurred rounded rectangle that compacts on scroll, suppor
   assert.match(fab, /ay-support-fab-docked bottom-\[calc\(0\.375rem\+env\(safe-area-inset-bottom,0px\)\)\]/);
   // Narrower (capped width, right breathing room) and taller (54px)
   // dock, with the larger 54px support circle beside it.
-  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?right: calc\(1rem \+ var\(--ay-safe-right\)\);[\s\S]*?width: min\(calc\(100dvw - 5\.25rem - var\(--ay-safe-left\) - var\(--ay-safe-right\)\), 400px\);[\s\S]*?bottom: calc\(\.375rem \+ env\(safe-area-inset-bottom, 0px\)\);/);
+  // Centre-anchored and measured per screen: width from live dvw,
+  // left on the dock's own centre, translateX(-50%) so compacting
+  // shrinks toward the middle from both sides, never from one edge.
+  assert.match(css, /--ay-dock-w: min\(calc\(100dvw - 5\.25rem - var\(--ay-safe-left\) - var\(--ay-safe-right\)\), 400px\);/);
+  assert.match(css, /left: calc\(100dvw - 1rem - var\(--ay-safe-right\) - var\(--ay-dock-w\) \/ 2\);[\s\S]*?width: var\(--ay-dock-w\);[\s\S]*?transform: translateX\(-50%\);[\s\S]*?bottom: calc\(\.375rem \+ env\(safe-area-inset-bottom, 0px\)\);/);
+  assert.match(css, /transition: width 560ms cubic-bezier\(\.22,1,\.36,1\)/);
   assert.match(css, /\.ay-mobile-dock-inner \{\s+height: 58px;/);
   assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border-radius: 24px;/);
   assert.match(css, /backdrop-filter: blur\(16px\) saturate\(145%\);/);
   // Scrolling down: whole dock shrinks in width/height and labels fade
   // up under their icons; scrolling up restores them.
-  assert.match(css, /\.ay-mobile-dock\.ay-dock-compact \{\s+width: min\(calc\(100dvw - 7rem/);
+  assert.match(css, /\.ay-mobile-dock\.ay-dock-compact \{[\s\S]*?width: calc\(var\(--ay-dock-w\) \* \.86\);/);
   assert.match(css, /\.ay-mobile-dock\.ay-dock-compact \.ay-mobile-dock-inner \{ height: 48px;/);
   assert.match(css, /\.ay-mobile-dock\.ay-dock-compact \.ay-dock-label \{[\s\S]*?height: 0;[\s\S]*?opacity: 0;[\s\S]*?translateY\(-9px\)/);
   assert.match(css, /\.ay-mobile-dock \.ay-bottom-link::before \{[\s\S]*?opacity: 0;[\s\S]*?transition: opacity 340ms ease, transform 420ms/);
@@ -239,7 +244,9 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(store, /<CategoryIcon active=\{active\} compact \/>/);
   assert.doesNotMatch(store, />category<\/span>/);
   assert.doesNotMatch(store, /data-no-card-link/);
-  assert.match(css, /\.ay-support-btn \{[\s\S]*?linear-gradient\(145deg, #7c3aed[\s\S]*?#5b21b6/);
+  assert.match(css, /\.ay-support-btn \{[\s\S]*?linear-gradient\(145deg, #162038[\s\S]*?#1e3a5f[\s\S]*?#0e7490/);
+  assert.match(css, /html\[data-theme="light"\] \.ay-support-btn \{[\s\S]*?#0369a1[\s\S]*?#0891b2/);
+  assert.doesNotMatch(read('src/components/SupportFab.tsx'), /fuchsia|emerald-300/);
   assert.doesNotMatch(css, /\.ay-support-btn::after/);
   assert.match(read('src/pages/SalonsPage.tsx'), /searchParams\.get\('q'\)/);
   const migration = read('migrations/0036_current_product_names_specs.sql');
@@ -251,14 +258,11 @@ test('mobile product card actions stack by colour priority', () => {
   assert.doesNotMatch(store, /line-clamp-3 break-words min-h-\[60px\]/);
   const layout = read('src/components/Layout.tsx');
   assert.doesNotMatch(layout, /el\.scrollIntoView/);
-  assert.match(layout, /window\.innerWidth === lastWidth/);
-  assert.match(layout, /rail\.scrollBy/);
   assert.match(read('src/App.tsx'), /if \(pageChanged\) window\.scrollTo/);
   assert.doesNotMatch(css, /scroll-snap-type/);
   assert.match(read('src/components/useDialogFocus.ts'), /preventScroll: true/);
   assert.match(read('src/pages/ProductDetailPage.tsx'), /mx-auto w-fit max-w-full overflow-hidden rounded-2xl/);
   assert.match(read('src/components/ProductImage.tsx'), /relative mx-auto block h-auto/);
-  assert.match(layout, /lg:justify-center/);
   assert.match(css, /transition: transform 380ms/);
 });
 
@@ -441,11 +445,16 @@ test('site header is truly frozen while scrolling', () => {
   assert.match(css, /\.ay-fixed-top \{[\s\S]*?position: fixed;[\s\S]*?border-radius: 0;/);
 });
 
-test('selected dock item is site cyan-blue, not yellow', () => {
+test('selected dock item uses the header menu button sample, not a turquoise slab', () => {
   const css = read('src/index.css');
-  assert.match(css, /\.ay-mobile-dock \.ay-bottom-link::before \{[\s\S]*?#19e6e6[\s\S]*?#0369a1/);
+  // Translucent primary pill + hairline inset ring, exactly the old
+  // header menu buttons under the search.
+  assert.match(css, /\.ay-mobile-dock \.ay-bottom-link::before \{[\s\S]*?background-color: color-mix\(in srgb, var\(--color-primary\) 15%, transparent\);[\s\S]*?box-shadow: inset 0 0 0 1px color-mix\(in srgb, var\(--color-primary\) 35%, transparent\);/);
+  assert.doesNotMatch(css, /\.ay-mobile-dock \.ay-bottom-link::before \{[^}]*#19e6e6/);
   assert.match(css, /\.ay-mobile-dock \.ay-bottom-link\.text-primary::before \{ opacity: 1; transform: scale\(1\); \}/);
   assert.doesNotMatch(css, /\.ay-mobile-dock \.ay-bottom-link::before \{[^}]*#e5c158/);
+  // Header menu under the search is gone entirely.
+  assert.doesNotMatch(read('src/components/Layout.tsx'), /ay-header-nav|دسته‌بندی‌های اصلی/);
 });
 
 test('security tab: backup codes expand like product details, email code named clearly, placeholders spelled right', () => {
