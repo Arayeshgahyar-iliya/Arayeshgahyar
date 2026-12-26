@@ -68,7 +68,7 @@ export const OWNER_NAV: {
   { id: 'appearance', category: 'system', label: '🎨 ظاهر و لینک‌های سایت', shortLabel: 'ظاهر سایت', icon: 'palette' },
   { id: 'pages', category: 'system', label: '🌐 صفحات سایت', shortLabel: 'صفحات سایت', icon: 'web_asset' },
   { id: 'flags', category: 'system', label: '⚙️ امکانات سایت', shortLabel: 'امکانات سایت', icon: 'toggle_on' },
-  { id: 'seo', category: 'system', label: '🔎 مدیریت سئو', shortLabel: 'سئو', icon: 'travel_explore' },
+  { id: 'seo', category: 'system', label: '🔎 مدیریت سئو', shortLabel: 'سئو', icon: 'search' },
 ];
 
 // Synonyms so the owner finds a tool with their own words.
@@ -124,7 +124,7 @@ export const ADMIN_NAV: { id: AdminSectionId; label: string; icon: string; perm:
   { id: 'messages', label: '✉️ پیام‌های تماس', icon: 'mail', perm: 'complaints.manage' },
   { id: 'content', label: '📣 ارسال اعلان', icon: 'campaign', perm: 'notifications.send' },
   { id: 'pages', label: '🌐 صفحات سایت', icon: 'web_asset', perm: 'settings.manage' },
-  { id: 'seo', label: '🔎 مدیریت سئو', icon: 'travel_explore', perm: 'seo.manage' },
+  { id: 'seo', label: '🔎 مدیریت سئو', icon: 'search', perm: 'seo.manage' },
 ];
 
 // Logical grouping: daily queues first, settings last. Empty groups are

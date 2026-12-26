@@ -1554,7 +1554,8 @@ export default function AdminPanelPage() {
                 return {
                   id: item.id,
                   label: item.label,
-                  icon: item.icon,
+                  icon: item.id === 'seo' ? undefined : item.icon,
+                  iconNode: item.id === 'seo' ? <GoogleLogo size={20} /> : undefined,
                   active: activeSection === item.id,
                   value: badge > 0 ? toFaDigits(badge) : undefined,
                   onClick: () => {
