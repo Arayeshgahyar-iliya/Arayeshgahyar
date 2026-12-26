@@ -439,8 +439,10 @@ test('every upload button says uploading and panel menu scroll is locked and sta
   assert.match(read('src/components/dashboard/admin/StoreManagementPanel.tsx'), /در حال آپلود تصویر اصلی محصول/);
   const menu = read('src/components/dashboard/PanelSettings.tsx');
   assert.match(menu, /document\.body\.style\.overflow = 'hidden'/);
-  assert.match(menu, /h-\[86svh\][\s\S]*?overflow-hidden/);
-  assert.match(menu, /ay-panel-mobile-menu-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain/);
+  assert.match(menu, /h-\[86dvh\][\s\S]*?overflow-hidden/);
+  assert.match(menu, /ay-panel-mobile-menu-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-3/);
+  assert.doesNotMatch(menu, /ay-panel-mobile-menu-scroll[^\"]*flex flex-col/);
+  assert.match(menu, /SettingsGroup key=\{group\.title\} title=\{group\.title\} className="shrink-0"/);
   assert.doesNotMatch(menu, /max-h-\[86dvh\] overflow-y-auto/);
 });
 

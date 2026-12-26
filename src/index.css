@@ -1981,7 +1981,7 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
    horizontal rails/tables keep both axes available to touch. */
 .ay-owner-console { overflow-x: clip; }
 .ay-owner-console #main-content { min-width: 0; overflow-anchor: none; }
-.ay-panel-mobile-menu { contain: layout paint; }
+.ay-panel-mobile-menu { contain: layout; }
 .ay-panel-mobile-menu-scroll { -webkit-overflow-scrolling: touch; touch-action: pan-y; overscroll-behavior: contain; scrollbar-width: thin; }
 @media (max-width: 1023px) {
   .ay-owner-console { touch-action: pan-y pinch-zoom; }
@@ -2059,6 +2059,9 @@ html[data-theme="light"] .ay-account-page {
 /* Positive status badges (active, connected, verified, confirmed):
    beautiful glass green in both themes. */
 .ay-account-status-positive {
+  display: inline-flex; align-items: center; justify-content: center;
+  box-sizing: border-box; min-height: 1.75rem; padding: .2rem .65rem;
+  line-height: 1.35; white-space: nowrap; overflow: visible; vertical-align: middle;
   background: linear-gradient(135deg, rgb(52 211 153 / .28), rgb(16 185 129 / .14));
   color: #047857;
   border: 1px solid rgb(52 211 153 / .55);
@@ -2066,6 +2069,9 @@ html[data-theme="light"] .ay-account-page {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
+/* A badge inside a settings value must not be clipped top/bottom by the
+   value's single-line truncation box. */
+.ay-settings-value:has(.ay-account-status-positive) { overflow: visible; text-overflow: clip; line-height: 1.5; padding-block: .15rem; }
 html:not([data-theme="light"]) .ay-account-status-positive { color: #6ee7b7; }
 .ay-account-status-waiting {
   background: rgb(245 158 11 / .13); color: #d97706;
@@ -2098,23 +2104,29 @@ html:not([data-theme="light"]) .ay-account-status-waiting { color: #fbbf24; }
 /* Both second-factor method cards share one fixed height on mobile and
    desktop, so neither model looks taller than the other. */
 .ay-2fa-method-card { height: 9.25rem; }
-/* Email-code toggle: a plain minimal pill button with a small status
-   dot — no switch track or knob. */
+/* Email-code toggle: a clearly bordered pill button with a power mark
+   and status dot, so it reads as a button and not as plain text. */
 .ay-2fa-toggle-btn {
   display: inline-flex; align-items: center; gap: .45rem;
-  min-height: 2rem; padding: 0 .8rem; border-radius: 999px;
-  border: 1px solid var(--ay-hairline);
-  background: transparent; color: var(--color-on-surface);
-  font-size: .8125rem; line-height: 1; white-space: nowrap;
-  transition: background .2s ease, border-color .2s ease, color .2s ease;
+  min-height: 2.25rem; padding: 0 .85rem; border-radius: 999px;
+  border: 1.5px solid rgb(124 199 255 / .65);
+  background: rgb(124 199 255 / .08); color: var(--color-on-surface);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .12), 0 4px 14px -8px rgb(0 0 0 / .55);
+  font-size: .8125rem; font-weight: 700; line-height: 1; white-space: nowrap; cursor: pointer;
+  transition: background .2s ease, border-color .2s ease, color .2s ease, transform .15s ease;
 }
-.ay-2fa-toggle-btn:hover:not(:disabled) { border-color: rgb(124 199 255 / .55); }
-.ay-2fa-toggle-btn:disabled { opacity: .45; }
+.ay-2fa-toggle-btn:hover:not(:disabled) { border-color: rgb(124 199 255 / .95); background: rgb(124 199 255 / .14); }
+.ay-2fa-toggle-btn:active:not(:disabled) { transform: scale(.97); }
+.ay-2fa-toggle-btn:focus-visible { outline: 2px solid rgb(124 199 255 / .8); outline-offset: 2px; }
+.ay-2fa-toggle-btn.is-on { border-color: rgb(52 211 153 / .75); background: rgb(52 211 153 / .10); }
+.ay-2fa-toggle-btn:disabled { opacity: .45; cursor: not-allowed; }
+.ay-2fa-toggle-power { width: .95rem; height: .95rem; flex: none; }
 .ay-2fa-toggle-dot {
-  width: .4375rem; height: .4375rem; border-radius: 999px; flex: none;
+  width: .5rem; height: .5rem; border-radius: 999px; flex: none;
   background: var(--color-on-surface-variant);
+  box-shadow: 0 0 0 3px rgb(148 163 184 / .18);
 }
-.ay-2fa-toggle-btn.is-on .ay-2fa-toggle-dot { background: #34d399; box-shadow: 0 0 0 3px rgb(52 211 153 / .18); }
+.ay-2fa-toggle-btn.is-on .ay-2fa-toggle-dot { background: #34d399; box-shadow: 0 0 0 3px rgb(52 211 153 / .22); }
 @media (prefers-reduced-motion: reduce) {
   .ay-2fa-toggle-btn { transition: none; }
 }

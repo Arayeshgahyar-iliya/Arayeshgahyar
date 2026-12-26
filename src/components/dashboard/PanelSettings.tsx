@@ -178,7 +178,7 @@ export function PanelMobileMenu({
   }, []);
   return (
     <div
-      className="ay-panel-mobile-menu w-full h-[86svh] max-h-[86svh] overflow-hidden rounded-t-3xl border-t border-outline bg-surface px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col"
+      className="ay-panel-mobile-menu w-full min-h-0 h-[86dvh] max-h-full overflow-hidden rounded-t-3xl border-t border-outline bg-surface px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] flex flex-col"
       onClick={(e) => e.stopPropagation()}
     >
       <div className="shrink-0 px-1 py-1 bg-surface flex items-center justify-between">
@@ -192,11 +192,11 @@ export function PanelMobileMenu({
           <span className="material-symbols-outlined" aria-hidden="true">close</span>
         </button>
       </div>
-      <div className="ay-panel-mobile-menu-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain flex flex-col gap-3 pb-1">
+      <div className="ay-panel-mobile-menu-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-3 pb-1">
       {groups
         .filter((group) => group.items.length > 0)
         .map((group) => (
-          <SettingsGroup key={group.title} title={group.title}>
+          <SettingsGroup key={group.title} title={group.title} className="shrink-0">
             {group.items.map((item) => (
               <SettingsRow
                 key={item.id}
@@ -210,7 +210,7 @@ export function PanelMobileMenu({
           </SettingsGroup>
         ))}
       {onLogout && (
-        <SettingsGroup>
+        <SettingsGroup className="shrink-0">
           <SettingsRow label="خروج از حساب" icon="logout" danger onClick={onLogout} />
         </SettingsGroup>
       )}
