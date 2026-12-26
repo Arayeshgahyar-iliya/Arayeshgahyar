@@ -80,10 +80,15 @@ test('hamburger tools menu: grouped settings rows on mobile and desktop', () => 
   assert.match(layout, /text-red-400[\s\S]*خروج از حساب/);
   // Extra tools left the header rail for the menu.
   assert.doesNotMatch(layout, /to="\/articles"\n              data-nav-active/);
-  // Big clear hamburger; drawer mounts only while open so no
-  // always-on full-screen blur layer crashes/janks mobile GPUs.
+  // Minimal chic hamburger: 48px target, delicate lines, hairline
+  // circle; drawer mounts only while open so no always-on full-screen
+  // blur layer crashes/janks mobile GPUs.
   assert.match(layout, /aria-label="باز کردن منوی ابزارها"[\s\S]*?w-12 h-12/);
-  assert.match(layout, /name="menu" className="w-8 h-8"/);
+  assert.match(layout, /className="ay-menu-lines"/);
+  const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+  assert.match(css, /\.ay-menu-btn \{[\s\S]*?border-radius: 999px;[\s\S]*?border: 1px solid[\s\S]*?box-shadow: none;/);
+  assert.match(css, /\.ay-menu-lines span \{[\s\S]*?height: 1\.5px;/);
+  assert.match(css, /\.ay-menu-lines span:nth-child\(2\) \{ width: 12px; \}/);
   assert.match(layout, /\{drawerOpen && \(/);
   assert.doesNotMatch(layout, /backdrop-blur-sm|aria-hidden=\{!drawerOpen\}/);
 });
@@ -185,9 +190,9 @@ test('salons mobile: full sort label, specialty dropdown, no auto-scroll, map se
   assert.match(salons, /جستجو و انتخاب آرایشگاه روی نقشه/);
   assert.match(salons, /mapSalonOptions/);
   assert.doesNotMatch(salons, /absolute bottom-3 inset-x-3/);
-  // Hamburger frame visible in both themes.
+  // Minimal hamburger hairline visible in both themes.
   assert.match(layout, /ay-icon-btn ay-menu-btn/);
-  assert.match(css, /\.ay-menu-btn \{[^}]*border: 2px solid/);
+  assert.match(css, /\.ay-menu-btn \{[^}]*border: 1px solid/);
 });
 
 test('fluid responsive sizing and left-attached drawer', () => {
