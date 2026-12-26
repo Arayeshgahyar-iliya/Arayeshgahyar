@@ -1,5 +1,6 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { filterPanelTools, type PanelToolItem } from '../../lib/panelToolSearch';
+import { GoogleLogo } from '../GoogleLogo';
 
 export type { PanelToolItem };
 
@@ -184,14 +185,16 @@ export function PanelToolSearch({
                         : 'text-on-surface hover:bg-surface-container'
                     }`}
                   >
-                    {item.icon && (
+                    {item.id === 'seo' ? (
+                      <GoogleLogo size={20} />
+                    ) : item.icon ? (
                       <span
                         className="material-symbols-outlined text-title-md shrink-0"
                         aria-hidden="true"
                       >
                         {item.icon}
                       </span>
-                    )}
+                    ) : null}
                     <span className="flex-1 min-w-0 truncate font-label text-label-md">
                       {item.label}
                     </span>

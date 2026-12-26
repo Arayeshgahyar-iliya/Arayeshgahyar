@@ -441,3 +441,18 @@ test('account page: global simple pattern, green only for success, internal icon
   assert.match(css, /\.ay-account-status-positive \{[\s\S]*?52 211 153/);
   assert.match(security, /ay-account-status-positive[^>]*>متصل/);
 });
+
+test('owner SEO icon is internal Google SVG on desktop, mobile menu and tool search', () => {
+  const owner = readFileSync(new URL('../src/pages/OwnerPanelPage.tsx', import.meta.url), 'utf8');
+  const admin = readFileSync(new URL('../src/pages/AdminPanelPage.tsx', import.meta.url), 'utf8');
+  const settings = readFileSync(new URL('../src/components/dashboard/PanelSettings.tsx', import.meta.url), 'utf8');
+  const search = readFileSync(new URL('../src/components/dashboard/PanelToolSearch.tsx', import.meta.url), 'utf8');
+  const nav = readFileSync(new URL('../src/lib/panelNav.ts', import.meta.url), 'utf8');
+  // travel_explore has no glyph in the subset icon font and leaked as raw
+  // English/blank in the mobile menu; SEO always uses the internal SVG.
+  assert.doesNotMatch(nav, /travel_explore/);
+  assert.match(owner, /iconNode: item\.id === 'seo' \? <GoogleLogo size=\{20\} \/>/);
+  assert.match(admin, /iconNode: item\.id === 'seo' \? <GoogleLogo size=\{20\} \/>/);
+  assert.match(settings, /iconNode=\{item\.iconNode\}/);
+  assert.match(search, /item\.id === 'seo' \? \(\s*<GoogleLogo size=\{20\} \/>/);
+});

@@ -202,6 +202,7 @@ export function PanelMobileMenu({
                 key={item.id}
                 label={item.label}
                 icon={item.icon}
+                iconNode={item.iconNode}
                 value={item.active ? 'بخش فعلی' : item.value}
                 active={item.active}
                 onClick={item.onClick}

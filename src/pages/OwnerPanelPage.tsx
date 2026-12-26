@@ -1250,7 +1250,8 @@ export default function OwnerPanelPage() {
                 return {
                   id: item.id,
                   label: item.shortLabel,
-                  icon: item.icon,
+                  icon: item.id === 'seo' ? undefined : item.icon,
+                  iconNode: item.id === 'seo' ? <GoogleLogo size={20} /> : undefined,
                   active: activeSection === item.id,
                   value:
                     typeof badgeCount === 'number' && badgeCount > 0
