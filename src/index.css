@@ -2084,12 +2084,19 @@ html:not([data-theme="light"]) .ay-account-status-waiting { color: #fbbf24; }
 .ay-account-page .ay-btn-primary:hover:not(:disabled),
 .ay-account-page .btn-cta-telegram:hover,
 .ay-2fa-activate-btn:hover:not(:disabled) { filter: brightness(1.18); }
-/* Email-code switch: plain and minimal — small track, solid knob. */
+/* Email-code switch: plain and minimal — the track height is exactly the
+   knob diameter, so the slightly larger knob sits flush top and bottom. */
 .ay-account-switch {
-  position: relative; width: 2.125rem; height: 1.25rem; flex: none;
+  --ay-account-switch-knob-size: .9375rem;
+  position: relative; width: 2.125rem; height: var(--ay-account-switch-knob-size); flex: none;
   border-radius: 999px; border: 1px solid var(--ay-hairline);
   background: var(--color-surface-container-low);
   transition: background .2s ease, border-color .2s ease;
+}
+/* Keep a comfortable invisible touch area without making the visible
+   switch taller than its knob. */
+.ay-account-switch::after {
+  content: ""; position: absolute; inset: -.875rem -.25rem;
 }
 .ay-account-switch:disabled { opacity: .45; }
 .ay-account-switch.is-on {
@@ -2097,14 +2104,14 @@ html:not([data-theme="light"]) .ay-account-status-waiting { color: #fbbf24; }
   background: rgb(124 199 255 / .18);
 }
 .ay-account-switch-knob {
-  position: absolute; top: 50%; right: .1875rem;
-  width: .8125rem; height: .8125rem; border-radius: 999px;
+  position: absolute; top: 50%; right: 0;
+  width: var(--ay-account-switch-knob-size); height: var(--ay-account-switch-knob-size); border-radius: 999px;
   transform: translateY(-50%);
   background: var(--color-on-surface-variant);
   transition: right .2s ease, background .2s ease;
 }
 .ay-account-switch.is-on .ay-account-switch-knob {
-  right: calc(100% - 1rem);
+  right: calc(100% - var(--ay-account-switch-knob-size));
   background: var(--color-primary);
 }
 @media (prefers-reduced-motion: reduce) {
