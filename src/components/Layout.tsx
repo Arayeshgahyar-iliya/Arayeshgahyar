@@ -276,7 +276,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       {siteSettings.showAnnouncement && siteSettings.announcementText &&
         announcementDismissed !== siteSettings.announcementText && (
         <div
-          className="ay-announcement px-3 min-h-[40px] flex items-center justify-center gap-1 text-center font-label text-label-sm z-40"
+          className={`ay-announcement px-3 min-h-[40px] flex items-center justify-center gap-1 text-center font-label text-label-sm z-40 overflow-hidden transition-all duration-500 ease-[cubic-bezier(.22,1,.36,1)] ${chromeHidden ? 'max-md:min-h-0 max-md:h-0 max-md:opacity-0 max-md:pointer-events-none' : ''}`}
           style={(() => { const c = normalizeHexColor(appearance.announcementBarColor); return c ? { background: `linear-gradient(90deg, color-mix(in srgb, ${c} 55%, #000), ${c} 45%, color-mix(in srgb, ${c} 70%, #fff))`, color: readableOn(c), borderBottomColor: c } : undefined; })()}
         >
           <span className="min-w-0">{siteSettings.announcementText}</span>
@@ -296,7 +296,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
       {/* Frozen header: always visible while scrolling, phone and desktop. */}
       <header className="ay-shell-header w-full">
-        <div className="max-w-7xl mx-auto px-2 min-[400px]:px-3 sm:px-gutter-md md:px-gutter-lg h-12 sm:h-14 flex items-center gap-1 sm:gap-3">
+        <div className={`max-w-7xl mx-auto px-2 min-[400px]:px-3 sm:px-gutter-md md:px-gutter-lg h-12 sm:h-14 flex items-center gap-1 sm:gap-3 overflow-hidden transition-all duration-500 ease-[cubic-bezier(.22,1,.36,1)] ${chromeHidden ? 'max-md:h-0 max-md:opacity-0 max-md:pointer-events-none max-md:-translate-y-2' : ''}`}>
           <Link
             to="/"
             className="flex items-center gap-1 min-[400px]:gap-1.5 sm:gap-3 min-w-0 shrink group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-verified rounded-md"
@@ -387,13 +387,38 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
             </button>
           </div>
         </div>
-        <div className="ay-shell-pad md:hidden max-w-7xl mx-auto px-3 pb-2">
+        <div className={`ay-shell-pad md:hidden max-w-7xl mx-auto px-3 pb-2 transition-all duration-500 ${chromeHidden ? 'pt-2' : ''}`}>
           <button type="button" onClick={() => setSearchOpen(true)} aria-label="جستجوی سراسری سایت"
               className="ay-search-trigger">
               <HeaderIcon name="search" className="w-6 h-6 shrink-0 text-primary" />
               <span className="truncate font-label text-label-md text-on-surface-variant">جستجوی سالن، خدمت یا محصول…</span>
             </button>
         </div>
+        {/* Desktop-only header menu: beautiful, minimal, centred. */}
+        <nav aria-label="دسته‌بندی‌های اصلی" className="hidden lg:block">
+          <div className="max-w-7xl mx-auto px-gutter-lg pb-2 flex items-center justify-center gap-1">
+            {[
+              { to: '/', label: 'خانه', icon: 'home' as const, active: pathname === '/' },
+              { to: '/salons', label: 'آرایشگاه‌ها', icon: 'store' as const, active: pathname === '/salons' || pathname.startsWith('/salons/') || pathname.startsWith('/salon/') },
+              ...(storeEnabled ? [{ to: '/store', label: 'فروشگاه', icon: 'bag' as const, active: pathname.startsWith('/store') || pathname.startsWith('/product') }] : []),
+              { to: '/booking', label: 'رزرو نوبت', icon: 'calendar' as const, active: pathname.startsWith('/booking') },
+            ].map((item) => (
+              <Link
+                key={item.to}
+                to={item.to}
+                aria-current={item.active ? 'page' : undefined}
+                className={`ay-nav-link min-h-[40px] px-4 inline-flex items-center gap-1.5 whitespace-nowrap font-label text-label-md rounded-full transition-colors ${
+                  item.active
+                    ? 'ay-nav-link-active text-primary font-bold'
+                    : 'text-on-surface-variant hover:text-pearl'
+                }`}
+              >
+                <HeaderIcon name={item.icon} className="w-[18px] h-[18px]" />
+                {item.label}
+              </Link>
+            ))}
+          </div>
+        </nav>
       </header>
       </div>
       <div aria-hidden="true" style={{ height: topBarHeight }} />

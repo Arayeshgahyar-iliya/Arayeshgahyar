@@ -23,10 +23,14 @@ const PATHS: Record<HeaderIconName, React.ReactNode> = {
     <circle cx="12" cy="8" r="3.6" />
     <path d="M5 20c1.2-3.2 3.8-4.8 7-4.8s5.8 1.6 7 4.8" />
   </>),
-  // Minimal headset: one arc, two small pads, nothing else.
+  // Support headset: headband, two ear pads and a microphone boom —
+  // detailed enough to read at a glance, still one minimal line icon.
   support: (<>
-    <path d="M5.5 14v-1.5a6.5 6.5 0 0 1 13 0V14" />
-    <path d="M5.5 13.5v3M18.5 13.5v3" />
+    <path d="M5.2 13.6v-1.8a6.8 6.8 0 0 1 13.6 0v1.8" />
+    <rect x="3.7" y="12.7" width="3.1" height="5.2" rx="1.55" fill="currentColor" fillOpacity="0.2" />
+    <rect x="17.2" y="12.7" width="3.1" height="5.2" rx="1.55" fill="currentColor" fillOpacity="0.2" />
+    <path d="M18.8 17.9v.6a2.6 2.6 0 0 1-2.6 2.6h-2.4" />
+    <path d="M11.2 20.2v1.8" strokeWidth="2.3" />
   </>),
   home: (<>
     <path d="m4.5 11 7.5-6.5L19.5 11" />

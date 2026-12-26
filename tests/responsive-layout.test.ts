@@ -4,10 +4,11 @@ import test from 'node:test';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('header is compact: prominent search, no menu under search, no theme toggle', () => {
+test('header is compact: prominent search, desktop-only menu, no theme toggle', () => {
   const layout = read('src/components/Layout.tsx');
   assert.match(layout, /<GlobalSearch variant="bar" autoOpen/);
-  assert.doesNotMatch(layout, /دسته‌بندی‌های اصلی|ay-header-nav/);
+  assert.match(layout, /aria-label="دسته‌بندی‌های اصلی" className="hidden lg:block"/);
+  assert.doesNotMatch(layout, /ay-header-nav/);
   assert.doesNotMatch(layout, /<ThemeToggle \/>/);
   assert.match(layout, /<ThemeToggle variant="row" \/>/);
   assert.match(layout, /<SupportFab docked=\{!hideMobileBar\} hidden=\{false\} \/>/);
@@ -449,12 +450,12 @@ test('selected dock item uses the header menu button sample, not a turquoise sla
   const css = read('src/index.css');
   // Translucent primary pill + hairline inset ring, exactly the old
   // header menu buttons under the search.
-  assert.match(css, /\.ay-mobile-dock \.ay-bottom-link::before \{[\s\S]*?background-color: color-mix\(in srgb, var\(--color-primary\) 15%, transparent\);[\s\S]*?box-shadow: inset 0 0 0 1px color-mix\(in srgb, var\(--color-primary\) 35%, transparent\);/);
+  assert.match(css, /\.ay-mobile-dock \.ay-bottom-link::before \{[\s\S]*?background-color: rgba\(0,0,0,\.3\);[\s\S]*?box-shadow: inset 0 0 0 1px color-mix\(in srgb, var\(--color-primary\) 65%, transparent\);/);
   assert.doesNotMatch(css, /\.ay-mobile-dock \.ay-bottom-link::before \{[^}]*#19e6e6/);
   assert.match(css, /\.ay-mobile-dock \.ay-bottom-link\.text-primary::before \{ opacity: 1; transform: scale\(1\); \}/);
   assert.doesNotMatch(css, /\.ay-mobile-dock \.ay-bottom-link::before \{[^}]*#e5c158/);
-  // Header menu under the search is gone entirely.
-  assert.doesNotMatch(read('src/components/Layout.tsx'), /ay-header-nav|دسته‌بندی‌های اصلی/);
+  // Header menu returns on desktop only, never on mobile.
+  assert.match(read('src/components/Layout.tsx'), /aria-label="دسته‌بندی‌های اصلی" className="hidden lg:block"/);
 });
 
 test('security tab: backup codes expand like product details, email code named clearly, placeholders spelled right', () => {
