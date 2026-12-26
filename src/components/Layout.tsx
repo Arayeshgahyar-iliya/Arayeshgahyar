@@ -442,15 +442,6 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               )}
             </Link>
 
-            <Link
-              to="/booking"
-              aria-label="رزرو نوبت"
-              className="ay-header-booking-btn inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-2.5 min-[400px]:px-3.5 rounded-full font-label text-[13px] font-bold whitespace-nowrap shrink-0"
-            >
-              <HeaderIcon name="calendar" className="w-5 h-5 shrink-0" />
-              <span className="hidden xl:inline">رزرو</span>
-              <span className="hidden min-[400px]:inline">نوبت</span>
-            </Link>
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}

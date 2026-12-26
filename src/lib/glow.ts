@@ -8,7 +8,7 @@ import type { CSSProperties } from 'react';
  * light is actually visible over the hero in both themes.
  */
 export function glowStyle(color: string, intensity: number, size: number): CSSProperties {
-  const safe = /^#[0-9a-fA-F]{6}$/.test(color) ? color : '#e5c158';
+  const safe = /^#[0-9a-fA-F]{6}$/.test(color) ? color : '#f0d680';
   const n = parseInt(safe.slice(1), 16);
   const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
   const a = Math.max(0, Math.min(100, intensity)) / 100;

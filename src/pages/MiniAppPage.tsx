@@ -7,6 +7,7 @@ import { apiFetch, type MyAppointmentRow, type TimeSlotItem } from '../lib/api';
 import { buildTelegramStartUrl, fetchBotEntryUrl, resolveTelegramBotUrl } from '../lib/telegram';
 import { isPaymentSearchIntent, matchesSearch } from '../lib/search';
 import { IranProvinceCityFields } from '../components/IranProvinceCityFields';
+import { QuantityStepper } from '../components/QuantityStepper';
 import { composeIranAddress, isValidIranProvinceCity, isValidPostalCode, normalizePostalCode, parseIranProvinceCity } from '../../shared/iranAddress';
 
 /**
@@ -367,9 +368,7 @@ export default function MiniAppPage() {
             <h2 className="font-bold">🧺 سبد خرید ({cartCount.toLocaleString('fa-IR')})</h2>
             {cart.items.map((i) => <div key={i.productId} className="flex items-center gap-2">
               <b className="flex-1 min-w-0 break-words text-sm">{i.name}</b>
-              <button className="w-11 h-11 rounded-full border border-outline" aria-label="افزایش تعداد" onClick={() => void updateCartQty(i.productId, i.quantity + 1)}>➕</button>
-              <span className="min-w-6 text-center">{i.quantity.toLocaleString('fa-IR')}</span>
-              <button className="w-11 h-11 rounded-full border border-outline" aria-label="کاهش تعداد" onClick={() => void updateCartQty(i.productId, Math.max(1, i.quantity - 1))}>➖</button>
+              <QuantityStepper value={i.quantity} min={1} max={Math.max(i.quantity, i.stockQty || i.quantity)} onChange={(next) => updateCartQty(i.productId, next)} />
               <button className="min-h-[44px] px-3 rounded-full border border-red-400 text-red-300 text-sm" onClick={() => void removeFromCart(i.productId)}>🗑️ حذف</button>
             </div>)}
             {(() => { const subtotal = cart.totalAmount; const shipping = subtotal >= 1_500_000 ? 0 : 150_000; const remain = Math.max(0, 1_500_000 - subtotal); return <div className="grid gap-2 rounded-2xl border border-outline/40 p-3 text-sm">

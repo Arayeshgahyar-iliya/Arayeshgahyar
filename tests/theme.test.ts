@@ -118,7 +118,7 @@ test('owner glow settings are validated and clamped', async () => {
   assert.equal(good.glowSize, 900);
   assert.equal(good.showAmbientGlow, false);
   const bad = normalizeAppearanceInput({ glowColor: 'red;evil', glowIntensity: 'x', glowSize: 1 });
-  assert.equal(bad.glowColor, '#e5c158');
+  assert.equal(bad.glowColor, '#f0d680');
   assert.equal(bad.glowSize, 240);
 });
 
@@ -130,6 +130,6 @@ test('owner manages the top announcement bar colour end to end', () => {
   assert.ok(manager.includes("updateAppearance('announcementBarColor'"));
   assert.ok(layout.includes('appearance.announcementBarColor'));
   assert.ok(security.includes('announcementBarColor'));
-  assert.ok(manager.includes('طلایی لوکس') && manager.includes('فیروزه‌ای سایت') && manager.includes('آبی یاقوتی'));
+  assert.ok(manager.includes('طلایی شامپایی') && manager.includes('فیروزه‌ای سایت') && manager.includes('آبی یاقوتی'));
   assert.ok(layout.includes('linear-gradient(90deg, color-mix'));
 });

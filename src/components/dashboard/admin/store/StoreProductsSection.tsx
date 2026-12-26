@@ -5,6 +5,7 @@ import { formatToman, IMAGES, toFaDigits } from '../../../../data/mockData';
 import type { ProductFilter, StoreMetrics } from './shared';
 import { ProductKeywordsPanel } from '../ProductKeywordsPanel';
 import { ProductImageSettingsPanel } from '../../../ProductImageEditor';
+import { QuantityStepper } from '../../../QuantityStepper';
 
 export interface StoreProductsSectionProps {
   busyId: string | null;
@@ -44,7 +45,7 @@ export interface StoreProductsSectionProps {
   filteredProducts: Record<string, unknown>[];
   openEditProduct: (p: Record<string, unknown>) => void;
   handleSaveProductEdit: (pid: string, supplyType: string) => Promise<void>;
-  handleQuickAdjustStock: (p: Record<string, unknown>, delta: number) => Promise<void>;
+  handleQuickAdjustStock: (p: Record<string, unknown>, nextQty: number) => Promise<void>;
   handleToggleProductActive: (p: Record<string, unknown>) => Promise<void>;
   handleDeleteProduct: (pid: string) => Promise<void>;
 }
@@ -211,29 +212,15 @@ export function StoreProductsSection({
 
                           <div className="flex items-center flex-wrap gap-2 shrink-0">
                             {canEdit && (
-                              <div className="inline-flex items-center rounded-xl bg-surface-container-low border border-outline-variant overflow-hidden">
-                                <button
-                                  type="button"
-                                  disabled={busyId === `stock-${pid}` || stockQty <= 0}
-                                  onClick={() => void handleQuickAdjustStock(p, -1)}
-                                  className="min-h-[36px] px-2.5 text-pearl hover:bg-surface-container disabled:opacity-40"
-                                  aria-label="کاهش موجودی"
-                                >
-                                  −
-                                </button>
-                                <span className="px-2.5 font-label text-label-sm text-pearl tabular-nums">
-                                  {toFaDigits(stockQty)} عدد
-                                </span>
-                                <button
-                                  type="button"
-                                  disabled={busyId === `stock-${pid}`}
-                                  onClick={() => void handleQuickAdjustStock(p, 1)}
-                                  className="min-h-[36px] px-2.5 text-primary hover:bg-surface-container disabled:opacity-40"
-                                  aria-label="افزایش موجودی"
-                                >
-                                  +
-                                </button>
-                              </div>
+                              <QuantityStepper
+                                value={stockQty}
+                                min={0}
+                                max={100000}
+                                valueSuffix="عدد"
+                                increaseLabel="افزایش موجودی"
+                                decreaseLabel="کاهش موجودی"
+                                onChange={(next) => handleQuickAdjustStock(p, next)}
+                              />
                             )}
 
                             {canEdit && (
