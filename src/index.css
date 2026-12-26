@@ -2056,6 +2056,17 @@ html[data-theme="light"] .ay-account-page {
   color: var(--color-on-surface);
   border: 1px solid var(--ay-hairline);
 }
+/* Positive status badges (active, connected, verified, confirmed):
+   beautiful glass green in both themes. */
+.ay-account-status-positive {
+  background: linear-gradient(135deg, rgb(52 211 153 / .28), rgb(16 185 129 / .14));
+  color: #047857;
+  border: 1px solid rgb(52 211 153 / .55);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .35), 0 4px 14px rgb(16 185 129 / .14);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+html:not([data-theme="light"]) .ay-account-status-positive { color: #6ee7b7; }
 .ay-account-status-waiting {
   background: rgb(245 158 11 / .13); color: #d97706;
   border: 1px solid rgb(245 158 11 / .4);
@@ -2084,38 +2095,28 @@ html:not([data-theme="light"]) .ay-account-status-waiting { color: #fbbf24; }
 .ay-account-page .ay-btn-primary:hover:not(:disabled),
 .ay-account-page .btn-cta-telegram:hover,
 .ay-2fa-activate-btn:hover:not(:disabled) { filter: brightness(1.18); }
-/* Email-code switch: plain and minimal — the track height is exactly the
-   knob diameter, so the slightly larger knob sits flush top and bottom. */
-.ay-account-switch {
-  --ay-account-switch-knob-size: .9375rem;
-  position: relative; width: 2.125rem; height: var(--ay-account-switch-knob-size); flex: none;
-  border-radius: 999px; border: 1px solid var(--ay-hairline);
-  background: var(--color-surface-container-low);
-  transition: background .2s ease, border-color .2s ease;
+/* Both second-factor method cards share one fixed height on mobile and
+   desktop, so neither model looks taller than the other. */
+.ay-2fa-method-card { height: 9.25rem; }
+/* Email-code toggle: a plain minimal pill button with a small status
+   dot — no switch track or knob. */
+.ay-2fa-toggle-btn {
+  display: inline-flex; align-items: center; gap: .45rem;
+  min-height: 2rem; padding: 0 .8rem; border-radius: 999px;
+  border: 1px solid var(--ay-hairline);
+  background: transparent; color: var(--color-on-surface);
+  font-size: .8125rem; line-height: 1; white-space: nowrap;
+  transition: background .2s ease, border-color .2s ease, color .2s ease;
 }
-/* Keep a comfortable invisible touch area without making the visible
-   switch taller than its knob. */
-.ay-account-switch::after {
-  content: ""; position: absolute; inset: -.875rem -.25rem;
-}
-.ay-account-switch:disabled { opacity: .45; }
-.ay-account-switch.is-on {
-  border-color: rgb(124 199 255 / .45);
-  background: rgb(124 199 255 / .18);
-}
-.ay-account-switch-knob {
-  position: absolute; top: 50%; right: 0;
-  width: var(--ay-account-switch-knob-size); height: var(--ay-account-switch-knob-size); border-radius: 999px;
-  transform: translateY(-50%);
+.ay-2fa-toggle-btn:hover:not(:disabled) { border-color: rgb(124 199 255 / .55); }
+.ay-2fa-toggle-btn:disabled { opacity: .45; }
+.ay-2fa-toggle-dot {
+  width: .4375rem; height: .4375rem; border-radius: 999px; flex: none;
   background: var(--color-on-surface-variant);
-  transition: right .2s ease, background .2s ease;
 }
-.ay-account-switch.is-on .ay-account-switch-knob {
-  right: calc(100% - var(--ay-account-switch-knob-size));
-  background: var(--color-primary);
-}
+.ay-2fa-toggle-btn.is-on .ay-2fa-toggle-dot { background: #34d399; box-shadow: 0 0 0 3px rgb(52 211 153 / .18); }
 @media (prefers-reduced-motion: reduce) {
-  .ay-account-switch, .ay-account-switch-knob { transition: none; }
+  .ay-2fa-toggle-btn { transition: none; }
 }
 @media (max-width: 639px) {
   .ay-account-side-menu { padding-inline: .5rem; }

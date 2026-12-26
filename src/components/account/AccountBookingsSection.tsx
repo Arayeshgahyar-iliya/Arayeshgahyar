@@ -135,7 +135,7 @@ export function AccountBookingsSection({
                           {formatJalaliDateTime(appt.start_at)} · {formatToman(appt.price)}
                         </p>
                       </div>
-                      <span className="px-3 py-1 rounded-full bg-surface-container-low border border-outline text-label-sm text-primary">
+                      <span className={`px-3 py-1 rounded-full border text-label-sm font-bold ${['approved', 'upcoming', 'completed'].includes(appt.status) ? 'ay-account-status-positive' : appt.status === 'pending' ? 'ay-account-status-waiting' : 'ay-account-status-cancelled'}`}>
                         {appt.status === 'pending'
                           ? 'در انتظار تأیید'
                           : appt.status === 'approved' || appt.status === 'upcoming'

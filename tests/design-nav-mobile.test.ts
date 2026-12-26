@@ -410,7 +410,7 @@ test('clear cart: exact consequence, server endpoint, responsive button', () => 
   assert.ok(pub.includes("router.delete('/cart'"));
 });
 
-test('account page: global simple pattern, green only for success, internal icons, minimal switch', () => {
+test('account page: global simple pattern, green only for success, internal icons, minimal toggle button', () => {
   const security = readFileSync(new URL('../src/components/account/AccountSecuritySection.tsx', import.meta.url), 'utf8');
   const shared = readFileSync(new URL('../src/components/account/shared.ts', import.meta.url), 'utf8');
   const orders = readFileSync(new URL('../src/components/account/AccountOrdersSection.tsx', import.meta.url), 'utf8');
@@ -427,11 +427,17 @@ test('account page: global simple pattern, green only for success, internal icon
   const accountSrc = security + orders;
   assert.doesNotMatch(accountSrc, /32C48D|emerald/);
   assert.doesNotMatch(css, /ay-crescent/);
-  assert.match(css, /\.ay-account-switch \{/);
-  assert.match(css, /--ay-account-switch-knob-size: \.9375rem/);
-  assert.match(css, /\.ay-account-switch \{[\s\S]*?height: var\(--ay-account-switch-knob-size\)/);
-  assert.match(css, /\.ay-account-switch-knob \{[\s\S]*?width: var\(--ay-account-switch-knob-size\); height: var\(--ay-account-switch-knob-size\)/);
-  assert.match(security, /ay-account-switch/);
+  // The old switch is gone entirely: a plain minimal pill button with a
+  // status dot, and both second-factor method cards share one height.
+  assert.doesNotMatch(css, /ay-account-switch/);
+  assert.doesNotMatch(security, /ay-account-switch|role="switch"/);
+  assert.match(css, /\.ay-2fa-toggle-btn \{/);
+  assert.match(css, /\.ay-2fa-method-card \{ height: 9\.25rem; \}/);
+  assert.equal((security.match(/ay-2fa-method-card/g) || []).length, 2);
+  assert.match(security, /ay-2fa-toggle-btn/);
+  assert.match(security, /ارسال کد به ایمیل/);
   assert.doesNotMatch(orders, /violet|cyan-400|blue-400/);
-  assert.match(orders, /ay-account-glass-pill/);
+  assert.match(orders, /ay-account-status-positive/);
+  assert.match(css, /\.ay-account-status-positive \{[\s\S]*?52 211 153/);
+  assert.match(security, /ay-account-status-positive[^>]*>متصل/);
 });

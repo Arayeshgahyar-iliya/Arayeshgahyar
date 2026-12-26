@@ -188,7 +188,7 @@ export function AccountProfileSection({
                     !authUser.email
                       ? 'bg-surface-container-low border-outline-variant text-on-surface-variant'
                       : authUser.email_verified_at
-                        ? 'bg-surface-container-low border-outline-variant text-on-surface-variant'
+                        ? 'ay-account-status-positive'
                         : 'bg-[#F4B860]/15 border-[#F4B860]/40 text-[#F4B860]'
                   }`}
                 >

@@ -47,8 +47,9 @@ export interface AccountSecuritySectionProps {
   totpConfirmCode: string;
   setTotpConfirmCode: Dispatch<SetStateAction<string>>;
   recoveryCodes: Array<{ code: string | null; used: boolean }> | null;
-  handleViewRecoveryCodes: (password: string) => Promise<boolean>;
-  handleRegenerateRecoveryCodes: (password: string, code: string) => Promise<boolean>;
+  handleViewRecoveryCodes: (password: string, code: string) => Promise<{ ok: boolean; message: string }>;
+  handleRequestRecoveryCode: () => Promise<{ ok: boolean; message: string }>;
+  handleRegenerateRecoveryCodes: (password: string, code: string) => Promise<{ ok: boolean; message: string }>;
   disablePassword: string;
   setDisablePassword: Dispatch<SetStateAction<string>>;
   disableCode: string;
@@ -92,36 +93,61 @@ export interface AccountSecuritySectionProps {
 }
 
 /**
- * Backup (recovery) codes behind a click-to-open menu: hidden by
- * default so they are not on screen for shoulder-surfing, each code
- * and the whole set can be copied. Codes exist only in memory right
- * after generation; the server stores hashes, so they cannot be
- * shown again later.
+ * Backup (recovery) codes behind a click-to-open menu. Codes are stored
+ * encrypted beside their hash, so they can be shown again after
+ * reauthentication: password when the account has one, otherwise a
+ * current second-factor code. Email-code accounts can request that code
+ * right here instead of hitting a dead end.
  */
 function RecoveryCodesMenu({
   codes,
+  hasPassword,
+  emailOtpEnabled,
+  totpEnabled,
   onView,
+  onRequestCode,
   onRegenerate,
 }: {
   codes: Array<{ code: string | null; used: boolean }> | null;
-  onView: (password: string) => Promise<boolean>;
-  onRegenerate: (password: string, code: string) => Promise<boolean>;
+  hasPassword: boolean;
+  emailOtpEnabled: boolean;
+  totpEnabled: boolean;
+  onView: (password: string, code: string) => Promise<{ ok: boolean; message: string }>;
+  onRequestCode: () => Promise<{ ok: boolean; message: string }>;
+  onRegenerate: (password: string, code: string) => Promise<{ ok: boolean; message: string }>;
 }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'view' | 'request' | 'regen' | null>(null);
+  const [notice, setNotice] = useState<{ ok: boolean; message: string } | null>(null);
   const copy = async (text: string, key: string) => {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(key);
+      setNotice({ ok: true, message: 'کپی شد.' });
       window.setTimeout(() => setCopied((v) => (v === key ? null : v)), 2000);
     } catch {
-      setCopied(null);
+      setNotice({ ok: false, message: 'کپی خودکار انجام نشد؛ کد را دستی نگه دارید.' });
     }
   };
   const unused = (codes || []).filter((c) => !c.used && c.code).map((c) => c.code as string);
+  const remaining = (codes || []).filter((c) => !c.used).length;
+  const canView = hasPassword ? Boolean(password) : code.length === 6;
+  const canRegenerate = code.length === 6 && (!hasPassword || Boolean(password));
+  const run = async (kind: 'view' | 'request' | 'regen', fn: () => Promise<{ ok: boolean; message: string }>) => {
+    if (busy) return;
+    setBusy(kind);
+    setNotice(null);
+    try {
+      const result = await fn();
+      setNotice(result);
+      if (result.ok && kind === 'regen') setCode('');
+    } finally {
+      setBusy(null);
+    }
+  };
   return (
     <div className="rounded-2xl border border-outline-variant bg-surface-container overflow-hidden">
       <button
@@ -132,21 +158,21 @@ function RecoveryCodesMenu({
       >
         <AccountIcon name="key" size={21} className="text-primary" />
         <span className="flex-1 min-w-0 font-title text-[15px] text-pearl">کدهای پشتیبان</span>
-        {codes && (
+        {codes && codes.length > 0 && (
           <span className="font-label text-[11.5px] text-on-surface-variant shrink-0">
-            {toFaDigits(String(unused.length))} کد باقی مانده
+            {toFaDigits(String(remaining))} کد باقی مانده
           </span>
         )}
         <AccountIcon name="expand" size={21} className={`text-primary transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
         <div className="ay-details-panel flex flex-col gap-2.5 p-3 pt-2.5 border-t border-outline-variant">
-          {!codes && (
+          {codes && codes.length === 0 && (
             <p className="font-label text-[12px] leading-6 text-on-surface-variant">
-              برای دیدن کدها رمز عبور فعلی را وارد کنید.
+              هنوز کد پشتیبانی ساخته نشده است؛ پایین همین بخش کدهای تازه بسازید.
             </p>
           )}
-          {codes && (
+          {codes && codes.length > 0 && (
             <div className="grid grid-cols-2 gap-1.5" dir="ltr">
               {codes.map((item, i) => (
                 <button
@@ -162,45 +188,32 @@ function RecoveryCodesMenu({
                   }`}
                 >
                   <span className={item.used ? 'line-through decoration-current decoration-2' : ''}>
-                    {item.code || 'کد قدیمی'}
+                    {item.code || 'قابل نمایش نیست'}
                   </span>
                   {item.used ? (
                     <span className="font-label text-[10px] text-on-surface-variant" dir="rtl">استفاده‌شده</span>
-                  ) : (
+                  ) : item.code ? (
                     <AccountIcon name={copied === item.code ? 'check' : 'copy'} size={15} className="text-primary" />
-                  )}
+                  ) : null}
                 </button>
               ))}
             </div>
           )}
+          {codes?.some((item) => !item.code && !item.used) && (
+            <p className="font-label text-[11.5px] leading-6 text-on-surface-variant">
+              کدهای قدیمی قابل نمایش نیستند؛ برای دیدن و کپی‌کردن، کدهای تازه بسازید.
+            </p>
+          )}
           <div className="flex flex-col gap-2">
-            <PasswordInput
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="رمز عبور فعلی"
-              inputClassName="min-h-[42px] rounded-xl"
-            />
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={busy || !password}
-                onClick={async () => { setBusy(true); await onView(password); setBusy(false); }}
-                className="btn-press min-h-[42px] px-3.5 rounded-xl border border-primary/60 text-primary font-label text-label-sm disabled:opacity-50"
-              >
-                {busy ? 'در حال انجام…' : 'نمایش کدها و وضعیتشان'}
-              </button>
-              {unused.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => void copy(unused.join('\n'), 'all')}
-                  className="btn-press min-h-[42px] px-3.5 rounded-xl bg-primary text-on-primary font-label text-label-sm inline-flex items-center gap-1.5"
-                >
-                  <AccountIcon name={copied === 'all' ? 'check' : 'copy'} size={17} />
-                  {copied === 'all' ? 'کپی شدند' : 'کپی کدهای باقی‌مانده'}
-                </button>
-              )}
-            </div>
+            {hasPassword && (
+              <PasswordInput
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="رمز عبور فعلی"
+                inputClassName="min-h-[42px] rounded-xl"
+              />
+            )}
             <div className="flex gap-2">
               <input
                 type="text"
@@ -211,18 +224,60 @@ function RecoveryCodesMenu({
                 value={code}
                 onChange={(e) => setCode(normalizeOtpDigits(e.target.value))}
                 placeholder="کد فعلی ۶ رقمی"
-                aria-label="کد فعلی ورود دو مرحله‌ای برای ساخت کدهای تازه"
+                aria-label="کد فعلی ورود دو مرحله‌ای"
                 className="flex-1 min-w-0 min-h-[42px] px-3 text-center bg-surface-container-low border border-outline rounded-xl text-on-surface font-body text-body-sm tracking-widest tabular-nums focus:border-primary focus:outline-none"
               />
+              {emailOtpEnabled && (
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => void run('request', onRequestCode)}
+                  className="btn-press min-h-[42px] px-3.5 rounded-xl border border-outline-variant text-on-surface font-label text-label-sm disabled:opacity-50 shrink-0"
+                >
+                  {busy === 'request' ? 'در حال ارسال…' : 'ارسال کد به ایمیل'}
+                </button>
+              )}
+            </div>
+            <p className="font-label text-[11.5px] leading-6 text-on-surface-variant">
+              {totpEnabled && emailOtpEnabled
+                ? 'کد برنامه کدساز یا کد ارسال‌شده به ایمیل را وارد کنید.'
+                : emailOtpEnabled
+                  ? 'اول «ارسال کد به ایمیل» را بزنید، بعد کد رسیده را وارد کنید.'
+                  : 'کد فعلی برنامه کدساز را وارد کنید.'}
+            </p>
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
-                disabled={busy || !password || code.length !== 6}
-                onClick={async () => { setBusy(true); if (await onRegenerate(password, code)) setCode(''); setBusy(false); }}
-                className="btn-press min-h-[42px] px-3.5 rounded-xl ay-2fa-activate-btn font-label text-label-sm font-bold disabled:opacity-50 shrink-0"
+                disabled={busy !== null || !canView}
+                onClick={() => void run('view', () => onView(password, code))}
+                className="btn-press min-h-[42px] px-3.5 rounded-xl border border-primary/60 text-primary font-label text-label-sm disabled:opacity-50"
               >
-                ساخت خودکار کدهای تازه
+                {busy === 'view' ? 'در حال نمایش…' : 'نمایش کدها و وضعیتشان'}
               </button>
+              <button
+                type="button"
+                disabled={busy !== null || !canRegenerate}
+                onClick={() => void run('regen', () => onRegenerate(password, code))}
+                className="btn-press min-h-[42px] px-3.5 rounded-xl ay-2fa-activate-btn font-label text-label-sm font-bold disabled:opacity-50"
+              >
+                {busy === 'regen' ? 'در حال ساخت…' : 'ساخت کدهای تازه'}
+              </button>
+              {unused.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void copy(unused.join('\n'), 'all')}
+                  className="btn-press min-h-[42px] px-3.5 rounded-xl border border-outline-variant text-on-surface font-label text-label-sm inline-flex items-center gap-1.5"
+                >
+                  <AccountIcon name={copied === 'all' ? 'check' : 'copy'} size={17} />
+                  {copied === 'all' ? 'کپی شدند' : 'کپی کدهای باقی‌مانده'}
+                </button>
+              )}
             </div>
+            {notice && (
+              <p role={notice.ok ? 'status' : 'alert'} className={`font-label text-[12px] leading-6 ${notice.ok ? 'text-[#34d399]' : 'text-rose-300'}`}>
+                {notice.message}
+              </p>
+            )}
             <p className="font-label text-[11.5px] leading-6 text-on-surface-variant">
               هر کد یک‌بارمصرف است؛ کدهای تازه، قبلی‌ها را باطل می‌کنند.
             </p>
@@ -274,6 +329,7 @@ export function AccountSecuritySection({
   setTotpConfirmCode,
   recoveryCodes,
   handleViewRecoveryCodes,
+  handleRequestRecoveryCode,
   handleRegenerateRecoveryCodes,
   disablePassword,
   setDisablePassword,
@@ -324,18 +380,18 @@ export function AccountSecuritySection({
                 <SettingsRow
                   label="ایمیل"
                   iconNode={<AccountIcon name="mail" size={20} />}
-                  value={!authUser.email ? 'ثبت‌نشده' : authUser.email_verified_at ? 'تأییدشده' : 'نیاز به تأیید'}
+                  value={!authUser.email ? 'ثبت‌نشده' : authUser.email_verified_at ? <span className="px-2.5 py-1 rounded-full ay-account-status-positive font-bold">تأییدشده</span> : 'نیاز به تأیید'}
                 />
                 <SettingsRow
                   label="ورود دو مرحله‌ای"
                   iconNode={<AuthenticatorIcon />}
-                  value={authUser.totp_enabled && authUser.otp_2fa_enabled ? 'برنامه و ایمیل' : authUser.totp_enabled ? 'برنامه کدساز' : authUser.otp_2fa_enabled ? 'کد ایمیل' : 'غیرفعال'}
+                  value={(authUser.totp_enabled || authUser.otp_2fa_enabled) ? <span className="px-2.5 py-1 rounded-full ay-account-status-positive font-bold">{authUser.totp_enabled && authUser.otp_2fa_enabled ? 'برنامه و ایمیل' : authUser.totp_enabled ? 'برنامه کدساز' : 'کد ایمیل'}</span> : 'غیرفعال'}
                 />
                 <SettingsRow
                   label="اتصال تلگرام"
                   iconNode={<AccountIcon name="send" size={20} />}
                   value={telegramLinked
-                    ? <span className="px-2.5 py-1 rounded-full ay-account-glass-pill font-bold">متصل</span>
+                    ? <span className="px-2.5 py-1 rounded-full ay-account-status-positive font-bold">متصل</span>
                     : 'متصل نیست'}
                 />
                 <SettingsRow
@@ -610,19 +666,22 @@ export function AccountSecuritySection({
             <div className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-3">
               <h2 className="ay-account-heading"><AccountSectionIcon name="shield" />ورود دو مرحله‌ای</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-stretch" role="group" aria-label="روش‌های تأیید ورود دو مرحله‌ای">
-                <div className={`rounded-2xl border p-3 flex flex-col gap-1.5 h-full min-h-[118px] ${authUser.totp_enabled ? 'border-primary/60 bg-primary/10' : 'border-outline-variant bg-surface-container-low'}`}>
+                <div className={`ay-2fa-method-card rounded-2xl border p-3 flex flex-col gap-1.5 ${authUser.totp_enabled ? 'border-primary/60 bg-primary/10' : 'border-outline-variant bg-surface-container-low'}`}>
                   <div className="flex items-center gap-2.5">
                     <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${authUser.totp_enabled ? 'bg-primary/20 text-primary' : 'bg-surface-container text-on-surface-variant'}`} aria-hidden="true"><AuthenticatorIcon /></span>
                     <span className="flex-1 min-w-0 font-title text-[15px] text-pearl">برنامه کدساز</span>
-                    <span className={`px-2.5 py-1 rounded-full font-label text-[11.5px] font-bold shrink-0 ${authUser.totp_enabled ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface-variant border border-outline-variant'}`}>{authUser.totp_enabled ? 'فعال' : 'غیرفعال'}</span>
+                    <span className={`px-2.5 py-1 rounded-full font-label text-[11.5px] font-bold shrink-0 ${authUser.totp_enabled ? 'ay-account-status-positive' : 'bg-surface-container text-on-surface-variant border border-outline-variant'}`}>{authUser.totp_enabled ? 'فعال' : 'غیرفعال'}</span>
                   </div>
                   <p className="font-body text-[12.5px] leading-6 text-on-surface-variant">کد در برنامه روی گوشی شما ساخته می‌شود.</p>
+                  <div className="flex items-center mt-auto min-h-[32px]">
+                    <span className="font-label text-label-sm text-on-surface-variant">{authUser.totp_enabled ? 'روشن است' : 'خاموش است'}</span>
+                  </div>
                 </div>
-                <div className={`rounded-2xl border p-3 flex flex-col gap-1.5 h-full min-h-[118px] ${authUser.otp_2fa_enabled ? 'border-primary/60 bg-primary/10' : 'border-outline-variant bg-surface-container-low'}`}>
+                <div className={`ay-2fa-method-card rounded-2xl border p-3 flex flex-col gap-1.5 ${authUser.otp_2fa_enabled ? 'border-primary/60 bg-primary/10' : 'border-outline-variant bg-surface-container-low'}`}>
                   <div className="flex items-center gap-2.5">
                     <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${authUser.otp_2fa_enabled ? 'bg-primary/20 text-primary' : 'bg-surface-container text-on-surface-variant'}`} aria-hidden="true"><AccountIcon name="mail" size={22} /></span>
                     <span className="flex-1 min-w-0 font-title text-[15px] text-pearl">کد تأیید ایمیل</span>
-                    <span className={`px-2.5 py-1 rounded-full font-label text-[11.5px] font-bold shrink-0 ${authUser.otp_2fa_enabled ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface-variant border border-outline-variant'}`}>{authUser.otp_2fa_enabled ? 'فعال' : 'غیرفعال'}</span>
+                    <span className={`px-2.5 py-1 rounded-full font-label text-[11.5px] font-bold shrink-0 ${authUser.otp_2fa_enabled ? 'ay-account-status-positive' : 'bg-surface-container text-on-surface-variant border border-outline-variant'}`}>{authUser.otp_2fa_enabled ? 'فعال' : 'غیرفعال'}</span>
                   </div>
                   <p className="font-body text-[12.5px] leading-6 text-on-surface-variant">
                     {authUser.totp_enabled
@@ -635,14 +694,14 @@ export function AccountSecuritySection({
                     <span className="font-label text-label-sm text-on-surface-variant">{authUser.otp_2fa_enabled ? 'روشن است' : 'خاموش است'}</span>
                     <button
                       type="button"
-                      role="switch"
-                      aria-checked={Boolean(authUser.otp_2fa_enabled)}
-                      aria-label="کد تأیید ایمیل برای ورود دو مرحله‌ای"
+                      aria-pressed={Boolean(authUser.otp_2fa_enabled)}
+                      aria-label={authUser.otp_2fa_enabled ? 'خاموش‌کردن کد تأیید ایمیل' : 'روشن‌کردن کد تأیید ایمیل'}
                       disabled={twoFaBusy || (!authUser.otp_2fa_enabled && !authUser.email_verified_at)}
                       onClick={() => void handleToggleEmailOtp2FA(!authUser.otp_2fa_enabled)}
-                      className={`ay-account-switch ${authUser.otp_2fa_enabled ? 'is-on' : ''}`}
+                      className={`ay-2fa-toggle-btn ${authUser.otp_2fa_enabled ? 'is-on' : ''}`}
                     >
-                      <span className="ay-account-switch-knob" aria-hidden="true" />
+                      <span className="ay-2fa-toggle-dot" aria-hidden="true" />
+                      {twoFaBusy ? 'در حال انجام…' : authUser.otp_2fa_enabled ? 'خاموش‌کردن' : 'روشن‌کردن'}
                     </button>
                   </div>
                 </div>
@@ -779,7 +838,15 @@ export function AccountSecuritySection({
                 ) : null
               )}
               {(authUser.totp_enabled || authUser.otp_2fa_enabled || recoveryCodes) && (
-                <RecoveryCodesMenu codes={recoveryCodes} onView={handleViewRecoveryCodes} onRegenerate={handleRegenerateRecoveryCodes} />
+                <RecoveryCodesMenu
+                  codes={recoveryCodes}
+                  hasPassword={authUser.has_password !== false}
+                  emailOtpEnabled={Boolean(authUser.otp_2fa_enabled)}
+                  totpEnabled={Boolean(authUser.totp_enabled)}
+                  onView={handleViewRecoveryCodes}
+                  onRequestCode={handleRequestRecoveryCode}
+                  onRegenerate={handleRegenerateRecoveryCodes}
+                />
               )}
               {(authUser.totp_enabled || authUser.otp_2fa_enabled) && (
                 <form onSubmit={handleDisable2FA} className="flex flex-col gap-2.5 border-t border-outline-variant pt-3">

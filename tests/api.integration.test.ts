@@ -1086,6 +1086,40 @@ test('Email OTP second factor: enable, challenge, wrong/replayed code, login', a
   assert.equal(wrong.status, 400);
   const enable = await client.json('/api/v1/auth/2fa/email-otp/enable', 'POST', { code: enableCode });
   assert.equal(enable.status, 200);
+  // Email-code-only accounts get backup codes too (previously empty).
+  const issuedBackup = enable.data.recoveryCodes as string[];
+  assert.equal(issuedBackup.length, 8);
+  const viewBackup = await client.json('/api/v1/auth/2fa/recovery-codes/view', 'POST', { password: 'StrongPass123' });
+  assert.equal(viewBackup.status, 200);
+  assert.deepEqual((viewBackup.data.codes as Array<{ code: string }>).map((c) => c.code).sort(), [...issuedBackup].sort());
+  // Regeneration works with an emailed code requested from this section.
+  const reqRecovery = await client.json('/api/v1/auth/2fa/recovery-codes/request-code', 'POST', {});
+  assert.equal(reqRecovery.status, 200);
+  const recoveryCode = String(reqRecovery.data.devOtpHint ?? '');
+  assert.match(recoveryCode, /^\d{6}$/);
+  const regenBackup = await client.json('/api/v1/auth/2fa/recovery-codes/regenerate', 'POST', {
+    password: 'StrongPass123', code: recoveryCode,
+  });
+  assert.equal(regenBackup.status, 200);
+  assert.equal((regenBackup.data.codes as unknown[]).length, 8);
+  // Passwordless (Google) accounts reauthenticate with the code alone.
+  const savedHash = (sqlite.prepare(`SELECT password_hash FROM users WHERE email = ?`).get('otp2fa@arayeshgahyar.ir') as { password_hash: string }).password_hash;
+  sqlite.prepare(`UPDATE users SET password_hash = NULL WHERE email = ?`).run('otp2fa@arayeshgahyar.ir');
+  const reqRecovery2 = await client.json('/api/v1/auth/2fa/recovery-codes/request-code', 'POST', {});
+  assert.equal(reqRecovery2.status, 200);
+  const viewNoPassword = await client.json('/api/v1/auth/2fa/recovery-codes/view', 'POST', {
+    code: String(reqRecovery2.data.devOtpHint ?? ''),
+  });
+  assert.equal(viewNoPassword.status, 200);
+  assert.equal((viewNoPassword.data.codes as unknown[]).length, 8);
+  const reqRecovery3 = await client.json('/api/v1/auth/2fa/recovery-codes/request-code', 'POST', {});
+  assert.equal(reqRecovery3.status, 200);
+  const regenNoPassword = await client.json('/api/v1/auth/2fa/recovery-codes/regenerate', 'POST', {
+    code: String(reqRecovery3.data.devOtpHint ?? ''),
+  });
+  assert.equal(regenNoPassword.status, 200);
+  assert.equal((regenNoPassword.data.codes as unknown[]).length, 8);
+  sqlite.prepare(`UPDATE users SET password_hash = ? WHERE email = ?`).run(savedHash, 'otp2fa@arayeshgahyar.ir');
   // Replayed enable code must not work again.
   const replay = await client.json('/api/v1/auth/2fa/email-otp/enable', 'POST', { code: enableCode });
   assert.equal(replay.status, 400);

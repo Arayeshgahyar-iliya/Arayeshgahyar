@@ -797,32 +797,41 @@ export function AccountPage() {
     }
   };
 
-  const handleViewRecoveryCodes = async (password: string): Promise<boolean> => {
+  const handleViewRecoveryCodes = async (password: string, code: string): Promise<{ ok: boolean; message: string }> => {
     try {
       const res = await apiFetch<{ ok: boolean; codes: Array<{ code: string | null; used: boolean }> }>(
         '/api/v1/auth/2fa/recovery-codes/view',
-        { method: 'POST', body: JSON.stringify({ password }) }
+        { method: 'POST', body: JSON.stringify({ password, code: normalizeOtpDigits(code) }) }
       );
       setRecoveryCodes(res.codes);
-      return true;
+      return { ok: true, message: res.codes.length ? 'کدهای پشتیبان نمایش داده شدند.' : 'هنوز کد پشتیبانی ساخته نشده است؛ با دکمه ساخت کدهای تازه بسازید.' };
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'نمایش کدهای پشتیبان انجام نشد.');
-      return false;
+      return { ok: false, message: err instanceof Error ? err.message : 'نمایش کدهای پشتیبان انجام نشد.' };
     }
   };
 
-  const handleRegenerateRecoveryCodes = async (password: string, code: string): Promise<boolean> => {
+  const handleRequestRecoveryCode = async (): Promise<{ ok: boolean; message: string }> => {
+    try {
+      const res = await apiFetch<{ ok: boolean; maskedEmail?: string | null; devOtpHint?: string }>(
+        '/api/v1/auth/2fa/recovery-codes/request-code',
+        { method: 'POST' }
+      );
+      return { ok: true, message: res.devOtpHint ? `کد آزمایشی محیط توسعه: ${res.devOtpHint}` : `کد تأیید به ${res.maskedEmail ?? 'ایمیل حساب'} ارسال شد.` };
+    } catch (err) {
+      return { ok: false, message: err instanceof Error ? err.message : 'ارسال کد تأیید ایمیل انجام نشد.' };
+    }
+  };
+
+  const handleRegenerateRecoveryCodes = async (password: string, code: string): Promise<{ ok: boolean; message: string }> => {
     try {
       const res = await apiFetch<{ ok: boolean; codes: Array<{ code: string | null; used: boolean }> }>(
         '/api/v1/auth/2fa/recovery-codes/regenerate',
         { method: 'POST', body: JSON.stringify({ password, code: normalizeOtpDigits(code) }) }
       );
       setRecoveryCodes(res.codes);
-      setFeedback('کدهای پشتیبان تازه خودکار ساخته شدند؛ کدهای قبلی دیگر کار نمی‌کنند.');
-      return true;
+      return { ok: true, message: 'کدهای پشتیبان تازه ساخته شدند؛ کدهای قبلی دیگر کار نمی‌کنند.' };
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'ساخت کدهای پشتیبان تازه انجام نشد.');
-      return false;
+      return { ok: false, message: err instanceof Error ? err.message : 'ساخت کدهای پشتیبان تازه انجام نشد.' };
     }
   };
 
@@ -852,10 +861,11 @@ export function AccountPage() {
     setErrorMsg(null);
     setTwoFaBusy(true);
     try {
-      await apiFetch('/api/v1/auth/2fa/email-otp/enable', {
+      const res = await apiFetch<{ ok: boolean; recoveryCodes?: string[] }>('/api/v1/auth/2fa/email-otp/enable', {
         method: 'POST',
         body: JSON.stringify({ code: normalizeOtpDigits(codeOverride ?? emailOtp2faCode) }),
       });
+      if (res.recoveryCodes?.length) setRecoveryCodes(res.recoveryCodes.map((code) => ({ code, used: false })));
       setEmailOtp2faSent(false);
       setEmailOtp2faCode('');
       setDevEmailOtp2faHint(null);
@@ -883,10 +893,11 @@ export function AccountPage() {
     }
     setTwoFaBusy(true);
     try {
-      await apiFetch('/api/v1/auth/2fa/email-otp/switch', {
+      const res = await apiFetch<{ ok: boolean; recoveryCodes?: string[] }>('/api/v1/auth/2fa/email-otp/switch', {
         method: 'POST',
         body: JSON.stringify({ enabled: nextEnabled }),
       });
+      if (res.recoveryCodes?.length) setRecoveryCodes(res.recoveryCodes.map((code) => ({ code, used: false })));
       setFeedback(nextEnabled ? 'کد تأیید ایمیل روشن شد.' : 'کد تأیید ایمیل خاموش شد؛ برنامه کدساز همچنان فعال است.');
       await refreshAuth();
     } catch (err) {
@@ -1514,6 +1525,7 @@ export function AccountPage() {
             recoveryCodes={recoveryCodes}
             handleViewRecoveryCodes={handleViewRecoveryCodes}
             handleRegenerateRecoveryCodes={handleRegenerateRecoveryCodes}
+            handleRequestRecoveryCode={handleRequestRecoveryCode}
             disablePassword={disablePassword}
             setDisablePassword={setDisablePassword}
             disableCode={disableCode}
