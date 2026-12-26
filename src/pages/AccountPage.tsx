@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { AccountIcon } from '../components/account/AccountIcon';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AccountActivitySection } from '../components/account/AccountActivitySection';
@@ -1205,7 +1206,7 @@ export function AccountPage() {
 
   return (
     <Layout>
-      <main id="main-content" className="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-3 sm:py-6 lg:py-10 flex flex-col gap-3 sm:gap-5">
+      <main id="main-content" className="ay-account-page flex-1 max-w-6xl w-full mx-auto px-3 sm:px-gutter-md md:px-gutter-lg py-3 sm:py-6 lg:py-10 flex flex-col gap-3 sm:gap-5">
         <header className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             {authUser && (
@@ -1252,7 +1253,7 @@ export function AccountPage() {
                 : authUser.role === 'admin'
                   ? 'پنل مدیریت'
                   : 'پنل سالن'}
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
+              <AccountIcon name="chevron-left" size={18} />
             </Link>
           ) : null}
           {authUser && (
@@ -1263,7 +1264,7 @@ export function AccountPage() {
               title="حساب و داده‌های شما می‌ماند؛ فقط از این دستگاه خارج می‌شوید"
               className="btn-press shrink-0 min-h-[44px] px-3.5 rounded-xl border-2 border-rose-500/60 bg-rose-500/12 text-rose-600 font-label text-label-md font-bold inline-flex items-center gap-1.5 hover:bg-rose-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60"
             >
-              <span className="material-symbols-outlined text-[20px]" aria-hidden="true">logout</span>
+              <AccountIcon name="logout" size={20} />
               <span className="max-[480px]:hidden">خروج از حساب</span>
             </button>
           )}
@@ -1272,7 +1273,7 @@ export function AccountPage() {
 
         {authUser && (!authUser.email_verified_at || !authUser.totp_enabled) && (
           <button type="button" onClick={() => setActiveTab('security')} className="ay-alert ay-alert-warning text-right w-full !min-h-[48px]">
-            <span className="material-symbols-outlined text-[20px] shrink-0" aria-hidden="true">warning</span>
+            <AccountIcon name="warning" size={20} />
             <span className="font-label text-label-md flex-1">امنیت حساب کامل نیست{!authUser.email_verified_at ? ' · ایمیل تأیید نشده' : ''}{!authUser.totp_enabled ? ' · ورود دو مرحله‌ای خاموش' : ''}</span>
             <span className="font-label text-label-md shrink-0">کامل‌کردن امنیت</span>
           </button>

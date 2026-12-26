@@ -10,7 +10,7 @@ test('header is compact: prominent search, category rail, no theme toggle', () =
   assert.match(layout, /دسته‌بندی‌های اصلی/);
   assert.doesNotMatch(layout, /<ThemeToggle \/>/);
   assert.match(layout, /<ThemeToggle variant="row" \/>/);
-  assert.match(layout, /<SupportFab docked=\{!hideMobileBar\} hidden=\{chromeHidden\} \/>/);
+  assert.match(layout, /<SupportFab docked=\{!hideMobileBar\} hidden=\{false\} \/>/);
 });
 
 test('floating support button links to real support routes', () => {
@@ -427,7 +427,7 @@ test('site header is truly frozen while scrolling', () => {
   assert.match(layout, /topBarHeight/);
   assert.doesNotMatch(layout, /ay-shell-header sticky/);
   const css = read('src/index.css');
-  assert.match(css, /\.ay-fixed-top \{[\s\S]*?position: fixed;[\s\S]*?border-radius: 20px;/);
+  assert.match(css, /\.ay-fixed-top \{[\s\S]*?position: fixed;[\s\S]*?border-radius: 0;/);
 });
 
 test('selected dock item is site cyan-blue, not yellow', () => {
@@ -438,8 +438,8 @@ test('selected dock item is site cyan-blue, not yellow', () => {
 
 test('security tab: backup codes expand like product details, email code named clearly, placeholders spelled right', () => {
   const sec = read('src/components/account/AccountSecuritySection.tsx');
-  assert.match(sec, /کدهای پشتیبان[\s\S]*?expand_more/);
-  assert.match(sec, /ay-details-panel flex flex-col gap-2\.5/);
+  assert.match(sec, /کدهای پشتیبان[\s\S]*?AccountIcon name=\"expand\"/);
+  assert.match(sec, /ay-details-panel flex flex-col gap-2\.5/); assert.match(sec, /line-through decoration-rose-400/); assert.match(sec, /ساخت خودکار کدهای تازه/);
   assert.match(sec, /کد تأیید ایمیل/);
   assert.doesNotMatch(sec, /سوئیچ OTP/);
   assert.match(sec, /ay-2fa-activate-btn/);

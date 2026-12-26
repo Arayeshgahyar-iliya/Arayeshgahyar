@@ -53,7 +53,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
   useLayoutEffect(() => {
     const el = topBarRef.current;
     if (!el) return;
-    const measure = () => setTopBarHeight((prev) => Math.max(prev, el.offsetHeight + 16));
+    const measure = () => setTopBarHeight((prev) => Math.max(prev, el.offsetHeight));
     measure();
     const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
     observer?.observe(el);
@@ -61,8 +61,8 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
     return () => { observer?.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
   // On phones, scrolling down keeps only logo + search frozen: the
-  // header nav rail collapses and the bottom dock slides away for
-  // breathing room; scrolling up (or reaching the top) brings them back.
+  // header's lower nav rail collapses; the footer dock stays frozen.
+  // Scrolling up (or reaching the top) brings the rail back.
   const [chromeHidden, setChromeHidden] = useState(false);
   useEffect(() => {
     let lastY = window.scrollY;
@@ -73,8 +73,8 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
       requestAnimationFrame(() => {
         const y = window.scrollY;
         if (y < 40) setChromeHidden(false);
-        else if (y > lastY + 6 && y > 120) setChromeHidden(true);
-        else if (y < lastY - 6) setChromeHidden(false);
+        else if (y > lastY + 4 && y > 72) setChromeHidden(true);
+        else if (y < lastY - 4) setChromeHidden(false);
         lastY = y;
         ticking = false;
       });
@@ -444,10 +444,12 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
 
             <Link
               to="/booking"
-              className="btn-cta-gold hidden lg:inline-flex items-center justify-center min-h-[44px] px-3 sm:px-5 py-1.5 sm:py-2 rounded-xl font-label text-label-sm xl:text-label-md whitespace-nowrap shrink-0"
+              aria-label="رزرو نوبت"
+              className="ay-header-booking-btn inline-flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-2.5 min-[400px]:px-3.5 rounded-full font-label text-[13px] font-bold whitespace-nowrap shrink-0"
             >
-              <span className="sm:hidden">نوبت</span>
-              <span className="hidden sm:inline">رزرو نوبت</span>
+              <HeaderIcon name="calendar" className="w-5 h-5 shrink-0" />
+              <span className="hidden xl:inline">رزرو</span>
+              <span className="hidden min-[400px]:inline">نوبت</span>
             </Link>
             <button
               type="button"
@@ -931,7 +933,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
           </button>
         </div>
       )}
-      <SupportFab docked={!hideMobileBar} hidden={chromeHidden} />
+      <SupportFab docked={!hideMobileBar} hidden={false} />
       {cartEverOpened && (
         <Suspense fallback={null}><CartDrawer /></Suspense>
       )}

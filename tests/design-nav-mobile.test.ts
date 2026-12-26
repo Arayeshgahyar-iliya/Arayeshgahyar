@@ -369,7 +369,7 @@ test('header shows the logged-in name beside the account button', () => {
 });
 
 test('mobile header stays frozen while scrolling', () => {
-  assert.match(css, /\.ay-fixed-top \{[^}]*position: fixed;[^}]*z-index: 40;[^}]*border-radius: 20px;/s);
+  assert.match(css, /\.ay-fixed-top \{[^}]*position: fixed;[^}]*z-index: 50;[^}]*border-radius: 0;/s);
   assert.match(layout, /className=\"ay-fixed-top\"/);
 });
 

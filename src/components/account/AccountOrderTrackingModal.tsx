@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction } from 'react';
+import { AccountIcon } from './AccountIcon';
 import { formatJalaliDateTime, type OrderStatusEvent, type StoreOrderRow } from '../../lib/api';
 import { ORDER_STATUS_FA } from './shared';
 
@@ -44,7 +45,7 @@ export function AccountOrderTrackingModal({
                   aria-label="بستن"
                   className="w-11 h-11 rounded-full bg-surface-container-low border border-outline-variant text-secondary hover:text-primary flex items-center justify-center"
                 >
-                  <span className="material-symbols-outlined">close</span>
+                  <AccountIcon name="close" size={22} />
                 </button>
               </div>
 

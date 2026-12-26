@@ -1,4 +1,5 @@
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
+import { AccountIcon } from './AccountIcon';
 import { formatJalaliDateTime, formatJalaliTime, getJalaliDayKey, type MyAppointmentRow, type TimeSlotItem } from '../../lib/api';
 
 export interface AccountRescheduleModalProps {
@@ -44,7 +45,7 @@ export function AccountRescheduleModal({
                   aria-label="بستن"
                   className="w-11 h-11 rounded-full bg-surface-container-low border border-outline-variant text-secondary hover:text-primary flex items-center justify-center"
                 >
-                  <span className="material-symbols-outlined">close</span>
+                  <AccountIcon name="close" size={22} />
                 </button>
               </div>
               <div className="ay-settings-group">

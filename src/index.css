@@ -1177,22 +1177,23 @@ button > .material-symbols-outlined, a > .material-symbols-outlined { margin-blo
 }
 
 /* --- Shell: frozen floating header, search is the hero --- */
+/* --- Shell: frozen header (not floating), search is the hero --- */
 .ay-fixed-top {
-  /* Frozen and floating: fixed (sticky broke under overflow-x clip on
-     html in some mobile browsers), lifted off the edges with rounded
-     corners and a soft shadow. The measured spacer in Layout keeps
-     content clear of this frame. */
+  /* Frozen only: fixed full-width at the very top (sticky broke under
+     overflow-x clip on html in some mobile browsers). The lower nav
+     rail collapses on scroll down; logo + search stay frozen. */
   position: fixed;
-  top: calc(.5rem + env(safe-area-inset-top, 0px));
-  inset-inline: clamp(.5rem, 2dvw, 1.25rem);
-  z-index: 40;
-  border-radius: 20px;
+  top: 0;
+  inset-inline: 0;
+  z-index: 50;
+  border-radius: 0;
   overflow: hidden;
-  border: 1px solid color-mix(in srgb, var(--color-primary) 28%, var(--ay-hairline));
-  box-shadow: 0 18px 44px -18px rgba(2,10,24,.75), 0 0 0 1px rgba(25,230,230,.10), inset 0 1px 0 rgba(255,255,255,.14);
+  border-bottom: 1px solid color-mix(in srgb, var(--color-primary) 28%, var(--ay-hairline));
+  box-shadow: 0 10px 28px -18px rgba(2,10,24,.7);
+  padding-top: env(safe-area-inset-top, 0px);
 }
 html[data-theme="light"] .ay-fixed-top {
-  box-shadow: 0 18px 40px -20px rgba(11,39,72,.45), 0 0 0 1px rgba(2,132,199,.12), inset 0 1px 0 rgba(255,255,255,.6);
+  box-shadow: 0 10px 26px -20px rgba(11,39,72,.4);
 }
 .ay-shell-header {
   position: relative;
@@ -1711,7 +1712,7 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
     border: none;
     border-radius: 999px;
     box-shadow: 0 18px 40px -14px rgba(2,10,24,.9), inset 0 1px 0 rgba(147,197,253,.28), inset 0 -12px 24px rgba(0,0,0,.45);
-    transition: transform 300ms cubic-bezier(.22,1,.36,1), opacity 300ms ease;
+    transition: transform 460ms cubic-bezier(.22,1,.36,1), opacity 380ms ease; will-change: transform, opacity;
   }
   html[data-theme="light"] .ay-mobile-dock {
     border: none;
@@ -1719,9 +1720,11 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
   }
   /* Scrolling down on phones: dock slides away for breathing room. */
   .ay-mobile-dock.ay-dock-hidden {
-    transform: translateY(calc(100% + 1rem));
-    opacity: 0;
-    pointer-events: none;
+    /* Footer menu stays frozen too; only the header's lower nav rail
+       collapses on scroll. */
+    transform: none;
+    opacity: 1;
+    pointer-events: auto;
   }
   .ay-mobile-dock-inner { height: 48px; padding: 0 4px; gap: 0; }
   .ay-mobile-dock .ay-bottom-link {
@@ -1937,7 +1940,7 @@ input[type="password"]::placeholder {
 
 /* Small chic crescent switch for the email-code 2FA option. */
 .ay-crescent-switch {
-  position: relative; width: 2.75rem; height: 1.5rem; flex: none;
+  position: relative; width: 2.25rem; height: 1.25rem; flex: none;
   border-radius: 999px; border: 1px solid var(--color-outline);
   background: var(--color-surface-container);
   transition: background .25s ease, border-color .25s ease;
@@ -1950,16 +1953,59 @@ input[type="password"]::placeholder {
 }
 .ay-crescent-knob {
   position: absolute; top: 50%; right: .1875rem;
-  width: 1.125rem; height: 1.125rem; border-radius: 999px;
+  width: 1rem; height: 1rem; border-radius: 999px;
   transform: translateY(-50%);
   background: transparent;
-  box-shadow: inset -5px 2px 0 0 #cbd5e1;
+  box-shadow: inset -4px 1.5px 0 0 #cbd5e1;
   transition: right .25s ease, box-shadow .25s ease;
 }
 .ay-crescent-switch.is-on .ay-crescent-knob {
-  right: calc(100% - 1.3125rem);
-  box-shadow: inset -5px 2px 0 0 #f4da88;
+  right: calc(100% - 1.1875rem);
+  box-shadow: inset -4px 1.5px 0 0 #f4da88;
 }
 @media (prefers-reduced-motion: reduce) {
   .ay-crescent-switch, .ay-crescent-knob { transition: none; }
+}
+
+/* Compact beautiful booking pill beside the hamburger in the frozen header. */
+.ay-header-booking-btn {
+  background: linear-gradient(135deg, #f4da88, #e5c158);
+  color: #3a2b00;
+  border: 1px solid rgba(244, 218, 136, .65);
+  box-shadow: 0 8px 20px -12px rgba(229, 193, 88, .9);
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+.ay-header-booking-btn:hover { filter: brightness(1.05); transform: translateY(-1px); }
+.ay-header-booking-btn:active { transform: scale(.97); }
+html[data-theme="light"] .ay-header-booking-btn {
+  background: linear-gradient(135deg, #e9c766, #d4af37);
+  border-color: rgba(180, 140, 30, .45);
+  color: #33270a;
+}
+@media (prefers-reduced-motion: reduce) { .ay-header-booking-btn { transition: none; } }
+
+/* Account page primary buttons: same chic minimal flat site-blue as
+   add-to-cart, replacing the old bright primary fill everywhere in
+   the account (update password, save, confirm, …). */
+.ay-account-page button.bg-primary,
+.ay-account-page a.bg-primary {
+  background-color: #0d7d8c !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(25, 230, 230, .28) !important;
+  box-shadow: 0 6px 16px -10px rgba(13, 125, 140, .8) !important;
+}
+.ay-account-page button.bg-primary:hover:not(:disabled),
+.ay-account-page a.bg-primary:hover {
+  background-color: #0a6b79 !important;
+}
+html[data-theme="light"] .ay-account-page button.bg-primary,
+html[data-theme="light"] .ay-account-page a.bg-primary {
+  background-color: #005a8f !important;
+  border-color: rgba(0, 90, 143, .25) !important;
+  box-shadow: 0 6px 16px -10px rgba(0, 90, 143, .7) !important;
+}
+html[data-theme="light"] .ay-account-page button.bg-primary:hover:not(:disabled),
+html[data-theme="light"] .ay-account-page a.bg-primary:hover {
+  background-color: #004e7d !important;
 }

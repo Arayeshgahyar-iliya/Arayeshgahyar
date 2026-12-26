@@ -1,4 +1,5 @@
 import { useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
+import { AccountIcon } from './AccountIcon';
 import { PasswordInput } from '../PasswordInput';
 import { toFaDigits } from '../../data/mockData';
 import { formatJalaliDateTime, type AuthUser, type UserSessionItem } from '../../lib/api';
@@ -129,14 +130,14 @@ function RecoveryCodesMenu({
         onClick={() => setOpen((v) => !v)}
         className="w-full min-h-[48px] px-3.5 flex items-center gap-2.5 text-right hover:bg-surface-container-low active:scale-[0.99] transition-transform"
       >
-        <span className="material-symbols-outlined text-[21px] text-primary shrink-0" aria-hidden="true">key</span>
+        <AccountIcon name="key" size={21} className="text-primary" />
         <span className="flex-1 min-w-0 font-title text-[15px] text-pearl">کدهای پشتیبان</span>
         {codes && (
           <span className="font-label text-[11.5px] text-on-surface-variant shrink-0">
             {toFaDigits(String(unused.length))} کد باقی مانده
           </span>
         )}
-        <span className={`material-symbols-outlined text-[21px] text-primary shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true">expand_more</span>
+        <AccountIcon name="expand" size={21} className={`text-primary transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
         <div className="ay-details-panel flex flex-col gap-2.5 p-3 pt-2.5 border-t border-outline-variant">
@@ -166,9 +167,7 @@ function RecoveryCodesMenu({
                   {item.used ? (
                     <span className="font-label text-[10px] text-rose-300" dir="rtl">استفاده‌شده</span>
                   ) : (
-                    <span className="material-symbols-outlined text-[15px] text-primary shrink-0" aria-hidden="true">
-                      {copied === item.code ? 'check' : 'content_copy'}
-                    </span>
+                    <AccountIcon name={copied === item.code ? 'check' : 'copy'} size={15} className="text-primary" />
                   )}
                 </button>
               ))}
@@ -197,7 +196,7 @@ function RecoveryCodesMenu({
                   onClick={() => void copy(unused.join('\n'), 'all')}
                   className="btn-press min-h-[42px] px-3.5 rounded-xl bg-primary text-on-primary font-label text-label-sm inline-flex items-center gap-1.5"
                 >
-                  <span className="material-symbols-outlined text-[17px]" aria-hidden="true">{copied === 'all' ? 'check' : 'content_copy'}</span>
+                  <AccountIcon name={copied === 'all' ? 'check' : 'copy'} size={17} />
                   {copied === 'all' ? 'کپی شدند' : 'کپی کدهای باقی‌مانده'}
                 </button>
               )}
@@ -611,7 +610,7 @@ export function AccountSecuritySection({
             <div className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-3">
               <h2 className="font-title text-title-md text-pearl">ورود دو مرحله‌ای</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-stretch" role="group" aria-label="روش‌های تأیید ورود دو مرحله‌ای">
-                <div className={`rounded-2xl border p-3 flex flex-col gap-1.5 h-full ${authUser.totp_enabled ? 'border-primary/60 bg-primary/10' : 'border-outline-variant bg-surface-container-low'}`}>
+                <div className={`rounded-2xl border p-3 flex flex-col gap-1.5 h-full min-h-[118px] ${authUser.totp_enabled ? 'border-primary/60 bg-primary/10' : 'border-outline-variant bg-surface-container-low'}`}>
                   <div className="flex items-center gap-2.5">
                     <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${authUser.totp_enabled ? 'bg-primary/20 text-primary' : 'bg-surface-container text-on-surface-variant'}`} aria-hidden="true"><AuthenticatorIcon /></span>
                     <span className="flex-1 min-w-0 font-title text-[15px] text-pearl">برنامه کدساز</span>
@@ -619,9 +618,9 @@ export function AccountSecuritySection({
                   </div>
                   <p className="font-body text-[12.5px] leading-6 text-on-surface-variant">کد در برنامه روی گوشی شما ساخته می‌شود.</p>
                 </div>
-                <div className={`rounded-2xl border p-3 flex flex-col gap-1.5 h-full ${authUser.otp_2fa_enabled ? 'border-primary/60 bg-primary/10' : 'border-outline-variant bg-surface-container-low'}`}>
+                <div className={`rounded-2xl border p-3 flex flex-col gap-1.5 h-full min-h-[118px] ${authUser.otp_2fa_enabled ? 'border-primary/60 bg-primary/10' : 'border-outline-variant bg-surface-container-low'}`}>
                   <div className="flex items-center gap-2.5">
-                    <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${authUser.otp_2fa_enabled ? 'bg-primary/20 text-primary' : 'bg-surface-container text-on-surface-variant'}`} aria-hidden="true"><span className="material-symbols-outlined text-[22px]">mail</span></span>
+                    <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${authUser.otp_2fa_enabled ? 'bg-primary/20 text-primary' : 'bg-surface-container text-on-surface-variant'}`} aria-hidden="true"><AccountIcon name="mail" size={22} /></span>
                     <span className="flex-1 min-w-0 font-title text-[15px] text-pearl">کد تأیید ایمیل</span>
                     <span className={`px-2.5 py-1 rounded-full font-label text-[11.5px] font-bold shrink-0 ${authUser.otp_2fa_enabled ? 'bg-primary text-on-primary' : 'bg-surface-container text-on-surface-variant border border-outline-variant'}`}>{authUser.otp_2fa_enabled ? 'فعال' : 'غیرفعال'}</span>
                   </div>
