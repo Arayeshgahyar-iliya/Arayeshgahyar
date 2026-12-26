@@ -246,6 +246,18 @@ test('cart icons, calm stable fly animation, drawer hierarchy, full add label', 
   // Calm flight, clone always removed, icon restored, promise settles.
   assert.match(fly, /cartFlight/);
   assert.match(fly, /duration \+ 500/);
+  // Cart badge stays inside the button (never clipped by the frozen
+  // header top) and scales with the phone width.
+  assert.match(layout, /className="ay-cart-badge"/);
+  assert.doesNotMatch(layout, /-top-2 -left-2/);
+  assert.match(css, /\.ay-cart-badge, \.ay-notification-badge \{[\s\S]*?top: 2px; left: 2px;/);
+  assert.match(css, /\.ay-cart-badge \{[\s\S]*?min-width: clamp\(18px, 5dvw, 22px\);/);
+  // Phone and desktop flights: one fixed 1.5s, gentle sine easing,
+  // clock starts on the first painted frame at any refresh rate.
+  assert.match(fly, /const duration = plan\.duration;/);
+  assert.doesNotMatch(fly, /reducedMotion \? 320/);
+  assert.match(fly, /Math\.cos\(Math\.PI \* progress\)/);
+  assert.match(fly, /if \(startedAt === null\) startedAt = now;/);
   assert.match(fly, /flyer\.remove\(\);/);
   assert.match(fly, /restoreIcon\(icon\);/);
   // Blue/gold identity, no orange.

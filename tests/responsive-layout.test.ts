@@ -11,7 +11,14 @@ test('header is compact: prominent search, desktop-only menu, no theme toggle', 
   assert.doesNotMatch(layout, /ay-header-nav/);
   assert.doesNotMatch(layout, /<ThemeToggle \/>/);
   assert.match(layout, /<ThemeToggle variant="row" \/>/);
-  assert.match(layout, /<SupportFab docked=\{!hideMobileBar\} hidden=\{false\} \/>/);
+  assert.match(layout, /<SupportFab docked hidden=\{false\} \/>/);
+  // Frozen mobile dock on every public page, booking included: no
+  // page may hide it and strand the user without navigation.
+  assert.doesNotMatch(layout, /hideMobileBar/);
+  for (const page of ['src/pages/BookingPage.tsx', 'src/pages/SalonDetailPage.tsx', 'src/components/PageGate.tsx']) {
+    assert.doesNotMatch(read(page), /hideMobileBar/, page);
+  }
+  assert.match(read('src/pages/SalonDetailPage.tsx'), /bottom-\[calc\(4\.375rem\+env\(safe-area-inset-bottom,0px\)\)\]/);
 });
 
 test('floating support button links to real support routes', () => {
@@ -229,8 +236,8 @@ test('mobile product card actions stack by colour priority', () => {
   assert.match(fly, /prefers-reduced-motion: reduce/);
   assert.match(fly, /data-cart-target="header"/);
   assert.match(fly, /window.innerWidth/);
-  assert.match(read('src/lib/animationMath.ts'), /duration: 1500/);
-  assert.match(fly, /const duration = reducedMotion \? 320 : 1500/);
+  assert.match(read('src/lib/animationMath.ts'), /CART_FLIGHT_DURATION_MS = 1500/);
+  assert.match(fly, /const duration = plan\.duration;/);
   assert.match(read('src/lib/animationMath.ts'), /heartFlight/);
   assert.match(fly, /ay-cart-target-pulse/);
   assert.match(read('src/components/Layout.tsx'), /data-cart-target="header"/);
@@ -334,7 +341,7 @@ test('desktop cart flight cannot silently no-op; salon cards equal on desktop; d
   assert.match(fly, /z-index:2147483000/);
   assert.match(fly, /position:fixed/);
   assert.doesNotMatch(fly, /if \(window\.matchMedia.*\) return;/);
-  assert.match(fly, /const duration = reducedMotion \? 320 : 1500/);
+  assert.match(fly, /const duration = plan\.duration;/);
   const home = read('src/pages/HomePage.tsx');
   assert.match(home, /auto-rows-fr/);
   assert.match(home, /ay-salon-card h-full md:h-\[424px\]/);
