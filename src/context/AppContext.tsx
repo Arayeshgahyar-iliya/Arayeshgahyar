@@ -34,8 +34,8 @@ export const DEFAULT_SITE_APPEARANCE: SiteAppearanceConfig = {
     light: { ...DEFAULT_THEME_COLORS.light },
   },
   showAmbientGlow: true,
-  glowColor: '#e5c158',
-  announcementBarColor: '#e5c158',
+  glowColor: '#f0d680',
+  announcementBarColor: '#f0d680',
   glowIntensity: 55,
   glowSize: 520,
   hideSiteLogo: false,
@@ -310,10 +310,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [cartSnapshot] = useState(loadCartSnapshot);
   const [cart, setCartState] = useState<CartState>(() => cartSnapshot?.cart ?? EMPTY_CART);
   const [cartSavedAt, setCartSavedAt] = useState<number>(() => cartSnapshot?.savedAt ?? 0);
+  const cartRef = useRef(cart);
   const setCart = useCallback((next: CartState) => {
+    cartRef.current = next;
     setCartState(next);
     setCartSavedAt(saveCartSnapshot(next));
   }, []);
+  useEffect(() => { cartRef.current = cart; }, [cart]);
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
@@ -501,15 +504,63 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setCart(updated);
   }, [setCart]);
 
-  const updateCartQty = useCallback(async (productId: string, quantity: number) => {
-    const updated = await apiFetch<CartState>(`/api/v1/cart/items/${encodeURIComponent(productId)}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ quantity }),
-    });
-    setCart(updated);
-  }, [setCart]);
+  // Press-and-hold quantity: every step paints immediately (value, line
+  // total, subtotal, shipping, header count) while server writes for the
+  // same product coalesce into one in-flight PATCH carrying the latest
+  // desired quantity — responses can never land out of order and holding
+  // the button never floods the API.
+  const cartQtyDesiredRef = useRef(new Map<string, number>());
+  const cartQtySyncRef = useRef(new Map<string, Promise<void>>());
+  const applyCartQty = useCallback((state: CartState, productId: string, quantity: number): CartState => {
+    const items = state.items.map((item) =>
+      item.productId === productId
+        ? { ...item, quantity, lineTotal: item.unitPrice * quantity }
+        : item,
+    );
+    const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0);
+    const shippingFee =
+      state.deliveryMethod === 'salon_pickup' || subtotal === 0 || subtotal >= 1_500_000 ? 0 : 150_000;
+    return {
+      ...state,
+      items,
+      subtotal,
+      shippingFee,
+      totalAmount: Math.max(0, subtotal + shippingFee - state.discountAmount),
+    };
+  }, []);
+
+  const updateCartQty = useCallback((productId: string, quantity: number): Promise<void> => {
+    const target = Math.max(1, Math.trunc(quantity) || 1);
+    cartQtyDesiredRef.current.set(productId, target);
+    setCart(applyCartQty(cartRef.current, productId, target));
+    const existing = cartQtySyncRef.current.get(productId);
+    if (existing) return existing;
+    const run = (async () => {
+      try {
+        while (cartQtyDesiredRef.current.has(productId)) {
+          const nextQty = cartQtyDesiredRef.current.get(productId)!;
+          cartQtyDesiredRef.current.delete(productId);
+          const updated = await apiFetch<CartState>(
+            `/api/v1/cart/items/${encodeURIComponent(productId)}`,
+            { method: 'PATCH', body: JSON.stringify({ quantity: nextQty }) },
+          );
+          const newer = cartQtyDesiredRef.current.get(productId);
+          setCart(newer === undefined ? updated : applyCartQty(updated, productId, newer));
+        }
+      } catch (err) {
+        cartQtyDesiredRef.current.delete(productId);
+        await refreshCart();
+        throw err;
+      } finally {
+        cartQtySyncRef.current.delete(productId);
+      }
+    })();
+    cartQtySyncRef.current.set(productId, run);
+    return run;
+  }, [applyCartQty, refreshCart, setCart]);
 
   const removeFromCart = useCallback(async (productId: string) => {
+    await cartQtySyncRef.current.get(productId)?.catch(() => undefined);
     const updated = await apiFetch<CartState>(`/api/v1/cart/items/${encodeURIComponent(productId)}`, {
       method: 'DELETE',
     });
@@ -517,6 +568,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [setCart]);
 
   const clearCart = useCallback(async () => {
+    await Promise.allSettled([...cartQtySyncRef.current.values()]);
     const updated = await apiFetch<CartState>('/api/v1/cart', { method: 'DELETE' });
     setCart(updated);
   }, [setCart]);
@@ -540,6 +592,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       } & BotProtectionPayload
     ) => {
       if (checkoutInFlight.current) return checkoutInFlight.current as never;
+      await Promise.allSettled([...cartQtySyncRef.current.values()]);
       // One stable idempotency key for this attempt: a double click or a
       // retried request returns the same order instead of reserving twice.
       checkoutKey.current ??= globalThis.crypto?.randomUUID?.() ??

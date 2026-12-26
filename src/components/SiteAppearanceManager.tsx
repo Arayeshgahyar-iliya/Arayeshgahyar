@@ -652,14 +652,14 @@ export function SiteAppearanceManager({ onSaved }: SiteAppearanceManagerProps) {
         <div className="flex flex-col gap-2">
           <label className="flex flex-col gap-2 text-label-sm">رنگ بند بالای سایت
             <span className="flex items-center gap-2 flex-wrap">
-              <input type="color" value={appearance.announcementBarColor || '#e5c158'} onChange={(e) => updateAppearance('announcementBarColor', e.target.value)} className="w-14 h-11 rounded-lg bg-transparent cursor-pointer shrink-0" aria-label="انتخاب رنگ بند بالای سایت" />
-              <input dir="ltr" value={appearance.announcementBarColor || '#e5c158'} onChange={(e) => updateAppearance('announcementBarColor', e.target.value)} className="min-h-[44px] flex-1 min-w-[120px] px-3 rounded-xl bg-surface-container-low border border-outline-variant" aria-label="کد رنگ بند بالای سایت" />
-              <button type="button" className="min-h-[44px] px-4 rounded-xl border border-outline shrink-0" onClick={() => updateAppearance('announcementBarColor', '#e5c158')}>برگشت به پیش‌فرض</button>
+              <input type="color" value={appearance.announcementBarColor || '#f4da88'} onChange={(e) => updateAppearance('announcementBarColor', e.target.value)} className="w-14 h-11 rounded-lg bg-transparent cursor-pointer shrink-0" aria-label="انتخاب رنگ بند بالای سایت" />
+              <input dir="ltr" value={appearance.announcementBarColor || '#f4da88'} onChange={(e) => updateAppearance('announcementBarColor', e.target.value)} className="min-h-[44px] flex-1 min-w-[120px] px-3 rounded-xl bg-surface-container-low border border-outline-variant" aria-label="کد رنگ بند بالای سایت" />
+              <button type="button" className="min-h-[44px] px-4 rounded-xl border border-outline shrink-0" onClick={() => updateAppearance('announcementBarColor', '#f4da88')}>برگشت به پیش‌فرض</button>
             </span>
           </label>
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="رنگ‌های آماده بند بالای سایت">
             {[
-              { name: 'طلایی لوکس', color: '#e5c158' },
+              { name: 'طلایی شامپایی', color: '#f4da88' },
               { name: 'فیروزه‌ای سایت', color: '#19e6e6' },
               { name: 'آبی یاقوتی', color: '#0e5aa8' },
               { name: 'آبی عمیق شب', color: '#0b2a52' },
@@ -668,7 +668,7 @@ export function SiteAppearanceManager({ onSaved }: SiteAppearanceManagerProps) {
               { name: 'رز شیک', color: '#be185d' },
               { name: 'مشکی طلایی', color: '#17130a' },
             ].map((preset) => {
-              const selected = (appearance.announcementBarColor || '#e5c158').toLowerCase() === preset.color;
+              const selected = (appearance.announcementBarColor || '#f4da88').toLowerCase() === preset.color;
               return (
                 <button
                   key={preset.color}
@@ -684,7 +684,7 @@ export function SiteAppearanceManager({ onSaved }: SiteAppearanceManagerProps) {
               );
             })}
           </div>
-          <div aria-hidden="true" className="min-h-[40px] rounded-xl flex items-center justify-center px-3 text-center font-label text-label-sm" style={{ background: `linear-gradient(90deg, color-mix(in srgb, ${appearance.announcementBarColor || '#e5c158'} 55%, #000), ${appearance.announcementBarColor || '#e5c158'} 45%, color-mix(in srgb, ${appearance.announcementBarColor || '#e5c158'} 70%, #fff))`, color: readableOn(appearance.announcementBarColor || '#e5c158') }}>
+          <div aria-hidden="true" className="min-h-[40px] rounded-xl flex items-center justify-center px-3 text-center font-label text-label-sm" style={{ background: `linear-gradient(90deg, color-mix(in srgb, ${appearance.announcementBarColor || '#f4da88'} 55%, #000), ${appearance.announcementBarColor || '#f4da88'} 45%, color-mix(in srgb, ${appearance.announcementBarColor || '#f4da88'} 70%, #fff))`, color: readableOn(appearance.announcementBarColor || '#f4da88') }}>
             {draft.announcementText || 'پیش‌نمایش بند بالای سایت'}
           </div>
           <p className="text-body-sm text-on-surface-variant">رنگ متن بند خودکار خوانا می‌شود و با ذخیره روی موبایل و دسکتاپ اعمال می‌شود.</p>

@@ -12,6 +12,7 @@ import { loadFavoriteIds, saveFavoriteIds } from '../lib/shopMemory';
 import { useCartToggle } from '../lib/useCartToggle';
 import { QuickOrderDialog } from '../components/QuickOrderDialog';
 import { StatusAlert } from '../components/StatusAlert';
+import { QuantityStepper } from '../components/QuantityStepper';
 
 export default function ProductDetailPage() {
   const { id } = useParams<{ id?: string }>();
@@ -276,29 +277,13 @@ export default function ProductDetailPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="font-label text-label-sm text-on-surface-variant">تعداد</span>
-                  <div className="flex items-center rounded-xl border border-outline bg-surface-container-low overflow-hidden">
-                    <button
-                      type="button"
-                      aria-label="افزایش تعداد"
-                      disabled={outOfStock || ordQty >= Math.max(1, product.stockQty || 1)}
-                      onClick={() => setOrdQty((q) => Math.min(Math.max(1, product.stockQty || 1), q + 1))}
-                      className="w-11 h-11 flex items-center justify-center text-primary disabled:opacity-40"
-                    >
-                      <span aria-hidden="true" className="text-title-lg leading-none">+</span>
-                    </button>
-                    <span className="min-w-9 text-center font-label text-label-lg text-pearl tabular-nums" aria-live="polite">
-                      {toFaDigits(ordQty)}
-                    </span>
-                    <button
-                      type="button"
-                      aria-label="کاهش تعداد"
-                      disabled={outOfStock || ordQty <= 1}
-                      onClick={() => setOrdQty((q) => Math.max(1, q - 1))}
-                      className="w-11 h-11 flex items-center justify-center text-primary disabled:opacity-40"
-                    >
-                      <span aria-hidden="true" className="text-title-lg leading-none">−</span>
-                    </button>
-                  </div>
+                  <QuantityStepper
+                    value={ordQty}
+                    min={1}
+                    max={Math.max(1, product.stockQty || 1)}
+                    disabled={outOfStock}
+                    onChange={setOrdQty}
+                  />
                 </div>
               </div>
 

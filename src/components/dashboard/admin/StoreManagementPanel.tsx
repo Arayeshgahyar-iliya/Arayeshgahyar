@@ -425,22 +425,41 @@ export function StoreManagementPanel({
     }
   };
 
-  const handleQuickAdjustStock = async (p: Record<string, unknown>, delta: number) => {
+  // Press-and-hold stock stepper: steps paint optimistically in the
+  // stepper; writes coalesce per product into one in-flight PATCH with
+  // the latest absolute quantity, then the list reloads once.
+  const stockDesiredRef = useRef(new Map<string, number>());
+  const stockSyncRef = useRef(new Map<string, Promise<void>>());
+  const handleQuickAdjustStock = (p: Record<string, unknown>, nextQty: number): Promise<void> => {
     const pid = String(p.id);
-    const nextQty = Math.max(0, Number(p.stock_qty || 0) + delta);
+    stockDesiredRef.current.set(pid, Math.max(0, Math.trunc(nextQty) || 0));
+    const existing = stockSyncRef.current.get(pid);
+    if (existing) return existing;
     setBusyId(`stock-${pid}`);
-    try {
-      await apiFetch(`/api/v1/admin/products/${encodeURIComponent(pid)}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ stockQty: nextQty }),
-      });
-      await loadStoreData();
-      onDataChanged?.();
-    } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'به‌روزرسانی موجودی انجام نشد.');
-    } finally {
-      setBusyId(null);
-    }
+    const run = (async () => {
+      try {
+        while (stockDesiredRef.current.has(pid)) {
+          const qty = stockDesiredRef.current.get(pid)!;
+          stockDesiredRef.current.delete(pid);
+          await apiFetch(`/api/v1/admin/products/${encodeURIComponent(pid)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ stockQty: qty }),
+          });
+        }
+        await loadStoreData();
+        onDataChanged?.();
+      } catch (err) {
+        stockDesiredRef.current.delete(pid);
+        setErrorMsg(err instanceof Error ? err.message : 'به‌روزرسانی موجودی انجام نشد.');
+        await loadStoreData().catch(() => undefined);
+        throw err;
+      } finally {
+        stockSyncRef.current.delete(pid);
+        setBusyId((prev) => (prev === `stock-${pid}` ? null : prev));
+      }
+    })();
+    stockSyncRef.current.set(pid, run);
+    return run;
   };
 
   const handleToggleProductActive = async (p: Record<string, unknown>) => {

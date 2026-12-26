@@ -17,7 +17,7 @@ export type ThemeColorField = (typeof THEME_COLOR_FIELDS)[number];
 export const DEFAULT_THEME_COLORS: SiteThemeColors = {
   dark: {
     primary: '#19e6e6',
-    secondary: '#e5c158',
+    secondary: '#f0d680',
     background: '#06090e',
     card: '#111b26',
     text: '#eef3f8',

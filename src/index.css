@@ -43,7 +43,8 @@
   --color-accent-indigo: #7186f5;
   --color-accent-violet: #a78bfa;
   --color-info-sky: #64a8f5;
-  --color-gold-verified: #e5c158;
+  --color-gold-verified: #f0d680;
+  --color-gold-champagne: #f4da88;
   --color-gold-bright: #f4da88;
   --color-gold-deep: #d4af37;
   --color-emerald-cta: #34d399;
@@ -643,6 +644,7 @@ html[data-theme="light"] {
   --color-gold-verified: #755307;
   --color-gold-bright: #6e4e05;
   --color-gold-deep: #755307;
+  --color-gold-champagne: #e9c766;
   --color-emerald-cta: #05603a;
   --color-emerald-deep: #05603a;
   --color-telegram-sky: #035e8f;
@@ -1967,22 +1969,6 @@ input[type="password"]::placeholder {
   .ay-crescent-switch, .ay-crescent-knob { transition: none; }
 }
 
-/* Compact beautiful booking pill beside the hamburger in the frozen header. */
-.ay-header-booking-btn {
-  background: linear-gradient(135deg, #f4da88, #e5c158);
-  color: #3a2b00;
-  border: 1px solid rgba(244, 218, 136, .65);
-  box-shadow: 0 8px 20px -12px rgba(229, 193, 88, .9);
-  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
-}
-.ay-header-booking-btn:hover { filter: brightness(1.05); transform: translateY(-1px); }
-.ay-header-booking-btn:active { transform: scale(.97); }
-html[data-theme="light"] .ay-header-booking-btn {
-  background: linear-gradient(135deg, #e9c766, #d4af37);
-  border-color: rgba(180, 140, 30, .45);
-  color: #33270a;
-}
-@media (prefers-reduced-motion: reduce) { .ay-header-booking-btn { transition: none; } }
 
 /* Account page primary buttons: same chic minimal flat site-blue as
    add-to-cart, replacing the old bright primary fill everywhere in
@@ -2008,4 +1994,60 @@ html[data-theme="light"] .ay-account-page a.bg-primary {
 html[data-theme="light"] .ay-account-page button.bg-primary:hover:not(:disabled),
 html[data-theme="light"] .ay-account-page a.bg-primary:hover {
   background-color: #004e7d !important;
+}
+
+/* Press-and-hold pill quantity stepper: site blue with the former light
+   champagne gold edge/value. Buttons keep a 44px touch target; holding
+   must not select text, pop a callout, or fight vertical page scroll. */
+.ay-qty-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--color-gold-champagne, #f4da88) 62%, transparent);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--color-primary) 14%, var(--color-surface-container)), var(--color-surface-container-low));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.12), 0 6px 16px -12px color-mix(in srgb, var(--color-gold-champagne, #f4da88) 80%, transparent);
+}
+.ay-qty-stepper-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--color-primary);
+  background: transparent;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color .15s ease, color .15s ease, transform .12s ease;
+}
+.ay-qty-stepper-plus { color: var(--color-gold-champagne, #f4da88); }
+html[data-theme="light"] .ay-qty-stepper-plus { color: #8a6408; }
+.ay-qty-stepper-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--color-primary) 14%, transparent); }
+.ay-qty-stepper-btn:active:not(:disabled) {
+  background: linear-gradient(135deg, color-mix(in srgb, var(--color-gold-champagne, #f4da88) 34%, transparent), color-mix(in srgb, var(--color-primary) 22%, transparent));
+  transform: scale(.94);
+}
+.ay-qty-stepper-btn:disabled { opacity: .35; }
+.ay-qty-stepper-value {
+  min-width: 2.25rem;
+  text-align: center;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-pearl);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.ay-qty-stepper-suffix { font-size: .78em; font-weight: 600; color: var(--color-on-surface-variant); }
+@media (prefers-reduced-motion: reduce) {
+  .ay-qty-stepper-btn { transition: none; }
+  .ay-qty-stepper-btn:active:not(:disabled) { transform: none; }
 }

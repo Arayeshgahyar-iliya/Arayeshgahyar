@@ -18,6 +18,7 @@ import { PlatformLogo } from './PlatformLogo';
 import { ProductImage } from './ProductImage';
 import { StatusAlert } from './StatusAlert';
 import { useDialogFocus } from './useDialogFocus';
+import { QuantityStepper } from './QuantityStepper';
 
 const FREE_SHIPPING_FROM = 1_500_000;
 const SHIPPING_TOMAN = 150_000;
@@ -399,25 +400,13 @@ export function QuickOrderDialog({
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-[180px_1fr]">
                     <div className="grid gap-1.5">
                       <span className={labelClass}>تعداد</span>
-                      <div className="flex min-h-[48px] items-center overflow-hidden rounded-xl border border-outline-variant bg-surface-container-low">
-                        <button
-                          type="button"
-                          aria-label="افزایش تعداد"
-                          disabled={quantity >= maxQuantity}
-                          onClick={() => setQuantity((value) => Math.min(maxQuantity, value + 1))}
-                          className="grid h-12 w-11 shrink-0 place-items-center text-[22px] font-bold text-primary disabled:opacity-35"
-                        >+</button>
-                        <span className="min-w-0 flex-1 text-center font-label text-label-lg font-extrabold tabular-nums text-pearl" aria-live="polite">
-                          {toFaDigits(quantity)}
-                        </span>
-                        <button
-                          type="button"
-                          aria-label="کاهش تعداد"
-                          disabled={quantity <= 1}
-                          onClick={() => setQuantity((value) => Math.max(1, value - 1))}
-                          className="grid h-12 w-11 shrink-0 place-items-center text-[22px] font-bold text-primary disabled:opacity-35"
-                        >−</button>
-                      </div>
+                      <QuantityStepper
+                        value={quantity}
+                        min={1}
+                        max={maxQuantity}
+                        onChange={setQuantity}
+                        className="w-full justify-between"
+                      />
                     </div>
                     <div className="grid gap-1.5">
                       <span className={labelClass}>روش تحویل</span>

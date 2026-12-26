@@ -11,6 +11,7 @@ import { ProductImage } from './ProductImage';
 import { useDialogFocus } from './useDialogFocus';
 import { IranProvinceCityFields } from './IranProvinceCityFields';
 import { ConfirmDialog } from './ConfirmDialog';
+import { QuantityStepper } from './QuantityStepper';
 import { composeIranAddress, isValidIranProvinceCity, isValidPostalCode, normalizePostalCode, parseIranProvinceCity } from '../../shared/iranAddress';
 
 export function CartDrawer() {
@@ -389,43 +390,19 @@ export function CartDrawer() {
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0 max-[380px]:w-full max-[380px]:justify-end">
-                      <button
-                        type="button"
-                        disabled={busyItemId === item.productId}
-                        onClick={async () => {
-                          if (busyItemId === item.productId) return;
-                          setBusyItemId(item.productId);
+                      <QuantityStepper
+                        value={item.quantity}
+                        min={1}
+                        max={Math.max(item.quantity, item.stockQty || item.quantity)}
+                        onChange={async (next) => {
                           try {
-                            await updateCartQty(item.productId, item.quantity - 1);
-                          } finally {
-                            setBusyItemId(null);
+                            await updateCartQty(item.productId, next);
+                          } catch (err) {
+                            setErrorMsg(err instanceof Error ? err.message : 'به‌روزرسانی تعداد سبد انجام نشد.');
+                            throw err;
                           }
                         }}
-                        className="ay-cart-qty-btn w-11 h-11 rounded-full bg-surface-container-low border border-outline text-pearl text-label-md flex items-center justify-center disabled:opacity-40"
-                        aria-label="کاهش تعداد"
-                      >
-                        -
-                      </button>
-                      <span className="w-6 text-center font-label text-label-md text-pearl tabular-nums">
-                        {toFaDigits(item.quantity)}
-                      </span>
-                      <button
-                        type="button"
-                        disabled={item.quantity >= item.stockQty || busyItemId === item.productId}
-                        onClick={async () => {
-                          if (busyItemId === item.productId) return;
-                          setBusyItemId(item.productId);
-                          try {
-                            await updateCartQty(item.productId, item.quantity + 1);
-                          } finally {
-                            setBusyItemId(null);
-                          }
-                        }}
-                        className="ay-cart-qty-btn w-11 h-11 rounded-full bg-surface-container-low border border-outline text-pearl text-label-md flex items-center justify-center disabled:opacity-40"
-                        aria-label="افزایش تعداد"
-                      >
-                        +
-                      </button>
+                      />
                       <button
                         type="button"
                         disabled={busyItemId === item.productId}
