@@ -1696,71 +1696,112 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
 .ay-favorite-btn { padding-inline: .5rem !important; white-space: nowrap; }
 .ay-favorite-btn .ay-heart-icon { flex-shrink: 0; }
 
-/* Compact mobile dock (Digikala-style): a floating horizontal
-   popsicle bar with semicircular ends, icon-only navigation, and the
-   round support button beside it on the same baseline. */
+/* Mobile footer dock (Torob-style behaviour, site identity): a
+   rounded rectangle with crescent corners and a lighter blurred
+   surface. Labels sit under the icons at rest; scrolling down fades
+   them up under the icons while the whole dock shrinks in width and
+   height, and scrolling up smoothly restores it. The selected item
+   takes the site blue through a fading/scaling inner panel so
+   switching between menus feels fluid, never yellow. */
 @media (max-width: 1023px) {
   .ay-mobile-dock {
-    /* Narrower and taller than the full-width strip: capped width with
-       breathing room on the right, room for the larger support circle
-       on the left, and a 54px height so it reads as a dock, not a line. */
     right: calc(1rem + var(--ay-safe-right));
     left: auto;
     width: min(calc(100dvw - 5.25rem - var(--ay-safe-left) - var(--ay-safe-right)), 400px);
     bottom: calc(.375rem + env(safe-area-inset-bottom, 0px));
     padding: 0;
-    /* Distinct raised surface in both themes: a blue-tinted gradient a
-       clear step above the page background, with a brand edge, so the
-       compact dock never melts into the page behind it. */
-    /* Professional deep navy, darker than before, with no border:
-       separation comes from the soft shadow alone. */
     background:
-      radial-gradient(120% 180% at 85% -40%, rgba(25,230,230,.14), rgba(25,230,230,0) 52%),
-      linear-gradient(180deg, #0a2440 0%, #061a30 55%, #041222 100%);
+      radial-gradient(120% 180% at 85% -40%, rgba(125,211,252,.22), rgba(125,211,252,0) 52%),
+      linear-gradient(180deg, rgba(31,58,88,.78) 0%, rgba(20,42,68,.82) 55%, rgba(13,32,54,.86) 100%);
+    -webkit-backdrop-filter: blur(16px) saturate(145%);
+    backdrop-filter: blur(16px) saturate(145%);
     border: none;
-    border-radius: 999px;
-    box-shadow: 0 18px 40px -14px rgba(2,10,24,.9), inset 0 1px 0 rgba(147,197,253,.28), inset 0 -12px 24px rgba(0,0,0,.45);
-    transition: transform 460ms cubic-bezier(.22,1,.36,1), opacity 380ms ease; will-change: transform, opacity;
+    border-radius: 24px;
+    box-shadow: 0 18px 40px -14px rgba(2,10,24,.72), inset 0 1px 0 rgba(191,219,254,.34), inset 0 -10px 22px rgba(0,0,0,.28);
+    transition: width 460ms cubic-bezier(.22,1,.36,1), border-radius 460ms cubic-bezier(.22,1,.36,1), box-shadow 460ms ease;
   }
   html[data-theme="light"] .ay-mobile-dock {
-    border: none;
-    box-shadow: 0 18px 40px -16px rgba(4,18,34,.6), inset 0 1px 0 rgba(147,197,253,.32), inset 0 -12px 24px rgba(0,0,0,.45);
-  }
-  /* Scrolling down on phones: dock slides away for breathing room. */
-  .ay-mobile-dock.ay-dock-hidden {
-    /* Footer menu stays frozen too; only the header's lower nav rail
-       collapses on scroll. */
-    transform: none;
-    opacity: 1;
-    pointer-events: auto;
-  }
-  .ay-mobile-dock-inner { height: 48px; padding: 0 4px; gap: 0; }
-  .ay-mobile-dock .ay-bottom-link {
-    min-height: 48px;
-    margin: 0;
-    border-radius: 999px;
-    gap: 0;
-  }
-  .ay-mobile-dock .ay-bottom-link svg { width: 22px; height: 22px; }
-  .ay-mobile-dock .ay-bottom-link { color: #b9d2ea; }
-  .ay-mobile-dock .ay-bottom-link:hover { color: #ffffff; }
-  .ay-mobile-dock .ay-bottom-link.text-primary {
-    /* Selected dock item in the site's own cyan-to-blue, never yellow:
-       bright pill, white glyph, soft cyan glow inside the navy dock. */
-    color: #ffffff;
+    /* Still a deep blurred navy in light theme so the normal white
+       line icons and labels stay crisp and readable. */
     background:
-      radial-gradient(120% 170% at 50% -40%, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 52%),
+      radial-gradient(120% 180% at 85% -40%, rgba(125,211,252,.24), rgba(125,211,252,0) 52%),
+      linear-gradient(180deg, rgba(34,64,96,.84) 0%, rgba(22,46,74,.88) 100%);
+    border: none;
+    box-shadow: 0 18px 40px -16px rgba(4,18,34,.5), inset 0 1px 0 rgba(191,219,254,.38), inset 0 -10px 22px rgba(0,0,0,.24);
+  }
+  /* Scrolling down: the dock itself gives space back. */
+  .ay-mobile-dock.ay-dock-compact {
+    width: min(calc(100dvw - 7rem - var(--ay-safe-left) - var(--ay-safe-right)), 340px);
+    border-radius: 22px;
+  }
+  .ay-mobile-dock-inner {
+    height: 58px;
+    padding: 4px;
+    gap: 2px;
+    transition: height 460ms cubic-bezier(.22,1,.36,1), padding 460ms cubic-bezier(.22,1,.36,1);
+  }
+  .ay-mobile-dock.ay-dock-compact .ay-mobile-dock-inner { height: 48px; padding: 3px 4px; }
+  .ay-mobile-dock .ay-bottom-link {
+    position: relative;
+    isolation: isolate;
+    min-height: 50px;
+    margin: 0;
+    border-radius: 18px;
+    gap: 1px;
+    color: #ffffff;
+    transition: color 320ms ease, transform 180ms ease, min-height 460ms cubic-bezier(.22,1,.36,1);
+  }
+  .ay-mobile-dock.ay-dock-compact .ay-bottom-link { min-height: 42px; }
+  .ay-mobile-dock .ay-bottom-link::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 18px;
+    opacity: 0;
+    transform: scale(.9);
+    background:
+      radial-gradient(120% 170% at 50% -40%, rgba(255,255,255,.5) 0%, rgba(255,255,255,0) 52%),
       linear-gradient(160deg, #19e6e6 0%, #06b6d4 42%, #0284c7 78%, #0369a1 100%);
     box-shadow:
       inset 0 1px 0 rgba(255,255,255,.7),
-      inset 0 -8px 16px rgba(3,105,161,.5),
-      0 0 0 1px rgba(25,230,230,.45),
-      0 8px 22px -8px rgba(6,182,212,.95);
+      inset 0 -8px 16px rgba(3,105,161,.45),
+      0 8px 22px -8px rgba(6,182,212,.9);
+    transition: opacity 340ms ease, transform 420ms cubic-bezier(.22,1,.36,1);
   }
+  .ay-mobile-dock .ay-bottom-link:active { transform: scale(.96); }
+  .ay-mobile-dock .ay-bottom-link svg {
+    width: 21px;
+    height: 21px;
+    fill: none;
+    stroke-width: 1.35;
+    transition: transform 460ms cubic-bezier(.22,1,.36,1), filter 320ms ease;
+  }
+  .ay-mobile-dock .ay-bottom-link:hover { color: #ffffff; }
+  .ay-mobile-dock .ay-bottom-link.text-primary { color: #ffffff; background-color: transparent; box-shadow: none; }
+  .ay-mobile-dock .ay-bottom-link.text-primary::before { opacity: 1; transform: scale(1); }
   .ay-mobile-dock .ay-bottom-link.text-primary svg { filter: drop-shadow(0 1px 3px rgba(3,32,43,.55)); }
+  .ay-mobile-dock .ay-dock-label {
+    display: block;
+    height: 14px;
+    overflow: hidden;
+    font-size: clamp(8px, 2.45dvw, 10px);
+    font-weight: 500;
+    line-height: 14px;
+    white-space: nowrap;
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    transform-origin: 50% 0;
+    transition: opacity 300ms ease, transform 460ms cubic-bezier(.22,1,.36,1), height 460ms cubic-bezier(.22,1,.36,1);
+  }
+  /* Labels slide up under their icons and vanish as the dock compacts. */
+  .ay-mobile-dock.ay-dock-compact .ay-dock-label {
+    height: 0;
+    opacity: 0;
+    transform: translateY(-9px) scale(.8);
+  }
+  .ay-mobile-dock.ay-dock-compact .ay-bottom-link svg { transform: translateY(1px); }
   .ay-support-fab { left: calc(.375rem + var(--ay-safe-left)); }
-  /* Support circle matches the compact dock height and keeps a clear
-     purple edge against the page in both themes. */
   .ay-support-fab-docked .ay-support-btn { border-width: 1.5px; }
 }
 
@@ -1943,7 +1984,7 @@ input[type="password"]::placeholder {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ay-header-nav, .ay-mobile-dock { transition: none !important; }
+  .ay-header-nav, .ay-mobile-dock, .ay-mobile-dock-inner, .ay-mobile-dock .ay-bottom-link, .ay-mobile-dock .ay-bottom-link::before, .ay-mobile-dock .ay-bottom-link svg, .ay-mobile-dock .ay-dock-label { transition: none !important; }
 }
 
 /* Small chic crescent switch for the email-code 2FA option. */

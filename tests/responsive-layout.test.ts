@@ -98,27 +98,38 @@ test('fluid sizing math fits every width 280-1920 without clipping', () => {
   assert.doesNotMatch(read('src/components/ThemeToggle.tsx'), /100vw/);
 });
 
-test('mobile dock is icon-only and compact, support sits beside it', () => {
+test('mobile dock is a blurred rounded rectangle that compacts on scroll, support beside it', () => {
   const layout = read('src/components/Layout.tsx');
   const fab = read('src/components/SupportFab.tsx');
   const css = read('src/index.css');
   assert.match(layout, /ay-bottom-bar ay-mobile-dock lg:hidden fixed z-40/);
   assert.match(layout, /ay-mobile-dock-inner grid grid-cols-5/);
-  for (const label of ['خانه', 'آرایشگاه‌ها', 'فروشگاه', 'حساب']) {
-    assert.match(layout, new RegExp(`<span className="sr-only">[^<]*${label}`));
+  for (const label of ['خانه', 'سالن‌ها', 'فروشگاه', 'نوبت', 'حساب']) {
+    assert.match(layout, new RegExp(`<span className="ay-dock-label">[^<]*${label}`));
   }
-  assert.doesNotMatch(layout, /ay-bottom-link[\s\S]{0,500}font-label text-label-sm/);
+  assert.match(layout, /chromeHidden \? 'ay-dock-compact' : ''/);
   assert.match(fab, /<span className="hidden lg:inline">پشتیبانی<\/span>/);
   assert.match(fab, /h-\[48px\] w-\[48px\]/);
   assert.match(fab, /ay-support-fab-docked bottom-\[calc\(0\.375rem\+env\(safe-area-inset-bottom,0px\)\)\]/);
   // Narrower (capped width, right breathing room) and taller (54px)
   // dock, with the larger 54px support circle beside it.
   assert.match(css, /\.ay-mobile-dock \{[\s\S]*?right: calc\(1rem \+ var\(--ay-safe-right\)\);[\s\S]*?width: min\(calc\(100dvw - 5\.25rem - var\(--ay-safe-left\) - var\(--ay-safe-right\)\), 400px\);[\s\S]*?bottom: calc\(\.375rem \+ env\(safe-area-inset-bottom, 0px\)\);/);
-  assert.match(css, /\.ay-mobile-dock-inner \{ height: 48px; padding: 0 4px;/);
-  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border-radius: 999px;/);
+  assert.match(css, /\.ay-mobile-dock-inner \{\s+height: 58px;/);
+  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border-radius: 24px;/);
+  assert.match(css, /backdrop-filter: blur\(16px\) saturate\(145%\);/);
+  // Scrolling down: whole dock shrinks in width/height and labels fade
+  // up under their icons; scrolling up restores them.
+  assert.match(css, /\.ay-mobile-dock\.ay-dock-compact \{\s+width: min\(calc\(100dvw - 7rem/);
+  assert.match(css, /\.ay-mobile-dock\.ay-dock-compact \.ay-mobile-dock-inner \{ height: 48px;/);
+  assert.match(css, /\.ay-mobile-dock\.ay-dock-compact \.ay-dock-label \{[\s\S]*?height: 0;[\s\S]*?opacity: 0;[\s\S]*?translateY\(-9px\)/);
+  assert.match(css, /\.ay-mobile-dock \.ay-bottom-link::before \{[\s\S]*?opacity: 0;[\s\S]*?transition: opacity 340ms ease, transform 420ms/);
+  // Normal state: white, delicate line-only icons, minimal labels.
+  assert.match(css, /\.ay-mobile-dock \.ay-bottom-link \{[\s\S]*?color: #ffffff;/);
+  assert.match(css, /\.ay-mobile-dock \.ay-bottom-link svg \{[\s\S]*?fill: none;\s+stroke-width: 1\.35;/);
+  assert.match(css, /\.ay-mobile-dock \.ay-dock-label \{[\s\S]*?font-weight: 500;/);
   // Clear brand border (theme tokens, so dark and light both separate
   // from the page) instead of the faint hairline.
-  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?linear-gradient\(180deg, #0a2440[\s\S]*?#041222/);
+  assert.match(css, /\.ay-mobile-dock \{[\s\S]*?linear-gradient\(180deg, rgba\(31,58,88,\.78\)[\s\S]*?rgba\(13,32,54,\.86\)/);
   assert.match(css, /\.ay-mobile-dock \{[\s\S]*?border: none;/);
   assert.match(css, /html\[data-theme="light"\] \.ay-mobile-dock \{[\s\S]*?border: none;/);
   // Top bar stays proportionate, not oversized: 48/56px row, calmer
@@ -432,8 +443,9 @@ test('site header is truly frozen while scrolling', () => {
 
 test('selected dock item is site cyan-blue, not yellow', () => {
   const css = read('src/index.css');
-  assert.match(css, /\.ay-mobile-dock \.ay-bottom-link\.text-primary \{[\s\S]*?#19e6e6[\s\S]*?#0369a1/);
-  assert.doesNotMatch(css, /\.ay-mobile-dock \.ay-bottom-link\.text-primary \{[^}]*#e5c158/);
+  assert.match(css, /\.ay-mobile-dock \.ay-bottom-link::before \{[\s\S]*?#19e6e6[\s\S]*?#0369a1/);
+  assert.match(css, /\.ay-mobile-dock \.ay-bottom-link\.text-primary::before \{ opacity: 1; transform: scale\(1\); \}/);
+  assert.doesNotMatch(css, /\.ay-mobile-dock \.ay-bottom-link::before \{[^}]*#e5c158/);
 });
 
 test('security tab: backup codes expand like product details, email code named clearly, placeholders spelled right', () => {

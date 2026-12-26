@@ -57,7 +57,7 @@ test('cart quantity paints optimistically and coalesces server writes', () => {
 test('header booking pill removed; footer booking stays; champagne gold restored', () => {
   const layout = read('src/components/Layout.tsx');
   assert.doesNotMatch(layout, /ay-header-booking-btn/);
-  assert.match(layout, /aria-label="رزرو نوبت"[\s\S]*sr-only">رزرو نوبت/);
+  assert.match(layout, /aria-label="رزرو نوبت"[\s\S]*ay-dock-label">نوبت/);
   const css = read('src/index.css');
   assert.match(css, /--color-gold-champagne: #f4da88/);
   assert.match(css, /\.ay-qty-stepper \{/);
