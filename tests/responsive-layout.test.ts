@@ -468,7 +468,7 @@ test('selected dock item uses the header menu button sample, not a turquoise sla
 test('security tab: backup codes expand like product details, email code named clearly, placeholders spelled right', () => {
   const sec = read('src/components/account/AccountSecuritySection.tsx');
   assert.match(sec, /کدهای پشتیبان[\s\S]*?AccountIcon name=\"expand\"/);
-  assert.match(sec, /ay-details-panel flex flex-col gap-2\.5/); assert.match(sec, /line-through decoration-rose-400/); assert.match(sec, /ساخت خودکار کدهای تازه/);
+  assert.match(sec, /ay-details-panel flex flex-col gap-2\.5/); assert.match(sec, /line-through decoration-current/); assert.match(sec, /ساخت خودکار کدهای تازه/);
   assert.match(sec, /کد تأیید ایمیل/);
   assert.doesNotMatch(sec, /سوئیچ OTP/);
   assert.match(sec, /ay-2fa-activate-btn/);

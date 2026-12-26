@@ -1,3 +1,4 @@
+import { AccountSectionIcon } from './AccountIcon';
 import { Link } from 'react-router-dom';
 import { SafeImage } from '../SafeImage';
 import { formatToman, toFaDigits } from '../../data/mockData';
@@ -24,7 +25,7 @@ export function AccountSavedSection({
           <section className="flex flex-col gap-3">
             {favoriteProducts.length > 0 && (
               <div className="grid gap-2">
-                <h3 className="font-title text-title-md text-pearl">❤️ محصولات علاقه‌مند</h3>
+                <h3 className="ay-account-heading"><AccountSectionIcon name="heart" />محصولات علاقه‌مند</h3>
                 {favoriteProducts.map((p) => (
                   <Link key={p.id} to={`/product/${p.id}`} className="min-h-[52px] rounded-2xl border border-outline-variant bg-surface-container px-4 flex items-center justify-between gap-3">
                     <span className="font-label text-label-md text-pearl break-words">{p.name}</span>

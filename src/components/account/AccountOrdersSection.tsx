@@ -10,14 +10,14 @@ import { ORDER_STATUS_FA } from './shared';
 /** Order status pill colours: one clear colour per state so the status
  *  catches the eye beside the action buttons, compact on phones. */
 const ORDER_STATUS_STYLE: Record<string, string> = {
-  pending: 'bg-amber-400/20 text-amber-300 border-amber-400/60',
-  confirmed: 'bg-cyan-400/20 text-cyan-300 border-cyan-400/60',
-  paid: 'bg-cyan-400/20 text-cyan-300 border-cyan-400/60',
-  preparing: 'bg-violet-400/20 text-violet-300 border-violet-400/60',
-  shipped: 'bg-blue-400/20 text-blue-300 border-blue-400/60',
-  delivered: 'bg-emerald-400/20 text-emerald-300 border-emerald-400/60',
-  canceled: 'bg-rose-400/20 text-rose-300 border-rose-400/60',
-  cancelled: 'bg-rose-400/20 text-rose-300 border-rose-400/60',
+  pending: 'ay-account-status-waiting',
+  confirmed: 'ay-account-glass-pill',
+  paid: 'ay-account-glass-pill',
+  preparing: 'ay-account-glass-pill',
+  shipped: 'ay-account-glass-pill',
+  delivered: 'ay-account-glass-pill',
+  canceled: 'ay-account-status-cancelled',
+  cancelled: 'ay-account-status-cancelled',
 };
 
 export interface AccountOrdersSectionProps {
@@ -150,7 +150,7 @@ export function AccountOrdersSection({
                       <span
                         role="status"
                         aria-label={`وضعیت سفارش: ${ORDER_STATUS_FA[ord.status] || ord.status}`}
-                        className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 sm:px-3.5 rounded-full border font-label text-[12.5px] sm:text-label-sm font-bold whitespace-nowrap ${ORDER_STATUS_STYLE[ord.status] || 'bg-primary/20 text-primary border-primary/60'}`}
+                        className={`inline-flex items-center gap-1.5 min-h-[44px] px-3 sm:px-3.5 rounded-full border font-label text-[12.5px] sm:text-label-sm font-bold whitespace-nowrap ${ORDER_STATUS_STYLE[ord.status] || 'ay-account-glass-pill'}`}
                       >
                         <span className="w-2 h-2 rounded-full bg-current shrink-0" aria-hidden="true" />
                         {ORDER_STATUS_FA[ord.status] || ord.status}

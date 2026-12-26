@@ -1,3 +1,4 @@
+import { AccountSectionIcon } from './AccountIcon';
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import { toFaDigits } from '../../data/mockData';
 import type { NeighborhoodItem, UserAddressItem } from '../../lib/api';
@@ -76,7 +77,7 @@ export function AccountAddressesSection({
               className="lg:col-span-5 bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-3"
             >
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-title text-title-md text-pearl">
+                <h2 className="ay-account-heading"><AccountSectionIcon name="pin" />
                   {editingAddressId ? 'ویرایش نشانی' : 'افزودن نشانی جدید'}
                 </h2>
                 {editingAddressId && (

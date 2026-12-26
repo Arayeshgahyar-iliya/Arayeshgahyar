@@ -2018,23 +2018,133 @@ html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-bus
   .ay-owner-console img, .ay-owner-console button { max-width: 100%; }
 }
 
-/* Two-factor activation: same eye-catching site cyan-blue with a gold
-   rim as add-to-cart, full width on phones. */
+/* ---- Account page: one calm palette ----
+   Neutral surfaces + glass green as the single accent; red only for
+   danger, amber only for waiting. No blue-with-gold-rim buttons.
+   Scoping --color-primary recolors every primary text/border/tint in
+   the account at once, in both themes. */
+.ay-account-page {
+  --color-primary: #34e0a1;
+  --color-on-primary: #04241a;
+  --color-primary-deep: #12b981;
+  --ay-glass-green: #34e0a1;
+  --ay-glass-green-soft: rgb(52 224 161 / .13);
+  --ay-glass-green-edge: rgb(52 224 161 / .38);
+}
+html[data-theme="light"] .ay-account-page {
+  --color-primary: #047857;
+  --color-on-primary: #ffffff;
+  --color-primary-deep: #065f46;
+  --ay-glass-green: #059669;
+  --ay-glass-green-soft: rgb(5 150 105 / .10);
+  --ay-glass-green-edge: rgb(5 150 105 / .34);
+}
+/* Glass-green surfaces: header, side menu and section cards. */
+.ay-account-page > header,
+.ay-account-side-menu,
+.ay-account-page .bg-surface-container {
+  background-image: linear-gradient(160deg, var(--ay-glass-green-soft), transparent 55%);
+  border-color: color-mix(in srgb, var(--ay-glass-green) 22%, var(--ay-hairline));
+}
+.ay-account-heading {
+  display: flex; align-items: center; gap: .55rem;
+  font-family: var(--font-title, inherit); font-size: 1rem; line-height: 1.5;
+  color: var(--color-pearl, var(--color-on-surface));
+}
+.ay-account-section-icon, .ay-account-nav-icon {
+  width: 2.25rem; height: 2.25rem; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: .75rem; color: var(--ay-glass-green);
+  background: var(--ay-glass-green-soft);
+  border: 1px solid var(--ay-glass-green-edge);
+}
+.ay-account-nav-icon { width: 2rem; height: 2rem; border-radius: .65rem; }
+.ay-account-side-menu .ay-menu-row-active {
+  color: var(--ay-glass-green);
+  background-color: var(--ay-glass-green-soft);
+  box-shadow: inset 0 0 0 1px var(--ay-glass-green-edge);
+}
+.ay-account-glass-pill {
+  background: var(--ay-glass-green-soft); color: var(--ay-glass-green);
+  border: 1px solid var(--ay-glass-green-edge);
+}
+.ay-account-status-waiting {
+  background: rgb(245 158 11 / .13); color: #d97706;
+  border: 1px solid rgb(245 158 11 / .4);
+}
+html:not([data-theme="light"]) .ay-account-status-waiting { color: #fbbf24; }
+.ay-account-status-cancelled {
+  background: color-mix(in srgb, var(--color-error) 12%, transparent);
+  color: var(--color-error);
+  border: 1px solid color-mix(in srgb, var(--color-error) 38%, transparent);
+}
+/* Primary account actions: glass green, no gold rim, no glow stack. */
+.ay-account-page button.bg-primary,
+.ay-account-page a.bg-primary,
+.ay-account-page .ay-btn-primary,
+.ay-account-page .btn-cta-telegram,
 .ay-2fa-activate-btn {
-  background-image:
-    radial-gradient(130% 170% at 14% -30%, rgba(255,255,255,.5) 0%, rgba(255,255,255,0) 46%),
-    linear-gradient(135deg, #19e6e6 0%, #06b6d4 36%, #0284c7 72%, #075985 100%);
-  color: #ffffff;
-  border: 1.5px solid rgba(244,218,136,.95);
-  box-shadow: 0 12px 28px -10px rgba(2,132,199,.95), 0 0 24px -8px rgba(25,230,230,.85), inset 0 1px 0 rgba(255,255,255,.65);
-  text-shadow: 0 1px 3px rgba(3,32,43,.45);
+  background-color: rgb(16 185 129 / .16) !important;
+  background-image: linear-gradient(150deg, rgb(52 224 161 / .30), rgb(16 185 129 / .14)) !important;
+  color: #a7f3d0 !important;
+  border: 1px solid var(--ay-glass-green-edge) !important;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .14) !important;
+  text-shadow: none;
 }
+.ay-account-page button.bg-primary:hover:not(:disabled),
+.ay-account-page a.bg-primary:hover,
+.ay-account-page .ay-btn-primary:hover:not(:disabled),
+.ay-account-page .btn-cta-telegram:hover,
+.ay-2fa-activate-btn:hover:not(:disabled) {
+  background-image: linear-gradient(150deg, rgb(52 224 161 / .42), rgb(16 185 129 / .22)) !important;
+}
+html[data-theme="light"] .ay-account-page button.bg-primary,
+html[data-theme="light"] .ay-account-page a.bg-primary,
+html[data-theme="light"] .ay-account-page .ay-btn-primary,
+html[data-theme="light"] .ay-account-page .btn-cta-telegram,
 html[data-theme="light"] .ay-2fa-activate-btn {
-  background-image:
-    radial-gradient(130% 170% at 14% -30%, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 46%),
-    linear-gradient(135deg, #06c8d8 0%, #0891b2 38%, #0369a1 74%, #0c4a6e 100%);
-  border-color: rgba(212,175,55,.95);
+  background-color: rgb(5 150 105 / .12) !important;
+  background-image: linear-gradient(150deg, rgb(16 185 129 / .22), rgb(5 150 105 / .10)) !important;
+  color: #065f46 !important;
 }
+/* Email-code switch: plain and minimal — small track, solid knob,
+   glass green only when on. No crescent, gold or glow. */
+.ay-account-switch {
+  position: relative; width: 2.125rem; height: 1.25rem; flex: none;
+  border-radius: 999px; border: 1px solid var(--ay-hairline);
+  background: var(--color-surface-container-low);
+  transition: background .2s ease, border-color .2s ease;
+}
+.ay-account-switch:disabled { opacity: .45; }
+.ay-account-switch.is-on {
+  border-color: var(--ay-glass-green-edge);
+  background: var(--ay-glass-green-soft);
+}
+.ay-account-switch-knob {
+  position: absolute; top: 50%; right: .1875rem;
+  width: .8125rem; height: .8125rem; border-radius: 999px;
+  transform: translateY(-50%);
+  background: var(--color-on-surface-variant);
+  transition: right .2s ease, background .2s ease;
+}
+.ay-account-switch.is-on .ay-account-switch-knob {
+  right: calc(100% - 1rem);
+  background: var(--ay-glass-green);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ay-account-switch, .ay-account-switch-knob { transition: none; }
+}
+/* Phones: the grouped menu stays compact (two group columns, icon +
+   label only) so the section content is reached without a long scroll. */
+@media (max-width: 639px) {
+  .ay-account-side-menu { padding-inline: .5rem; }
+  .ay-account-side-menu .ay-menu-row {
+    min-height: 48px; padding-inline: .35rem; gap: .4rem; font-size: 13px;
+  }
+  .ay-account-side-menu .ay-menu-row > svg:last-child { display: none; }
+  .ay-account-nav-icon { width: 1.75rem; height: 1.75rem; }
+}
+
 /* Persian password placeholders must never clip their first letters:
    the field is LTR for typing, the hint stays RTL and right-aligned. */
 input[type="password"]::placeholder {
@@ -2045,62 +2155,6 @@ input[type="password"]::placeholder {
 
 @media (prefers-reduced-motion: reduce) {
   .ay-mobile-dock, .ay-mobile-dock-inner, .ay-mobile-dock .ay-bottom-link, .ay-mobile-dock .ay-bottom-link::before, .ay-mobile-dock .ay-bottom-link svg, .ay-mobile-dock .ay-dock-label { transition: none !important; }
-}
-
-/* Small chic crescent switch for the email-code 2FA option. */
-.ay-crescent-switch {
-  position: relative; width: 2.25rem; height: 1.25rem; flex: none;
-  border-radius: 999px; border: 1px solid var(--color-outline);
-  background: var(--color-surface-container);
-  transition: background .25s ease, border-color .25s ease;
-}
-.ay-crescent-switch:disabled { opacity: .5; }
-.ay-crescent-switch.is-on {
-  border-color: rgb(25 230 230 / .65);
-  background: linear-gradient(120deg, #0e7490, #155e9c);
-  box-shadow: 0 4px 14px -6px rgb(25 230 230 / .55);
-}
-.ay-crescent-knob {
-  position: absolute; top: 50%; right: .1875rem;
-  width: 1rem; height: 1rem; border-radius: 999px;
-  transform: translateY(-50%);
-  background: transparent;
-  box-shadow: inset -4px 1.5px 0 0 #cbd5e1;
-  transition: right .25s ease, box-shadow .25s ease;
-}
-.ay-crescent-switch.is-on .ay-crescent-knob {
-  right: calc(100% - 1.1875rem);
-  box-shadow: inset -4px 1.5px 0 0 #f4da88;
-}
-@media (prefers-reduced-motion: reduce) {
-  .ay-crescent-switch, .ay-crescent-knob { transition: none; }
-}
-
-
-/* Account page primary buttons: same chic minimal flat site-blue as
-   add-to-cart, replacing the old bright primary fill everywhere in
-   the account (update password, save, confirm, …). */
-.ay-account-page button.bg-primary,
-.ay-account-page a.bg-primary {
-  background-color: #1e2a44 !important;
-  background-image: linear-gradient(135deg, #1e2a44, #162038) !important;
-  color: #ffffff !important;
-  border: 1px solid rgba(244, 218, 136, .38) !important;
-  box-shadow: 0 6px 16px -10px rgba(22, 32, 56, .9) !important;
-}
-.ay-account-page button.bg-primary:hover:not(:disabled),
-.ay-account-page a.bg-primary:hover {
-  background-color: #263550 !important;
-}
-html[data-theme="light"] .ay-account-page button.bg-primary,
-html[data-theme="light"] .ay-account-page a.bg-primary {
-  background-color: #005a8f !important;
-  border-color: rgba(0, 90, 143, .25) !important;
-  box-shadow: 0 6px 16px -10px rgba(0, 90, 143, .7) !important;
-}
-html[data-theme="light"] .ay-account-page button.bg-primary:hover:not(:disabled),
-html[data-theme="light"] .ay-account-page a.bg-primary:hover {
-  background-color: #004e7d !important;
 }
 
 /* Press-and-hold pill quantity stepper: site blue with the former light

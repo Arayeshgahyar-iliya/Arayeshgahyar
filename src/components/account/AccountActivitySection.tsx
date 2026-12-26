@@ -1,3 +1,4 @@
+import { AccountSectionIcon } from './AccountIcon';
 import { Link } from 'react-router-dom';
 import { toFaDigits } from '../../data/mockData';
 import { formatJalaliDateTime, type MyComplaintItem, type MyReviewItem } from '../../lib/api';
@@ -19,8 +20,7 @@ export function AccountActivitySection({
             {/* My Reviews */}
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-title text-title-md text-pearl">
-                  نظرات ثبت‌شده من ({toFaDigits(myReviews.length)})
+                <h2 className="ay-account-heading"><AccountSectionIcon name="star" />نظرات ثبت‌شده من ({toFaDigits(myReviews.length)})
                 </h2>
                 <Link
                   to="/salons"
@@ -46,7 +46,7 @@ export function AccountActivitySection({
                       >
                         {rev.salon_name}
                       </Link>
-                      <span className="font-label text-label-sm text-gold-verified tabular-nums">
+                      <span className="font-label text-label-sm text-primary tabular-nums">
                         {toFaDigits(rev.rating)} از ۵ ستاره
                       </span>
                     </div>
@@ -83,8 +83,7 @@ export function AccountActivitySection({
             {/* My Complaints */}
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-title text-title-md text-pearl">
-                  شکایات و پیگیری‌ها ({toFaDigits(myComplaints.length)})
+                <h2 className="ay-account-heading"><AccountSectionIcon name="shield" />شکایات و پیگیری‌ها ({toFaDigits(myComplaints.length)})
                 </h2>
                 <Link
                   to="/complaints"
