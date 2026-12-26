@@ -1076,7 +1076,8 @@ export async function resolveAuthSession(c: AppContext): Promise<AuthUser | null
        u.created_at,
        u.last_login_at,
        u.password_changed_at,
-       u.accepted_terms_at
+       u.accepted_terms_at,
+       CASE WHEN u.password_hash IS NOT NULL AND length(u.password_hash) > 0 THEN 1 ELSE 0 END AS has_password
      FROM sessions s
      JOIN users u ON u.id = s.user_id
      WHERE s.token_hash = ?
@@ -1104,6 +1105,7 @@ export async function resolveAuthSession(c: AppContext): Promise<AuthUser | null
       last_login_at: string | null;
       password_changed_at: string | null;
       accepted_terms_at: string | null;
+      has_password: number;
     }>();
 
   if (!row) return null;
@@ -1159,6 +1161,7 @@ export async function resolveAuthSession(c: AppContext): Promise<AuthUser | null
     last_login_at: row.last_login_at,
     password_changed_at: row.password_changed_at,
     accepted_terms_at: row.accepted_terms_at,
+    has_password: row.has_password === 1,
     session_id: row.session_id,
     totp_verified: row.totp_verified === 1,
     permissions,

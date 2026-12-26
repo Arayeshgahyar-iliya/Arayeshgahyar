@@ -222,6 +222,7 @@ export interface AuthUser {
   last_login_at?: string | null;
   password_changed_at?: string | null;
   accepted_terms_at?: string | null;
+  has_password?: boolean;
 }
 
 export type SitePageKey =

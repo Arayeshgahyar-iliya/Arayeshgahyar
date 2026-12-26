@@ -11,11 +11,11 @@ import { ORDER_STATUS_FA } from './shared';
  *  catches the eye beside the action buttons, compact on phones. */
 const ORDER_STATUS_STYLE: Record<string, string> = {
   pending: 'ay-account-status-waiting',
-  confirmed: 'ay-account-glass-pill',
-  paid: 'ay-account-glass-pill',
-  preparing: 'ay-account-glass-pill',
-  shipped: 'ay-account-glass-pill',
-  delivered: 'ay-account-glass-pill',
+  confirmed: 'ay-account-status-positive',
+  paid: 'ay-account-status-positive',
+  preparing: 'ay-account-status-positive',
+  shipped: 'ay-account-status-positive',
+  delivered: 'ay-account-status-positive',
   canceled: 'ay-account-status-cancelled',
   cancelled: 'ay-account-status-cancelled',
 };
