@@ -56,7 +56,7 @@ export function AccountActivitySection({
                       <span
                         className={
                           rev.moderation_status === 'approved'
-                            ? 'text-[#32C48D]'
+                            ? 'text-on-surface-variant'
                             : rev.moderation_status === 'rejected'
                               ? 'text-error'
                               : 'text-[#F4B860]'
@@ -109,7 +109,7 @@ export function AccountActivitySection({
                       <span
                         className={`font-label text-label-sm ${
                           cmp.status === 'resolved'
-                            ? 'text-[#32C48D]'
+                            ? 'text-on-surface-variant'
                             : cmp.status === 'investigating'
                               ? 'text-[#F4B860]'
                               : 'text-on-surface-variant'

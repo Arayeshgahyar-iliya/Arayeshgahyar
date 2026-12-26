@@ -167,7 +167,6 @@ export function AccountAddressesSection({
                 legacyProvince={addrLegacyProvince}
                 legacyCity={addrLegacyCity}
               />
-              <p className="font-label text-label-sm text-on-surface-variant">روی نام یا نشانی دقیق بزنید تا نشانی ذخیره‌شده مرورگرتان نام، موبایل، استان، شهر، نشانی و کد پستی را یکجا پر کند.</p>
               <div className="flex flex-col gap-1">
                 <label htmlFor="addr-full" className="font-label text-label-sm text-on-surface">
                   نشانی دقیق
