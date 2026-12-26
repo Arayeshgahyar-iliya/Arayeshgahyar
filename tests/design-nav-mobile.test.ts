@@ -4,12 +4,9 @@ import test from 'node:test';
 const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
 const layout = readFileSync(new URL('../src/components/Layout.tsx', import.meta.url), 'utf8');
 const logo = readFileSync(new URL('../src/components/PlatformLogo.tsx', import.meta.url), 'utf8');
-test('header nav: sliding indicator, pending feedback, active state', () => {
-  assert.match(layout, /ay-nav-indicator/);
-  assert.match(layout, /pendingNav/);
-  assert.match(layout, /data-nav-active/);
+test('header menu under search removed; dock keeps active state', () => {
+  assert.doesNotMatch(layout, /ay-header-nav|ay-nav-indicator|pendingNav|navItems/);
   assert.match(layout, /aria-current/);
-  assert.match(css, /\.ay-nav-indicator/);
   assert.match(css, /ay-page-enter/);
 });
 test('official Atomic Mail logo file and articles icon', () => {
@@ -171,7 +168,7 @@ test('mobile root causes: layered globals, real links, one primary action', () =
   const account = readFileSync(new URL('../src/pages/AccountPage.tsx', import.meta.url), 'utf8');
   assert.match(account, /searchParams\.get\('payment'\)/);
   assert.match(layout, /دسترسی اصلی/);
-  assert.doesNotMatch(layout, /className="hidden"\n          >\n            \{navItems/);
+  assert.doesNotMatch(layout, /navItems/);
 });
 
 test('salons mobile: full sort label, specialty dropdown, no auto-scroll, map search', () => {

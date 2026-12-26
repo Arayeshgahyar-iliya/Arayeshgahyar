@@ -23,11 +23,10 @@ const PATHS: Record<HeaderIconName, React.ReactNode> = {
     <circle cx="12" cy="8" r="3.6" />
     <path d="M5 20c1.2-3.2 3.8-4.8 7-4.8s5.8 1.6 7 4.8" />
   </>),
+  // Minimal headset: one arc, two small pads, nothing else.
   support: (<>
-    <path d="M5 13a7 7 0 0 1 14 0" />
-    <rect x="3.6" y="12.6" width="3.4" height="6" rx="1.6" />
-    <rect x="17" y="12.6" width="3.4" height="6" rx="1.6" />
-    <path d="M19.4 18.6c-.4 1.5-1.8 2.4-4 2.4h-2.2" />
+    <path d="M5.5 14v-1.5a6.5 6.5 0 0 1 13 0V14" />
+    <path d="M5.5 13.5v3M18.5 13.5v3" />
   </>),
   home: (<>
     <path d="m4.5 11 7.5-6.5L19.5 11" />

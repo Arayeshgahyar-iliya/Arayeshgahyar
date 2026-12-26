@@ -60,10 +60,10 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
     window.addEventListener('resize', measure);
     return () => { observer?.disconnect(); window.removeEventListener('resize', measure); };
   }, []);
-  // On phones, scrolling down keeps only logo + search frozen: the
-  // header's lower nav rail collapses and the footer dock compacts
-  // (labels fade under the icons, width and height shrink) while
-  // staying frozen. Scrolling up (or reaching the top) restores both.
+  // On phones, scrolling down keeps only logo + search frozen and
+  // the footer dock compacts toward its own centre (labels fade
+  // under the icons, width and height shrink) while staying frozen.
+  // Scrolling up (or reaching the top) restores it.
   const [chromeHidden, setChromeHidden] = useState(false);
   useEffect(() => {
     let lastY = window.scrollY;
@@ -93,51 +93,6 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
     return () => { alive = false; };
   }, []);
   const { pathname } = useLocation();
-  // Immediate click feedback: the tapped menu item lights up at once
-  // (pending), then the sliding indicator settles under the active item
-  // when the route lands, so looking up always shows where you are.
-  const [pendingNav, setPendingNav] = useState<string | null>(null);
-  const railRef = useRef<HTMLDivElement | null>(null);
-  const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
-  useEffect(() => { setPendingNav(null); }, [pathname]);
-  useLayoutEffect(() => {
-    const rail = railRef.current;
-    if (!rail) return;
-    const measure = (scrollRail: boolean) => {
-      const el = rail.querySelector<HTMLElement>('[data-nav-active="true"]');
-      if (!el) { setIndicator(null); return; }
-      setIndicator({ left: el.offsetLeft, width: el.offsetWidth });
-      if (!scrollRail) return;
-      // Scroll only the horizontal rail itself. Never scrollIntoView here:
-      // on mobile the browser chrome resizing during a fast scroll fired
-      // resize, and scrollIntoView dragged the whole page back to the top.
-      const railRect = rail.getBoundingClientRect();
-      const elRect = el.getBoundingClientRect();
-      const delta = elRect.left - railRect.left - (rail.clientWidth - elRect.width) / 2;
-      if (Math.abs(delta) > 4) {
-        rail.scrollBy({
-          left: delta,
-          behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-        });
-      }
-    };
-    measure(true);
-    let lastWidth = window.innerWidth;
-    let frame = 0;
-    const onResize = () => {
-      // Height-only resizes are the mobile URL bar showing/hiding while
-      // scrolling; ignore them so the page never jumps.
-      if (window.innerWidth === lastWidth) return;
-      lastWidth = window.innerWidth;
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => measure(false));
-    };
-    window.addEventListener('resize', onResize);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('resize', onResize);
-    };
-  }, [pathname, pendingNav]);
   const {
     authUser,
     siteSettings,
@@ -292,33 +247,6 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
     };
   }, [drawerOpen]);
 
-  const navItems: {
-    to: string;
-    label: string;
-    icon: string;
-    featured?: boolean;
-    match: (p: string) => boolean;
-  }[] = [
-    { to: '/', label: 'خانه', icon: 'home', match: (p: string) => p === '/' },
-    {
-      to: '/salons',
-      label: 'آرایشگاه‌ها',
-      icon: 'storefront',
-      match: (p: string) => p === '/salons' || p.startsWith('/salons/') || p.startsWith('/salon/'),
-    },
-    ...(storeEnabled
-      ? [
-          {
-            to: '/store',
-            label: 'فروشگاه',
-            icon: 'shopping_bag',
-            featured: true,
-            match: (p: string) => p.startsWith('/store') || p.startsWith('/product'),
-          },
-        ]
-      : []),
-  ];
-
   const panelShortcut = authUser
     ? authUser.role === 'owner'
       ? { to: PORTAL_ROUTES.owner, label: 'پنل مالک' }
@@ -466,51 +394,6 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               <span className="truncate font-label text-label-md text-on-surface-variant">جستجوی سالن، خدمت یا محصول…</span>
             </button>
         </div>
-        <nav aria-label="دسته‌بندی‌های اصلی" className={`ay-header-nav ${chromeHidden ? 'ay-header-nav-hidden' : ''}`}>
-          <div ref={railRef} className="ay-rail ay-nav-rail ay-shell-pad relative max-w-7xl mx-auto px-3 sm:px-gutter-md md:px-gutter-lg flex items-center lg:justify-center gap-1 overflow-x-auto">
-            {indicator && (
-              <span aria-hidden="true" className="ay-nav-indicator" style={{ transform: `translateX(${indicator.left}px) scaleX(${indicator.width / 100})` }} />
-            )}
-            {navItems.map((item) => {
-              const active = item.match(pathname);
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  data-nav-active={active || pendingNav === item.to ? 'true' : undefined}
-                  onClick={() => setPendingNav(item.to)}
-                  aria-current={active ? 'page' : undefined}
-                  className={`ay-nav-link min-h-[44px] px-3 sm:px-3.5 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 font-label text-label-md rounded-t-xl ${
-                    active || pendingNav === item.to
-                      ? 'ay-nav-link-active text-primary font-bold'
-                      : 'text-on-surface-variant hover:text-pearl'
-                  }`}
-                >
-                  {item.icon === 'home' ? <HeaderIcon name="home" className="w-5 h-5" />
-                    : item.icon === 'storefront' ? <HeaderIcon name="store" className="w-5 h-5" />
-                    : item.icon === 'shopping_bag' ? <HeaderIcon name="bag" className="w-5 h-5" />
-                    : item.icon === 'add_business' ? <HeaderIcon name="partner" className="w-5 h-5" />
-                    : item.icon === 'info' ? <HeaderIcon name="info" className="w-5 h-5" />
-                    : item.icon === 'support_agent' ? <HeaderIcon name="support" className="w-5 h-5" />
-                    : <span className="material-symbols-outlined text-[18px]" aria-hidden="true">{item.icon}</span>}
-                  {item.label}
-                </Link>
-              );
-            })}
-            <Link
-              to="/booking"
-              data-nav-active={pathname.startsWith('/booking') || pendingNav === '/booking' ? 'true' : undefined}
-              onClick={() => setPendingNav('/booking')}
-              aria-current={pathname.startsWith('/booking') ? 'page' : undefined}
-              className={`ay-nav-link min-h-[44px] px-3 sm:px-3.5 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 font-label text-label-md rounded-t-xl ${
-                pathname.startsWith('/booking') || pendingNav === '/booking' ? 'ay-nav-link-active ay-nav-link-gold text-gold-verified font-bold' : 'text-on-surface-variant hover:text-pearl'
-              }`}
-            >
-              <HeaderIcon name="calendar" className="w-5 h-5" />
-              رزرو نوبت
-            </Link>
-          </div>
-        </nav>
       </header>
       </div>
       <div aria-hidden="true" style={{ height: topBarHeight }} />
