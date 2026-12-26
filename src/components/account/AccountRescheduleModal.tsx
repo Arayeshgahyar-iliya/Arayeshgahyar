@@ -59,7 +59,7 @@ export function AccountRescheduleModal({
 
               {loadingRescheduleSlots ? (
                 <p role="status" aria-live="polite" className="font-body text-body-md text-primary py-6 text-center">
-                  ⏳ در حال گرفتن ساعت‌های آزاد سالن…
+                  در حال گرفتن ساعت‌های آزاد سالن…
                 </p>
               ) : rescheduleError ? (
                 <div className="flex flex-col items-center gap-3 py-4">

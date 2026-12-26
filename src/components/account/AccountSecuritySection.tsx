@@ -1,5 +1,5 @@
 import { useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
-import { AccountIcon } from './AccountIcon';
+import { AccountIcon, AccountSectionIcon } from './AccountIcon';
 import { PasswordInput } from '../PasswordInput';
 import { toFaDigits } from '../../data/mockData';
 import { formatJalaliDateTime, type AuthUser, type UserSessionItem } from '../../lib/api';
@@ -161,11 +161,11 @@ function RecoveryCodesMenu({
                       : 'bg-surface-container-low border-outline-variant text-pearl hover:border-primary/60'
                   }`}
                 >
-                  <span className={item.used ? 'line-through decoration-rose-400 decoration-2' : ''}>
+                  <span className={item.used ? 'line-through decoration-current decoration-2' : ''}>
                     {item.code || 'کد قدیمی'}
                   </span>
                   {item.used ? (
-                    <span className="font-label text-[10px] text-rose-300" dir="rtl">استفاده‌شده</span>
+                    <span className="font-label text-[10px] text-on-surface-variant" dir="rtl">استفاده‌شده</span>
                   ) : (
                     <AccountIcon name={copied === item.code ? 'check' : 'copy'} size={15} className="text-primary" />
                   )}
@@ -323,7 +323,7 @@ export function AccountSecuritySection({
               <SettingsGroup title="وضعیت فعلی امنیت">
                 <SettingsRow
                   label="ایمیل"
-                  icon="mail"
+                  iconNode={<AccountIcon name="mail" size={20} />}
                   value={!authUser.email ? 'ثبت‌نشده' : authUser.email_verified_at ? 'تأییدشده' : 'نیاز به تأیید'}
                 />
                 <SettingsRow
@@ -333,24 +333,24 @@ export function AccountSecuritySection({
                 />
                 <SettingsRow
                   label="اتصال تلگرام"
-                  icon="send"
+                  iconNode={<AccountIcon name="send" size={20} />}
                   value={telegramLinked
-                    ? <span className="px-2.5 py-1 rounded-full bg-emerald-400/20 text-emerald-300 border border-emerald-400/60 font-bold">متصل</span>
+                    ? <span className="px-2.5 py-1 rounded-full ay-account-glass-pill font-bold">متصل</span>
                     : 'متصل نیست'}
                 />
                 <SettingsRow
                   label="نشست‌های فعال"
-                  icon="devices"
+                  iconNode={<AccountIcon name="devices" size={20} />}
                   value={toFaDigits(sessions.length)}
                 />
                 <SettingsRow
                   label="آخرین ورود"
-                  icon="login"
+                  iconNode={<AccountIcon name="login" size={20} />}
                   value={formatJalaliDateTime(authUser.last_login_at)}
                 />
                 <SettingsRow
                   label="آخرین تغییر رمز"
-                  icon="key"
+                  iconNode={<AccountIcon name="key" size={20} />}
                   value={formatJalaliDateTime(authUser.password_changed_at)}
                 />
               </SettingsGroup>
@@ -363,7 +363,7 @@ export function AccountSecuritySection({
             >
               <div className="flex items-start justify-between flex-wrap gap-3">
                 <div>
-                  <h2 className="font-title text-title-md text-pearl">تغییر رمز عبور حساب</h2>
+                  <h2 className="ay-account-heading"><AccountSectionIcon name="key" />تغییر رمز عبور حساب</h2>
                   <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
                     حداقل {toFaDigits(minPasswordLen)} کاراکتر؛ بقیه دستگاه‌ها خارج می‌شوند.
                   </p>
@@ -520,7 +520,7 @@ export function AccountSecuritySection({
             {/* Current Email Verification */}
             <div className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <h2 className="font-title text-title-md text-pearl">تأیید و مدیریت ایمیل</h2>
+                <h2 className="ay-account-heading"><AccountSectionIcon name="mail" />تأیید و مدیریت ایمیل</h2>
                 <button
                   type="button"
                   onClick={() => setActiveTab('profile')}
@@ -608,7 +608,7 @@ export function AccountSecuritySection({
             {/* Two-Factor Authentication: grouped methods, current value
                 on each row, danger action isolated at the bottom. */}
             <div className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-3">
-              <h2 className="font-title text-title-md text-pearl">ورود دو مرحله‌ای</h2>
+              <h2 className="ay-account-heading"><AccountSectionIcon name="shield" />ورود دو مرحله‌ای</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-stretch" role="group" aria-label="روش‌های تأیید ورود دو مرحله‌ای">
                 <div className={`rounded-2xl border p-3 flex flex-col gap-1.5 h-full min-h-[118px] ${authUser.totp_enabled ? 'border-primary/60 bg-primary/10' : 'border-outline-variant bg-surface-container-low'}`}>
                   <div className="flex items-center gap-2.5">
@@ -640,9 +640,9 @@ export function AccountSecuritySection({
                       aria-label="کد تأیید ایمیل برای ورود دو مرحله‌ای"
                       disabled={twoFaBusy || (!authUser.otp_2fa_enabled && !authUser.email_verified_at)}
                       onClick={() => void handleToggleEmailOtp2FA(!authUser.otp_2fa_enabled)}
-                      className={`ay-crescent-switch ${authUser.otp_2fa_enabled ? 'is-on' : ''}`}
+                      className={`ay-account-switch ${authUser.otp_2fa_enabled ? 'is-on' : ''}`}
                     >
-                      <span className="ay-crescent-knob" aria-hidden="true" />
+                      <span className="ay-account-switch-knob" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -830,7 +830,7 @@ export function AccountSecuritySection({
             {/* Telegram Bot Link */}
             <div className="ay-card md:col-span-2 flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2 flex-wrap">
-                <h2 className="ay-card-title">اتصال به ربات تلگرام</h2>
+                <h2 className="ay-account-heading"><AccountSectionIcon name="send" />اتصال به ربات تلگرام</h2>
                 <span
                   className={`ay-badge ${
                     telegramLinked ? 'ay-badge-success' : 'ay-badge-neutral'
@@ -988,7 +988,7 @@ export function AccountSecuritySection({
             {/* Active Sessions */}
             <div className="md:col-span-2 bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-3">
               <div className="flex items-center justify-between flex-wrap gap-2">
-                <h2 className="font-title text-title-md text-pearl">نشست‌های فعال <span className="font-label text-label-sm text-primary tabular-nums">({toFaDigits(sessions.length)})</span></h2>
+                <h2 className="ay-account-heading"><AccountSectionIcon name="devices" />نشست‌های فعال <span className="font-label text-label-sm text-primary tabular-nums">({toFaDigits(sessions.length)})</span></h2>
                 <button
                   type="button"
                   disabled={Boolean(busySessionId)}
@@ -1027,7 +1027,7 @@ export function AccountSecuritySection({
 
             {/* Delete Account */}
             <div className="md:col-span-2 bg-surface-container border border-error/40 rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-3">
-              <h2 className="font-title text-title-md text-error">حذف حساب کاربری</h2>
+              <h2 className="ay-account-heading !text-error"><AccountSectionIcon name="trash" />حذف حساب کاربری</h2>
               <p className="font-body text-body-sm text-on-surface-variant">
                 اطلاعات شخصی حذف یا ناشناس می‌شود؛ برگشت‌پذیر نیست.
               </p>

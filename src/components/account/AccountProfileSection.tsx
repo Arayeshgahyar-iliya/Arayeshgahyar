@@ -1,3 +1,4 @@
+import { AccountSectionIcon } from './AccountIcon';
 import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import { MediaUploader } from '../MediaUploader';
 import { PasswordInput } from '../PasswordInput';
@@ -93,7 +94,7 @@ export function AccountProfileSection({
             <div className="lg:col-span-2 bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-4">
               <div className="flex items-center justify-between flex-wrap gap-2">
                 <div>
-                  <h2 className="font-title text-title-md text-pearl">اطلاعات هویتی و حساب</h2>
+                  <h2 className="ay-account-heading"><AccountSectionIcon name="person" />اطلاعات هویتی و حساب</h2>
                   <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
                     مشخصات پایه حساب، نقش کاربری و وضعیت تأیید قوانین در سامانه
                   </p>
@@ -135,7 +136,7 @@ export function AccountProfileSection({
               className="bg-surface-container border border-outline-variant rounded-2xl p-3.5 sm:p-gutter-lg flex flex-col gap-4"
             >
               <div>
-                <h2 className="font-title text-title-md text-pearl">ویرایش نام و شماره موبایل</h2>
+                <h2 className="ay-account-heading"><AccountSectionIcon name="edit" />ویرایش نام و شماره موبایل</h2>
                 <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
                   نام نمایشی در نوبت‌ها و شماره هماهنگی سفارش‌ها از این بخش قابل ویرایش است.
                 </p>
@@ -186,7 +187,7 @@ export function AccountProfileSection({
             >
               <div className="flex items-start justify-between gap-2 flex-wrap">
                 <div>
-                  <h2 className="font-title text-title-md text-pearl">مدیریت و تأیید ایمیل</h2>
+                  <h2 className="ay-account-heading"><AccountSectionIcon name="mail" />مدیریت و تأیید ایمیل</h2>
                   <p className="font-body text-body-sm text-on-surface-variant mt-0.5">
                     ایمیل برای ورود یک‌بارمصرف، تأیید حساب، تغییر رمز عبور و بازیابی دسترسی استفاده می‌شود.
                   </p>

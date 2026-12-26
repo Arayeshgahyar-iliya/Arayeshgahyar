@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AccountIcon } from '../components/account/AccountIcon';
+import { AccountIcon, type AccountIconName } from '../components/account/AccountIcon';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AccountActivitySection } from '../components/account/AccountActivitySection';
@@ -40,28 +40,6 @@ import { PORTAL_ROUTES } from '../lib/routes';
 import { composeIranAddress, isValidIranProvinceCity, isValidPostalCode, normalizePostalCode, parseIranProvinceCity } from '../../shared/iranAddress';
 import { resolveSiteLogo } from '../lib/telegram';
 
-type AccountNavIconName = 'calendar' | 'package' | 'bell' | 'heart' | 'person' | 'pin' | 'star' | 'lock';
-
-/** Inline icons: the subset icon font does not contain every ligature
- * (calendar_month / package_2 rendered blank), so account navigation
- * must not depend on it. */
-function AccountNavIcon({ name, className = 'w-5 h-5' }: { name: AccountNavIconName; className?: string }) {
-  const paths: Record<AccountNavIconName, React.ReactNode> = {
-    calendar: (<><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4M7 14h3M7 17h3M14 14h3" /></>),
-    package: (<><path d="M12 3 4 7v10l8 4 8-4V7l-8-4Z" /><path d="m4 7 8 4 8-4M12 11v10" /></>),
-    bell: (<><path d="M18 9a6 6 0 1 0-12 0c0 6-2 7-2 7h16s-2-1-2-7" /><path d="M10 20a2 2 0 0 0 4 0" /></>),
-    heart: (<path d="M12 20.5S4 15.5 4 9.8A4.6 4.6 0 0 1 12 7a4.6 4.6 0 0 1 8 2.8c0 5.7-8 10.7-8 10.7Z" />),
-    person: (<><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 5-6 8-6s6.5 2 8 6" /></>),
-    pin: (<><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z" /><circle cx="12" cy="10" r="2.5" /></>),
-    star: (<path d="m12 3 2.7 5.6 6.1.8-4.5 4.3 1.1 6.1L12 17l-5.4 2.8 1.1-6.1L3.2 9.4l6.1-.8L12 3Z" />),
-    lock: (<><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4M12 15v2" /></>),
-  };
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">
-      {paths[name]}
-    </svg>
-  );
-}
 export function AccountPage() {
   const {
     authUser,
@@ -1150,7 +1128,7 @@ export function AccountPage() {
 
   const accountNavGroups: Array<{
     title: string;
-    items: Array<{ id: AccountTab; label: string; icon: AccountNavIconName; value?: string }> ;
+    items: Array<{ id: AccountTab; label: string; icon: AccountIconName; value?: string }> ;
   }> = [
     {
       title: 'رزرو و خرید',
@@ -1255,7 +1233,7 @@ export function AccountPage() {
               onClick={() => void logout()}
               aria-label="خروج از حساب؛ حساب و داده‌های شما می‌ماند"
               title="حساب و داده‌های شما می‌ماند؛ فقط از این دستگاه خارج می‌شوید"
-              className="btn-press shrink-0 min-h-[44px] px-3.5 rounded-xl border-2 border-rose-500/60 bg-rose-500/12 text-rose-600 font-label text-label-md font-bold inline-flex items-center gap-1.5 hover:bg-rose-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/60"
+              className="btn-press shrink-0 min-h-[44px] px-3.5 rounded-xl border border-outline-variant bg-surface-container-low text-error font-label text-label-md font-bold inline-flex items-center gap-1.5 hover:bg-error/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/50"
             >
               <AccountIcon name="logout" size={20} />
               <span className="max-[480px]:hidden">خروج از حساب</span>
@@ -1291,7 +1269,7 @@ export function AccountPage() {
             rows sit above the content. */}
         <div className="grid gap-3 sm:gap-5 lg:grid-cols-[19rem_minmax(0,1fr)] lg:items-start">
         <nav aria-label="بخش‌های حساب کاربری" className="ay-account-side-menu bg-surface-container-low border border-outline-variant rounded-2xl px-3 py-1 lg:sticky lg:top-36">
-          <div className="grid gap-x-5 sm:grid-cols-2 lg:grid-cols-1">
+          <div className="grid grid-cols-2 gap-x-3 lg:grid-cols-1">
             {accountNavGroups.map((group) => (
               <section key={group.title} className="pt-3 pb-1">
                 <h2 className="px-1 pb-1.5 font-label text-label-sm font-bold text-on-surface-variant">{group.title}</h2>
@@ -1309,11 +1287,11 @@ export function AccountPage() {
                         onClick={() => { setActiveTab(item.id); setFeedback(null); setErrorMsg(null); }}
                         className={`ay-menu-row text-right ${active ? 'ay-menu-row-active' : ''}`}
                       >
-                        <span className="w-9 h-9 shrink-0 inline-flex items-center justify-center text-primary" aria-hidden="true">
-                          <AccountNavIcon name={item.icon} className="w-5 h-5" />
+                        <span className="ay-account-nav-icon" aria-hidden="true">
+                          <AccountIcon name={item.icon} size={20} />
                         </span>
                         <span className="flex-1 min-w-0 truncate">{item.label}</span>
-                        {item.value && <span className="shrink-0 max-w-[7.5rem] truncate text-label-sm text-on-surface-variant">{item.value}</span>}
+                        {item.value && <span className="hidden sm:block shrink-0 max-w-[7.5rem] truncate text-label-sm text-on-surface-variant">{item.value}</span>}
                         <AccountIcon name="chevron-left" size={18} className="text-on-surface-variant" />
                       </button>
                     );
@@ -1327,7 +1305,7 @@ export function AccountPage() {
         <section className="min-w-0 flex flex-col gap-3 sm:gap-5">
         {loadingData && (
           <p role="status" aria-live="polite" className="self-start px-3 py-1.5 rounded-full bg-primary/12 border border-primary/35 font-label text-label-sm text-primary">
-            ⏳ در حال به‌روزرسانی اطلاعات حساب…
+            در حال به‌روزرسانی اطلاعات حساب…
           </p>
         )}
         {feedback && (

@@ -374,10 +374,10 @@ test('account panel: every section visible in one simple menu', () => {
   assert.ok(src.includes('confirmLabel="بله" cancelLabel="خیر"'));
   const dialog = readFileSync(new URL('../src/components/ConfirmDialog.tsx', import.meta.url), 'utf8');
   assert.match(dialog, /autoFocus[^>]*onClick=\{onCancel\}/);
-  // Logout is handy in the account header, rose-coloured, and far
-  // from the delete-account card inside security.
+  // Logout is handy in the account header, quiet neutral with red
+  // text only, and far from the delete-account card inside security.
   assert.ok(src.includes('aria-label="خروج از حساب؛ حساب و داده‌های شما می‌ماند"'));
-  assert.ok(src.includes('border-rose-500/60 bg-rose-500/12 text-rose-600'));
+  assert.ok(src.includes('border-outline-variant bg-surface-container-low text-error'));
   // Bookings status filter is an in-site dropdown under the
   // description, not a row of buttons.
   const bookings = readFileSync(new URL('../src/components/account/AccountBookingsSection.tsx', import.meta.url), 'utf8');
@@ -408,4 +408,24 @@ test('clear cart: exact consequence, server endpoint, responsive button', () => 
   assert.ok(drawer.includes('بله، تمام سبد را خالی کن'));
   assert.ok(drawer.includes('سبد خرید بماند'));
   assert.ok(pub.includes("router.delete('/cart'"));
+});
+
+test('account page: calm glass-green palette, internal icons, minimal switch', () => {
+  const security = readFileSync(new URL('../src/components/account/AccountSecuritySection.tsx', import.meta.url), 'utf8');
+  const shared = readFileSync(new URL('../src/components/account/shared.ts', import.meta.url), 'utf8');
+  const orders = readFileSync(new URL('../src/components/account/AccountOrdersSection.tsx', import.meta.url), 'utf8');
+  // No subset-font ligatures or emoji icons anywhere in the account:
+  // every icon is an internal SVG that always renders.
+  assert.doesNotMatch(security, /icon="(mail|send|devices|login|key)"/);
+  assert.match(security, /iconNode=\{<AccountIcon name="mail"/);
+  assert.match(security, /iconNode=\{<AccountIcon name="devices"/);
+  assert.doesNotMatch(shared, /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u);
+  // One accent: glass green. No blue-with-gold-rim account buttons,
+  // no rainbow order statuses, no crescent switch.
+  assert.match(css, /\.ay-account-page \{[^}]*--ay-glass-green:/);
+  assert.doesNotMatch(css, /ay-crescent/);
+  assert.match(css, /\.ay-account-switch \{/);
+  assert.match(security, /ay-account-switch/);
+  assert.doesNotMatch(orders, /violet|cyan-400|blue-400/);
+  assert.match(orders, /ay-account-glass-pill/);
 });
