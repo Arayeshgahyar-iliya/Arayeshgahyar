@@ -220,7 +220,7 @@ export function MediaUploader({
             aria-busy={uploading}
             disabled={uploading || !entityId}
             onClick={() => inputRef.current?.click()}
-            className="min-h-[44px] w-full sm:w-auto px-4 rounded-xl bg-[#19D6D2] text-[#071116] font-semibold text-sm inline-flex items-center justify-center gap-2 shrink-0 disabled:opacity-50"
+            className="min-h-[44px] w-full sm:w-auto px-4 rounded-xl bg-[#1e2a44] text-white border border-[#f4da88]/40 font-semibold text-sm inline-flex items-center justify-center gap-2 shrink-0 disabled:opacity-50"
           >
             {uploading
               ? <span className="w-4 h-4 rounded-full border-2 border-current border-t-transparent animate-spin shrink-0" aria-hidden="true" />

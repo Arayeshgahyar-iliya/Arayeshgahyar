@@ -33,6 +33,14 @@ test('default light theme is blue-grey with readable brand colors', () => {
   // Dark defaults keep the current cyan/gold identity.
   assert.equal(DEFAULT_THEME_COLORS.dark.primary, '#19e6e6');
   assert.equal(DEFAULT_THEME_COLORS.dark.background, '#06090e');
+  // Deep navy replaces the turquoise buttons only, not the background.
+  assert.equal(DEFAULT_THEME_COLORS.dark.button, '#1e2a44');
+  assert.equal(DEFAULT_THEME_COLORS.light.button, '#005a8f');
+  const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('--ay-button: #1e2a44'));
+  assert.ok(css.includes('linear-gradient(135deg, #1e2a44, #162038)'));
+  const migration = readFileSync(new URL('../migrations/0039_deep_navy_buttons.sql', import.meta.url), 'utf8');
+  assert.ok(migration.includes("'$.themeColors.dark.button', '#1e2a44'"));
   assert.deepEqual(SERVER_DEFAULT_THEME_COLORS, DEFAULT_THEME_COLORS);
 });
 

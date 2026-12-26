@@ -21,7 +21,7 @@ export const DEFAULT_THEME_COLORS: SiteThemeColors = {
     background: '#06090e',
     card: '#111b26',
     text: '#eef3f8',
-    button: '#19e6e6',
+    button: '#1e2a44',
   },
   light: {
     primary: '#005a8f',

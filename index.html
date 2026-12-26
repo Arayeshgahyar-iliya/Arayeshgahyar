@@ -66,6 +66,8 @@
           if (vars && typeof vars === 'object') {
             Object.keys(vars).forEach(function (name) {
               var value = vars[name];
+              if (name === '--ay-button' && value === '#19e6e6') value = '#1e2a44';
+              if (name === '--ay-on-button' && vars['--ay-button'] === '#19e6e6') value = '#f6f8fb';
               if (
                 /^--(color|ay)-[a-z-]+$/.test(name) &&
                 typeof value === 'string' &&
