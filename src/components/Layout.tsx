@@ -409,7 +409,7 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
                 aria-current={item.active ? 'page' : undefined}
                 className={`ay-nav-link min-h-[40px] px-4 inline-flex items-center gap-1.5 whitespace-nowrap font-label text-label-md rounded-full transition-colors ${
                   item.active
-                    ? 'ay-nav-link-active text-primary font-bold'
+                    ? 'ay-nav-link-active text-pearl font-bold'
                     : 'text-on-surface-variant hover:text-pearl'
                 }`}
               >
