@@ -16,9 +16,9 @@
    -------------------------------------------------------------------------- */
 
 @theme {
-  --ay-button: #19e6e6;
-  --ay-on-button: #0a1622;
-  --ay-button-deep: #0e8f9d;
+  --ay-button: #1e2a44;
+  --ay-on-button: #f6f8fb;
+  --ay-button-deep: #162038;
   --color-surface: #06090e;
   --color-surface-container-low: #0c131c;
   --color-surface-container: #111b26;
@@ -732,6 +732,7 @@ html[data-theme="light"] .btn-cta-primary {
    active states keep the primary brand color. */
 :where(button, a)[class~="bg-primary"] {
   background-color: var(--ay-button);
+  background-image: linear-gradient(135deg, var(--ay-button), var(--ay-button-deep));
   color: var(--ay-on-button);
 }
 :where(button, a)[class~="from-primary"] {
@@ -908,7 +909,7 @@ img, video, canvas, svg { max-width: 100%; }
     width: 48px; height: 48px; border-radius: 999px;
     display: grid; place-items: center; pointer-events: none;
     color: #ffffff;
-    background: #0d7d8c;
+    background: linear-gradient(135deg, #1e2a44, #162038);
     border: 1px solid rgba(25, 230, 230, .35);
     box-shadow: 0 10px 24px -12px rgba(13, 125, 140, .85);
     will-change: transform, opacity;
@@ -1333,7 +1334,7 @@ html[data-theme="light"] .ay-cart-btn {
 
 /* --- Flat brand actions: solid colour, no glow stacks --- */
 .btn-cta-primary, .btn-auth-header {
-  background-image: none; background-color: var(--ay-button); color: var(--ay-on-button);
+  background-image: linear-gradient(135deg, var(--ay-button), var(--ay-button-deep)); background-color: var(--ay-button); color: var(--ay-on-button);
   border: 1px solid color-mix(in srgb, var(--color-gold-verified) 45%, transparent);
   box-shadow: none;
 }
@@ -1660,20 +1661,20 @@ html[data-theme="light"] select {
    a hairline edge and a single soft shadow — no gold rim, no glow,
    no gloss. Busy stays muted gold, in-cart stays deep navy. */
 .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-busy) {
-  background-image: none !important;
-  background-color: #0d7d8c !important;
+  background-image: linear-gradient(135deg, #1e2a44, #162038) !important;
+  background-color: #1e2a44 !important;
   color: #ffffff !important;
-  border: 1px solid rgba(25, 230, 230, .28) !important;
-  box-shadow: 0 6px 16px -10px rgba(13, 125, 140, .8) !important;
+  border: 1px solid rgba(244, 218, 136, .38) !important;
+  box-shadow: 0 6px 16px -10px rgba(22, 32, 56, .9) !important;
   text-shadow: none;
   letter-spacing: 0;
 }
 .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-busy):hover:not(:disabled) {
-  background-color: #0a6b79 !important;
-  box-shadow: 0 8px 18px -10px rgba(13, 125, 140, .85) !important;
+  background-color: #263550 !important;
+  box-shadow: 0 8px 18px -10px rgba(22, 32, 56, .95) !important;
 }
 .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-busy):active:not(:disabled) {
-  background-color: #085a66 !important;
+  background-color: #162038 !important;
 }
 .ay-add-cart-btn .ay-cart-icon-slot { color: #ffffff; filter: none; }
 html[data-theme="light"] .ay-add-cart-btn:not(.ay-cart-success):not(.ay-cart-busy) {
@@ -1980,15 +1981,15 @@ input[type="password"]::placeholder {
    the account (update password, save, confirm, …). */
 .ay-account-page button.bg-primary,
 .ay-account-page a.bg-primary {
-  background-color: #0d7d8c !important;
-  background-image: none !important;
+  background-color: #1e2a44 !important;
+  background-image: linear-gradient(135deg, #1e2a44, #162038) !important;
   color: #ffffff !important;
-  border: 1px solid rgba(25, 230, 230, .28) !important;
-  box-shadow: 0 6px 16px -10px rgba(13, 125, 140, .8) !important;
+  border: 1px solid rgba(244, 218, 136, .38) !important;
+  box-shadow: 0 6px 16px -10px rgba(22, 32, 56, .9) !important;
 }
 .ay-account-page button.bg-primary:hover:not(:disabled),
 .ay-account-page a.bg-primary:hover {
-  background-color: #0a6b79 !important;
+  background-color: #263550 !important;
 }
 html[data-theme="light"] .ay-account-page button.bg-primary,
 html[data-theme="light"] .ay-account-page a.bg-primary {

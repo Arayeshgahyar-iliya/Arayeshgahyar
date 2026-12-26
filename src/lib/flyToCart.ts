@@ -103,7 +103,7 @@ export function flyCartIconToHeader(
     'border-radius:999px', 'display:grid', 'place-items:center',
     'pointer-events:none', 'color:#ffffff', 'opacity:0.01',
     `transform:translate3d(${start.x}px,${start.y}px,0) translate(-50%,-50%) scale(.72)`,
-    'background:#0d7d8c',
+    'background:linear-gradient(135deg,#1e2a44,#162038)',
     'border:1px solid rgba(25,230,230,.35)',
     'box-shadow:0 10px 24px -12px rgba(13,125,140,.85)',
     'will-change:transform,opacity',
