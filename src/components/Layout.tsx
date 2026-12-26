@@ -451,7 +451,11 @@ export function Layout({ children, hideMobileBar = false, withAmbientGlow = fals
               aria-controls="ay-tools-menu"
               className="ay-icon-btn ay-menu-btn w-12 h-12 shrink-0"
             >
-              <HeaderIcon name="menu" className="w-8 h-8" />
+              <span className="ay-menu-lines" aria-hidden="true">
+                <span />
+                <span />
+                <span />
+              </span>
             </button>
           </div>
         </div>

@@ -1225,18 +1225,39 @@ html[data-theme="light"] header.ay-shell-header {
 }
 .ay-icon-btn:hover { background-color: var(--color-surface-container); }
 .ay-icon-btn:active { transform: scale(.93); }
-/* Hamburger: a clear frame in both themes, so the three lines read as
-   one tappable button against the header — primary-tinted border and a
-   slightly raised surface, no extra decoration. */
+/* Hamburger: very minimal and chic — a quiet hairline circle and
+   three delicate lines (the middle one shorter), no heavy frame or
+   shadow. The 48px tap target stays; lines settle to full width and
+   the site blue on hover/focus. */
 .ay-menu-btn {
-  background-color: var(--color-surface-container-low);
-  border: 2px solid color-mix(in srgb, var(--color-primary) 76%, var(--color-outline));
-  box-shadow: 0 1px 6px color-mix(in srgb, var(--color-primary) 22%, transparent);
+  border-radius: 999px;
+  background-color: transparent;
+  border: 1px solid color-mix(in srgb, var(--color-primary) 30%, var(--ay-hairline));
+  box-shadow: none;
 }
-.ay-menu-btn:hover {
-  background-color: var(--color-surface-container);
-  border-color: var(--color-primary);
+.ay-menu-lines {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 5px;
+  width: 18px;
 }
+.ay-menu-lines span {
+  display: block;
+  height: 1.5px;
+  width: 18px;
+  border-radius: 999px;
+  background-color: currentColor;
+  transition: width 300ms cubic-bezier(.22,1,.36,1), background-color 220ms ease;
+}
+.ay-menu-lines span:nth-child(2) { width: 12px; }
+.ay-menu-btn:hover, .ay-menu-btn:focus-visible {
+  background-color: color-mix(in srgb, var(--color-primary) 7%, transparent);
+  border-color: color-mix(in srgb, var(--color-primary) 55%, var(--ay-hairline));
+  color: var(--color-primary);
+}
+.ay-menu-btn:hover .ay-menu-lines span,
+.ay-menu-btn:focus-visible .ay-menu-lines span { width: 18px; }
 .ay-menu-btn:focus-visible {
   outline: none;
   box-shadow: 0 0 0 2px var(--color-surface), 0 0 0 4px var(--color-primary);
