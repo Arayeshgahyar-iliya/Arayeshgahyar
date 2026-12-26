@@ -2059,6 +2059,9 @@ html[data-theme="light"] .ay-account-page {
 /* Positive status badges (active, connected, verified, confirmed):
    beautiful glass green in both themes. */
 .ay-account-status-positive {
+  display: inline-flex; align-items: center; justify-content: center;
+  box-sizing: border-box; min-height: 1.75rem; padding: .2rem .65rem;
+  line-height: 1.35; white-space: nowrap; overflow: visible; vertical-align: middle;
   background: linear-gradient(135deg, rgb(52 211 153 / .28), rgb(16 185 129 / .14));
   color: #047857;
   border: 1px solid rgb(52 211 153 / .55);
@@ -2066,6 +2069,9 @@ html[data-theme="light"] .ay-account-page {
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
+/* A badge inside a settings value must not be clipped top/bottom by the
+   value's single-line truncation box. */
+.ay-settings-value:has(.ay-account-status-positive) { overflow: visible; text-overflow: clip; line-height: 1.5; padding-block: .15rem; }
 html:not([data-theme="light"]) .ay-account-status-positive { color: #6ee7b7; }
 .ay-account-status-waiting {
   background: rgb(245 158 11 / .13); color: #d97706;
